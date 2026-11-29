@@ -15,10 +15,23 @@ use stillsuit_core::{
     secrets::Keyring,
     voice::{self, Speaker},
 };
-use tauri::{async_runtime::JoinHandle, AppHandle, Emitter};
+use tauri::{async_runtime::JoinHandle, AppHandle, Emitter, Manager};
 use tokio::sync::{mpsc, Mutex};
 
 const RECENT: usize = 200;
+
+/// How strongly an event pulls the fishbowl to its room. `focus` is for bots: `@stillsuit {"type":"focus","room":"W1N1"}`.
+fn boost_for(kind: &str) -> Option<f64> {
+    match kind {
+        "nuke" => Some(300.0),
+        "focus" => Some(250.0),
+        "attack" => Some(200.0),
+        "room-lost" => Some(150.0),
+        "room-gained" => Some(80.0),
+        "rcl" => Some(60.0),
+        _ => None,
+    }
+}
 
 struct Running {
     profile: String,
@@ -89,6 +102,15 @@ impl VoiceRuntime {
         let emitter = app.clone();
         let profile_name = name.clone();
         let announcer = tauri::async_runtime::spawn(announce::run(rx, engine, self.speaker.clone(), move |notice| {
+            // Events in a room pull the fishbowl there (if it shows the same profile).
+            if let Notice::Event { event, .. } = &notice {
+                if let (Some(room), Some(amount)) = (&event.room, boost_for(&event.kind)) {
+                    let (app, profile, room, kind) = (emitter.clone(), profile_name.clone(), room.clone(), event.kind.clone());
+                    tauri::async_runtime::spawn(async move {
+                        app.state::<crate::fishbowl::Fishbowl>().boost(&profile, &room, amount, &kind).await;
+                    });
+                }
+            }
             let env = Envelope { profile: profile_name.clone(), notice };
             {
                 let mut r = recent.lock().unwrap();

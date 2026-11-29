@@ -10,7 +10,9 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "2.12.4"
+    "@tauri-apps/api": "2.12.4",
+    "@screeps/renderer": "1.6.10",
+    "@screeps/renderer-metadata": "1.6.10"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.1",

@@ -101,6 +101,7 @@ export interface BotEventPayload {
 }
 
 export const api = {
+  fishbowlOpen: (name: string) => invoke<void>('fishbowl_open', { name }),
   voiceView: () => invoke<VoiceView>('voice_view'),
   voiceWatch: (name: string) => invoke<VoiceView>('voice_watch', { name }),
   voiceStop: () => invoke<void>('voice_stop'),

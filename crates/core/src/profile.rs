@@ -127,6 +127,24 @@ pub struct Profiles {
     pub profiles: BTreeMap<String, Profile>,
 }
 
+/// `W7N7`, `E0S12`: what may go into a URL or channel name as a room.
+pub fn valid_room_name(room: &str) -> bool {
+    let b = room.as_bytes();
+    let mut i = 0;
+    let mut part = |letters: &[u8]| -> bool {
+        if i >= b.len() || !letters.contains(&b[i]) {
+            return false;
+        }
+        i += 1;
+        let start = i;
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        i > start && i - start <= 3
+    };
+    part(b"WE") && part(b"NS") && i == b.len()
+}
+
 pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 40
@@ -282,6 +300,16 @@ mod tests {
         assert!(p.resolve(Some("nope")).is_err());
         p.remove("local").unwrap();
         assert_eq!(p.default.as_deref(), Some("other"));
+    }
+
+    #[test]
+    fn room_names() {
+        for ok in ["W7N7", "E0S0", "W123N45"] {
+            assert!(valid_room_name(ok), "{ok}");
+        }
+        for bad in ["", "W7", "N7W7", "W7N7&x=1", "W1234N1", "w7n7", "W N7", "W7N7/../x"] {
+            assert!(!valid_room_name(bad), "{bad}");
+        }
     }
 
     #[test]

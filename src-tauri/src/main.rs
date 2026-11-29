@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod fishbowl;
 mod voice;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
@@ -25,6 +26,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, State, WindowEvent, Wry,
 };
+use fishbowl::{Fishbowl, FishbowlStatus};
 use voice::{VoiceRuntime, VoiceView};
 
 /// The tray's "Mute voice" entry, kept to mirror mute changes made in the window.
@@ -321,6 +323,77 @@ async fn console_exec(state: State<'_, AppState>, name: String, expression: Stri
     sess.console(&expression).await.map_err(err)
 }
 
+// ---- fishbowl ----
+
+/// Opens the fishbowl window and starts it for `name` (default profile) unless it already runs.
+#[tauri::command]
+async fn fishbowl_open(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>) -> CmdResult<()> {
+    let status = fb.status().await;
+    if status.profile.is_none() || (name.is_some() && name != status.profile) {
+        fb.start(&app, name.as_deref()).await?;
+    }
+    fishbowl::open_window(&app).map_err(err)
+}
+
+#[tauri::command]
+async fn fishbowl_start(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>) -> CmdResult<String> {
+    fb.start(&app, name.as_deref()).await
+}
+
+#[tauri::command]
+async fn fishbowl_status(fb: State<'_, Fishbowl>) -> CmdResult<FishbowlStatus> {
+    Ok(fb.status().await)
+}
+
+#[tauri::command]
+fn fishbowl_lock(fb: State<'_, Fishbowl>, locked: bool) {
+    fb.chooser.lock().unwrap().locked = locked;
+}
+
+#[tauri::command]
+async fn fishbowl_pick(fb: State<'_, Fishbowl>, room: String) -> CmdResult<()> {
+    if !stillsuit_core::profile::valid_room_name(&room) {
+        return Err(format!("invalid room name {room:?}"));
+    }
+    fb.pick(&room).await
+}
+
+#[tauri::command]
+async fn fishbowl_terrain(fb: State<'_, Fishbowl>, room: String) -> CmdResult<String> {
+    if !stillsuit_core::profile::valid_room_name(&room) {
+        return Err(format!("invalid room name {room:?}"));
+    }
+    fb.terrain(&room).await
+}
+
+/// `srv://localhost/badge/<user>.svg` -> the server's badge SVG with CORS headers, so PixiJS can use it as a
+/// WebGL texture. Only this one read-only endpoint is reachable.
+fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, responder: tauri::UriSchemeResponder) {
+    let host = app.state::<Fishbowl>().host.lock().unwrap().clone();
+    let path = request.uri().path().to_string();
+    async_runtime::spawn(async move {
+        let reply = |status: u16, ctype: &str, body: Vec<u8>| {
+            tauri::http::Response::builder()
+                .status(status)
+                .header("Content-Type", ctype)
+                .header("Access-Control-Allow-Origin", "*")
+                .body(body)
+                .unwrap()
+        };
+        let user = path.strip_prefix("/badge/").and_then(|p| p.strip_suffix(".svg"));
+        let (Some(host), Some(user)) = (host, user) else {
+            return responder.respond(reply(404, "text/plain", b"not found".to_vec()));
+        };
+        if !user.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c)) {
+            return responder.respond(reply(400, "text/plain", b"bad name".to_vec()));
+        }
+        match Api::new(&host).badge_svg(user).await {
+            Ok(svg) => responder.respond(reply(200, "image/svg+xml", svg)),
+            Err(e) => responder.respond(reply(502, "text/plain", e.to_string().into_bytes())),
+        }
+    });
+}
+
 // ---- debug-only self-test hooks (STILLSUIT_SELFTEST=1); not compiled into release builds ----
 
 #[cfg(debug_assertions)]
@@ -333,6 +406,12 @@ fn dev_selftest() -> bool {
 #[tauri::command]
 fn dev_report(line: String) {
     println!("[selftest] {line}");
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_fishbowl_bench() -> bool {
+    std::env::var_os("STILLSUIT_FISHBOWL_BENCH").is_some()
 }
 
 #[cfg(debug_assertions)]
@@ -411,6 +490,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         app,
         &[
             &MenuItem::with_id(app, "show", "Show STILLSUIT", true, None::<&str>)?,
+            &MenuItem::with_id(app, "fishbowl", "Fishbowl", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "up", "Start server", true, None::<&str>)?,
             &MenuItem::with_id(app, "down", "Stop server", true, None::<&str>)?,
@@ -427,6 +507,18 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
+            "fishbowl" => {
+                let app = app.clone();
+                async_runtime::spawn(async move {
+                    let fb = app.state::<Fishbowl>();
+                    if fb.status().await.profile.is_none() {
+                        if let Err(e) = fb.start(&app, None).await {
+                            return notify(&app, &format!("Fishbowl: {e}"));
+                        }
+                    }
+                    let _ = fishbowl::open_window(&app);
+                });
+            }
             "quit" => app.exit(0),
             "mute" => {
                 let muted = !app.state::<VoiceRuntime>().speaker.muted();
@@ -449,11 +541,28 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .manage(Fishbowl::default())
+        .register_asynchronous_uri_scheme_protocol("srv", |ctx, request, responder| {
+            badge_scheme(ctx.app_handle(), request, responder)
+        })
         .manage(AppState::default())
         .setup(|app| {
             app.manage(VoiceRuntime::new(app.handle().clone()));
             build_tray(app)?;
             watch(app.handle().clone());
+            #[cfg(debug_assertions)]
+            if dev_fishbowl_bench() {
+                let handle = app.handle().clone();
+                async_runtime::spawn(async move {
+                    let fb = handle.state::<Fishbowl>();
+                    match fb.start(&handle, None).await {
+                        Ok(_) => {
+                            let _ = fishbowl::open_window(&handle);
+                        }
+                        Err(e) => println!("[bench] {{\"error\":{e:?}}}"),
+                    }
+                });
+            }
             // Voice follows the default profile from the start, if it has a login.
             if let Ok((name, p)) = profile(None) {
                 if p.auth != Auth::None {
@@ -470,6 +579,12 @@ fn main() {
         .on_window_event(|window, event| {
             // Closing the window keeps the app in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "fishbowl" {
+                    // Closing the fishbowl really closes it and stops following rooms.
+                    let app = window.app_handle().clone();
+                    async_runtime::spawn(async move { app.state::<Fishbowl>().stop().await });
+                    return;
+                }
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -497,7 +612,14 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         voice_stop,
         voice_mute,
         voice_test,
+        fishbowl_open,
+        fishbowl_start,
+        fishbowl_status,
+        fishbowl_lock,
+        fishbowl_pick,
+        fishbowl_terrain,
         dev_selftest,
+        dev_fishbowl_bench,
         dev_report,
         dev_quit
     ]
@@ -520,6 +642,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         voice_watch,
         voice_stop,
         voice_mute,
-        voice_test
+        voice_test,
+        fishbowl_open,
+        fishbowl_start,
+        fishbowl_status,
+        fishbowl_lock,
+        fishbowl_pick,
+        fishbowl_terrain
     ]
 }

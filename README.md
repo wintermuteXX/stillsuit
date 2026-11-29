@@ -8,7 +8,8 @@ deploy code, watch the game in a fishbowl view, hear important events, and run t
 Early stage. What exists:
 
 - the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
-  console, server start/stop, deploy, doctor and voice output;
+  console, server start/stop, deploy, doctor, voice output, and a fishbowl window that picks the liveliest room
+  by itself;
 - the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
 - the fishbowl prototype ([prototype/](prototype/README.md)).
 
@@ -27,7 +28,8 @@ npm install --ignore-scripts
 npx tauri dev
 ```
 
-Closing the window keeps STILLSUIT in the tray; quit from the tray menu. For UI work without Tauri, run
+Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The fishbowl opens from the tray or
+the control window; keys: `L` lock the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
 `npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
 ## Command line
@@ -53,6 +55,7 @@ target/release/stillsuit doctor
 | `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them |
+| `stillsuit room ROOM [-p NAME]` | follows one room over the websocket and prints the changes, for debugging |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
 Profiles live in `~/.config/stillsuit/profiles.toml` (no secrets); without that file there is one profile,
@@ -74,6 +77,7 @@ down/up, console errors, regex matches on console lines, and events a bot sends 
 ```js
 console.log('@stillsuit ' + JSON.stringify({ type: 'say', text: 'Claimed a new room' }));
 console.log('@stillsuit ' + JSON.stringify({ type: 'stats', bucket: Game.cpu.bucket }));
+console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7' })); // pulls the fishbowl there
 ```
 
 `stillsuit rules init` writes an editable copy of [rules/default.toml](rules/default.toml) with all options

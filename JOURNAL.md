@@ -234,3 +234,62 @@ The design itself lives in [DESIGN.md](DESIGN.md).
   utterances from bot `say` events and code errors, bucket tile filled. Layout checked with mock data.
 - Not tested: game events from a real attack, nuke or RCL change (covered by unit tests on the room diff only),
   macOS and Windows speech, the tray "Mute voice" click.
+
+## 2026-11-29: step 4, fishbowl in the app
+
+### Decisions
+
+- **Live data over the websocket** (`subscribe room:<room>`, on the MMO `room:<shard>/<room>`) instead of the
+  prototype's polling, because that is what the MMO allows. Checked the format first with a new debug command
+  (`stillsuit room W7N7`): the first frame holds all objects (311 in W7N7), later frames only changes per tick,
+  nested (`store: {K: 722}`), with `null` for deleted objects or keys. Without a login, private servers are
+  polled once a second as before.
+- **The chooser lives in Rust** (core, unit-tested), the window only draws. Scores: combat (creeps of two or
+  more players) far above everything, then creeps, own room, new structures since the last scan. Boosts from
+  events: the voice monitor's attack, nuke, room-lost/gained and RCL events, and a new bot event
+  `@stillsuit {"type":"focus","room":"…"}`, pull the fishbowl to that room; the boost fades over two minutes.
+  Rules against flicker: at least 12 s per room, a challenger must beat the current room by 25 % + 5 points,
+  after 45 s it rotates, and rooms shown in the last two minutes count a third less.
+- **Candidates:** on private servers every room (found once through `room-terrain` in all four quadrants,
+  scored every 30 s); on the MMO the own and reserved rooms plus boosted ones.
+- **Strict CSP without `unsafe-eval`** worked: PixiJS 7 in the renderer bundle needs no eval. `srv://` (badges)
+  and `blob:` workers are the only additions.
+- **The steamless client option is postponed:** it needs a local Steam install of Screeps, which this machine
+  does not have, so it could not be tested.
+
+### Build
+
+- Core `fishbowl.rs`: recursive diff merge, `RoomState`, `score_room`, `discover_rooms`, `own_rooms`, and the
+  `Chooser` (dwell, hysteresis, rotation, lock, manual pick, boosts). `socket.rs` got a shared sign-in and a
+  `RoomStream` that switches its subscription at runtime.
+- App: fishbowl window (second Vite page, plain TypeScript around the renderer), opened from the tray, the
+  control window or `fishbowl_open`; a scan task and a feed task per profile; the badge scheme from the
+  prototype, now limited to safe user names. Closing the window stops the feed.
+- Window: room name and the reason for the choice, a picker with the ranking, lock (`L`), fullscreen (`F`),
+  frame rate (`D`), a 220 ms fade that hides the scene-building hitch, the HUD fades out when the mouse rests
+  (for a second screen), and the canvas follows the window size.
+
+### Bugs and fixes
+
+1. A Svelte effect in the console view read and wrote its line list (through `push`), which looped forever
+   (`effect_update_depth_exceeded`) for profiles without a login. The effect now only depends on the profile
+   and does its work in `untrack`.
+2. Two compile errors on the way: `futures-util` was missing in the app crate, and reassigning the feed inside
+   `tokio::select!` fought the borrow checker; the loop now returns a step from `select!` and handles it after.
+
+### Measurements (1000×1000 window not fixed this time; same machine as step 0)
+
+| | websocket (login) | polling (no login) |
+|---|---|---|
+| idle frame rate, busiest room | 36–42 fps (renderer's own count 57) | 49 fps (59) |
+| pick → room visible | 0.13–0.58 s | 0.11–0.83 s |
+| worst frame around a switch | 0.22–0.29 s | 0.22–0.32 s |
+
+Automatic choice over 70 s: one rotation after 43 s ("rotation: 19 creeps"), no flicker.
+
+### Tests
+
+- 53 unit tests (new: diff merge, scores, chooser dwell/hysteresis/rotation/lock/pick/boost, room names).
+- App benchmark (`STILLSUIT_FISHBOWL_BENCH=1`, debug builds): opens the fishbowl, measures, picks five
+  rooms, watches the chooser for 70 s, prints results and quits; run with and without login.
+- Not tested: the MMO (shard channel names, own rooms only), boosts from a real attack, the steamless client.

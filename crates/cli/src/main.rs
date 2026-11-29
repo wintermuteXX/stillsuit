@@ -107,6 +107,14 @@ enum Cmd {
         #[command(subcommand)]
         action: RulesCmd,
     },
+    /// Follow one room over the websocket and print what changes each tick (for debugging)
+    Room {
+        room: String,
+        #[arg(short, long)]
+        profile: Option<String>,
+        #[arg(long, default_value_t = 10)]
+        seconds: u64,
+    },
     /// Signed-in request to the server API, printed as JSON (for debugging)
     Api {
         /// Path, e.g. /api/auth/me
@@ -358,6 +366,31 @@ async fn run(cli: Cli) -> Result<ExitCode> {
                     (None, None) => unreachable!("checked"),
                 };
                 println!("  {:14} p{} {:28} \"{}\"{}", r.name, r.priority, on, r.say, if r.urgent { " (urgent)" } else { "" });
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Room { room, profile, seconds } => {
+            let profiles = Profiles::load()?;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            let session = Session::open(&name, p, &Keyring).await?;
+            let mut stream = socket::connect_rooms(&p.url, &session.token, p.shard.as_deref()).await?;
+            stream.watch(&room).await?;
+            let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(seconds);
+            while let Ok(Some(frame)) = tokio::time::timeout_at(deadline, stream.frames.recv()).await {
+                match frame {
+                    socket::RoomFrame::Data { room, data } => {
+                        let objects = data["objects"].as_object();
+                        let n = objects.map(|o| o.len()).unwrap_or(0);
+                        let removed = objects.map(|o| o.values().filter(|v| v.is_null()).count()).unwrap_or(0);
+                        let sample = objects
+                            .and_then(|o| o.iter().find(|(_, v)| !v.is_null()))
+                            .map(|(k, v)| format!("{k}: {}", v.to_string().chars().take(160).collect::<String>()))
+                            .unwrap_or_default();
+                        let keys: Vec<_> = data.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+                        println!("{room} t={} objects={n} removed={removed} keys={keys:?}\n    {sample}", data["gameTime"]);
+                    }
+                    socket::RoomFrame::Disconnected { reason } => bail!("disconnected: {reason}"),
+                }
             }
             Ok(ExitCode::SUCCESS)
         }

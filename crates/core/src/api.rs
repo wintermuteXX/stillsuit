@@ -78,6 +78,41 @@ impl Api {
         self.send(req, &url).await
     }
 
+    /// Encoded terrain of a room (2500 digits; bit 1 wall, bit 2 swamp). Public on all servers.
+    pub async fn room_terrain(&self, room: &str, shard: Option<&str>) -> Result<String> {
+        let mut path = format!("/api/game/room-terrain?room={room}&encoded=1");
+        if let Some(s) = shard {
+            path += &format!("&shard={s}");
+        }
+        let v = self.get(&path, None).await?;
+        v["terrain"][0]["terrain"].as_str().map(String::from).ok_or_else(|| Error::Api(format!("no terrain for {room}")))
+    }
+
+    /// A player's badge as SVG (`/api/user/badge-svg`); `username` must already be URL-safe.
+    pub async fn badge_svg(&self, username: &str) -> Result<Vec<u8>> {
+        let url = format!("{}/api/user/badge-svg?username={username}", self.base);
+        let res = self.http.get(&url).send().await.map_err(|e| Error::Http { url: url.clone(), message: short_error(&e) })?;
+        if !res.status().is_success() {
+            return Err(Error::Http { url, message: res.status().to_string() });
+        }
+        res.bytes().await.map(|b| b.to_vec()).map_err(|e| Error::Http { url, message: short_error(&e) })
+    }
+
+    /// Map width in rooms (`/api/game/world-size`).
+    pub async fn get_world_size(&self) -> Result<u64> {
+        let v = self.get("/api/game/world-size", None).await?;
+        v["width"].as_u64().ok_or_else(|| Error::Api("no world size".into()))
+    }
+
+    pub async fn room_terrain_exists(&self, room: &str) -> bool {
+        self.room_terrain(room, None).await.is_ok()
+    }
+
+    /// `{objects, users}` of a room. Public on private servers.
+    pub async fn room_objects(&self, room: &str) -> Result<Value> {
+        self.get(&format!("/api/game/room-objects?room={room}"), None).await
+    }
+
     pub async fn version(&self) -> Result<ServerVersion> {
         Ok(parse_version(&self.get("/api/version", None).await?))
     }

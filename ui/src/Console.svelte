@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import { api, type ConsoleEvent } from './api';
 
@@ -72,16 +72,21 @@
 
   listen<ConsoleEvent>('console', (e) => onEvent(e.payload)).then((u) => (unlisten = u));
 
+  // Reconnect when the profile changes. Only `profile` and `canLogin` are dependencies: the work runs
+  // untracked, because `push` reads and writes `lines` (tracking it looped the effect forever).
   $effect(() => {
     const name = profile;
-    lines = [];
-    if (canLogin) connect(name);
-    else {
-      api.consoleStop();
-      conn = 'off';
-      current = name;
-      push('info', [`profile ${name} has no login; console needs one (stillsuit profile login ${name})`]);
-    }
+    const login = canLogin;
+    untrack(() => {
+      lines = [];
+      if (login) connect(name);
+      else {
+        api.consoleStop();
+        conn = 'off';
+        current = name;
+        push('info', [`profile ${name} has no login; console needs one (stillsuit profile login ${name})`]);
+      }
+    });
   });
 
   onDestroy(() => {

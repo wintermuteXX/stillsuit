@@ -6,6 +6,7 @@ pub mod api;
 pub mod deploy;
 pub mod doctor;
 pub mod events;
+pub mod fishbowl;
 pub mod monitor;
 pub mod error;
 pub mod paths;

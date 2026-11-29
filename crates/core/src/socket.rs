@@ -147,28 +147,8 @@ impl Drop for ConsoleStream {
 /// Connects, signs in and subscribes to the user's console and CPU channels.
 pub async fn connect(base: &str, token: &str, user_id: &str) -> Result<ConsoleStream> {
     let url = socket_url(base);
-    let (mut ws, _) = tokio_tungstenite::connect_async(&url)
-        .await
-        .map_err(|e| Error::Http { url: url.clone(), message: e.to_string() })?;
+    let mut ws = open(base, token).await?;
     let ws_err = |e: tokio_tungstenite::tungstenite::Error| Error::Http { url: url.clone(), message: e.to_string() };
-
-    ws.send(Message::text(format!("auth {token}"))).await.map_err(ws_err)?;
-    // Wait for the auth answer; the server sends `time`/`protocol` lines first.
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
-    loop {
-        let msg = tokio::time::timeout_at(deadline, ws.next())
-            .await
-            .map_err(|_| Error::Api("websocket: no auth answer".into()))?;
-        match msg {
-            Some(Ok(Message::Text(t))) if t.starts_with("auth ok") => break,
-            Some(Ok(Message::Text(t))) if t.starts_with("auth failed") => {
-                return Err(Error::Api("websocket: auth failed".into()))
-            }
-            Some(Ok(_)) => continue,
-            Some(Err(e)) => return Err(ws_err(e)),
-            None => return Err(Error::Api("websocket closed during auth".into())),
-        }
-    }
     for channel in ["console", "cpu"] {
         ws.send(Message::text(format!("subscribe user:{user_id}/{channel}"))).await.map_err(ws_err)?;
     }
@@ -197,6 +177,125 @@ pub async fn connect(base: &str, token: &str, user_id: &str) -> Result<ConsoleSt
         let _ = tx.send(SocketEvent::Disconnected { reason }).await;
     });
     Ok(ConsoleStream { events: rx, task })
+}
+
+type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+/// Connects and signs in.
+async fn open(base: &str, token: &str) -> Result<Ws> {
+    let url = socket_url(base);
+    let (mut ws, _) = tokio_tungstenite::connect_async(&url)
+        .await
+        .map_err(|e| Error::Http { url: url.clone(), message: e.to_string() })?;
+    let ws_err = |e: tokio_tungstenite::tungstenite::Error| Error::Http { url: url.clone(), message: e.to_string() };
+
+    ws.send(Message::text(format!("auth {token}"))).await.map_err(ws_err)?;
+    // Wait for the auth answer; the server sends `time`/`protocol` lines first.
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let msg = tokio::time::timeout_at(deadline, ws.next())
+            .await
+            .map_err(|_| Error::Api("websocket: no auth answer".into()))?;
+        match msg {
+            Some(Ok(Message::Text(t))) if t.starts_with("auth ok") => break,
+            Some(Ok(Message::Text(t))) if t.starts_with("auth failed") => {
+                return Err(Error::Api("websocket: auth failed".into()))
+            }
+            Some(Ok(_)) => continue,
+            Some(Err(e)) => return Err(ws_err(e)),
+            None => return Err(Error::Api("websocket closed during auth".into())),
+        }
+    }
+    Ok(ws)
+}
+
+/// Channel name of a room: `room:W1N1` on private servers, `room:shard3/W1N1` on the MMO.
+pub fn room_channel(shard: Option<&str>, room: &str) -> String {
+    match shard {
+        Some(s) => format!("room:{s}/{room}"),
+        None => format!("room:{room}"),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RoomFrame {
+    /// Data for a room: the first frame after subscribing has all objects, later ones only changes.
+    Data { room: String, data: Value },
+    Disconnected { reason: String },
+}
+
+/// Parses a room channel frame (after `unpack`).
+pub fn parse_room_frame(text: &str) -> Option<(String, Value)> {
+    let text = unpack(text)?;
+    let Ok(Value::Array(mut frame)) = serde_json::from_str::<Value>(&text) else { return None };
+    if frame.len() < 2 {
+        return None;
+    }
+    let channel = frame[0].as_str()?.strip_prefix("room:")?.to_string();
+    let room = channel.rsplit('/').next().unwrap_or(&channel).to_string();
+    Some((room, frame.swap_remove(1)))
+}
+
+/// A websocket that follows one room at a time; [`RoomStream::watch`] switches the room.
+pub struct RoomStream {
+    pub frames: mpsc::Receiver<RoomFrame>,
+    commands: mpsc::Sender<String>,
+    shard: Option<String>,
+    current: Option<String>,
+    task: JoinHandle<()>,
+}
+
+impl Drop for RoomStream {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl RoomStream {
+    /// Unsubscribes the previous room and subscribes `room`.
+    pub async fn watch(&mut self, room: &str) -> Result<()> {
+        if let Some(old) = self.current.take() {
+            let _ = self.commands.send(format!("unsubscribe {}", room_channel(self.shard.as_deref(), &old))).await;
+        }
+        self.commands
+            .send(format!("subscribe {}", room_channel(self.shard.as_deref(), room)))
+            .await
+            .map_err(|_| Error::Api("room websocket closed".into()))?;
+        self.current = Some(room.to_string());
+        Ok(())
+    }
+}
+
+pub async fn connect_rooms(base: &str, token: &str, shard: Option<&str>) -> Result<RoomStream> {
+    let mut ws = open(base, token).await?;
+    let (tx, rx) = mpsc::channel(64);
+    let (ctx, mut crx) = mpsc::channel::<String>(16);
+    let task = tokio::spawn(async move {
+        let reason = loop {
+            tokio::select! {
+                cmd = crx.recv() => match cmd {
+                    Some(c) => if let Err(e) = ws.send(Message::text(c)).await { break e.to_string() },
+                    None => return,
+                },
+                msg = ws.next() => match msg {
+                    Some(Ok(Message::Text(t))) => {
+                        if let Some((room, data)) = parse_room_frame(&t) {
+                            if tx.send(RoomFrame::Data { room, data }).await.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                    Some(Ok(Message::Ping(p))) => { let _ = ws.send(Message::Pong(p)).await; }
+                    Some(Ok(Message::Close(c))) => break c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into()),
+                    Some(Ok(_)) => {}
+                    Some(Err(e)) => break e.to_string(),
+                    None => break "closed".into(),
+                },
+            }
+        };
+        let _ = tx.send(RoomFrame::Disconnected { reason }).await;
+    });
+    Ok(RoomStream { frames: rx, commands: ctx, shard: shard.map(String::from), current: None, task })
 }
 
 #[cfg(test)]

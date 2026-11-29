@@ -109,6 +109,10 @@
       {status == null ? '…' : status.reachable ? 'up' : 'down'}
     </span>
     {#if loadError}<span class="fail">{loadError}</span>{/if}
+    <span class="grow"></span>
+    <button onclick={() => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true }))} disabled={!selected}>
+      Fishbowl
+    </button>
   </header>
 
   <div class="tiles">
@@ -211,6 +215,7 @@
   .top { display: flex; align-items: center; gap: 12px; }
   h1 { font-size: 16px; letter-spacing: 0.12em; margin: 0; color: var(--accent); }
   .top select { max-width: 460px; flex: 1; }
+  .grow { flex: 1; }
   .dot { font-size: 12px; color: var(--muted); }
   .dot::before { content: '●'; margin-right: 4px; }
   .dot.ok { color: var(--ok); }

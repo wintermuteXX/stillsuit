@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>STILLSUIT fishbowl</title>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="veil"></div>
+    <div id="hud">
+      <div class="room"><span id="room">…</span> <span id="lockmark" hidden>🔒</span></div>
+      <div id="reason" class="muted"></div>
+      <div class="controls">
+        <select id="picker" aria-label="Pick a room"></select>
+        <button id="lock" title="Stay in this room (L)">Lock</button>
+        <button id="full" title="Fullscreen (F)">⛶</button>
+      </div>
+      <div id="debug" hidden></div>
+      <div id="error"></div>
+    </div>
+    <script type="module" src="/src/fishbowl/main.ts"></script>
+  </body>
+</html>

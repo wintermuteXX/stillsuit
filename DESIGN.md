@@ -4,8 +4,8 @@
 Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `stillsuit`.
 
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
-steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy) and 3 (voice output)
-are built.
+steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy), 3 (voice output)
+and 4 (fishbowl) are built.
 The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
@@ -167,7 +167,9 @@ A window or second screen that shows rooms and switches between them by itself.
 3. **Voice output** on the event bus. *Built,* with two changes to the sketch: rules are TOML (like the profiles),
    and speech runs through the system's speech tools as processes rather than the `tts` crate (no build
    dependencies). Piper is still open.
-4. **Fishbowl** with own viewer and room choice; steamless client as an option.
+4. **Fishbowl** with own viewer and room choice; steamless client as an option. *Built* (own viewer, websocket
+   feed, chooser with boosts from events and the bot's `focus` event). The steamless client is postponed until
+   it can be tested with a Steam install.
 5. **Scenarios**, installers for all systems, auto-update.
 
 ## Prototype results (2026-11-29)

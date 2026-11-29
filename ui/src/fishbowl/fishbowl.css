@@ -1,0 +1,23 @@
+:root { --accent: #f0b43c; --muted: #9aa1ab; --fail: #ef6461; }
+html, body { margin: 0; height: 100%; background: #0d0e10; color: #e3e5e8; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+#stage { position: absolute; inset: 0; display: grid; place-items: center; }
+#stage canvas { display: block; }
+#veil { position: absolute; inset: 0; background: #0d0e10; opacity: 1; pointer-events: none; transition: opacity 220ms ease; }
+#veil.open { opacity: 0; }
+#hud {
+  position: absolute; top: 10px; left: 10px; max-width: min(420px, calc(100% - 20px));
+  background: rgba(13, 14, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
+  padding: 8px 10px; transition: opacity 300ms ease;
+}
+body.idle #hud { opacity: 0; }
+.room { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; color: var(--accent); }
+.muted { color: var(--muted); }
+.controls { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+select, button {
+  font: inherit; color: #e3e5e8; background: #1d2026; border: 1px solid #343941; border-radius: 6px; padding: 3px 8px;
+}
+select { max-width: 240px; }
+button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#debug { margin-top: 6px; font: 12px/1.4 ui-monospace, monospace; color: var(--muted); }
+#error { color: var(--fail); white-space: pre-wrap; font-size: 12px; }
