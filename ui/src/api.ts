@@ -65,7 +65,47 @@ export interface ConsoleEvent {
   event: SocketEvent;
 }
 
+export interface BusEvent {
+  source: 'console' | 'bot' | 'game' | 'server';
+  kind: string;
+  room: string | null;
+  text: string;
+  fields: Record<string, string>;
+}
+
+export interface Utterance {
+  rule: string;
+  text: string;
+  priority: number;
+  suppressed: string | null;
+}
+
+export type Notice = { notice: 'event'; event: BusEvent; matched: number } | { notice: 'utterance'; utterance: Utterance };
+
+export interface VoiceEnvelope {
+  profile: string;
+  notice: Notice;
+}
+
+export interface VoiceView {
+  profile: string | null;
+  rules_from: string | null;
+  backend: string | null;
+  muted: boolean;
+  recent: VoiceEnvelope[];
+}
+
+export interface BotEventPayload {
+  profile: string;
+  event: BusEvent;
+}
+
 export const api = {
+  voiceView: () => invoke<VoiceView>('voice_view'),
+  voiceWatch: (name: string) => invoke<VoiceView>('voice_watch', { name }),
+  voiceStop: () => invoke<void>('voice_stop'),
+  voiceMute: (muted: boolean) => invoke<void>('voice_mute', { muted }),
+  voiceTest: (text: string) => invoke<boolean>('voice_test', { text }),
   profiles: () => invoke<ProfileView[]>('profiles'),
   status: (name: string) => invoke<Status>('status', { name }),
   doctor: (name: string) => invoke<Check[]>('run_doctor', { name }),

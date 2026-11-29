@@ -41,6 +41,22 @@ export async function maybeSelftest() {
   const kinds = events.reduce<Record<string, number>>((a, e) => ((a[e.event.kind] = (a[e.event.kind] ?? 0) + 1), a), {});
   const result = events.find((e) => e.event.kind === 'result' && e.event.lines.some((l) => l.startsWith('selftest')));
   await report({ step: 'console_events', kinds, gotResult: !!result });
+  const voice = await step('voice_view', api.voiceView, (v) => ({ profile: v.profile, backend: v.backend, muted: v.muted, recent: v.recent.length }));
+  if (voice && voice.profile !== name) await step('voice_watch', () => api.voiceWatch(name), (v) => ({ profile: v.profile, rules: v.rules_from }));
+  await step('voice_mute', () => api.voiceMute(true));
+  await step('voice_unmute', () => api.voiceMute(false));
+  await step('voice_test', () => api.voiceTest('STILLSUIT selftest'));
+  const bots: string[] = [];
+  const un2 = await listen<{ event: { kind: string; fields: Record<string, string> } }>('bot-event', (e) => bots.push(`${e.payload.event.kind}:${e.payload.event.fields.bucket ?? ''}`));
+  const notices: string[] = [];
+  const un3 = await listen<{ notice: { notice: string; utterance?: { text: string; suppressed: string | null }; event?: { kind: string } } }>('voice', (e) =>
+    notices.push(e.payload.notice.notice === 'utterance' ? `say:${e.payload.notice.utterance!.text}${e.payload.notice.utterance!.suppressed ? ` (${e.payload.notice.utterance!.suppressed})` : ''}` : `ev:${e.payload.notice.event!.kind}`),
+  );
+  await sleep(35000);
+  un2();
+  un3();
+  await report({ step: 'bot_events', count: bots.length, sample: bots.slice(0, 3) });
+  await report({ step: 'voice_notices', count: notices.length, said: notices.filter((n) => n.startsWith('say:')), kinds: [...new Set(notices.filter((n) => n.startsWith('ev:')))] });
   await report({ step: 'ui_text', text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 900) });
   unlisten();
   await invoke('dev_quit');

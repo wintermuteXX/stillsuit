@@ -1,0 +1,108 @@
+//! The monitor: one profile's live event stream. It signs in, follows the console websocket, polls the
+//! owned rooms, notices when the server goes away and comes back, and reconnects on its own.
+
+use std::{sync::Arc, time::Duration};
+
+use tokio::sync::mpsc;
+
+use crate::{
+    api::Api,
+    events::{from_console_line, Event, Source},
+    profile::Profile,
+    secrets::SecretStore,
+    session::Session,
+    socket::{self, SocketEvent},
+    watch::RoomWatcher,
+};
+
+pub const ROOM_POLL: Duration = Duration::from_secs(30);
+
+/// Status events the monitor sends besides game and console events (kind `monitor`).
+fn status(text: impl Into<String>) -> Event {
+    Event::new(Source::Server, "monitor", None, text)
+}
+
+/// Runs until the receiver is dropped.
+pub async fn run(name: String, profile: Profile, secrets: Arc<dyn SecretStore>, tx: mpsc::Sender<Event>, room_poll: Duration) {
+    let mut backoff = Duration::from_secs(5);
+    let mut server_up: Option<bool> = None;
+    loop {
+        if tx.is_closed() {
+            return;
+        }
+        match connect_and_follow(&name, &profile, secrets.as_ref(), &tx, room_poll, &mut server_up).await {
+            Ok(()) => backoff = Duration::from_secs(5),
+            Err(e) => {
+                let _ = tx.send(status(format!("{e}; retrying in {} s", backoff.as_secs()))).await;
+            }
+        }
+        // Is the server itself gone?
+        let reachable = Api::new(&profile.url).version().await.is_ok();
+        if server_up == Some(true) && !reachable {
+            let _ = tx.send(Event::new(Source::Server, "server-down", None, format!("{} not reachable", profile.url))).await;
+        }
+        if !reachable {
+            server_up = Some(false);
+        }
+        // Wait out the backoff, but reconnect as soon as a server that was down answers again.
+        let until = tokio::time::Instant::now() + backoff;
+        while tokio::time::Instant::now() < until {
+            tokio::time::sleep(Duration::from_secs(5).min(until - tokio::time::Instant::now())).await;
+            if !reachable && Api::new(&profile.url).version().await.is_ok() {
+                break;
+            }
+        }
+        backoff = (backoff * 2).min(Duration::from_secs(60));
+    }
+}
+
+async fn connect_and_follow(
+    name: &str,
+    profile: &Profile,
+    secrets: &dyn SecretStore,
+    tx: &mpsc::Sender<Event>,
+    room_poll: Duration,
+    server_up: &mut Option<bool>,
+) -> crate::Result<()> {
+    let session = Session::open(name, profile, secrets).await?;
+    if *server_up == Some(false) {
+        let _ = tx.send(Event::new(Source::Server, "server-up", None, format!("{} is back", profile.url))).await;
+    }
+    *server_up = Some(true);
+    let me = session.me().await?;
+    let mut stream = socket::connect(&profile.url, &session.token, &me.id).await?;
+    let mut watcher = RoomWatcher::new(&me.id);
+    let _ = tx.send(status(format!("watching {name} as {}", me.username))).await;
+
+    let mut poll = tokio::time::interval(room_poll);
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            ev = stream.events.recv() => {
+                let events: Vec<Event> = match ev {
+                    Some(SocketEvent::Log { lines, .. }) => lines.iter().map(|l| from_console_line("log", l)).collect(),
+                    Some(SocketEvent::Error { message, .. }) => vec![Event::new(Source::Console, "error", None, message.clone()).with("line", message)],
+                    Some(SocketEvent::Disconnected { reason }) => return Err(crate::Error::Api(format!("websocket closed: {reason}"))),
+                    None => return Err(crate::Error::Api("websocket closed".into())),
+                    Some(_) => vec![],
+                };
+                for e in events {
+                    if tx.send(e).await.is_err() {
+                        return Ok(());
+                    }
+                }
+            }
+            _ = poll.tick() => {
+                match watcher.poll(&session).await {
+                    Ok(events) => for e in events {
+                        if tx.send(e).await.is_err() {
+                            return Ok(());
+                        }
+                    },
+                    Err(e) => { let _ = tx.send(status(format!("room poll: {e}"))).await; }
+                }
+            }
+            _ = tx.closed() => return Ok(()),
+        }
+    }
+}

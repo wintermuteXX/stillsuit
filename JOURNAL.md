@@ -177,3 +177,60 @@ The design itself lives in [DESIGN.md](DESIGN.md).
   deploy with progress events, console (12 CPU events, 6 log events, the expression's result), and the rendered
   UI text. Layout checked in the browser with mock data, wide and narrow.
 - Not tested: clicking tray menu entries and seeing notifications (no access to the tray from here).
+
+## 2026-11-29: step 3, voice output on the event bus
+
+### Decisions
+
+- **Speech through the system's own tools, run as processes,** instead of the `tts` crate: speech-dispatcher
+  (`spd-say -w`) or `espeak-ng` on Linux, `say` on macOS, SAPI through PowerShell on Windows. The `tts` crate
+  needs `libspeechd-dev` to link on Linux, which is not installed by default; the process way needs no build
+  dependencies, waits until a sentence is spoken (so a queue can order messages), and `espeak-ng -w` can write
+  a WAV file for tests. Text goes in as an argument or on stdin, never through a shell, and a leading `-` is
+  removed so it cannot become an option. Piper is not installed here and is left for later.
+- **Rules in TOML, not YAML** as the sketch said: the same format as the profiles, and the common YAML crate
+  for serde is archived. One file per profile (`rules/<profile>.toml`), a shared `rules.toml`, or the
+  built-in defaults (`rules/default.toml` in the repo).
+- **Structured events:** a bot prints `@stillsuit {"type": "...", ...}` on the console. `say` speaks a text,
+  `stats` (with `bucket`) feeds the new bucket tile, any other type can be matched by rules.
+- **Game events for any bot** come from polling the owned rooms every 30 s (`/api/user/rooms`,
+  `room-objects`): new hostile creeps (attack; Source Keepers excluded, Invaders named), nukes, RCL changes,
+  rooms gained and lost. The first poll is only the baseline.
+
+### Build
+
+- Core: `events.rs` (event format, structured lines), `watch.rs` (room snapshots and their diff),
+  `rules.rs` (match by event kind and/or regex with named groups, placeholders, merging repeats within a
+  window into one message with `say_many`, cooldown per rule and room, quiet hours with `urgent` rules,
+  priorities), `voice.rs` (backends, a speaker thread with a priority queue of at most five messages, mute),
+  `monitor.rs` (one profile's live event stream: sign-in, websocket, room polls, server down/up, reconnect),
+  `announce.rs` (event stream → rules → speaker, with notices for display).
+- CLI: `watch` (prints every event, marks matches, shows what is said or why not; `--silent`), `voice test`
+  (also `--wav`), `rules init` and `rules check`.
+- App: a voice monitor for the default profile starts with the app; "Mute voice" in the tray; a voice panel
+  (which profile is spoken for, backend, rules file, mute, test, the last messages with the reason when
+  something was not said); a bucket tile fed by `stats` events; `stats` lines are hidden in the console.
+
+### Bugs and fixes
+
+1. **The server HTML-escapes console output** (`&#x22;` for `"`, `&lt;` for `<`), so in the first live run
+   not one structured event was recognised. The websocket parser now decodes HTML entities for log lines,
+   results and errors.
+2. Because of that fix, the console view must no longer parse lines as HTML: the DOM parser would have
+   swallowed `<runtime>` in stack traces. It now only removes formatting tags (`span`, `font`, …).
+3. After the server came back, the monitor waited out its full backoff (40 s) before reconnecting. It now
+   checks every 5 s whether a server that was down answers again.
+4. Clippy: `sort_by` → `sort_by_key` with `Reverse`.
+
+### Tests
+
+- 48 unit tests (new: structured lines, room diff, rules merging/cooldown/quiet hours/regex/bad rules,
+  queue order and limit, escaped console frames, a real WAV from espeak-ng), Clippy clean, release build ok.
+- Live with a second test bot version (structured `say` and `stats` events, a spawn line for a regex rule,
+  a deliberate error every 40 ticks): `watch --silent` while stopping and starting the server showed
+  `server-down` and `server-up` spoken once each, merged errors with cooldown, the regex rule with captures,
+  and 16 stats events. `voice test` spoke through speech-dispatcher (German voice).
+- App self-test: voice monitor running for the default profile, mute/unmute, test sentence, 11 bot events,
+  utterances from bot `say` events and code errors, bucket tile filled. Layout checked with mock data.
+- Not tested: game events from a real attack, nuke or RCL change (covered by unit tests on the room diff only),
+  macOS and Windows speech, the tray "Mute voice" click.

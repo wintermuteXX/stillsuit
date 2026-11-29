@@ -19,9 +19,12 @@
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let current = '';
 
-  // Screeps logs may carry HTML (colours); show it as plain text, never as markup.
-  const parser = new DOMParser();
-  const plain = (s: string) => parser.parseFromString(s, 'text/html').body.textContent ?? s;
+  // Lines arrive unescaped from Rust. Bots may colour output with HTML tags; drop those formatting tags but
+  // keep everything else (e.g. `<runtime>` in stack traces). Svelte shows the rest as text, never as markup.
+  const FORMAT_TAGS = /<\/?(span|font|b|i|u|em|strong|br|div|p|a|small|code)\b[^>]*>/gi;
+  const plain = (s: string) => s.replace(FORMAT_TAGS, '');
+  // Structured bot events with type "stats" arrive every few ticks; they feed the tiles, not the console.
+  const isStats = (s: string) => /^@stillsuit \{"type":"stats"/.test(s);
 
   async function push(kind: Line['kind'], texts: string[]) {
     const time = new Date().toLocaleTimeString();
@@ -51,7 +54,11 @@
     const ev = e.event;
     switch (ev.kind) {
       case 'connected': conn = 'live'; break;
-      case 'log': push('log', ev.lines); break;
+      case 'log': {
+        const shown = ev.lines.filter((l) => !isStats(l));
+        if (shown.length) push('log', shown);
+        break;
+      }
       case 'result': push('result', ev.lines); break;
       case 'error': push('error', [ev.message]); break;
       case 'cpu': oncpu(ev.cpu, ev.memory); break;

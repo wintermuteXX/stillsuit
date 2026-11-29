@@ -3,6 +3,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod voice;
+
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use serde::Serialize;
@@ -10,6 +12,7 @@ use stillsuit_core::{
     api::Api,
     deploy::{self, DeployRecord},
     doctor::{self, Check, RealSystem},
+    events::{from_console_line, Event, Source},
     profile::{Auth, Kind, Profile, Profiles},
     secrets::Keyring,
     server,
@@ -18,10 +21,14 @@ use stillsuit_core::{
 };
 use tauri::{
     async_runtime::{self, JoinHandle},
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, State, WindowEvent,
+    AppHandle, Emitter, Manager, State, WindowEvent, Wry,
 };
+use voice::{VoiceRuntime, VoiceView};
+
+/// The tray's "Mute voice" entry, kept to mirror mute changes made in the window.
+struct MuteItem(CheckMenuItem<Wry>);
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Mutex;
 
@@ -243,11 +250,60 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
     let profile_name = name.clone();
     let handle = async_runtime::spawn(async move {
         while let Some(event) = stream.events.recv().await {
+            // Structured bot events (e.g. stats with the bucket) also go out on their own.
+            if let SocketEvent::Log { lines, .. } = &event {
+                for e in lines.iter().map(|l| from_console_line("log", l)).filter(|e| e.source == Source::Bot) {
+                    let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
+                }
+            }
             let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
         }
     });
     *state.console.lock().await = Some(handle);
     Ok(me.username)
+}
+
+#[derive(Clone, Serialize)]
+struct BotEvent {
+    profile: String,
+    event: Event,
+}
+
+// ---- voice ----
+
+#[tauri::command]
+async fn voice_view(voice: State<'_, VoiceRuntime>) -> CmdResult<VoiceView> {
+    Ok(voice.view().await)
+}
+
+#[tauri::command]
+async fn voice_watch(app: AppHandle, voice: State<'_, VoiceRuntime>, name: String) -> CmdResult<VoiceView> {
+    voice.start(&app, &name).await?;
+    Ok(voice.view().await)
+}
+
+#[tauri::command]
+async fn voice_stop(voice: State<'_, VoiceRuntime>) -> CmdResult<()> {
+    voice.stop().await;
+    Ok(())
+}
+
+fn set_muted(app: &AppHandle, muted: bool) {
+    app.state::<VoiceRuntime>().speaker.set_muted(muted);
+    if let Some(item) = app.try_state::<MuteItem>() {
+        let _ = item.0.set_checked(muted);
+    }
+    let _ = app.emit("voice-muted", muted);
+}
+
+#[tauri::command]
+fn voice_mute(app: AppHandle, muted: bool) {
+    set_muted(&app, muted);
+}
+
+#[tauri::command]
+fn voice_test(voice: State<'_, VoiceRuntime>, text: String) -> bool {
+    voice.speaker.say(10, &text)
 }
 
 #[tauri::command]
@@ -349,6 +405,8 @@ fn watch(app: AppHandle) {
 }
 
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let mute = CheckMenuItem::with_id(app, "mute", "Mute voice", true, false, None::<&str>)?;
+    app.manage(MuteItem(mute.clone()));
     let menu = Menu::with_items(
         app,
         &[
@@ -357,6 +415,8 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             &MenuItem::with_id(app, "up", "Start server", true, None::<&str>)?,
             &MenuItem::with_id(app, "down", "Stop server", true, None::<&str>)?,
             &MenuItem::with_id(app, "deploy", "Deploy", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &mute,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
         ],
@@ -368,6 +428,10 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
             "quit" => app.exit(0),
+            "mute" => {
+                let muted = !app.state::<VoiceRuntime>().speaker.muted();
+                set_muted(app, muted);
+            }
             id => tray_action(app, id),
         })
         .on_tray_icon_event(|tray, event| {
@@ -387,8 +451,20 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .manage(AppState::default())
         .setup(|app| {
+            app.manage(VoiceRuntime::new(app.handle().clone()));
             build_tray(app)?;
             watch(app.handle().clone());
+            // Voice follows the default profile from the start, if it has a login.
+            if let Ok((name, p)) = profile(None) {
+                if p.auth != Auth::None {
+                    let handle = app.handle().clone();
+                    async_runtime::spawn(async move {
+                        if let Err(e) = handle.state::<VoiceRuntime>().start(&handle, &name).await {
+                            let _ = handle.emit("voice-error", e);
+                        }
+                    });
+                }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -416,6 +492,11 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         console_start,
         console_stop,
         console_exec,
+        voice_view,
+        voice_watch,
+        voice_stop,
+        voice_mute,
+        voice_test,
         dev_selftest,
         dev_report,
         dev_quit
@@ -434,6 +515,11 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         deploys,
         console_start,
         console_stop,
-        console_exec
+        console_exec,
+        voice_view,
+        voice_watch,
+        voice_stop,
+        voice_mute,
+        voice_test
     ]
 }

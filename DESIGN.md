@@ -4,7 +4,8 @@
 Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `stillsuit`.
 
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
-steps 1 (core, CLI, `doctor`, server up/down) and 2 (tray, control window, live console, deploy) are built.
+steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy) and 3 (voice output)
+are built.
 The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
@@ -117,15 +118,15 @@ A window or second screen that shows rooms and switches between them by itself.
 - **Sources** that work for any bot:
   - the user's console websocket;
   - game events: attacks on own rooms, RCL changes, nukes, rooms lost.
-- **Rules** per profile (YAML):
+- **Rules** per profile (TOML, see `rules/default.toml`):
   - a pattern (regex on log lines) maps to a spoken text with placeholders;
   - each rule has a priority and a cooldown;
   - repeats are merged ("3 attacks in W7N7");
   - quiet hours.
-- **Optional structured events:** bots that opt in print one console line with a fixed prefix and JSON, so
-  nobody has to parse log text. screeps-ts would be the first.
+- **Optional structured events:** bots that opt in print `@stillsuit {"type": "...", ...}`, so nobody has to
+  parse log text. `say` speaks a text, `stats` with `bucket` fills the bucket tile. screeps-ts would be the first.
 - **Voices:**
-  - system voices through the Rust `tts` crate (Speech Dispatcher, SAPI/WinRT, AVFoundation);
+  - system voices through the system's tools (speech-dispatcher or espeak-ng, SAPI, `say`);
   - better offline voices with Piper as a sidecar (German and English);
   - no cloud voices.
 
@@ -163,7 +164,9 @@ A window or second screen that shows rooms and switches between them by itself.
 2. **Tauri shell:** tray, control window, deploy. *Built.* Deploy uploads a profile's code folder (optional build
    command first) and records the git commit per profile. The bucket tile waits for the structured events of
    part 4, since the API has no bucket.
-3. **Voice output** on the event bus.
+3. **Voice output** on the event bus. *Built,* with two changes to the sketch: rules are TOML (like the profiles),
+   and speech runs through the system's speech tools as processes rather than the `tts` crate (no build
+   dependencies). Piper is still open.
 4. **Fishbowl** with own viewer and room choice; steamless client as an option.
 5. **Scenarios**, installers for all systems, auto-update.
 

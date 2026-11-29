@@ -11,8 +11,9 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
-    deploy,
+    announce, deploy, monitor, rules,
     session::Session,
+    voice,
     socket::{self, SocketEvent},
 };
 
@@ -82,6 +83,30 @@ enum Cmd {
         #[arg(long)]
         seconds: Option<u64>,
     },
+    /// Watch a profile live: console, bot events, room events; speak what the voice rules select
+    Watch {
+        #[arg(short, long)]
+        profile: Option<String>,
+        /// Print only, do not speak
+        #[arg(long)]
+        silent: bool,
+        /// Stop after this many seconds
+        #[arg(long)]
+        seconds: Option<u64>,
+        /// Seconds between room polls
+        #[arg(long, default_value_t = 30)]
+        room_poll: u64,
+    },
+    /// Voice output: test the configured voice
+    Voice {
+        #[command(subcommand)]
+        action: VoiceCmd,
+    },
+    /// Voice rules: create an editable copy or check them
+    Rules {
+        #[command(subcommand)]
+        action: RulesCmd,
+    },
     /// Signed-in request to the server API, printed as JSON (for debugging)
     Api {
         /// Path, e.g. /api/auth/me
@@ -107,6 +132,35 @@ enum ServerCmd {
     Down,
     /// Show the containers
     Ps,
+}
+
+#[derive(Subcommand)]
+enum VoiceCmd {
+    /// Speak a test sentence with the voice settings of a profile's rules
+    Test {
+        text: Option<String>,
+        #[arg(short, long)]
+        profile: Option<String>,
+        /// Write a WAV file with espeak-ng instead of speaking
+        #[arg(long)]
+        wav: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum RulesCmd {
+    /// Copy the default rules to the config folder for editing (all profiles, or one with --profile)
+    Init {
+        #[arg(short, long)]
+        profile: Option<String>,
+        #[arg(long)]
+        force: bool,
+    },
+    /// Load and check the rules a profile uses
+    Check {
+        #[arg(short, long)]
+        profile: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -250,6 +304,60 @@ async fn run(cli: Cli) -> Result<ExitCode> {
                     SocketEvent::Disconnected { reason } => bail!("disconnected: {reason}"),
                     _ => {}
                 }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Watch { profile, silent, seconds, room_poll } => watch_cmd(profile.as_deref(), silent, seconds, room_poll).await,
+        Cmd::Voice { action: VoiceCmd::Test { text, profile, wav } } => {
+            let profiles = Profiles::load()?;
+            let (name, _) = profiles.resolve(profile.as_deref())?;
+            let (rules, from) = rules::load(&name)?;
+            let text = text.unwrap_or_else(|| "STILLSUIT voice test. Attack in W7N7.".into());
+            match wav {
+                Some(path) => {
+                    voice::speak_to_wav(&rules.voice, &text, &path)?;
+                    println!("wrote {}", path.display());
+                }
+                None => {
+                    let backend = voice::resolve(rules.voice.backend);
+                    println!("speaking with {backend:?} (settings from {from})");
+                    voice::speak(&rules.voice, &text)?;
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Rules { action: RulesCmd::Init { profile, force } } => {
+            let dir = paths::config_dir();
+            let path = match &profile {
+                Some(p) => dir.join("rules").join(format!("{p}.toml")),
+                None => dir.join("rules.toml"),
+            };
+            if path.exists() && !force {
+                bail!("{} exists (use --force to overwrite)", path.display());
+            }
+            std::fs::create_dir_all(path.parent().unwrap())?;
+            std::fs::write(&path, rules::DEFAULT_RULES)?;
+            println!("wrote {}; edit it, then check with `stillsuit rules check`", path.display());
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Rules { action: RulesCmd::Check { profile } } => {
+            let profiles = Profiles::load()?;
+            let (name, _) = profiles.resolve(profile.as_deref())?;
+            let (file, from) = rules::load(&name)?;
+            rules::Engine::new(&file)?;
+            println!("rules for {name}: {from}");
+            println!("voice: {:?} -> {:?}{}", file.voice.backend, voice::resolve(file.voice.backend), file.voice.voice.as_deref().map(|v| format!(", voice {v}")).unwrap_or_default());
+            if let Some(q) = &file.quiet_hours {
+                println!("quiet hours: {q}");
+            }
+            for r in &file.rules {
+                let on = match (&r.event, &r.pattern) {
+                    (Some(e), Some(p)) => format!("event {e} + /{p}/"),
+                    (Some(e), None) => format!("event {e}"),
+                    (None, Some(p)) => format!("/{p}/"),
+                    (None, None) => unreachable!("checked"),
+                };
+                println!("  {:14} p{} {:28} \"{}\"{}", r.name, r.priority, on, r.say, if r.urgent { " (urgent)" } else { "" });
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -509,6 +617,47 @@ async fn profile_cmd(action: ProfileCmd) -> Result<ExitCode> {
             println!("removed stored secrets of {name}");
         }
     }
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn watch_cmd(profile: Option<&str>, silent: bool, seconds: Option<u64>, room_poll: u64) -> Result<ExitCode> {
+    let profiles = Profiles::load()?;
+    let (name, p) = profiles.resolve(profile)?;
+    let (mut file, from) = rules::load(&name)?;
+    if silent {
+        file.voice.backend = rules::Backend::None;
+    }
+    let engine = rules::Engine::new(&file)?;
+    eprintln!("watching {name} ({}); rules: {from}; voice: {:?}", p.url, voice::resolve(file.voice.backend));
+    let speaker = voice::Speaker::new(file.voice.clone(), |e| eprintln!("voice: {e}"));
+    let (tx, rx) = tokio::sync::mpsc::channel(256);
+    let monitor = tokio::spawn(monitor::run(
+        name.clone(),
+        p.clone(),
+        std::sync::Arc::new(Keyring),
+        tx,
+        std::time::Duration::from_secs(room_poll.max(5)),
+    ));
+    let announcer = announce::run(rx, engine, speaker, |n| match n {
+        announce::Notice::Event { event, matched } => {
+            let room = event.room.as_deref().map(|r| format!(" [{r}]")).unwrap_or_default();
+            let mark = if matched > 0 { "*" } else { " " };
+            println!("{mark} {:7} {:12}{room} {}", format!("{:?}", event.source).to_lowercase(), event.kind, event.text);
+        }
+        announce::Notice::Utterance { utterance: u } => match &u.suppressed {
+            None => println!("  >> say: {}", u.text),
+            Some(why) => println!("  -- not said ({why}): {}", u.text),
+        },
+    });
+    match seconds {
+        Some(s) => {
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(s), announcer).await;
+            // let the last message finish speaking
+            tokio::time::sleep(std::time::Duration::from_secs(if silent { 0 } else { 3 })).await;
+        }
+        None => announcer.await,
+    }
+    monitor.abort();
     Ok(ExitCode::SUCCESS)
 }
 

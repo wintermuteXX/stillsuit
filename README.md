@@ -8,7 +8,7 @@ deploy code, watch the game in a fishbowl view, hear important events, and run t
 Early stage. What exists:
 
 - the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
-  console, server start/stop, deploy and doctor;
+  console, server start/stop, deploy, doctor and voice output;
 - the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
 - the fishbowl prototype ([prototype/](prototype/README.md)).
 
@@ -50,6 +50,9 @@ target/release/stillsuit doctor
 | `stillsuit deploy [-p NAME]` | runs the profile's build command, uploads its code folder, records the git commit |
 | `stillsuit deploys` | which commit was last deployed to each profile |
 | `stillsuit console [EXPR] [-p NAME]` | follows the live console, or runs one expression and prints the result |
+| `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
+| `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
+| `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
 Profiles live in `~/.config/stillsuit/profiles.toml` (no secrets); without that file there is one profile,
@@ -62,3 +65,16 @@ stillsuit profile add mine --kind local --url http://127.0.0.1:21025 --compose-f
 ```bash
 stillsuit profile login mine
 ```
+
+## Voice rules
+
+Voice rules say which events are spoken: game events (attack, nuke, rcl, room-lost, room-gained), server
+down/up, console errors, regex matches on console lines, and events a bot sends itself:
+
+```js
+console.log('@stillsuit ' + JSON.stringify({ type: 'say', text: 'Claimed a new room' }));
+console.log('@stillsuit ' + JSON.stringify({ type: 'stats', bucket: Game.cpu.bucket }));
+```
+
+`stillsuit rules init` writes an editable copy of [rules/default.toml](rules/default.toml) with all options
+explained.

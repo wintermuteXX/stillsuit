@@ -54,9 +54,54 @@ pub fn unpack(text: &str) -> Option<String> {
     Some(out)
 }
 
+/// Screeps servers HTML-escape console output (`&#x22;` for `"`, `&lt;` for `<`); this undoes it.
+pub fn unescape_html(s: &str) -> String {
+    if !s.contains('&') {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        let decoded = after.find(';').filter(|&end| end <= 10).and_then(|end| {
+            let entity = &after[..end];
+            let ch = match entity {
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "amp" => Some('&'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "nbsp" => Some('\u{a0}'),
+                _ => {
+                    let code = if let Some(hex) = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X")) {
+                        u32::from_str_radix(hex, 16).ok()
+                    } else {
+                        entity.strip_prefix('#').and_then(|d| d.parse().ok())
+                    };
+                    code.and_then(char::from_u32)
+                }
+            };
+            ch.map(|c| (c, end))
+        });
+        match decoded {
+            Some((c, end)) => {
+                out.push(c);
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn strings(v: &Value) -> Vec<String> {
     v.as_array()
-        .map(|a| a.iter().map(|x| x.as_str().map(String::from).unwrap_or_else(|| x.to_string())).collect())
+        .map(|a| a.iter().map(|x| unescape_html(&x.as_str().map(String::from).unwrap_or_else(|| x.to_string()))).collect())
         .unwrap_or_default()
 }
 
@@ -77,7 +122,7 @@ pub fn parse_frame(text: &str) -> Vec<SocketEvent> {
             out.push(SocketEvent::Result { shard: shard.clone(), lines: results });
         }
         if let Some(e) = data["error"].as_str() {
-            out.push(SocketEvent::Error { shard, message: e.to_string() });
+            out.push(SocketEvent::Error { shard, message: unescape_html(e) });
         }
     } else if channel.ends_with("/cpu") {
         if let Some(cpu) = data["cpu"].as_f64() {
@@ -174,6 +219,16 @@ mod tests {
         assert_eq!(ev[1], SocketEvent::Result { shard: Some("shard3".into()), lines: vec!["42".into()] });
         let err = parse_frame(r#"["user:abc/console",{"error":"TypeError: x is undefined"}]"#);
         assert!(matches!(&err[0], SocketEvent::Error { message, .. } if message.starts_with("TypeError")));
+    }
+
+    #[test]
+    fn escaped_console_output() {
+        // As the private server sends it since 2026.
+        let f = r#"["user:abc/console",{"messages":{"log":["@stillsuit {&#x22;type&#x22;:&#x22;stats&#x22;,&#x22;bucket&#x22;:10000}"]},"error":"Error: x\n    at exports.evalCode (&lt;runtime>:15381:76)"}]"#;
+        let ev = parse_frame(f);
+        assert_eq!(ev[0], SocketEvent::Log { shard: None, lines: vec![r#"@stillsuit {"type":"stats","bucket":10000}"#.into()] });
+        assert!(matches!(&ev[1], SocketEvent::Error { message, .. } if message.contains("(<runtime>:")));
+        assert_eq!(unescape_html("a &amp; b &#39;c&#39; &unknown; & &#x1F600;"), "a & b 'c' &unknown; & 😀");
     }
 
     #[test]

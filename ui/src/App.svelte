@@ -1,15 +1,18 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { api, ago, type DeployRecord, type ProfileView, type Status } from './api';
+  import { api, ago, type BotEventPayload, type DeployRecord, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
+  import Voice from './Voice.svelte';
 
   let profiles = $state<ProfileView[]>([]);
   let selected = $state('');
   let status = $state<Status | null>(null);
   let deploys = $state<Record<string, DeployRecord>>({});
   let cpu = $state<{ used: number; memory: number } | null>(null);
+  /** From the bot's structured `stats` events, if it sends them. */
+  let bucket = $state<number | null>(null);
   let busy = $state('');
   let message = $state<{ text: string; error: boolean } | null>(null);
   let deployStep = $state('');
@@ -45,6 +48,7 @@
     selected;
     status = null;
     cpu = null;
+    bucket = null;
     refresh();
   });
 
@@ -55,10 +59,15 @@
     load();
   });
   const unlistenStep = listen<{ profile: string; step: string }>('deploy-step', (e) => (deployStep = e.payload.step));
+  const unlistenBot = listen<BotEventPayload>('bot-event', (e) => {
+    const { profile, event } = e.payload;
+    if (profile === selected && event.kind === 'stats' && event.fields.bucket != null) bucket = Number(event.fields.bucket);
+  });
   onDestroy(() => {
     clearInterval(timer);
     unlistenRefresh.then((u) => u());
     unlistenStep.then((u) => u());
+    unlistenBot.then((u) => u());
   });
 
   async function act(label: string, fn: () => Promise<string>) {
@@ -126,6 +135,13 @@
       <div class="sub">{cpu ? `memory ${(cpu.memory / 1024).toFixed(1)} KB` : 'from the live console'}</div>
     </div>
     <div class="tile">
+      <div class="label">Bucket</div>
+      <div class="value">{bucket ?? '—'}</div>
+      {#if bucket != null}
+        <div class="bar" title="{Math.round(bucket / 100)} %"><div style="width: {Math.min(100, bucket / 100)}%"></div></div>
+      {:else}<div class="sub" title={'Bots report it with: console.log(\'@stillsuit \' + JSON.stringify({type: \'stats\', bucket: Game.cpu.bucket}))'}>sent by the bot (stats event)</div>{/if}
+    </div>
+    <div class="tile">
       <div class="label">Deployed</div>
       {#if deploys[selected]}
         {@const d = deploys[selected]}
@@ -182,6 +198,8 @@
           </tbody>
         </table>
       </section>
+
+      {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
 
       <Doctor profile={selected} />
     </aside>

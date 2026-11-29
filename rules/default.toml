@@ -1,0 +1,81 @@
+# STILLSUIT default voice rules. Copy to <config>/stillsuit/rules.toml (all profiles) or
+# <config>/stillsuit/rules/<profile>.toml and change them; `stillsuit rules init` does that for you.
+# Placeholders: {room}, {count}, {text}, {line}, event fields, and named regex groups.
+
+# quiet_hours = "23:00-07:00"   # only rules with urgent = true speak then
+
+[voice]
+backend = "auto"   # auto | speech-dispatcher | espeak | say | windows | none
+# voice = "en"     # language or voice name
+# rate = 0
+
+[[rule]]
+name = "nuke"
+event = "nuke"
+say = "Nuke launched at {room}!"
+priority = 10
+merge = 0
+urgent = true
+
+[[rule]]
+name = "attack"
+event = "attack"
+say = "Attack in {room} by {owner}"
+say_many = "{count} attack waves in {room}"
+priority = 9
+merge = 10
+cooldown = 120
+
+[[rule]]
+name = "room-lost"
+event = "room-lost"
+say = "Room {room} lost"
+priority = 9
+merge = 0
+urgent = true
+
+[[rule]]
+name = "room-gained"
+event = "room-gained"
+say = "New room: {room}"
+priority = 6
+merge = 0
+
+[[rule]]
+name = "rcl"
+event = "rcl"
+say = "{room} reached level {level}"
+priority = 6
+merge = 0
+
+[[rule]]
+name = "server-down"
+event = "server-down"
+say = "Server not reachable"
+priority = 8
+merge = 0
+cooldown = 300
+
+[[rule]]
+name = "server-up"
+event = "server-up"
+say = "Server is back"
+priority = 6
+merge = 0
+
+[[rule]]
+name = "code-error"
+event = "error"
+say = "Error in the code"
+say_many = "{count} errors in the code"
+priority = 7
+merge = 30
+cooldown = 300
+
+# Bots that opt in print: @stillsuit {"type":"say","text":"Hello"}
+[[rule]]
+name = "bot-say"
+event = "say"
+say = "{text}"
+priority = 5
+merge = 0

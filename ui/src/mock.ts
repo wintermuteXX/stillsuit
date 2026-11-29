@@ -38,11 +38,23 @@ export function installMock() {
             const profile = 'local';
             emit('console', { profile, event: { kind: 'log', shard: null, lines: [`tick ${t} <span style="color:#f88">harvest</span> W1N4 cpu=0.3`] } });
             emit('console', { profile, event: { kind: 'cpu', cpu: 12.4, memory: 20480 } });
+            emit('bot-event', { profile, event: { source: 'bot', kind: 'stats', room: null, text: '', fields: { type: 'stats', bucket: String(9200 + (t % 7) * 100) } } });
             if (t % 20 === 0) emit('console', { profile, event: { kind: 'error', shard: null, message: 'TypeError: Cannot read properties of undefined (reading "pos")\n    at main:12:7' } });
           }, 1000);
           return 'stillsuit-test';
         case 'console_exec':
           return null;
+        case 'voice_view':
+          return {
+            profile: 'local', rules_from: '~/.config/stillsuit/rules.toml', backend: 'SpeechDispatcher', muted: false,
+            recent: [
+              { profile: 'local', notice: { notice: 'utterance', utterance: { rule: 'attack', text: '3 attack waves in W7N7', priority: 9, suppressed: null } } },
+              { profile: 'local', notice: { notice: 'utterance', utterance: { rule: 'code-error', text: 'Error in the code', priority: 7, suppressed: 'cooldown, 240 s left' } } },
+              { profile: 'local', notice: { notice: 'utterance', utterance: { rule: 'rcl', text: 'W1N4 reached level 3', priority: 6, suppressed: null } } },
+            ],
+          };
+        case 'voice_test':
+          return true;
         default:
           return null;
       }
