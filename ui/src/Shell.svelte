@@ -5,10 +5,12 @@
   import Scenarios from './Scenarios.svelte';
   import Profiles from './Profiles.svelte';
   import Wizard from './Wizard.svelte';
+  import Rooms from './Rooms.svelte';
 
-  type Tab = 'control' | 'scenarios' | 'profiles';
+  type Tab = 'control' | 'rooms' | 'scenarios' | 'profiles';
   const TABS: { id: Tab; label: string }[] = [
     { id: 'control', label: 'Control' },
+    { id: 'rooms', label: 'Rooms' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'profiles', label: 'Profiles' },
   ];
@@ -63,7 +65,9 @@
   <div class="content">
     <!-- Control stays mounted so its console and status keep running while another tab is open. -->
     <div class="pane" hidden={tab !== 'control'}><Control /></div>
-    {#if tab === 'scenarios'}
+    {#if tab === 'rooms'}
+      <div class="pane"><Rooms {profiles} /></div>
+    {:else if tab === 'scenarios'}
       <div class="pane narrow">
         {#if locals.length}
           <label class="pick">Run on

@@ -36,8 +36,9 @@ npx tauri dev
 
 On the first start a setup wizard asks what to connect (local test server, another private server, or the
 MMO), checks the login and optionally the code folder and Claude Code; everything can be changed later in the
-Profiles tab. Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The fishbowl opens from the tray or
-the control window; keys: `L` lock the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
+Profiles tab. Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The room view opens from the tray, the Control tab or the Rooms tab: arrow keys or the edge buttons move to the
+neighbour rooms, `G` types a room name, `M` shows a map, `B` bookmarks, `A` switches the autopilot (the fishbowl,
+which picks rooms by itself; set it up in the Rooms tab), `L` locks the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
 `npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
 ## Command line
@@ -87,7 +88,8 @@ down/up, console errors, regex matches on console lines, and events a bot sends 
 ```js
 console.log('@stillsuit ' + JSON.stringify({ type: 'say', text: 'Claimed a new room' }));
 console.log('@stillsuit ' + JSON.stringify({ type: 'stats', bucket: Game.cpu.bucket }));
-console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7' })); // pulls the fishbowl there
+console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 })); // pulls the autopilot there
+console.log('@stillsuit ' + JSON.stringify({ type: 'rooms', remote: ['W1N2'], operations: ['W5N5'] })); // rooms it works in
 ```
 
 `stillsuit rules init` writes an editable copy of [rules/default.toml](rules/default.toml) with all options

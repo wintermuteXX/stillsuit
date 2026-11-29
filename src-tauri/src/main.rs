@@ -354,11 +354,47 @@ fn fishbowl_lock(fb: State<'_, Fishbowl>, locked: bool) {
 }
 
 #[tauri::command]
-async fn fishbowl_pick(fb: State<'_, Fishbowl>, room: String) -> CmdResult<()> {
-    if !stillsuit_core::profile::valid_room_name(&room) {
-        return Err(format!("invalid room name {room:?}"));
-    }
-    fb.pick(&room).await
+async fn fishbowl_pick(app: AppHandle, fb: State<'_, Fishbowl>, room: String) -> CmdResult<()> {
+    fb.pick(&app, &room).await
+}
+
+/// Steps to a neighbour room: north, east, south or west.
+#[tauri::command]
+async fn fishbowl_step(app: AppHandle, fb: State<'_, Fishbowl>, dir: String) -> CmdResult<String> {
+    let d = fishbowl::dir(&dir).ok_or("direction: north, east, south or west")?;
+    fb.step(&app, d).await
+}
+
+#[tauri::command]
+fn fishbowl_autopilot(app: AppHandle, fb: State<'_, Fishbowl>, on: bool) {
+    fb.set_autopilot(&app, on);
+}
+
+#[tauri::command]
+async fn fishbowl_map(fb: State<'_, Fishbowl>, radius: i32) -> CmdResult<Vec<fishbowl::MapCell>> {
+    fb.map(radius).await
+}
+
+/// The weights behind each preset, for the settings panel.
+#[tauri::command]
+fn fishbowl_presets() -> Vec<(stillsuit_core::fishbowl::Preset, Option<stillsuit_core::fishbowl::Weights>)> {
+    use stillsuit_core::fishbowl::Preset::*;
+    [Balanced, Combat, Empire, Growth, Tour, Custom].into_iter().map(|p| (p, p.weights())).collect()
+}
+
+#[tauri::command]
+fn fishbowl_config_get(fb: State<'_, Fishbowl>, profile: String) -> CmdResult<stillsuit_core::fishbowl::FishbowlConfig> {
+    fb.config_of(&profile)
+}
+
+#[tauri::command]
+async fn fishbowl_config_save(
+    app: AppHandle,
+    fb: State<'_, Fishbowl>,
+    profile: String,
+    config: stillsuit_core::fishbowl::FishbowlConfig,
+) -> CmdResult<()> {
+    fb.save_config(&app, &profile, config).await
 }
 
 #[tauri::command]
@@ -409,6 +445,12 @@ fn dev_selftest() -> bool {
 #[tauri::command]
 fn dev_report(line: String) {
     println!("[selftest] {line}");
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_rooms_only() -> bool {
+    std::env::var_os("STILLSUIT_ROOMS_TEST").is_some()
 }
 
 #[cfg(debug_assertions)]
@@ -687,12 +729,19 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         fishbowl_status,
         fishbowl_lock,
         fishbowl_pick,
+        fishbowl_step,
+        fishbowl_autopilot,
+        fishbowl_map,
+        fishbowl_presets,
+        fishbowl_config_get,
+        fishbowl_config_save,
         fishbowl_terrain,
         dev_selftest,
         dev_fishbowl_bench,
         update::dev_update_download,
         dev_update_only,
         dev_setup_only,
+        dev_rooms_only,
         dev_report,
         dev_quit
     ]
@@ -745,6 +794,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         fishbowl_status,
         fishbowl_lock,
         fishbowl_pick,
+        fishbowl_step,
+        fishbowl_autopilot,
+        fishbowl_map,
+        fishbowl_presets,
+        fishbowl_config_get,
+        fishbowl_config_save,
         fishbowl_terrain
     ]
 }

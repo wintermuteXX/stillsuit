@@ -13,10 +13,20 @@ type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: numbe
 type RoomChange = { profile: string; room: string; reason: string };
 type Status = {
   profile: string | null;
+  kind: 'local' | 'private' | 'mmo' | null;
   url: string | null;
   current: string | null;
   locked: boolean;
+  autopilot: boolean;
+  preset: string;
+  own_rooms: string[];
+  bookmarks: string[];
+  declared: string[];
   ranking: { room: string; score: number; reasons: string[] }[];
+};
+type MapCell = {
+  room: string; exists: boolean | null; owner: string | null; level: number | null; own: boolean;
+  current: boolean; pinned: boolean; excluded: boolean; bookmarked: boolean; score: number;
 };
 
 const w = window as any;
@@ -158,7 +168,7 @@ function reveal() {
 
 async function switchTo(room: string, reason: string) {
   switchStarted = performance.now();
-  $('room').textContent = room;
+  if (document.activeElement !== $('room')) ($('room') as HTMLInputElement).value = room;
   $('reason').textContent = reason;
   // A short fade hides the 0.2–0.3 s hitch of building the new scene.
   $('veil').classList.remove('open');
@@ -182,44 +192,128 @@ function onState(s: RoomUpdate) {
 }
 
 // ---- HUD ----
-let locked = false;
+let st: Status | null = null;
+let mapOpen = false;
+const MAP_RADIUS = 3;
+
+function option(value: string, text: string, selected: boolean) {
+  const o = document.createElement('option');
+  o.value = value;
+  o.textContent = text;
+  o.selected = selected;
+  return o;
+}
+
+function group(label: string, items: HTMLOptionElement[]) {
+  const g = document.createElement('optgroup');
+  g.label = label;
+  g.append(...items);
+  return g;
+}
+
 async function refreshPicker() {
-  const st = await invoke<Status>('fishbowl_status');
-  locked = st.locked;
-  $('lock').setAttribute('aria-pressed', String(locked));
-  $('lockmark').hidden = !locked;
+  st = await invoke<Status>('fishbowl_status');
+  $('lock').setAttribute('aria-pressed', String(st.locked));
+  $('lockmark').hidden = !st.locked;
+  const auto = $('autopilot');
+  auto.setAttribute('aria-pressed', String(st.autopilot));
+  auto.textContent = st.autopilot ? `Autopilot · ${st.preset}` : 'Autopilot paused — resume';
+  auto.classList.toggle('paused', !st.autopilot);
+  const marked = !!shown && st.bookmarks.includes(shown);
+  $('bookmark').textContent = marked ? '★' : '☆';
+  $('bookmark').setAttribute('aria-pressed', String(marked));
   const picker = $('picker') as HTMLSelectElement;
-  const rooms = st.ranking.some((r) => r.room === shown) || !shown ? st.ranking : [{ room: shown, score: 0, reasons: [] }, ...st.ranking];
-  picker.replaceChildren(
-    ...rooms.map((r) => {
-      const o = document.createElement('option');
-      o.value = r.room;
-      o.textContent = `${r.room} · ${r.score} · ${r.reasons.slice(0, 2).join(', ')}`;
-      o.selected = r.room === shown;
-      return o;
-    }),
-  );
-  document.title = `STILLSUIT fishbowl · ${st.profile ?? ''}`;
+  const groups: HTMLElement[] = [option('', 'Jump to…', false)];
+  if (st.own_rooms.length) groups.push(group('Own rooms', st.own_rooms.map((r) => option(r, r, false))));
+  if (st.bookmarks.length) groups.push(group('Bookmarks', st.bookmarks.map((r) => option(r, r, false))));
+  if (st.declared.length) groups.push(group('Declared by the bot', st.declared.map((r) => option(r, r, false))));
+  if (st.ranking.length)
+    groups.push(group('Most going on', st.ranking.map((r) => option(r.room, `${r.room} · ${r.score} · ${r.reasons.slice(0, 2).join(', ')}`, false))));
+  picker.replaceChildren(...groups);
+  picker.value = '';
+  document.title = `STILLSUIT room view · ${st.profile ?? ''}`;
+  if (mapOpen) drawMap();
   return st;
 }
 
-$('picker').addEventListener('change', (e) => invoke('fishbowl_pick', { room: (e.target as HTMLSelectElement).value }).catch(showError));
+async function drawMap() {
+  const cells = await invoke<MapCell[]>('fishbowl_map', { radius: MAP_RADIUS }).catch((e) => (showError(e), [] as MapCell[]));
+  const map = $('map');
+  map.style.gridTemplateColumns = `repeat(${MAP_RADIUS * 2 + 1}, 40px)`;
+  map.replaceChildren(
+    ...cells.map((c) => {
+      const b = document.createElement('button');
+      b.textContent = c.room;
+      const state = c.exists === false ? 'none' : c.own ? 'own' : c.owner ? 'taken' : '';
+      b.className = [state, c.current && 'current', c.pinned && 'pinned', c.excluded && 'excluded'].filter(Boolean).join(' ');
+      b.title = [c.room, c.owner ? `${c.owner}${c.level ? ` RCL ${c.level}` : ''}` : c.exists === false ? 'no room' : 'free',
+        c.score ? `score ${c.score}` : '', c.pinned ? 'pinned' : '', c.excluded ? 'excluded' : ''].filter(Boolean).join(' · ');
+      b.disabled = c.exists === false;
+      b.onclick = () => goTo(c.room);
+      return b;
+    }),
+  );
+}
+
+const goTo = (room: string) => invoke('fishbowl_pick', { room: room.trim().toUpperCase() }).catch(showError);
+const step = (dir: string) => invoke('fishbowl_step', { dir }).catch(showError);
+
+$('goto').addEventListener('submit', (e) => {
+  e.preventDefault();
+  goTo(($('room') as HTMLInputElement).value);
+  ($('room') as HTMLInputElement).blur();
+});
+$('room').addEventListener('blur', () => ($('room') as HTMLInputElement).value = shown);
+$('picker').addEventListener('change', (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v) goTo(v);
+});
+for (const d of ['north', 'east', 'south', 'west']) $(`edge-${d}`).addEventListener('click', () => step(d));
+
+const toggleAutopilot = async () => {
+  await invoke('fishbowl_autopilot', { on: !st?.autopilot });
+  refreshPicker();
+};
 const toggleLock = async () => {
-  locked = !locked;
-  await invoke('fishbowl_lock', { locked });
+  await invoke('fishbowl_lock', { locked: !st?.locked });
+  refreshPicker();
+};
+const toggleMap = () => {
+  mapOpen = !mapOpen;
+  $('map').hidden = !mapOpen;
+  $('mapbtn').setAttribute('aria-pressed', String(mapOpen));
+  if (mapOpen) drawMap();
+};
+const toggleBookmark = async () => {
+  if (!st?.profile || !shown) return;
+  const cfg = await invoke<{ bookmarks: string[] }>('fishbowl_config_get', { profile: st.profile });
+  cfg.bookmarks = cfg.bookmarks.includes(shown) ? cfg.bookmarks.filter((r) => r !== shown) : [...cfg.bookmarks, shown];
+  await invoke('fishbowl_config_save', { profile: st.profile, config: cfg }).catch(showError);
   refreshPicker();
 };
 const toggleFull = async () => {
   const win = getCurrentWindow();
   await win.setFullscreen(!(await win.isFullscreen()));
 };
+$('autopilot').addEventListener('click', toggleAutopilot);
 $('lock').addEventListener('click', toggleLock);
+$('mapbtn').addEventListener('click', toggleMap);
+$('bookmark').addEventListener('click', toggleBookmark);
 $('full').addEventListener('click', () => toggleFull().catch(showError));
+const ARROWS: Record<string, string> = { ArrowUp: 'north', ArrowRight: 'east', ArrowDown: 'south', ArrowLeft: 'west' };
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLSelectElement) return;
-  if (e.key === 'l' || e.key === 'L') toggleLock();
-  if (e.key === 'f' || e.key === 'F') toggleFull().catch(showError);
-  if (e.key === 'd' || e.key === 'D') $('debug').hidden = !$('debug').hidden;
+  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+  const k = e.key.toLowerCase();
+  if (ARROWS[e.key]) {
+    step(ARROWS[e.key]);
+    e.preventDefault();
+  } else if (k === 'a') toggleAutopilot();
+  else if (k === 'l') toggleLock();
+  else if (k === 'm') toggleMap();
+  else if (k === 'b') toggleBookmark();
+  else if (k === 'f') toggleFull().catch(showError);
+  else if (k === 'd') $('debug').hidden = !$('debug').hidden;
+  else if (k === 'g') ($('room') as HTMLInputElement).focus();
 });
 
 // The HUD fades out when the mouse rests, so the room fills a second screen undisturbed.
@@ -245,13 +339,14 @@ async function main() {
   await listen<RoomChange>('fishbowl-room', (e) => switchTo(e.payload.room, e.payload.reason).catch(showError));
   await listen<RoomUpdate>('fishbowl-state', (e) => onState(e.payload));
   await listen('fishbowl-ranking', () => refreshPicker());
+  await listen('fishbowl-status', () => refreshPicker());
   await listen<string>('fishbowl-error', (e) => showError(e.payload));
-  let st = await invoke<Status>('fishbowl_status');
-  if (!st.profile) {
+  let first = await invoke<Status>('fishbowl_status');
+  if (!first.profile) {
     await invoke('fishbowl_start', { name: null });
-    st = await refreshPicker();
+    first = await refreshPicker();
   }
-  if (st.current && !shown) await switchTo(st.current, 'current');
+  if (first.current && !shown) await switchTo(first.current, 'current');
   else refreshPicker();
   if (import.meta.env.DEV && (await invoke<boolean>('dev_fishbowl_bench').catch(() => false))) bench();
 }
@@ -280,6 +375,18 @@ async function bench() {
     worstSince = null;
   }
   await report({ event: 'switches', results });
+  // Navigation: picks paused the autopilot; step east and back west, read the map.
+  const before = await invoke<Status>('fishbowl_status');
+  const east = await invoke<string>('fishbowl_step', { dir: 'east' }).catch((e) => `error: ${e}`);
+  await until(() => shown === east && !waitingFirst, 8000);
+  const west = await invoke<string>('fishbowl_step', { dir: 'west' }).catch((e) => `error: ${e}`);
+  await until(() => shown === west && !waitingFirst, 8000);
+  const map = await invoke<MapCell[]>('fishbowl_map', { radius: 1 }).catch(() => [] as MapCell[]);
+  await report({
+    event: 'navigation', autopilotAfterPicks: before.autopilot, from: before.current, east, west, shown,
+    map: map.map((c) => `${c.room}${c.current ? '*' : ''}:${c.exists === false ? 'none' : c.own ? 'own' : c.owner ?? 'free'}${c.level ? c.level : ''}`),
+  });
+  await invoke('fishbowl_autopilot', { on: true });
   // Let the chooser work on its own for a while and record what it does.
   const auto: { atS: number; room: string; reason: string }[] = [];
   const t0 = performance.now();

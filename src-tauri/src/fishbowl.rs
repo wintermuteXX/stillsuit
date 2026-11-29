@@ -2,16 +2,19 @@
 //! without a login) and streams the room state to the fishbowl window.
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     sync::{Arc, Mutex as StdMutex},
     time::{Duration, Instant},
 };
 
 use serde::Serialize;
+use serde_json::json;
 use stillsuit_core::{
     api::Api,
-    fishbowl::{discover_rooms, own_rooms, score_room, Chooser, Decision, RoomState, ScanMemo},
-    profile::{Auth, Kind, Profile, Profiles},
+    events::Event,
+    fishbowl::{declared_rooms, discover_rooms, own_rooms, score_room, BoostMatcher, Chooser, Decision, FishbowlConfig, Preset, RoomState, ScanMemo, Scored},
+    profile::{valid_room_name, Auth, Kind, Profile, Profiles},
+    rooms::{self, Dir},
     secrets::Keyring,
     session::Session,
     socket::{self, RoomFrame},
@@ -24,8 +27,18 @@ const POLL_EVERY: Duration = Duration::from_secs(1);
 
 struct Running {
     profile: String,
+    kind: Kind,
     picks: mpsc::Sender<String>,
+    session: Option<Arc<Session>>,
     tasks: Vec<JoinHandle<()>>,
+}
+
+/// What the map shows for a room.
+#[derive(Clone, Default, Serialize)]
+pub struct RoomOwner {
+    pub owner: Option<String>,
+    pub level: Option<u64>,
+    pub own: bool,
 }
 
 pub struct Fishbowl {
@@ -34,15 +47,27 @@ pub struct Fishbowl {
     /// Server URL of the running profile, for the badge scheme.
     pub host: Arc<StdMutex<Option<String>>>,
     terrain: StdMutex<HashMap<String, String>>,
+    config: Arc<StdMutex<FishbowlConfig>>,
+    matcher: StdMutex<BoostMatcher>,
+    /// Rooms the bot declared with the `rooms` event.
+    declared: Arc<StdMutex<BTreeSet<String>>>,
+    own: Arc<StdMutex<Vec<String>>>,
+    owners: Arc<StdMutex<HashMap<String, RoomOwner>>>,
 }
 
 impl Default for Fishbowl {
     fn default() -> Self {
+        let cfg = FishbowlConfig::default();
         Fishbowl {
             running: Mutex::new(None),
             chooser: Arc::new(StdMutex::new(Chooser::default())),
             host: Arc::new(StdMutex::new(None)),
             terrain: StdMutex::new(HashMap::new()),
+            matcher: StdMutex::new(BoostMatcher::new(&cfg)),
+            config: Arc::new(StdMutex::new(cfg)),
+            declared: Arc::new(StdMutex::new(BTreeSet::new())),
+            own: Arc::new(StdMutex::new(vec![])),
+            owners: Arc::new(StdMutex::new(HashMap::new())),
         }
     }
 }
@@ -72,10 +97,31 @@ pub struct Ranked {
 #[derive(Serialize)]
 pub struct FishbowlStatus {
     pub profile: Option<String>,
+    pub kind: Option<Kind>,
     pub url: Option<String>,
     pub current: Option<String>,
     pub locked: bool,
+    pub autopilot: bool,
+    pub preset: Preset,
+    pub own_rooms: Vec<String>,
+    pub bookmarks: Vec<String>,
+    pub declared: Vec<String>,
     pub ranking: Vec<Ranked>,
+}
+
+#[derive(Serialize)]
+pub struct MapCell {
+    pub room: String,
+    /// `None` when unknown (no login and not scanned).
+    pub exists: Option<bool>,
+    pub owner: Option<String>,
+    pub level: Option<u64>,
+    pub own: bool,
+    pub current: bool,
+    pub pinned: bool,
+    pub excluded: bool,
+    pub bookmarked: bool,
+    pub score: f64,
 }
 
 impl Fishbowl {
@@ -86,13 +132,23 @@ impl Fishbowl {
     }
 
     pub async fn status(&self) -> FishbowlStatus {
-        let profile = self.running.lock().await.as_ref().map(|r| r.profile.clone());
+        let (profile, kind) = {
+            let r = self.running.lock().await;
+            (r.as_ref().map(|r| r.profile.clone()), r.as_ref().map(|r| r.kind))
+        };
+        let cfg = self.config.lock().unwrap().clone();
         let c = self.chooser.lock().unwrap();
         FishbowlStatus {
             profile,
+            kind,
             url: self.host.lock().unwrap().clone(),
             current: c.current().map(String::from),
             locked: c.locked,
+            autopilot: c.autopilot,
+            preset: cfg.preset,
+            own_rooms: self.own.lock().unwrap().clone(),
+            bookmarks: cfg.bookmarks.clone(),
+            declared: self.declared.lock().unwrap().iter().cloned().collect(),
             ranking: c
                 .ranking(Instant::now())
                 .into_iter()
@@ -102,17 +158,114 @@ impl Fishbowl {
         }
     }
 
-    pub async fn pick(&self, room: &str) -> Result<(), String> {
+    /// A manual move: shows `room` now and pauses the autopilot until the user hands back control.
+    pub async fn pick(&self, app: &AppHandle, room: &str) -> Result<(), String> {
+        if !valid_room_name(room) {
+            return Err(format!("invalid room name {room:?}"));
+        }
         let r = self.running.lock().await;
-        let r = r.as_ref().ok_or("fishbowl is not running")?;
-        r.picks.send(room.to_string()).await.map_err(|e| e.to_string())
+        let r = r.as_ref().ok_or("the room view is not running")?;
+        self.chooser.lock().unwrap().autopilot = false;
+        r.picks.send(room.to_string()).await.map_err(|e| e.to_string())?;
+        let _ = app.emit("fishbowl-status", ());
+        Ok(())
     }
 
-    /// Boost a room after an event of the given profile (attack, nuke, a bot's focus event, …).
-    pub async fn boost(&self, profile: &str, room: &str, amount: f64, why: &str) {
-        if self.running.lock().await.as_ref().map(|r| r.profile.as_str()) == Some(profile) {
-            self.chooser.lock().unwrap().boost(room, amount, why, Instant::now());
+    /// Steps to the neighbour room.
+    pub async fn step(&self, app: &AppHandle, dir: Dir) -> Result<String, String> {
+        let cur = self.chooser.lock().unwrap().current().map(String::from).ok_or("no room shown yet")?;
+        let next = rooms::neighbour(&cur, dir).ok_or("no neighbour")?;
+        self.pick(app, &next).await?;
+        Ok(next)
+    }
+
+    pub fn set_autopilot(&self, app: &AppHandle, on: bool) {
+        self.chooser.lock().unwrap().autopilot = on;
+        let _ = app.emit("fishbowl-status", ());
+    }
+
+    /// An event of `profile` (from the monitor): boosts by kind and console rules, and declared rooms.
+    pub async fn on_event(&self, profile: &str, ev: &Event) {
+        if self.running.lock().await.as_ref().map(|r| r.profile.as_str()) != Some(profile) {
+            return;
         }
+        let boosts = self.matcher.lock().unwrap().matches(ev);
+        let now = Instant::now();
+        let mut c = self.chooser.lock().unwrap();
+        for (room, amount, why) in boosts {
+            if !c.is_excluded(&room) {
+                c.boost(&room, amount, &why, now);
+            }
+        }
+        let declared = declared_rooms(ev);
+        if !declared.is_empty() {
+            *self.declared.lock().unwrap() = declared.into_iter().collect();
+        }
+    }
+
+    pub fn config_of(&self, profile: &str) -> Result<FishbowlConfig, String> {
+        FishbowlConfig::load(profile).map_err(|e| e.to_string())
+    }
+
+    /// Saves the settings of `profile`; if the room view shows that profile, they apply at once.
+    pub async fn save_config(&self, app: &AppHandle, profile: &str, cfg: FishbowlConfig) -> Result<(), String> {
+        cfg.save(profile).map_err(|e| e.to_string())?;
+        if self.running.lock().await.as_ref().map(|r| r.profile.as_str()) == Some(profile) {
+            self.chooser.lock().unwrap().apply(&cfg);
+            *self.matcher.lock().unwrap() = BoostMatcher::new(&cfg);
+            *self.config.lock().unwrap() = cfg;
+            let _ = app.emit("fishbowl-status", ());
+        }
+        Ok(())
+    }
+
+    /// Rooms around the current one with owner and level: from `map-stats` with a login, else from the scans.
+    pub async fn map(&self, radius: i32) -> Result<Vec<MapCell>, String> {
+        let center = self.chooser.lock().unwrap().current().map(String::from).ok_or("no room shown yet")?;
+        let names = rooms::around(&center, radius.clamp(1, 7));
+        let session = self.running.lock().await.as_ref().and_then(|r| r.session.clone());
+        let mut info: HashMap<String, (Option<bool>, RoomOwner)> = HashMap::new();
+        if let Some(s) = &session {
+            let me = s.me().await.map_err(|e| e.to_string())?.id;
+            let mut body = json!({ "rooms": names, "statName": "owner0" });
+            if let Some(sh) = &s.shard {
+                body["shard"] = json!(sh);
+            }
+            if let Ok(v) = s.post("/api/game/map-stats", &body).await {
+                for r in &names {
+                    let st = &v["stats"][r];
+                    let exists = st.is_object().then(|| st["status"].as_str() != Some("out of borders"));
+                    let uid = st["own"]["user"].as_str();
+                    let owner = uid.and_then(|u| v["users"][u]["username"].as_str()).map(String::from);
+                    info.insert(r.clone(), (exists, RoomOwner { owner, level: st["own"]["level"].as_u64(), own: uid == Some(me.as_str()) }));
+                }
+            }
+        }
+        let owners = self.owners.lock().unwrap().clone();
+        let cfg = self.config.lock().unwrap().clone();
+        let c = self.chooser.lock().unwrap();
+        let now = Instant::now();
+        Ok(names
+            .into_iter()
+            .map(|r| {
+                let (exists, o) = info.remove(&r).unwrap_or_else(|| match owners.get(&r) {
+                    Some(o) => (Some(true), o.clone()),
+                    None => (None, RoomOwner::default()),
+                });
+                MapCell {
+                    exists,
+                    owner: o.owner,
+                    level: o.level,
+                    own: o.own,
+                    current: r == center,
+                    pinned: cfg.pinned.contains(&r),
+                    excluded: cfg.excluded.contains(&r),
+                    bookmarked: cfg.bookmarks.contains(&r),
+                    score: (c.effective(&r, now) * 10.0).round() / 10.0,
+                    room: r,
+                }
+            })
+            .collect())
     }
 
     pub async fn terrain(&self, room: &str) -> Result<String, String> {
@@ -135,7 +288,17 @@ impl Fishbowl {
         let profiles = Profiles::load().map_err(|e| e.to_string())?;
         let (name, profile) = profiles.resolve(name).map_err(|e| e.to_string())?;
         let profile = profile.clone();
-        *self.chooser.lock().unwrap() = Chooser::default();
+        let cfg = FishbowlConfig::load(&name).map_err(|e| e.to_string())?;
+        {
+            let mut c = self.chooser.lock().unwrap();
+            *c = Chooser::default();
+            c.apply(&cfg);
+        }
+        *self.matcher.lock().unwrap() = BoostMatcher::new(&cfg);
+        *self.config.lock().unwrap() = cfg;
+        self.declared.lock().unwrap().clear();
+        self.own.lock().unwrap().clear();
+        self.owners.lock().unwrap().clear();
         self.terrain.lock().unwrap().clear();
         *self.host.lock().unwrap() = Some(profile.url.clone());
 
@@ -144,7 +307,7 @@ impl Fishbowl {
         let session = if profile.auth != Auth::None {
             Some(Arc::new(Session::open(&name, &profile, &Keyring).await.map_err(|e| e.to_string())?))
         } else if profile.kind == Kind::Mmo {
-            return Err(format!("profile {name}: the MMO needs a login for the fishbowl"));
+            return Err(format!("profile {name}: the MMO needs a login for the room view"));
         } else {
             None
         };
@@ -154,24 +317,54 @@ impl Fishbowl {
         };
 
         let (picks_tx, picks_rx) = mpsc::channel(8);
-        let scan = tauri::async_runtime::spawn(scan_loop(app.clone(), profile.clone(), session.clone(), me.clone(), self.chooser.clone()));
-        let feed = tauri::async_runtime::spawn(feed_loop(app.clone(), name.clone(), profile, session, self.chooser.clone(), picks_rx));
-        *self.running.lock().await = Some(Running { profile: name.clone(), picks: picks_tx, tasks: vec![scan, feed] });
+        let scan = tauri::async_runtime::spawn(scan_loop(ScanCtx {
+            app: app.clone(),
+            profile: profile.clone(),
+            session: session.clone(),
+            me,
+            chooser: self.chooser.clone(),
+            config: self.config.clone(),
+            declared: self.declared.clone(),
+            own: self.own.clone(),
+            owners: self.owners.clone(),
+        }));
+        let feed = tauri::async_runtime::spawn(feed_loop(app.clone(), name.clone(), profile.clone(), session.clone(), self.chooser.clone(), picks_rx));
+        *self.running.lock().await = Some(Running { profile: name.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
         Ok(name)
     }
 }
 
-/// Scores candidate rooms every 30 s: on private servers every room, on the MMO the own and reserved ones.
-async fn scan_loop(app: AppHandle, profile: Profile, session: Option<Arc<Session>>, me: Option<String>, chooser: Arc<StdMutex<Chooser>>) {
-    let api = Api::new(&profile.url);
+struct ScanCtx {
+    app: AppHandle,
+    profile: Profile,
+    session: Option<Arc<Session>>,
+    me: Option<String>,
+    chooser: Arc<StdMutex<Chooser>>,
+    config: Arc<StdMutex<FishbowlConfig>>,
+    declared: Arc<StdMutex<BTreeSet<String>>>,
+    own: Arc<StdMutex<Vec<String>>>,
+    owners: Arc<StdMutex<HashMap<String, RoomOwner>>>,
+}
+
+/// Scores candidate rooms every 30 s. Private servers: every room. The MMO: own and reserved rooms, rooms the
+/// bot declared, pinned rooms (room data there costs a request each).
+async fn scan_loop(cx: ScanCtx) {
+    let api = Api::new(&cx.profile.url);
     let mut memo: HashMap<String, ScanMemo> = HashMap::new();
     let mut all_rooms: Option<Vec<String>> = None;
     loop {
-        let rooms = if profile.kind == Kind::Mmo {
-            match (&session, &me) {
-                (Some(s), Some(id)) => own_rooms(s, id).await.unwrap_or_default(),
-                _ => vec![],
-            }
+        let own = match (&cx.session, &cx.me) {
+            (Some(s), Some(id)) => own_rooms(s, id).await.unwrap_or_default(),
+            _ => vec![],
+        };
+        *cx.own.lock().unwrap() = own.clone();
+        let cfg = cx.config.lock().unwrap().clone();
+        let weights = cfg.weights();
+        let rooms: Vec<String> = if cx.profile.kind == Kind::Mmo {
+            let mut r: BTreeSet<String> = own.iter().cloned().collect();
+            r.extend(cx.declared.lock().unwrap().iter().cloned());
+            r.extend(cfg.pinned.iter().cloned());
+            r.into_iter().collect()
         } else {
             if all_rooms.is_none() {
                 let size = api.get_world_size().await.unwrap_or(12);
@@ -183,8 +376,8 @@ async fn scan_loop(app: AppHandle, profile: Profile, session: Option<Arc<Session
         for chunk in rooms.chunks(16) {
             let results = futures_util::future::join_all(chunk.iter().map(|room| {
                 let api = &api;
-                let session = session.clone();
-                let shard = profile.shard.clone();
+                let session = cx.session.clone();
+                let shard = cx.profile.shard.clone();
                 async move {
                     let v = match &session {
                         Some(s) => {
@@ -201,19 +394,40 @@ async fn scan_loop(app: AppHandle, profile: Profile, session: Option<Arc<Session
             }))
             .await;
             for (room, v) in results {
-                let Ok(v) = v else { continue };
+                let Ok(v) = v else {
+                    // No room data (e.g. the MMO has no room-objects for us): own rooms still count.
+                    if own.contains(&room) && weights.own > 0.0 {
+                        scored.push(Scored { room, score: 10.0 * weights.own, reasons: vec!["own room".into()] });
+                    }
+                    continue;
+                };
                 let objects = v["objects"].as_array().cloned().unwrap_or_default();
-                let (s, m) = score_room(&room, &objects, me.as_deref(), memo.get(&room));
+                if let Some(ctl) = objects.iter().find(|o| o["type"] == "controller") {
+                    let uid = ctl["user"].as_str();
+                    let owner = uid.and_then(|u| v["users"][u]["username"].as_str()).map(String::from);
+                    cx.owners.lock().unwrap().insert(
+                        room.clone(),
+                        RoomOwner { owner, level: ctl["level"].as_u64().filter(|_| uid.is_some()), own: uid.is_some() && uid == cx.me.as_deref() },
+                    );
+                } else {
+                    cx.owners.lock().unwrap().entry(room.clone()).or_default();
+                }
+                let (s, m) = score_room(&room, &objects, cx.me.as_deref(), memo.get(&room), &weights);
                 memo.insert(room, m);
                 if s.score > 0.0 {
                     scored.push(s);
                 }
             }
         }
-        chooser.lock().unwrap().set_scores(scored);
-        let _ = app.emit("fishbowl-ranking", ());
+        cx.chooser.lock().unwrap().set_scores(scored);
+        let _ = cx.app.emit("fishbowl-ranking", ());
         tokio::time::sleep(SCAN_EVERY).await;
     }
+}
+
+/// Parses a direction from the UI.
+pub fn dir(s: &str) -> Option<Dir> {
+    Dir::parse(s)
 }
 
 enum Feed {

@@ -28,6 +28,11 @@ export async function maybeSelftest() {
   const steps: string[] = [];
   listen<{ step: string }>('deploy-step', (e) => steps.push(e.payload.step));
 
+  if (await invoke<boolean>('dev_rooms_only').catch(() => false)) {
+    await roomsTest(step);
+    await invoke('dev_quit');
+    return;
+  }
   if (await invoke<boolean>('dev_setup_only').catch(() => false)) {
     await setupTest(step);
     await invoke('dev_quit');
@@ -112,4 +117,27 @@ async function setupTest(step: <T>(name: string, fn: () => Promise<T>, summarise
   await step('local_status', setup.localStatus);
   await step('docker_checks', setup.dockerChecks, (c) => c.map((x) => `${x.id}=${x.level}`));
   await step('mcp_status', () => setup.mcpStatus('test'), (m) => ({ node: m.node, ok: m.node_ok, cli: m.claude_cli, registered: m.registered, command: m.command }));
+}
+
+// STILLSUIT_ROOMS_TEST=1: fishbowl settings applied live, console rules and focus events boosting rooms.
+async function roomsTest(step: <T>(name: string, fn: () => Promise<T>, summarise?: (v: T) => unknown) => Promise<T | undefined>) {
+  const { fishbowl, api } = await import('./api');
+  const top = (st: { ranking: { room: string; score: number; reasons: string[] }[] }) => st.ranking.slice(0, 4).map((r) => `${r.room}:${r.score}:${r.reasons[0] ?? ''}`);
+  await step('open room view', () => api.fishbowlOpen('test'));
+  await sleep(8000);
+  const before = await step('status before', fishbowl.status, (s) => ({ preset: s.preset, autopilot: s.autopilot, top: top(s) }));
+  const original = await fishbowl.config('test');
+  const cfg = { ...original, preset: 'tour' as const, excluded: ['W7N7'], pinned: ['W2N8'],
+    rule: [{ name: 'raid', pattern: 'Launching attack on (?P<room>[WE]\\d+[NS]\\d+)', boost: 120 }] };
+  await step('save: tour, exclude W7N7, pin W2N8, raid rule', () => fishbowl.save('test', cfg));
+  await step('status after save', fishbowl.status, (s) => ({ preset: s.preset, hasW7N7: s.ranking.some((r) => r.room === 'W7N7'), top: top(s) }));
+  await step('bad rule refused', () => fishbowl.save('test', { ...cfg, rule: [{ name: 'x', pattern: 'no group', boost: 1 }] }));
+  await step('console line for the rule', () => api.consoleExec('test', 'console.log("Launching attack on W3N3 now")'));
+  await sleep(5000);
+  await step('after rule line', fishbowl.status, (s) => top(s));
+  await step('focus event', () => api.consoleExec('test', `console.log('@stillsuit ' + JSON.stringify({type: 'focus', room: 'W4N6', weight: 400}))`));
+  await sleep(5000);
+  await step('after focus', fishbowl.status, (s) => ({ autopilot: s.autopilot, current: s.current, top: top(s) }));
+  await step('restore settings', () => fishbowl.save('test', original));
+  void before;
 }

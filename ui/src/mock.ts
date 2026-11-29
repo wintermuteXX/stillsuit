@@ -62,6 +62,19 @@ export function installMock() {
             { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, error: null, last: null },
             { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, error: 'check "x": needs a room', last: null },
           ];
+        case 'fishbowl_presets':
+          return [['balanced', { combat: 1, hostiles: 1, creeps: 1, own: 1, structures: 1, events: 1 }], ['combat', { combat: 2, hostiles: 2, creeps: 0.5, own: 0.3, structures: 0.3, events: 1.5 }],
+            ['empire', { combat: 1, hostiles: 1.5, creeps: 0.3, own: 3, structures: 1, events: 1 }], ['growth', { combat: 0.5, hostiles: 1, creeps: 0.3, own: 1, structures: 3, events: 1 }],
+            ['tour', { combat: 0, hostiles: 0, creeps: 0, own: 0, structures: 0, events: 1 }], ['custom', null]];
+        case 'fishbowl_config_get':
+          return { preset: 'combat', custom: { combat: 1, hostiles: 1, creeps: 1, own: 1, structures: 1, events: 1 }, pinned: ['W1N4'], excluded: ['W5N5'], bookmarks: ['W7N7', 'W6N4'],
+            min_dwell: 12, max_dwell: 45, boost_for: 120, boosts: { nuke: 300, focus: 250, attack: 200, 'room-lost': 150, 'room-gained': 80, rcl: 60 },
+            rule: [{ name: 'raid', pattern: 'Launching attack on (?P<room>[WE]\\d+[NS]\\d+)', boost: 150 }] };
+        case 'fishbowl_status':
+          return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: false, autopilot: true, preset: 'combat', own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [],
+            ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
+        case 'fishbowl_config_save':
+          return null;
         case 'first_run':
           return location.search.includes('wizard');
         case 'profile_details':

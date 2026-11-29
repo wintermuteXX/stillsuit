@@ -11,6 +11,7 @@ pub mod mcp;
 pub mod monitor;
 pub mod error;
 pub mod paths;
+pub mod rooms;
 pub mod rules;
 pub mod scenario;
 pub mod profile;

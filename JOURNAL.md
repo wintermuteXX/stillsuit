@@ -462,3 +462,45 @@ Next: step 6, setup in the app.
   blocked by the permission system; the config and the registration command are covered by unit tests, the real
   connection needs a run in Claude Code by the user. Also not tested: the folder and file pickers (native dialogs)
   and the full wizard by clicking through it in the app.
+
+## 2026-11-29: step 7, room view and fishbowl settings
+
+### Decisions
+
+- **One view, two modes.** The fishbowl window became the room view: it shows one room of a profile and lets the
+  user move (type a room name, arrow keys and edge buttons for the neighbours, a clickable map, a jump list with
+  own rooms, bookmarks, rooms the bot declared, and the ranking). The fishbowl is its **autopilot**; any manual
+  move pauses it until the user resumes it (A). The settings live in a new **Rooms** tab of the control window.
+- **Settings per profile** (`<config>/fishbowl/<profile>.toml`): presets that set the weights of the score parts
+  (balanced, combat, empire, growth, tour, custom), pinned, excluded and bookmarked rooms, times, a boost per event
+  kind, and console rules. They apply at once when the room view shows that profile.
+- **Universal room choice, three layers** as proposed in DESIGN.md: game signals; console rules (a regex with a
+  named group `room` on the bot's own log lines, so any bot that logs what it does works without changes);
+  and the `@stillsuit` protocol, now with an optional `weight` on `focus` and a new `rooms` event that declares
+  remote and operation rooms (candidates on the MMO).
+- **Room coordinates** (`rooms.rs`): W0 is x = −1, E0 is x = 0, so neighbours cross the axes correctly.
+- **Map** from `map-stats` (owner and level) when logged in, otherwise from the scans.
+- On the MMO the candidates are own and reserved rooms, declared rooms and pinned rooms; rooms without room data
+  still count as own rooms.
+
+### Bugs and fixes
+
+1. A Python patch inserted the new TypeScript types before a line that no longer looked like that after earlier
+   changes, so it silently did nothing; type checking caught it (`no exported member 'fishbowl'`). Inserted at
+   the right place.
+2. The new commands were registered in the debug list only at first; the release list was found by counting
+   occurrences, and a release check confirmed the fix.
+
+### Tests
+
+- 72 unit tests (new: room coordinates and neighbours across the axes, presets changing the order, pinned and
+  excluded rooms, autopilot off, tour, boosts by kind, console rule and `weight`, rules need a `room` group,
+  declared rooms, settings round trip).
+- App benchmark on the test server: manual picks pause the autopilot; one step east and back (W9N5 → W8N5 →
+  W9N5); the 3×3 map with owners and levels from `map-stats`; with the autopilot resumed, it changed rooms by
+  itself (activity after 15 s, rotation after 60 s).
+- App rooms test: settings saved and applied live (tour, W7N7 excluded and gone, W2N8 pinned), a rule without a
+  `room` group refused, a console line "Launching attack on W3N3" put W3N3 first (reason "raid"), a `focus` event
+  with weight 400 made the autopilot switch to W4N6; settings restored.
+- Layout of the Rooms tab checked with mock data.
+- Not tested yet: the MMO (needs a profile with the user's token).

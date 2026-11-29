@@ -21,3 +21,34 @@ button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent);
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #debug { margin-top: 6px; font: 12px/1.4 ui-monospace, monospace; color: var(--muted); }
 #error { color: var(--fail); white-space: pre-wrap; font-size: 12px; }
+.room { display: flex; align-items: center; gap: 6px; }
+#goto { margin: 0; }
+#room {
+  font: 600 20px/1.2 system-ui, sans-serif; letter-spacing: 0.04em; color: var(--accent); background: transparent;
+  border: 1px solid transparent; border-radius: 6px; padding: 0 4px; width: 8.5ch;
+}
+#room:hover, #room:focus { border-color: #343941; background: #1d2026; }
+.icon { background: none; border: none; font-size: 18px; padding: 0 4px; color: var(--accent); }
+.edge {
+  position: absolute; z-index: 2; opacity: 0; transition: opacity 200ms ease; background: rgba(13, 14, 16, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1); color: #e3e5e8; font-size: 14px; padding: 6px 10px;
+}
+body:not(.idle) .edge { opacity: 0.55; }
+.edge:hover, .edge:focus-visible { opacity: 1 !important; }
+#edge-north { top: 8px; left: 50%; transform: translateX(-50%); }
+#edge-south { bottom: 8px; left: 50%; transform: translateX(-50%); }
+#edge-west { left: 8px; top: 50%; transform: translateY(-50%); }
+#edge-east { right: 8px; top: 50%; transform: translateY(-50%); }
+#hud { z-index: 3; }
+#map { display: grid; gap: 2px; margin-top: 8px; }
+#map button {
+  font: 10px/1 ui-monospace, monospace; padding: 0; height: 30px; min-width: 0; border-radius: 3px;
+  border: 1px solid transparent; background: #24272d; color: #9aa1ab; overflow: hidden;
+}
+#map button.own { background: #1f4a33; color: #c9f0d8; }
+#map button.taken { background: #4a2626; color: #f0c9c9; }
+#map button.none { background: transparent; color: #444; }
+#map button.current { border-color: var(--accent); }
+#map button.excluded { opacity: 0.35; }
+#map button.pinned::after { content: '•'; color: var(--accent); }
+.paused { color: #e5a442; }

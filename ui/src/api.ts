@@ -204,6 +204,38 @@ export function openExternal(url: string) {
   invoke('open_url', { url }).catch(() => {});
 }
 
+export type Preset = 'balanced' | 'combat' | 'empire' | 'growth' | 'tour' | 'custom';
+export interface Weights { combat: number; hostiles: number; creeps: number; own: number; structures: number; events: number }
+export interface BoostRule { name: string; pattern: string; boost: number }
+export interface FishbowlConfig {
+  preset: Preset;
+  custom: Weights;
+  pinned: string[];
+  excluded: string[];
+  bookmarks: string[];
+  min_dwell: number;
+  max_dwell: number;
+  boost_for: number;
+  boosts: Record<string, number>;
+  rule: BoostRule[];
+}
+export interface FishbowlStatus {
+  profile: string | null;
+  current: string | null;
+  locked: boolean;
+  autopilot: boolean;
+  preset: Preset;
+  ranking: { room: string; score: number; reasons: string[] }[];
+}
+
+export const fishbowl = {
+  presets: () => invoke<[Preset, Weights | null][]>('fishbowl_presets'),
+  config: (profile: string) => invoke<FishbowlConfig>('fishbowl_config_get', { profile }),
+  save: (profile: string, config: FishbowlConfig) => invoke<void>('fishbowl_config_save', { profile, config }),
+  status: () => invoke<FishbowlStatus>('fishbowl_status'),
+  autopilot: (on: boolean) => invoke<void>('fishbowl_autopilot', { on }),
+};
+
 export const api = {
   updateCheck: () => invoke<UpdateInfo | null>('update_check'),
   updateInstall: () => invoke<void>('update_install'),
