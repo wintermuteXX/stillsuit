@@ -34,7 +34,9 @@ npm install --ignore-scripts
 npx tauri dev
 ```
 
-Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The fishbowl opens from the tray or
+On the first start a setup wizard asks what to connect (local test server, another private server, or the
+MMO), checks the login and optionally the code folder and Claude Code; everything can be changed later in the
+Profiles tab. Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The fishbowl opens from the tray or
 the control window; keys: `L` lock the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
 `npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
@@ -63,6 +65,7 @@ target/release/stillsuit doctor
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them |
 | `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one, see its report, compare the last two runs |
 | `stillsuit room ROOM [-p NAME]` | follows one room over the websocket and prints the changes, for debugging |
+| `stillsuit mcp status\|connect [-p NAME]` | Claude Code: show whether it is connected, or register the MCP server |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
 Profiles live in `~/.config/stillsuit/profiles.toml` (no secrets); without that file there is one profile,

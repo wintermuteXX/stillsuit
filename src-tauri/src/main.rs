@@ -5,6 +5,7 @@
 
 mod fishbowl;
 mod scenarios;
+mod setup;
 mod update;
 mod voice;
 
@@ -412,6 +413,12 @@ fn dev_report(line: String) {
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+fn dev_setup_only() -> bool {
+    std::env::var_os("STILLSUIT_SETUP_TEST").is_some()
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
 fn dev_update_only() -> bool {
     std::env::var_os("STILLSUIT_UPDATE_ENDPOINT").is_some()
 }
@@ -552,9 +559,27 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
+    // `stillsuit-app mcp-serve <profile>`: what Claude Code starts after "Connect Claude Code". Runs the Screeps
+    // MCP server on stdin/stdout and exits; no window.
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("mcp-serve") {
+        let code = match args.get(2) {
+            Some(profile) => stillsuit_core::mcp::serve(profile, &Keyring).unwrap_or_else(|e| {
+                eprintln!("stillsuit: {e}");
+                1
+            }),
+            None => {
+                eprintln!("usage: stillsuit-app mcp-serve <profile>");
+                2
+            }
+        };
+        std::process::exit(code);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(Fishbowl::default())
         .manage(scenarios::ScenarioRunner::default())
         .register_asynchronous_uri_scheme_protocol("srv", |ctx, request, responder| {
@@ -640,6 +665,23 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         scenarios::scenario_run,
         update::update_check,
         update::update_install,
+        setup::first_run,
+        setup::profile_details,
+        setup::profile_save,
+        setup::profile_delete,
+        setup::profile_default,
+        setup::profile_login,
+        setup::profile_logout,
+        setup::account_create,
+        setup::local_status,
+        setup::local_setup,
+        setup::docker_checks,
+        setup::build_test,
+        setup::pick_folder,
+        setup::pick_file,
+        setup::mcp_status,
+        setup::mcp_connect,
+        setup::open_url,
         fishbowl_open,
         fishbowl_start,
         fishbowl_status,
@@ -650,6 +692,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         dev_fishbowl_bench,
         update::dev_update_download,
         dev_update_only,
+        dev_setup_only,
         dev_report,
         dev_quit
     ]
@@ -680,6 +723,23 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         scenarios::scenario_run,
         update::update_check,
         update::update_install,
+        setup::first_run,
+        setup::profile_details,
+        setup::profile_save,
+        setup::profile_delete,
+        setup::profile_default,
+        setup::profile_login,
+        setup::profile_logout,
+        setup::account_create,
+        setup::local_status,
+        setup::local_setup,
+        setup::docker_checks,
+        setup::build_test,
+        setup::pick_folder,
+        setup::pick_file,
+        setup::mcp_status,
+        setup::mcp_connect,
+        setup::open_url,
         fishbowl_open,
         fishbowl_start,
         fishbowl_status,

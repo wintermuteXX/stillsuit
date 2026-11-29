@@ -6,7 +6,7 @@ Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `sti
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
 steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy), 3 (voice output)
 4 (fishbowl) and 5 (scenarios, installers, auto-update) are built; the first release (v0.1.0) is being built.
-Steps 6–9 (setup in the app, room view, bots and highscores, links and API) were added on 2026-11-29.
+Steps 6–9 (setup in the app, room view, bots and highscores, links and API) were added on 2026-11-29; step 6 is built.
 The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
@@ -83,7 +83,8 @@ The core does not depend on the UI: it is tested without a window, and the CLI w
 - **Private server:** a bundled compose template (screeps-launcher, MongoDB, Redis), filled in by a setup
   wizard with the user's Steam key; mods are selectable.
 - **MCP (optional):** a "connect Claude Code" step that registers the Screeps MCP server
-  (`claude mcp add …`) and tests it with one call.
+  (`claude mcp add …`). Built on the community server `screeps-mcp`: STILLSUIT is the launcher
+  (`stillsuit-app mcp-serve <profile>`) and hands it the login from the keychain as an environment variable.
 - **Secrets** (tokens, Steam key, server password) live in the OS keychain, never in config files.
 
 ### 2. Profiles and control
@@ -262,7 +263,8 @@ control window or its own window (second screen, fullscreen).
    installers for all three systems on a version tag, the updater checks signed releases on GitHub. Not
    code-signed for Windows and macOS yet.
 6. **Setup in the app:** tabs in the control window, a first-start wizard and a profile panel (servers, login,
-   code folder, Steam key, local server), the "connect Claude Code" step.
+   code folder, Steam key, local server), the "connect Claude Code" step. *Built.* Claude Code connects through
+   the community server `screeps-mcp`, started by STILLSUIT with the login from the keychain.
 7. **Room view and fishbowl settings:** move between rooms on any profile, world map, bookmarks; the fishbowl as
    an autopilot on that view with presets, weights, pinned and excluded rooms, console rules with a `room`
    group, and the `rooms` protocol event. Test on the MMO.

@@ -5,7 +5,6 @@
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
   import Voice from './Voice.svelte';
-  import Scenarios from './Scenarios.svelte';
 
   let profiles = $state<ProfileView[]>([]);
   let selected = $state('');
@@ -118,7 +117,6 @@
 
 <div class="app">
   <header class="top">
-    <h1>STILLSUIT</h1>
     <select bind:value={selected} aria-label="Profile">
       {#each profiles as p (p.name)}
         <option value={p.name}>{p.name} · {p.kind} · {p.url}{p.shard ? ` ${p.shard}` : ''}</option>
@@ -215,7 +213,7 @@
           </button>
         </div>
         {#if busy === 'deploy' && deployStep}<p class="muted small">{deployStep}</p>{/if}
-        {#if current && !current.can_deploy}<p class="muted small">Needs a login and a code folder: stillsuit profile add {selected} … --code-dir</p>{/if}
+        {#if current && !current.can_deploy}<p class="muted small">Needs a login and a code folder (Profiles tab).</p>{/if}
         <table>
           <tbody>
             {#each profiles as p (p.name)}
@@ -236,17 +234,14 @@
 
       {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
 
-      {#if current}<Scenarios profile={selected} local={current.local} />{/if}
-
       <Doctor profile={selected} />
     </aside>
   </main>
 </div>
 
 <style>
-  .app { display: flex; flex-direction: column; height: 100%; gap: 12px; padding: 12px; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 12px; }
   .top { display: flex; align-items: center; gap: 12px; }
-  h1 { font-size: 16px; letter-spacing: 0.12em; margin: 0; color: var(--accent); }
   .top select { max-width: 460px; flex: 1; }
   .grow { flex: 1; }
   .update { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }

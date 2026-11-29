@@ -137,6 +137,73 @@ export interface UpdateInfo {
   date: string | null;
 }
 
+export type Auth = 'none' | 'password' | 'token';
+
+export interface Profile {
+  kind: Kind;
+  url: string;
+  shard?: string | null;
+  branch: string;
+  auth: Auth;
+  username?: string | null;
+  compose_file?: string | null;
+  code_dir?: string | null;
+  build_command?: string | null;
+}
+
+export interface ProfileDetail {
+  name: string;
+  is_default: boolean;
+  profile: Profile;
+  has_login: boolean;
+  managed: boolean;
+  compose_in_use: string | null;
+}
+
+export interface LocalSetup {
+  dir: string;
+  written: string[];
+  steam_key: boolean;
+}
+
+export interface McpStatus {
+  node: string | null;
+  node_ok: boolean;
+  claude_cli: boolean;
+  registered: boolean;
+  command: string;
+}
+
+export interface BuildResult {
+  modules: string[];
+  bytes: number;
+  git: { commit: string; subject: string; dirty: boolean } | null;
+}
+
+export const setup = {
+  firstRun: () => invoke<boolean>('first_run'),
+  details: () => invoke<ProfileDetail[]>('profile_details'),
+  save: (original: string | null, name: string, input: Profile) => invoke<void>('profile_save', { original, name, input }),
+  remove: (name: string) => invoke<void>('profile_delete', { name }),
+  makeDefault: (name: string) => invoke<void>('profile_default', { name }),
+  login: (name: string, secret: string) => invoke<string>('profile_login', { name, secret }),
+  logout: (name: string) => invoke<void>('profile_logout', { name }),
+  createAccount: (name: string, username: string, password: string) => invoke<string>('account_create', { name, username, password }),
+  localStatus: () => invoke<LocalSetup>('local_status'),
+  localSetup: (steamKey: string | null) => invoke<LocalSetup>('local_setup', { steamKey }),
+  dockerChecks: () => invoke<Check[]>('docker_checks'),
+  buildTest: (name: string) => invoke<BuildResult>('build_test', { name }),
+  pickFolder: (title: string) => invoke<string | null>('pick_folder', { title }),
+  pickFile: (title: string) => invoke<string | null>('pick_file', { title }),
+  mcpStatus: (name: string) => invoke<McpStatus>('mcp_status', { name }),
+  mcpConnect: (name: string) => invoke<string>('mcp_connect', { name }),
+};
+
+/** Opens an https URL in the system browser. */
+export function openExternal(url: string) {
+  invoke('open_url', { url }).catch(() => {});
+}
+
 export const api = {
   updateCheck: () => invoke<UpdateInfo | null>('update_check'),
   updateInstall: () => invoke<void>('update_install'),

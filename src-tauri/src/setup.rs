@@ -1,0 +1,267 @@
+//! Setup from the app: profiles (create, edit, rename, delete, default), logins, the local server's files and
+//! Steam key, player accounts on private servers, a test build, and connecting Claude Code.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use stillsuit_core::{
+    deploy::{self, GitInfo},
+    doctor::{self, Check, RealSystem},
+    mcp::{self, McpStatus},
+    paths,
+    profile::{valid_name, Auth, Kind, Profile, Profiles},
+    secrets::{self, Keyring, SecretStore},
+    server,
+    setup,
+};
+use tauri::AppHandle;
+use tauri_plugin_dialog::DialogExt;
+
+type R<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn load() -> R<Profiles> {
+    Profiles::load().map_err(err)
+}
+
+fn some(s: Option<String>) -> Option<String> {
+    s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+#[derive(Deserialize)]
+pub struct ProfileInput {
+    pub kind: Kind,
+    pub url: String,
+    pub shard: Option<String>,
+    pub branch: Option<String>,
+    pub auth: Auth,
+    pub username: Option<String>,
+    pub compose_file: Option<String>,
+    pub code_dir: Option<String>,
+    pub build_command: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct ProfileDetail {
+    pub name: String,
+    pub is_default: bool,
+    pub profile: Profile,
+    pub has_login: bool,
+    pub managed: bool,
+    pub compose_in_use: Option<String>,
+}
+
+/// True before the first profile was ever saved (the wizard then opens).
+#[tauri::command]
+pub fn first_run() -> bool {
+    !Profiles::path().exists()
+}
+
+#[tauri::command]
+pub fn profile_details() -> R<Vec<ProfileDetail>> {
+    let all = load()?;
+    Ok(all
+        .profiles
+        .iter()
+        .map(|(name, p)| ProfileDetail {
+            name: name.clone(),
+            is_default: all.default.as_deref() == Some(name),
+            has_login: setup::has_login(name, p, &Keyring),
+            managed: p.is_managed(),
+            compose_in_use: p.compose_file().map(|f| f.display().to_string()),
+            profile: p.clone(),
+        })
+        .collect())
+}
+
+/// Creates or updates a profile; with `original` set to another name, renames it (and moves its secret).
+#[tauri::command]
+pub fn profile_save(original: Option<String>, name: String, input: ProfileInput) -> R<()> {
+    let name = name.trim().to_string();
+    if !valid_name(&name) {
+        return Err("name: letters, digits, - and _".into());
+    }
+    let mut all = load()?;
+    let p = Profile {
+        kind: input.kind,
+        url: input.url.trim().trim_end_matches('/').to_string(),
+        shard: some(input.shard),
+        branch: some(input.branch).unwrap_or_else(|| "default".into()),
+        auth: input.auth,
+        username: some(input.username),
+        compose_file: if input.kind == Kind::Local { some(input.compose_file).map(PathBuf::from) } else { None },
+        code_dir: some(input.code_dir).map(PathBuf::from),
+        build_command: some(input.build_command),
+    };
+    p.validate().map_err(err)?;
+    if let Some(old) = original.filter(|o| *o != name) {
+        if all.profiles.contains_key(&name) {
+            return Err(format!("a profile {name} exists already"));
+        }
+        for what in ["password", "token"] {
+            if let Some(s) = Keyring.get(&secrets::profile_key(&old, what)).map_err(err)? {
+                Keyring.set(&secrets::profile_key(&name, what), &s).map_err(err)?;
+            }
+        }
+        setup::logout(&old, &Keyring).map_err(err)?;
+        let was_default = all.default.as_deref() == Some(old.as_str());
+        all.remove(&old).map_err(err)?;
+        if was_default {
+            all.default = Some(name.clone());
+        }
+    }
+    all.insert(&name, p).map_err(err)?;
+    all.save().map_err(err)
+}
+
+#[tauri::command]
+pub fn profile_delete(name: String) -> R<()> {
+    let mut all = load()?;
+    all.remove(&name).map_err(err)?;
+    setup::logout(&name, &Keyring).map_err(err)?;
+    all.save().map_err(err)
+}
+
+#[tauri::command]
+pub fn profile_default(name: String) -> R<()> {
+    let mut all = load()?;
+    all.resolve(Some(&name)).map_err(err)?;
+    all.default = Some(name);
+    all.save().map_err(err)
+}
+
+/// Checks the password or token with the server and stores it in the keychain. Returns the username.
+#[tauri::command]
+pub async fn profile_login(name: String, secret: String) -> R<String> {
+    let all = load()?;
+    let (name, p) = all.resolve(Some(&name)).map_err(err)?;
+    setup::login(&name, p, secret.trim(), &Keyring).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn profile_logout(name: String) -> R<()> {
+    setup::logout(&name, &Keyring).map_err(err)
+}
+
+/// Creates a player account on the profile's server (screepsmod-auth), then logs the profile in with it.
+#[tauri::command]
+pub async fn account_create(name: String, username: String, password: String) -> R<String> {
+    let mut all = load()?;
+    let (name, p) = all.resolve(Some(&name)).map(|(n, p)| (n, p.clone())).map_err(err)?;
+    setup::register_account(&p.url, username.trim(), &password).await.map_err(err)?;
+    let mut p = p;
+    p.auth = Auth::Password;
+    p.username = Some(username.trim().to_string());
+    all.insert(&name, p.clone()).map_err(err)?;
+    all.save().map_err(err)?;
+    setup::login(&name, &p, &password, &Keyring).await.map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct LocalSetup {
+    pub dir: String,
+    pub written: Vec<String>,
+    pub steam_key: bool,
+}
+
+#[tauri::command]
+pub fn local_status() -> LocalSetup {
+    let dir = paths::managed_server_dir();
+    LocalSetup {
+        written: vec![],
+        steam_key: Keyring.get(secrets::STEAM_KEY).ok().flatten().is_some(),
+        dir: dir.display().to_string(),
+    }
+}
+
+/// Writes the managed server's files (keeping existing ones) and stores the Steam key if one is given.
+#[tauri::command]
+pub fn local_setup(steam_key: Option<String>) -> R<LocalSetup> {
+    if let Some(key) = some(steam_key) {
+        if key.len() != 32 || !key.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("a Steam Web API key has 32 hex characters".into());
+        }
+        Keyring.set(secrets::STEAM_KEY, &key).map_err(err)?;
+    }
+    let dir = paths::managed_server_dir();
+    let written = server::write_templates(&dir, false).map_err(err)?;
+    Ok(LocalSetup {
+        dir: dir.display().to_string(),
+        written: written.iter().map(|p| p.display().to_string()).collect(),
+        steam_key: Keyring.get(secrets::STEAM_KEY).map_err(err)?.is_some(),
+    })
+}
+
+#[tauri::command]
+pub fn docker_checks() -> Vec<Check> {
+    doctor::docker_checks(&RealSystem)
+}
+
+#[derive(Serialize)]
+pub struct BuildResult {
+    pub modules: Vec<String>,
+    pub bytes: usize,
+    pub git: Option<GitInfo>,
+}
+
+/// Runs the profile's build command (if any) and collects its code folder, without uploading.
+#[tauri::command]
+pub async fn build_test(name: String) -> R<BuildResult> {
+    let all = load()?;
+    let (_, p) = all.resolve(Some(&name)).map_err(err)?;
+    let dir = p.code_dir.clone().ok_or("no code folder set")?;
+    let cmd = p.build_command.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(c) = cmd {
+            deploy::build(&dir, &c).map_err(err)?;
+        }
+        let b = deploy::collect(&dir).map_err(err)?;
+        Ok(BuildResult { modules: b.modules.keys().cloned().collect(), bytes: b.bytes, git: deploy::git_info(&dir) })
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+pub async fn pick_folder(app: AppHandle, title: String) -> R<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title(title).blocking_pick_folder())
+        .await
+        .map_err(err)
+        .map(|f| f.map(|f| f.to_string()))
+}
+
+#[tauri::command]
+pub async fn pick_file(app: AppHandle, title: String) -> R<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title(title).add_filter("Compose file", &["yml", "yaml"]).blocking_pick_file()
+    })
+    .await
+    .map_err(err)
+    .map(|f| f.map(|f| f.to_string()))
+}
+
+#[tauri::command]
+pub fn mcp_status(name: String) -> R<McpStatus> {
+    Ok(mcp::status(&mcp::current_exe(), &name))
+}
+
+#[tauri::command]
+pub fn mcp_connect(name: String) -> R<String> {
+    let all = load()?;
+    let (name, p) = all.resolve(Some(&name)).map_err(err)?;
+    mcp::config_for(&name, p).map_err(err)?;
+    mcp::register(&mcp::current_exe(), &name).map_err(err)
+}
+
+/// Opens an https link in the system browser (help pages such as the Steam key or token page).
+#[tauri::command]
+pub fn open_url(app: AppHandle, url: String) -> R<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://") {
+        return Err("only https links".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(err)
+}

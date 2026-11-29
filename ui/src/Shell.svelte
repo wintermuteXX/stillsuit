@@ -1,0 +1,110 @@
+<script lang="ts">
+  import { emit } from '@tauri-apps/api/event';
+  import { api, setup, type ProfileView } from './api';
+  import Control from './Control.svelte';
+  import Scenarios from './Scenarios.svelte';
+  import Profiles from './Profiles.svelte';
+  import Wizard from './Wizard.svelte';
+
+  type Tab = 'control' | 'scenarios' | 'profiles';
+  const TABS: { id: Tab; label: string }[] = [
+    { id: 'control', label: 'Control' },
+    { id: 'scenarios', label: 'Scenarios' },
+    { id: 'profiles', label: 'Profiles' },
+  ];
+
+  let tab = $state<Tab>('control');
+  let wizard = $state(false);
+  let profiles = $state<ProfileView[]>([]);
+  let scenarioProfile = $state('');
+
+  const locals = $derived(profiles.filter((p) => p.local));
+
+  async function loadProfiles() {
+    profiles = await api.profiles().catch(() => []);
+    if (!locals.some((p) => p.name === scenarioProfile)) scenarioProfile = locals[0]?.name ?? '';
+  }
+
+  /** After any profile change: tell the Control tab and reload our own list. */
+  async function changed() {
+    await loadProfiles();
+    await emit('refresh');
+  }
+
+  setup.firstRun().then((first) => (wizard = first)).catch(() => {});
+  loadProfiles();
+
+  function onKey(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const i = Number(e.key) - 1;
+    if (i >= 0 && i < TABS.length) {
+      tab = TABS[i].id;
+      e.preventDefault();
+    }
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="shell">
+  <nav aria-label="Sections">
+    <span class="brand">STILLSUIT</span>
+    <div role="tablist">
+      {#each TABS as t, i (t.id)}
+        <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title="Ctrl+{i + 1}">
+          {t.label}
+        </button>
+      {/each}
+    </div>
+    <span class="grow"></span>
+    <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
+  </nav>
+
+  <div class="content">
+    <!-- Control stays mounted so its console and status keep running while another tab is open. -->
+    <div class="pane" hidden={tab !== 'control'}><Control /></div>
+    {#if tab === 'scenarios'}
+      <div class="pane narrow">
+        {#if locals.length}
+          <label class="pick">Run on
+            <select bind:value={scenarioProfile}>
+              {#each locals as p (p.name)}<option value={p.name}>{p.name} · {p.url}</option>{/each}
+            </select>
+          </label>
+          <Scenarios profile={scenarioProfile} local={true} />
+        {:else}
+          <p class="muted">Scenarios change the world, so they run only on local test servers. Add a local profile in
+            <button class="link" onclick={() => (tab = 'profiles')}>Profiles</button> or with the setup wizard.</p>
+        {/if}
+      </div>
+    {:else if tab === 'profiles'}
+      <div class="pane"><Profiles onchange={changed} /></div>
+    {/if}
+  </div>
+
+  {#if wizard}
+    <Wizard
+      onclose={async () => {
+        wizard = false;
+        await changed();
+      }}
+    />
+  {/if}
+</div>
+
+<style>
+  .shell { display: flex; flex-direction: column; height: 100%; }
+  nav { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); }
+  [role='tablist'] { display: flex; gap: 4px; }
+  [role='tab'] { background: none; border: 1px solid transparent; padding: 4px 10px; }
+  [role='tab'].active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .grow { flex: 1; }
+  .ghost { background: none; }
+  .content { flex: 1; min-height: 0; }
+  .pane { height: 100%; padding: 12px; overflow: auto; }
+  .pane[hidden] { display: none; }
+  .narrow { max-width: 760px; }
+  .pick { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+</style>

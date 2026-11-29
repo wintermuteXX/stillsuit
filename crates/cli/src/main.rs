@@ -11,7 +11,7 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
-    announce, deploy, monitor, rules, scenario,
+    announce, deploy, mcp, monitor, rules, scenario,
     session::Session,
     voice,
     socket::{self, SocketEvent},
@@ -112,6 +112,14 @@ enum Cmd {
         #[command(subcommand)]
         action: ScenarioCmd,
     },
+    /// Claude Code: show the status or register the MCP server for a profile
+    Mcp {
+        #[command(subcommand)]
+        action: McpCmd,
+    },
+    /// Run the Screeps MCP server for a profile on stdin/stdout (what Claude Code starts)
+    #[command(name = "mcp-serve", hide = true)]
+    McpServe { profile: String },
     /// Follow one room over the websocket and print what changes each tick (for debugging)
     Room {
         room: String,
@@ -145,6 +153,20 @@ enum ServerCmd {
     Down,
     /// Show the containers
     Ps,
+}
+
+#[derive(Subcommand)]
+enum McpCmd {
+    /// Node, Claude Code CLI and registration for a profile
+    Status {
+        #[arg(short, long)]
+        profile: Option<String>,
+    },
+    /// Register STILLSUIT's MCP server for a profile in Claude Code (user scope)
+    Connect {
+        #[arg(short, long)]
+        profile: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -393,6 +415,30 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Scenario { action } => scenario_cmd(action).await,
+        Cmd::McpServe { profile } => {
+            let code = tokio::task::spawn_blocking(move || mcp::serve(&profile, &Keyring)).await??;
+            Ok(ExitCode::from(code.clamp(0, 255) as u8))
+        }
+        Cmd::Mcp { action } => {
+            let profiles = Profiles::load()?;
+            let (McpCmd::Status { profile } | McpCmd::Connect { profile }) = &action;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            mcp::config_for(&name, p)?; // needs a login
+            let exe = mcp::current_exe();
+            match action {
+                McpCmd::Status { .. } => {
+                    let st = mcp::status(&exe, &name);
+                    println!("Node.js:         {}", st.node.as_deref().map(|v| if st.node_ok { v.to_string() } else { format!("{v} (needs 20+)") }).unwrap_or_else(|| "not found (needs 20+)".into()));
+                    println!("Claude Code CLI: {}", if st.claude_cli { "found" } else { "not found" });
+                    println!("registered:      {}", if st.registered { mcp::server_name(&name) } else { "no".into() });
+                    if !st.registered {
+                        println!("\nregister with:\n  {}", st.command);
+                    }
+                }
+                McpCmd::Connect { .. } => println!("{}", mcp::register(&exe, &name)?),
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         Cmd::Room { room, profile, seconds } => {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;

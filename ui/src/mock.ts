@@ -62,6 +62,25 @@ export function installMock() {
             { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, error: null, last: null },
             { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, error: 'check "x": needs a room', last: null },
           ];
+        case 'first_run':
+          return location.search.includes('wizard');
+        case 'profile_details':
+          return [
+            { name: 'local', is_default: true, has_login: true, managed: false, compose_in_use: '/home/me/screeps/docker-compose.yml',
+              profile: { kind: 'local', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'password', username: 'me', compose_file: '/home/me/screeps/docker-compose.yml', code_dir: '/home/me/bot/dist', build_command: 'npm run build' } },
+            { name: 'mmo', is_default: false, has_login: false, managed: false, compose_in_use: null,
+              profile: { kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', auth: 'token' } },
+          ];
+        case 'local_status':
+          return { dir: '/home/me/.local/share/stillsuit/server', written: [], steam_key: false };
+        case 'docker_checks':
+          return [
+            { id: 'docker', name: 'Docker', level: 'ok', detail: 'Docker version 29.1.3' },
+            { id: 'daemon', name: 'Docker daemon', level: 'ok', detail: 'running, version 29.1.3' },
+            { id: 'compose', name: 'Docker Compose', level: 'ok', detail: '2.40.3' },
+          ];
+        case 'mcp_status':
+          return { node: 'v24.22.1', node_ok: true, claude_cli: false, registered: false, command: 'claude mcp add --scope user stillsuit-local -- /usr/bin/stillsuit-app mcp-serve local' };
         case 'update_check':
           return null;
         case 'scenario_running':

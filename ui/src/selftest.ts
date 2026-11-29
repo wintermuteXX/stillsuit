@@ -28,6 +28,11 @@ export async function maybeSelftest() {
   const steps: string[] = [];
   listen<{ step: string }>('deploy-step', (e) => steps.push(e.payload.step));
 
+  if (await invoke<boolean>('dev_setup_only').catch(() => false)) {
+    await setupTest(step);
+    await invoke('dev_quit');
+    return;
+  }
   if (await invoke<boolean>('dev_update_only').catch(() => false)) {
     await step('update_check', api.updateCheck, (u) => u);
     await step('update_download', () => invoke<number>('dev_update_download'), (n) => ({ bytes: n }));
@@ -76,4 +81,35 @@ export async function maybeSelftest() {
   await report({ step: 'ui_text', text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 900) });
   unlisten();
   await invoke('dev_quit');
+}
+
+// STILLSUIT_SETUP_TEST=1: the setup commands through the IPC bridge, on a config folder that starts empty
+// except for the copied `test` profile and its keychain login.
+async function setupTest(step: <T>(name: string, fn: () => Promise<T>, summarise?: (v: T) => unknown) => Promise<T | undefined>) {
+  const { setup } = await import('./api');
+  await step('first_run', setup.firstRun);
+  await step('details', setup.details, (d) => d.map((p) => `${p.name}:${p.profile.kind}:login=${p.has_login}:default=${p.is_default}`));
+  const base = (await setup.details()).find((p) => p.name === 'test')!.profile;
+  await step('rename test→test2 (moves login)', () => setup.save('test', 'test2', { ...base }));
+  await step('details after rename', setup.details, (d) => d.map((p) => `${p.name}:login=${p.has_login}:default=${p.is_default}`));
+  await step('rename back', () => setup.save('test2', 'test', { ...base }));
+  await step('details after rename back', setup.details, (d) => d.map((p) => `${p.name}:login=${p.has_login}`));
+  await step('wrong password is refused', () => setup.login('test', 'definitely-wrong-password'));
+  await step('login still stored after refusal', setup.details, (d) => d.find((p) => p.name === 'test')?.has_login);
+  await step('invalid name refused', () => setup.save(null, 'bad name', { ...base }));
+  await step('password login without username refused', () => setup.save(null, 'wiz', { kind: 'private', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'password', username: null }));
+  await step('new private profile', () => setup.save(null, 'wiz', { kind: 'private', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'none', username: null }));
+  await step('account: bad username refused', () => setup.createAccount('wiz', 'x', 'longenoughpassword'));
+  const pw = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  await step('account: create stillsuit-wiz', () => setup.createAccount('wiz', 'stillsuit-wiz', pw));
+  await step('wiz has login', setup.details, (d) => d.find((p) => p.name === 'wiz'));
+  await step('make wiz default', () => setup.makeDefault('wiz'));
+  await step('defaults', setup.details, (d) => d.filter((p) => p.is_default).map((p) => p.name));
+  await step('make test default again', () => setup.makeDefault('test'));
+  await step('delete wiz (and its login)', () => setup.remove('wiz'));
+  await step('profiles left', setup.details, (d) => d.map((p) => p.name));
+  await step('build_test', () => setup.buildTest('test'), (b) => b);
+  await step('local_status', setup.localStatus);
+  await step('docker_checks', setup.dockerChecks, (c) => c.map((x) => `${x.id}=${x.level}`));
+  await step('mcp_status', () => setup.mcpStatus('test'), (m) => ({ node: m.node, ok: m.node_ok, cli: m.claude_cli, registered: m.registered, command: m.command }));
 }

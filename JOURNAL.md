@@ -415,3 +415,50 @@ AGPL-3.0; Overmind and The International on GitHub, MIT, no updates since 2024),
 (none) and type definitions (MIT).
 
 Next: step 6, setup in the app.
+
+## 2026-11-29: step 6, setup in the app
+
+### Decisions
+
+- **Tabs** in the control window: Control, Scenarios, Profiles (Ctrl+1…3). Control stays mounted while another
+  tab is open, so its console and status keep running. Rooms, Highscores, Links and API follow with their steps.
+- **Profiles tab:** list and editor (name, kind, URL, shard, branch, login type, username), login check before
+  storing, log out, "create an account" on servers with screepsmod-auth, code folder (folder picker) and build
+  command with a test build, local server (STILLSUIT's server with Steam key and server files, or an own
+  docker-compose.yml), start/stop, Claude Code, Doctor. Renaming a profile moves its keychain login.
+- **First-start wizard** (opens when no profile file exists, and from "Setup wizard" any time): kind → server
+  (Docker checks, Steam key or own compose file, starts the server and waits for it) → login (existing account,
+  new account, or MMO token with a link to the token page) → code folder and test build → Claude Code → Doctor.
+  It saves the profile early, so the login is checked against the real server.
+- **Claude Code through the community server `screeps-mcp`** (npm, Apache-2.0, pinned version), which supports
+  private servers and the MMO. STILLSUIT registers itself as the launcher: `claude mcp add --scope user
+  stillsuit-<profile> -- <stillsuit-app> mcp-serve <profile>`. When started, it writes screeps-mcp's config
+  with a `${…}` placeholder and passes the password or token from the keychain only as an environment variable,
+  so no secret lands in a file. The app binary itself answers `mcp-serve`, so it works without the CLI. Without
+  the `claude` CLI in PATH (as on this machine, where Claude runs as a desktop app), the panel shows the command
+  to copy instead of editing another program's config files.
+- External links (Steam key page, MMO token page) open in the system browser through the opener plugin, https
+  only. Folder and file pickers through the dialog plugin, on the Rust side.
+
+### Bugs and fixes
+
+1. A wrong password showed "401 Unauthorized, not a Screeps API answer"; the API client now maps 401 to
+   "unauthorized" and sign-in to "wrong username or password".
+2. In the wizard, radio buttons took the full width (a general `input { width: 100% }` rule); excluded radios.
+3. Two self-test runs printed nothing: the setup test was gated behind the general self-test switch. Both
+   switches are needed (`STILLSUIT_SELFTEST=1 STILLSUIT_SETUP_TEST=1`).
+
+### Tests
+
+- 63 unit tests (new: screeps-mcp config without secrets for local and MMO, registration command, Node version
+  parsing, usernames, logout, input checks before registering).
+- Setup self-test through the IPC bridge: first-run detection; rename `test`→`test2` and back with the login
+  moving along and the default kept; wrong password refused while the stored login stays; invalid profile name
+  and password login without username refused; a new profile without login; account creation with a bad name
+  refused, then `stillsuit-wiz` created and logged in; default switched and back; profile deleted with its login;
+  test build; Docker checks; MCP status. The test account was removed from the server afterwards.
+- Layout of the wizard and the Profiles tab checked with mock data.
+- **Not tested:** starting screeps-mcp itself. Running an MCP server and talking to it from this session was
+  blocked by the permission system; the config and the registration command are covered by unit tests, the real
+  connection needs a run in Claude Code by the user. Also not tested: the folder and file pickers (native dialogs)
+  and the full wizard by clicking through it in the app.

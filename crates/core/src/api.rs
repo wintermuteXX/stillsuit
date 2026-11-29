@@ -42,6 +42,9 @@ impl Api {
         let res = req.send().await.map_err(http_err)?;
         let status = res.status();
         let text = res.text().await.map_err(http_err)?;
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(Error::Api("unauthorized".into()));
+        }
         let body: Value = serde_json::from_str(&text).map_err(|_| Error::Http {
             url: url.into(),
             message: format!("{status}, not a Screeps API answer"),
@@ -98,6 +101,13 @@ impl Api {
         res.bytes().await.map(|b| b.to_vec()).map_err(|e| Error::Http { url, message: short_error(&e) })
     }
 
+    /// Unauthenticated POST.
+    pub async fn post_public(&self, path: &str, body: &Value) -> Result<Value> {
+        let url = format!("{}{}", self.base, path);
+        let req = self.http.post(&url).json(body);
+        self.send(req, &url).await
+    }
+
     /// Unauthenticated GET of any API path.
     pub async fn get_public(&self, path: &str) -> Result<Value> {
         self.get(path, None).await
@@ -131,7 +141,10 @@ impl Api {
     pub async fn signin(&self, username: &str, password: &str) -> Result<String> {
         let url = format!("{}/api/auth/signin", self.base);
         let req = self.http.post(&url).json(&serde_json::json!({ "email": username, "password": password }));
-        let body = self.send(req, &url).await?;
+        let body = self.send(req, &url).await.map_err(|e| match e {
+            Error::Api(m) if m == "unauthorized" => Error::Api("wrong username or password".into()),
+            e => e,
+        })?;
         body["token"].as_str().map(String::from).ok_or_else(|| Error::Api("no token in answer".into()))
     }
 

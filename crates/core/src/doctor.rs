@@ -271,7 +271,7 @@ pub async fn run(name: &str, profile: &Profile, secrets: &dyn SecretStore, sys: 
 
     checks.push(match sys.command("claude", &["mcp", "list"]) {
         None => Check::new("mcp", "Claude Code MCP", Level::Skip, "Claude Code not found (optional)"),
-        Some(o) if o.stdout.to_lowercase().contains("screeps") => {
+        Some(o) if o.stdout.to_lowercase().contains("screeps") || o.stdout.contains("stillsuit-") => {
             Check::new("mcp", "Claude Code MCP", Level::Ok, "a Screeps MCP server is registered")
         }
         Some(_) => Check::new("mcp", "Claude Code MCP", Level::Skip, "no Screeps MCP server registered (optional)"),
