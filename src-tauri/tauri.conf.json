@@ -25,9 +25,34 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "category": "DeveloperTool",
+    "shortDescription": "Desktop companion for Screeps players",
+    "longDescription": "Set up and run a Screeps private server, deploy code, watch the live console and a fishbowl view, hear important events, and run test scenarios.",
     "icon": [
-      "icons/icon.png"
-    ]
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZFNTdBQUFFQUFENDYxMUEKUldRYVlkU3FycXBYL3IzRjVQODhMOXM2RjJZNE9MR3RiV2x2OFNSYXJRVTFWR3JBZnEzNFc4WEEK",
+      "endpoints": [
+        "https://github.com/wintermuteXX/stillsuit/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

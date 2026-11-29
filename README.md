@@ -15,7 +15,13 @@ Early stage. What exists:
 
 See [DESIGN.md](DESIGN.md) for the plan and [JOURNAL.md](JOURNAL.md) for how it got here.
 
-## Desktop app
+## Install
+
+Installers for Linux, Windows and macOS come from [GitHub Releases](https://github.com/wintermuteXX/stillsuit/releases).
+The app updates itself from there (it asks first). The installers are not code-signed yet, so Windows and macOS
+ask before the first start.
+
+## Desktop app (from source)
 
 Needs Rust, Node and the Tauri system libraries (Ubuntu: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
 `librsvg2-dev`, `libayatana-appindicator3-dev`).
@@ -105,3 +111,15 @@ Run one, change your code, run it again, then:
 ```bash
 stillsuit scenario compare smoke
 ```
+
+## Releases (maintainers)
+
+1. Once: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (content of `~/.tauri/stillsuit.key`) and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty).
+2. Set the new version in `src-tauri/tauri.conf.json`, commit, tag and push:
+
+```bash
+git tag v0.1.0 && git push origin main v0.1.0
+```
+
+3. The Release workflow builds everything into a draft release. Publish it; installed apps then see the update.

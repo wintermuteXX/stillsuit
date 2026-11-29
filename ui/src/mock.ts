@@ -31,6 +31,7 @@ export function installMock() {
             { id: 'mcp', name: 'Claude Code MCP', level: 'skip', detail: 'not found (optional)' },
           ];
         case 'console_start':
+          setTimeout(() => emit('update-available', { current: '0.1.0', version: '0.2.0', notes: 'Fishbowl boosts, scenario compare', date: null }), 300);
           setTimeout(() => emit('console', { profile: (args as { name: string }).name, event: { kind: 'connected' } }), 50);
           let t = 624500;
           setInterval(() => {
@@ -61,6 +62,8 @@ export function installMock() {
             { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, error: null, last: null },
             { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, error: 'check "x": needs a room', last: null },
           ];
+        case 'update_check':
+          return null;
         case 'scenario_running':
           return null;
         case 'scenario_reports':

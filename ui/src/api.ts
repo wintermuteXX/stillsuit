@@ -130,7 +130,16 @@ export interface ScenarioItem {
   last: ScenarioReport | null;
 }
 
+export interface UpdateInfo {
+  current: string;
+  version: string;
+  notes: string | null;
+  date: string | null;
+}
+
 export const api = {
+  updateCheck: () => invoke<UpdateInfo | null>('update_check'),
+  updateInstall: () => invoke<void>('update_install'),
   scenarioList: () => invoke<ScenarioItem[]>('scenario_list'),
   scenarioInit: () => invoke<number>('scenario_init'),
   scenarioReports: (name: string) => invoke<ScenarioReport[]>('scenario_reports', { name }),

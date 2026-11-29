@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { api, ago, type BotEventPayload, type DeployRecord, type ProfileView, type Status } from './api';
+  import { api, ago, type UpdateInfo, type BotEventPayload, type DeployRecord, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
   import Voice from './Voice.svelte';
@@ -14,6 +14,8 @@
   let cpu = $state<{ used: number; memory: number } | null>(null);
   /** From the bot's structured `stats` events, if it sends them. */
   let bucket = $state<number | null>(null);
+  let update = $state<UpdateInfo | null>(null);
+  let updating = $state<string | null>(null);
   let busy = $state('');
   let message = $state<{ text: string; error: boolean } | null>(null);
   let deployStep = $state('');
@@ -64,7 +66,23 @@
     const { profile, event } = e.payload;
     if (profile === selected && event.kind === 'stats' && event.fields.bucket != null) bucket = Number(event.fields.bucket);
   });
+  const unlistenUpdate = listen<UpdateInfo>('update-available', (e) => (update = e.payload));
+  const unlistenProgress = listen<[number, number | null]>('update-progress', (e) => {
+    const [done, total] = e.payload;
+    updating = total ? `${Math.round((done / total) * 100)} %` : `${Math.round(done / 1024)} KB`;
+  });
+  async function installUpdate() {
+    updating = 'starting…';
+    try {
+      await api.updateInstall();
+    } catch (e) {
+      updating = null;
+      message = { text: `Update failed: ${e}`, error: true };
+    }
+  }
   onDestroy(() => {
+    unlistenUpdate.then((u) => u());
+    unlistenProgress.then((u) => u());
     clearInterval(timer);
     unlistenRefresh.then((u) => u());
     unlistenStep.then((u) => u());
@@ -115,6 +133,18 @@
       Fishbowl
     </button>
   </header>
+
+  {#if update}
+    <div class="update" role="status">
+      <span>STILLSUIT <b>{update.version}</b> is available (you have {update.current}).</span>
+      {#if update.notes}<span class="muted notes" title={update.notes}>{update.notes.split('\n')[0]}</span>{/if}
+      <span class="grow"></span>
+      {#if updating}<span class="muted">Downloading {updating}</span>{:else}
+        <button class="primary" onclick={installUpdate}>Install and restart</button>
+        <button onclick={() => (update = null)}>Later</button>
+      {/if}
+    </div>
+  {/if}
 
   <div class="tiles">
     <div class="tile">
@@ -214,11 +244,13 @@
 </div>
 
 <style>
-  .app { display: grid; grid-template-rows: auto auto 1fr; height: 100%; gap: 12px; padding: 12px; }
+  .app { display: flex; flex-direction: column; height: 100%; gap: 12px; padding: 12px; }
   .top { display: flex; align-items: center; gap: 12px; }
   h1 { font-size: 16px; letter-spacing: 0.12em; margin: 0; color: var(--accent); }
   .top select { max-width: 460px; flex: 1; }
   .grow { flex: 1; }
+  .update { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
+  .update .notes { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { font-size: 12px; color: var(--muted); }
   .dot::before { content: '●'; margin-right: 4px; }
   .dot.ok { color: var(--ok); }
@@ -231,7 +263,7 @@
   .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar { height: 6px; margin-top: 8px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
   .bar div { height: 100%; background: var(--accent); }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; flex: 1; }
   aside { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }
   aside :global(section) { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   h2 { font-size: 14px; margin: 0 0 8px; }

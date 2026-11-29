@@ -350,3 +350,42 @@ Installers and auto-update need decisions about signing keys and where releases 
   the report saved; panel layout checked with mock data.
 - Not tested: the full 1500-tick `fresh-start`, `memory` and `console` checks against a real bot, steps with
   `cli`.
+
+## 2026-11-29: step 5b, installers and auto-update
+
+### Decisions
+
+- **Releases on GitHub** (`wintermuteXX/stillsuit`): a tag `v*` starts a workflow that builds installers for
+  Linux (.deb, .rpm, AppImage on Ubuntu 22.04 for an older glibc), Windows (NSIS, MSI) and macOS (Apple Silicon
+  and Intel), and uploads them with `latest.json` to a **draft** release. Publishing the draft is a human step.
+  The workflow first checks that the tag matches the version in `tauri.conf.json`.
+- **Update signing:** a minisign key pair made with `tauri signer generate`, kept outside the repository in
+  `~/.tauri/stillsuit.key` (no password, so CI needs only the key). The public half is in `tauri.conf.json`;
+  the private half goes into the repository secret `TAURI_SIGNING_PRIVATE_KEY`, which the owner sets.
+- **Updater on the Rust side only** (`tauri-plugin-updater` 2.14, which works with Tauri 2.12): release builds
+  check once at start and quietly; the tray has "Check for updates"; the window shows a banner with "Install and
+  restart". Nothing installs without a click. The UI gets no updater permissions of its own.
+- **No code signing yet** for Windows and macOS (needs paid certificates): SmartScreen and Gatekeeper will ask
+  before the first start. The release text says so.
+- New icon set for all platforms from a 1024 px source.
+- CI workflow for every push and pull request: UI type check and build, Clippy with `-D warnings`, tests.
+
+### Bugs and fixes
+
+1. Layout: with a fourth grid row for the update banner, the main area would have lost its full height when no
+   banner shows. The control window now uses a flex column.
+2. `dangerous_insecure_transport_protocol` (for a plain-http local test server) exists only as a config
+   option, not on the updater builder; the test passes it with `tauri dev --config`.
+
+### Tests
+
+- Local signed build: `STILLSUIT_0.1.0_amd64.deb`, 9.5 MB (the sketch expected about 10 MB), depends only on
+  WebKitGTK, GTK and the app indicator; the release binary starts.
+- Updater end to end against a local update server (debug builds only: `STILLSUIT_UPDATE_ENDPOINT`):
+  - `latest.json` announcing 0.1.1 is found and shown;
+  - a package signed as 0.1.0 but announced as 0.1.1 is refused ("signed for version 0.1.0 … may have been
+    tampered with");
+  - a real signed 0.1.1 package downloads and verifies (9.9 MB);
+  - the same package with one changed byte is refused ("signature verification failed").
+- All CI steps pass locally. Not tested: the GitHub workflows themselves (nothing is pushed yet), Windows and
+  macOS builds, installing an update over a running app.

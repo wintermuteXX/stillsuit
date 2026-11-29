@@ -5,6 +5,7 @@
 
 mod fishbowl;
 mod scenarios;
+mod update;
 mod voice;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
@@ -411,6 +412,12 @@ fn dev_report(line: String) {
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+fn dev_update_only() -> bool {
+    std::env::var_os("STILLSUIT_UPDATE_ENDPOINT").is_some()
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
 fn dev_fishbowl_bench() -> bool {
     std::env::var_os("STILLSUIT_FISHBOWL_BENCH").is_some()
 }
@@ -492,6 +499,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         &[
             &MenuItem::with_id(app, "show", "Show STILLSUIT", true, None::<&str>)?,
             &MenuItem::with_id(app, "fishbowl", "Fishbowl", true, None::<&str>)?,
+            &MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "up", "Start server", true, None::<&str>)?,
             &MenuItem::with_id(app, "down", "Stop server", true, None::<&str>)?,
@@ -508,6 +516,10 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
+            "update" => {
+                let app = app.clone();
+                async_runtime::spawn(async move { update::check_and_announce(&app, false).await });
+            }
             "fishbowl" => {
                 let app = app.clone();
                 async_runtime::spawn(async move {
@@ -542,6 +554,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Fishbowl::default())
         .manage(scenarios::ScenarioRunner::default())
         .register_asynchronous_uri_scheme_protocol("srv", |ctx, request, responder| {
@@ -551,6 +564,12 @@ fn main() {
         .setup(|app| {
             app.manage(VoiceRuntime::new(app.handle().clone()));
             build_tray(app)?;
+            // Release builds look for a new version once at start, quietly.
+            #[cfg(not(debug_assertions))]
+            {
+                let handle = app.handle().clone();
+                async_runtime::spawn(async move { update::check_and_announce(&handle, true).await });
+            }
             watch(app.handle().clone());
             #[cfg(debug_assertions)]
             if dev_fishbowl_bench() {
@@ -619,6 +638,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         scenarios::scenario_reports,
         scenarios::scenario_running,
         scenarios::scenario_run,
+        update::update_check,
+        update::update_install,
         fishbowl_open,
         fishbowl_start,
         fishbowl_status,
@@ -627,6 +648,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         fishbowl_terrain,
         dev_selftest,
         dev_fishbowl_bench,
+        update::dev_update_download,
+        dev_update_only,
         dev_report,
         dev_quit
     ]
@@ -655,6 +678,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         scenarios::scenario_reports,
         scenarios::scenario_running,
         scenarios::scenario_run,
+        update::update_check,
+        update::update_install,
         fishbowl_open,
         fishbowl_start,
         fishbowl_status,

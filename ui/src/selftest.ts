@@ -28,6 +28,12 @@ export async function maybeSelftest() {
   const steps: string[] = [];
   listen<{ step: string }>('deploy-step', (e) => steps.push(e.payload.step));
 
+  if (await invoke<boolean>('dev_update_only').catch(() => false)) {
+    await step('update_check', api.updateCheck, (u) => u);
+    await step('update_download', () => invoke<number>('dev_update_download'), (n) => ({ bytes: n }));
+    await invoke('dev_quit');
+    return;
+  }
   const profiles = await step('profiles', api.profiles, (p) => p.map((x) => `${x.name}:${x.kind}:${x.can_deploy}`));
   const name = profiles?.find((p) => p.can_deploy)?.name ?? profiles?.[0]?.name ?? 'local';
   await step('status', () => api.status(name), (s) => ({ reachable: s.reachable, tick: s.tick_ms, user: s.user, login_error: s.login_error }));

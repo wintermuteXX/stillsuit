@@ -5,7 +5,7 @@ Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `sti
 
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
 steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy), 3 (voice output)
-4 (fishbowl) and the scenarios of step 5 are built; installers and auto-update are open.
+4 (fishbowl) and 5 (scenarios, installers, auto-update) are built; the first release is not out yet.
 The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
@@ -171,8 +171,9 @@ A window or second screen that shows rooms and switches between them by itself.
    feed, chooser with boosts from events and the bot's `focus` event). The steamless client is postponed until
    it can be tested with a Steam install.
 5. **Scenarios**, installers for all systems, auto-update. *Scenarios built* (TOML, see `scenarios/`; checks,
-   steps, test players, reports and compare). Installers and auto-update are still open: they need a signing
-   key and a place for releases.
+   steps, test players, reports and compare). Installers and auto-update *built*: GitHub Actions builds
+   installers for all three systems on a version tag, the updater checks signed releases on GitHub. Not
+   code-signed for Windows and macOS yet.
 
 ## Prototype results (2026-11-29)
 
