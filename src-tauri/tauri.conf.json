@@ -46,7 +46,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZFNTdBQUFFQUFENDYxMUEKUldRYVlkU3FycXBYL3IzRjVQODhMOXM2RjJZNE9MR3RiV2x2OFNSYXJRVTFWR3JBZnEzNFc4WEEK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJGQUMwREMyRUQzQzMwNDAKUldSQU1EenR3ZzJzTHdZK1BPbWNxZTU0LzhDS1N0aVN0VWJER3luY2w0cXJkeUJZKzBlazZHeWMK",
       "endpoints": [
         "https://github.com/wintermuteXX/stillsuit/releases/latest/download/latest.json"
       ],

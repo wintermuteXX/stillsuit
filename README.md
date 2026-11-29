@@ -119,7 +119,8 @@ stillsuit scenario compare smoke
 
 ## Releases (maintainers)
 
-1. Once: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (content of `~/.tauri/stillsuit.key`) and
+1. Once: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (content of `~/.tauri/stillsuit.key`; set it with
+   `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/stillsuit.key`, never print the file) and
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty).
 2. Set the new version in `src-tauri/tauri.conf.json`, commit, tag and push:
 

@@ -504,3 +504,16 @@ Next: step 6, setup in the app.
   with weight 400 made the autopilot switch to W4N6; settings restored.
 - Layout of the Rooms tab checked with mock data.
 - Not tested yet: the MMO (needs a profile with the user's token).
+
+## 2026-11-29: signing key replaced
+
+- The private update signing key was printed in a terminal (`cat`) and so also reached this session's
+  transcript. Since nothing was published yet, the key pair was replaced: a new pair in `~/.tauri/`, the new
+  public key in `tauri.conf.json`, the old files deleted. The GitHub secret is set again by the owner.
+- Checked: a 0.1.1 test package signed with the new key is found, downloaded and verified by the app; signatures
+  of the old key carry a different key id (`4030…` is the new one) and are refused.
+- The draft release v0.1.0, signed with the old key, and its tag were deleted; the first release is built again
+  with the new key.
+- Also found on the way: the "not logged in" on the MMO profile came from the `?mock` demo view in the browser
+  pane, which saves nothing. The demo view now says so in a banner.
+- Lesson for the docs: never `cat` the key; `gh secret set … < file` reads it without showing it.
