@@ -1,0 +1,170 @@
+# STILLSUIT: design sketch
+
+**S**creeps **T**elemetry, **I**nsights, **L**ogs, **L**auncher, **S**pectator, **U**nattended **I**ntegration **T**esting.
+Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `stillsuit`.
+
+Status: sketch, nothing built yet (2026-11-28).
+
+## Goal
+
+A standalone desktop tool for Screeps players, not tied to one bot or one person's setup. It is the
+single place to:
+
+- set up and run a local private server (Docker), and check that everything works;
+- connect to servers (local, other private servers, the MMO) and deploy code;
+- watch the game: status, console, alerts, and a **fishbowl** view that cycles through rooms by itself;
+- hear what matters: **voice output** for selected log and game events;
+- run repeatable test **scenarios** against foreign bots;
+- optionally hook up Claude Code through an MCP server.
+
+Non-goals: a code editor or IDE, a replacement for the bot's own stats dashboard, and shipping any part of
+the official client.
+
+## Technology: Tauri
+
+- **Core in Rust** (Tauri backend): profiles, Screeps HTTP API and websocket, Docker control, event bus and
+  rules, voice output. Tauri capabilities allow only a fixed list of commands; the UI never runs free shell
+  commands.
+- **UI in TypeScript** (Svelte, React or Vue; to be decided) in the system webview.
+- **Sidecars** only where Rust has no good option: Piper for voice, and optionally Node for the steamless
+  client.
+- **Why Tauri over Electron:** about 10 MB instead of 150, little RAM (always-on tray app, fishbowl on a
+  second screen), a cleaner permission model, and system voices from Rust instead of Web Speech.
+- **Known risk:** Linux uses WebKitGTK. WebGL there is slower, and Wayland or Nvidia can show black windows
+  (workaround `WEBKIT_DISABLE_DMABUF_RENDERER=1`). Windows (WebView2, Chromium) and macOS (WKWebView) are
+  expected to be fine. The first prototype checks this (see below).
+
+## Layout
+
+```
+stillsuit/
+  crates/core       profiles, API + websocket client, event bus, rules, Docker, scenarios
+  crates/cli        `stillsuit doctor | setup | server up|down | deploy | scenario run …`
+  src-tauri/        Tauri app: tray, windows, commands exposed to the UI
+  ui/               TypeScript UI: control, fishbowl, settings
+  viewer/           fishbowl room viewer on @screeps/renderer
+  templates/        docker-compose and server config templates
+  scenarios/        example scenarios (YAML)
+  rules/            example voice rules (YAML)
+```
+
+The core does not depend on the UI: it is tested without a window, and the CLI works headless.
+
+## Parts
+
+### 1. Setup and `doctor`
+
+- **`stillsuit doctor`** checks everything and shows a traffic light per item with a concrete fix:
+  - Docker and Compose
+  - free ports
+  - the server answers, and its tick rate
+  - tokens valid
+  - Steam client found (optional)
+  - MCP registered (optional)
+- **Docker cannot be installed silently on every OS.** The tool detects what is missing, explains it and
+  offers to install:
+  - Linux: the official script or package repository
+  - Windows: `winget` (Docker Desktop)
+  - macOS: a download link
+- **Private server:** a bundled compose template (screeps-launcher, MongoDB, Redis), filled in by a setup
+  wizard with the user's Steam key; mods are selectable.
+- **MCP (optional):** a "connect Claude Code" step that registers the Screeps MCP server
+  (`claude mcp add …`) and tests it with one call.
+- **Secrets** (tokens, Steam key, server password) live in the OS keychain, never in config files.
+
+### 2. Profiles and control
+
+- **Profiles:** local server, other private servers, MMO shards. Each holds the URL, auth and the code branch.
+- **Control window:** status tiles (server, tick, bucket, GCL, CPU), the live console, start and stop for
+  the server, and deploy, which shows the commit running on each target.
+- **Tray:** status and quick actions, plus notifications for alerts.
+
+### 3. Fishbowl
+
+A window or second screen that shows rooms and switches between them by itself.
+
+- **Renderers:**
+  1. **Default: own viewer on [`@screeps/renderer`](https://github.com/screeps/renderer)**, the
+     client's own PixiJS graphics engine, published for third-party tools. It looks like the original,
+     shows only rooms (no menus or editor), and needs no Steam ownership. We build the login, websocket and
+     room choice around it. A grid of several rooms is possible later.
+  2. **Option: [steamless-client](https://www.npmjs.com/package/screeps-steamless-client)**, the full
+     official client in a browser, served from the user's own Steam install (we ship none of it). It needs a
+     Node sidecar. Switching rooms works through `location.hash` (`#!/room/<shard>/<room>`) from a wrapper
+     page on the same origin.
+  - Fallback where the webview cannot keep up: the same pages in an external browser window (app or kiosk
+    mode).
+- **Choosing rooms** is the real value:
+  - Scored by recent events: combat, many creeps, new structures, own rooms and operations.
+  - Minimum dwell time, no flicker between two rooms.
+  - "Stay here" lock, and manual pick.
+- **MMO limits:** websocket room subscriptions are limited, so only a few rooms are watched at a time.
+- **Other clients**, for reference:
+  - [Screeps3D](https://github.com/thmsndk/Screeps3D) (Unity, 3D)
+  - [ricochet1k/screeps-client](https://awesome.ecosyste.ms/projects/github.com%2Fricochet1k%2Fscreeps-client)
+    (PixiJS, unmaintained since 2019)
+  - [screeps-rs](https://github.com/daboross/screeps-rs) (Rust, unfinished)
+  - [screeps-local-visuals](https://lib.rs/crates/screeps-local-visuals) (Rust, still images of rooms)
+  - [screepsmod-visualize](https://www.npmjs.com/package/screepsmod-visualize) (simple view through a
+    server mod)
+
+  Their licences and maintenance status are not checked yet.
+
+### 4. Voice output
+
+- **Sources** that work for any bot:
+  - the user's console websocket;
+  - game events: attacks on own rooms, RCL changes, nukes, rooms lost.
+- **Rules** per profile (YAML):
+  - a pattern (regex on log lines) maps to a spoken text with placeholders;
+  - each rule has a priority and a cooldown;
+  - repeats are merged ("3 attacks in W7N7");
+  - quiet hours.
+- **Optional structured events:** bots that opt in print one console line with a fixed prefix and JSON, so
+  nobody has to parse log text. screeps-ts would be the first.
+- **Voices:**
+  - system voices through the Rust `tts` crate (Speech Dispatcher, SAPI/WinRT, AVFoundation);
+  - better offline voices with Piper as a sidecar (German and English);
+  - no cloud voices.
+
+### 5. Scenarios
+
+- **A YAML file per scenario:**
+  - reset the server;
+  - place foreign bots in given rooms;
+  - upload own code;
+  - set the tick rate;
+  - watch conditions.
+- **Run:** one click or `stillsuit scenario run <file>`.
+- **Report:** a timeline, events and errors.
+- **Compare:** runs before and after a code change can be put side by side ("did the fix break the
+  stronghold?").
+
+## Security
+
+- Secrets only in the OS keychain.
+- A fixed allowlist of actions (Tauri capabilities).
+- Local servers bind to `127.0.0.1`.
+- The steamless client and renderer assets come from the user's own install or npm, never redistributed.
+
+## Order
+
+0. **Prototype (half a day), before anything else:**
+   - `@screeps/renderer` in a Tauri window on Linux (WebKitGTK), with one room from the private server.
+   - Measure the frame rate when switching rooms.
+   - Find out whether the renderer's textures come with the npm packages (`@screeps/renderer-metadata`) or
+     only from the client files.
+   - If it does not run smoothly, plan with the external-window fallback from the start.
+1. **Core, CLI and `doctor`:** profiles, server status, server up and down.
+2. **Tauri shell:** tray, control window, deploy.
+3. **Voice output** on the event bus.
+4. **Fishbowl** with own viewer and room choice; steamless client as an option.
+5. **Scenarios**, installers for all systems, auto-update.
+
+## Open questions
+
+- UI framework (Svelte, React or Vue).
+- Licence.
+- Licences and maintenance status of `@screeps/renderer`, the steamless client and the other clients.
+- Whether the renderer's textures need files from the official client.
+- How the bot's stats dashboard fits in: a link, an embedded view, or later a port.
