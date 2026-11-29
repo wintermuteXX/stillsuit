@@ -494,8 +494,23 @@ async fn feed_loop(
                     Some(RoomFrame::Disconnected { reason }) => reason,
                     _ => "closed".into(),
                 };
-                let _ = app.emit("fishbowl-error", format!("websocket closed ({reason}); polling"));
+                // Reconnect (the MMO closes idle sockets and has no polling fallback); poll only on private servers.
                 feed = Feed::Poll;
+                if let Some(s) = &session {
+                    for attempt in 0..5u64 {
+                        tokio::time::sleep(Duration::from_secs(2 + attempt * 3)).await;
+                        if let Ok(mut stream) = socket::connect_rooms(&profile.url, &s.token, profile.shard.as_deref()).await {
+                            if let Some(st) = &state {
+                                let _ = stream.watch(&st.room).await;
+                            }
+                            feed = Feed::Socket(stream);
+                            break;
+                        }
+                    }
+                }
+                if matches!(feed, Feed::Poll) {
+                    let _ = app.emit("fishbowl-error", format!("websocket closed ({reason}); {}", if profile.kind == Kind::Mmo { "could not reconnect" } else { "polling" }));
+                }
                 None
             }
             Step::Poll => {

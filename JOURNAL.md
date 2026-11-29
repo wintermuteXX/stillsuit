@@ -517,3 +517,18 @@ Next: step 6, setup in the app.
 - Also found on the way: the "not logged in" on the MMO profile came from the `?mock` demo view in the browser
   pane, which saves nothing. The demo view now says so in a banner.
 - Lesson for the docs: never `cat` the key; `gh secret set … < file` reads it without showing it.
+
+## 2026-11-29: step 7 on the MMO
+
+First run against the official server (profile with the user's API token, shard3; read only, nothing deployed):
+
+- **Bug: no own rooms.** The MMO answers `/api/user/rooms` per shard (`{shards: {shard3: [...]}, reservations:
+  {shard3: [...]}}`), the private server with plain lists. Now both are read (`parse_own_rooms`, unit-tested).
+- **Bug: websocket reset.** Without candidates the room view subscribed no room, and the MMO closed the idle
+  socket; the feed then fell back to polling, which the MMO does not offer. The feed now reconnects (up to five
+  tries) and subscribes the current room again; polling is only the fallback on private servers.
+- Checked with the CLI first: room frames (`stillsuit room W6N8`) and the live console both work on the MMO.
+  MMO console lines carry HTML with links and scripts in attributes; the console view strips those tags.
+- Result after the fixes: own rooms found and scored (the MMO does answer `room-objects` with a token), switches
+  visible after 0.7–1.2 s, about 40 fps (renderer 60), a step east onto the highway W0N8 and back, the map
+  with own RCL 8 rooms, and a rotation by the autopilot after 45 s. No errors.

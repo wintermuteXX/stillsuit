@@ -188,14 +188,26 @@ pub async fn discover_rooms(session_or_api: &crate::api::Api, size: u64) -> Vec<
 /// Owned and reserved rooms of the signed-in user.
 pub async fn own_rooms(session: &Session, user_id: &str) -> Result<Vec<String>> {
     let v = session.get(&format!("/api/user/rooms?id={user_id}")).await?;
-    let mut rooms: Vec<String> = ["rooms", "reservations"]
-        .iter()
-        .flat_map(|k| v[*k].as_array().cloned().unwrap_or_default())
-        .filter_map(|r| r.as_str().map(String::from))
-        .collect();
+    Ok(parse_own_rooms(&v, session.shard.as_deref()))
+}
+
+/// Private servers answer `{rooms: [...], reservations: [...]}`, the MMO `{shards: {shard3: [...]},
+/// reservations: {shard3: [...]}}`.
+pub fn parse_own_rooms(v: &Value, shard: Option<&str>) -> Vec<String> {
+    let list = |x: &Value| -> Vec<String> {
+        x.as_array().map(|a| a.iter().filter_map(|r| r.as_str().map(String::from)).collect()).unwrap_or_default()
+    };
+    let mut rooms = list(&v["rooms"]);
+    if v["reservations"].is_array() {
+        rooms.extend(list(&v["reservations"]));
+    }
+    if let Some(sh) = shard {
+        rooms.extend(list(&v["shards"][sh]));
+        rooms.extend(list(&v["reservations"][sh]));
+    }
     rooms.sort();
     rooms.dedup();
-    Ok(rooms)
+    rooms
 }
 
 // ---- chooser ----
@@ -751,6 +763,15 @@ mod settings_tests {
         assert!(bad.validate().unwrap_err().to_string().contains("(?P<room>"));
         let bad = FishbowlConfig { pinned: vec!["nowhere".into()], ..Default::default() };
         assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn own_rooms_both_formats() {
+        let private = serde_json::json!({"ok":1,"rooms":["W1N4"],"reservations":["W2N4"]});
+        assert_eq!(parse_own_rooms(&private, None), vec!["W1N4", "W2N4"]);
+        let mmo = serde_json::json!({"ok":1,"shards":{"shard0":[],"shard3":["W6N8","W6N9"]},"reservations":{"shard3":["W7N8"]}});
+        assert_eq!(parse_own_rooms(&mmo, Some("shard3")), vec!["W7N8", "W6N8", "W6N9"]);
+        assert!(parse_own_rooms(&mmo, Some("shard1")).is_empty());
     }
 
     #[test]

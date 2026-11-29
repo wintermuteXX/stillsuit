@@ -643,7 +643,8 @@ fn main() {
                 let handle = app.handle().clone();
                 async_runtime::spawn(async move {
                     let fb = handle.state::<Fishbowl>();
-                    match fb.start(&handle, None).await {
+                    let profile = std::env::var("STILLSUIT_FISHBOWL_PROFILE").ok();
+                    match fb.start(&handle, profile.as_deref()).await {
                         Ok(_) => {
                             let _ = fishbowl::open_window(&handle);
                         }
