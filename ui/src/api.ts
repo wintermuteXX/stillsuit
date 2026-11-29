@@ -236,6 +236,40 @@ export const fishbowl = {
   autopilot: (on: boolean) => invoke<void>('fishbowl_autopilot', { on }),
 };
 
+export type BotSource =
+  | { kind: 'npm'; package: string; version: string; modules: string }
+  | { kind: 'git'; repo: string; commit: string; image: string; prepare?: string | null; build: string; modules: string };
+export interface BotEntry { id: string; name: string; author: string; license: string; homepage: string; about: string; source: BotSource }
+export interface Installed { id: string; version: string; fetched: number; modules: number; bytes: number }
+export interface BotView { entry: BotEntry; version: string; copyleft: boolean; installed: Installed | null }
+export interface BenchmarkSpec { name: string; about: string; room: string; target_rcl: number; max_ticks: number; runs: number; tick_duration: number | null; sample_every: number }
+export interface RunResult { ticks_to: Record<string, number>; reached: boolean; ticks_run: number; seconds: number; error: string | null }
+export interface Score {
+  benchmark: string;
+  contender: { kind: 'bot' | 'profile'; id: string };
+  label: string;
+  version: string;
+  room: string;
+  target_rcl: number;
+  runs: RunResult[];
+  median: number | null;
+  date: number;
+  tick_duration: number | null;
+}
+export interface BenchView { spec: BenchmarkSpec; best: Score | null; results: number }
+export interface BenchServer { url: string; up: boolean; running: string | null }
+
+export const bench = {
+  bots: () => invoke<BotView[]>('bots_list'),
+  get: (id: string) => invoke<Installed>('bot_get', { id }),
+  remove: (id: string) => invoke<void>('bot_remove', { id }),
+  list: () => invoke<BenchView[]>('bench_list'),
+  scores: (name: string) => invoke<Score[]>('bench_scores', { name }),
+  server: () => invoke<BenchServer>('bench_server_status'),
+  serverUp: (up: boolean) => invoke<void>('bench_server', { up }),
+  run: (name: string, contenders: string[]) => invoke<Score[]>('bench_run', { name, contenders }),
+};
+
 export const api = {
   updateCheck: () => invoke<UpdateInfo | null>('update_check'),
   updateInstall: () => invoke<void>('update_install'),

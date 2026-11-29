@@ -1,0 +1,441 @@
+//! Benchmarks: a bot (from the catalogue) or a profile's own code, alone in the same start room of a separate
+//! benchmark server, measured in ticks to each RCL. Several runs; the median counts. Results go to a local
+//! highscore list per benchmark.
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{
+    api::Api,
+    bots, deploy, paths,
+    profile::{valid_name, valid_room_name, Auth, Kind, Profile, Profiles},
+    scenario::{cli_json, cli_run, js, paused, Ctx, PlayerSpec},
+    secrets::{self, SecretStore},
+    server::{self, Compose, ServerCli},
+    Error, Result,
+};
+
+pub const BENCH_PROFILE: &str = "bench";
+pub const BENCH_URL: &str = "http://127.0.0.1:21035";
+pub const COMPOSE_TEMPLATE: &str = include_str!("../../../templates/bench-compose.yml");
+pub const CONFIG_TEMPLATE: &str = include_str!("../../../templates/bench-config.yml");
+pub const SHIPPED: &[&str] = &[include_str!("../../../benchmarks/rcl4.toml"), include_str!("../../../benchmarks/rcl2.toml")];
+
+fn default_sample() -> u64 {
+    5
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BenchmarkSpec {
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
+    /// A room name, or `auto`: the first free room with a controller and two sources.
+    pub room: String,
+    pub target_rcl: u8,
+    pub max_ticks: u64,
+    pub runs: u8,
+    #[serde(default)]
+    pub tick_duration: Option<u64>,
+    #[serde(default = "default_sample")]
+    pub sample_every: u64,
+}
+
+impl BenchmarkSpec {
+    pub fn parse(text: &str, origin: &str) -> Result<Self> {
+        let s: BenchmarkSpec = toml::from_str(text).map_err(|e| Error::Config { path: origin.into(), message: e.to_string() })?;
+        let bad = |m: &str| Err(Error::Config { path: origin.into(), message: m.into() });
+        if !valid_name(&s.name) {
+            return bad("name: letters, digits, - and _");
+        }
+        if s.room != "auto" && !valid_room_name(&s.room) {
+            return bad("room: a room name or \"auto\"");
+        }
+        if !(2..=8).contains(&s.target_rcl) {
+            return bad("target_rcl: 2 to 8");
+        }
+        if s.runs == 0 || s.runs > 9 || s.max_ticks == 0 || s.sample_every == 0 {
+            return bad("runs 1–9, max_ticks and sample_every above 0");
+        }
+        Ok(s)
+    }
+}
+
+/// Shipped benchmarks plus `<config>/benchmarks/*.toml` (same name replaces).
+pub fn list() -> Vec<BenchmarkSpec> {
+    let mut all: BTreeMap<String, BenchmarkSpec> = BTreeMap::new();
+    for t in SHIPPED {
+        if let Ok(s) = BenchmarkSpec::parse(t, "shipped") {
+            all.insert(s.name.clone(), s);
+        }
+    }
+    if let Ok(dir) = std::fs::read_dir(paths::config_dir().join("benchmarks")) {
+        for p in dir.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "toml")) {
+            if let Ok(s) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| BenchmarkSpec::parse(&t, &p.display().to_string()).map_err(|e| e.to_string())) {
+                all.insert(s.name.clone(), s);
+            }
+        }
+    }
+    all.into_values().collect()
+}
+
+pub fn find(name: &str) -> Result<BenchmarkSpec> {
+    list().into_iter().find(|b| b.name == name).ok_or_else(|| Error::Profile(format!("no benchmark {name:?}")))
+}
+
+/// Who is measured.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "id", rename_all = "lowercase")]
+pub enum Contender {
+    /// A fetched bot from the catalogue.
+    Bot(String),
+    /// A profile's own code folder.
+    Profile(String),
+}
+
+impl Contender {
+    pub fn parse(s: &str) -> Result<Self> {
+        match s.strip_prefix("@profile:") {
+            Some(p) if valid_name(p) => Ok(Contender::Profile(p.into())),
+            Some(_) => Err(Error::Profile("@profile:<name>".into())),
+            None if bots::valid_id(s) => Ok(Contender::Bot(s.into())),
+            None => Err(Error::Profile(format!("not a bot id or @profile:<name>: {s:?}"))),
+        }
+    }
+
+    pub fn key(&self) -> String {
+        match self {
+            Contender::Bot(id) => id.clone(),
+            Contender::Profile(p) => format!("@profile:{p}"),
+        }
+    }
+
+    /// Player name on the server: letters and digits only.
+    fn player_name(&self) -> String {
+        let raw = match self {
+            Contender::Bot(id) => id.clone(),
+            Contender::Profile(p) => format!("own{p}"),
+        };
+        let clean: String = raw.chars().filter(|c| c.is_ascii_alphanumeric()).take(14).collect();
+        format!("Bench{clean}")
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunResult {
+    /// Tick (since the start of the run) at which each RCL was first reached.
+    pub ticks_to: BTreeMap<u8, u64>,
+    pub reached: bool,
+    pub ticks_run: u64,
+    pub seconds: u64,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Score {
+    pub benchmark: String,
+    pub contender: Contender,
+    pub label: String,
+    /// npm version, Git commit, or the own code's commit.
+    pub version: String,
+    pub room: String,
+    pub target_rcl: u8,
+    pub runs: Vec<RunResult>,
+    /// Median ticks to the target over the runs that reached it, if most did.
+    pub median: Option<u64>,
+    pub date: u64,
+    pub tick_duration: Option<u64>,
+}
+
+/// Median of the runs that reached the target; `None` unless more than half reached it.
+pub fn median_ticks(runs: &[RunResult], target: u8) -> Option<u64> {
+    let mut t: Vec<u64> = runs.iter().filter(|r| r.reached).filter_map(|r| r.ticks_to.get(&target).copied()).collect();
+    if t.len() * 2 <= runs.len() {
+        return None;
+    }
+    t.sort_unstable();
+    Some(t[t.len() / 2])
+}
+
+pub fn highscores_path(benchmark: &str) -> PathBuf {
+    paths::data_dir().join("highscores").join(format!("{benchmark}.json"))
+}
+
+/// All results of a benchmark, best first (fewest ticks; unfinished ones last).
+pub fn highscores(benchmark: &str) -> Vec<Score> {
+    let mut v: Vec<Score> = std::fs::read_to_string(highscores_path(benchmark)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    v.sort_by_key(|s| (s.median.is_none(), s.median.unwrap_or(u64::MAX), std::cmp::Reverse(s.date)));
+    v
+}
+
+fn save_score(s: &Score) -> Result<()> {
+    let p = highscores_path(&s.benchmark);
+    let mut all = highscores(&s.benchmark);
+    all.push(s.clone());
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
+    }
+    std::fs::write(&p, serde_json::to_string_pretty(&all).expect("json")).map_err(|e| Error::io(p, e))
+}
+
+// ---- the benchmark server ----
+
+pub fn server_dir() -> PathBuf {
+    paths::data_dir().join("bench")
+}
+
+/// Writes the benchmark server's files and adds the `bench` profile if they are missing.
+pub fn ensure_files() -> Result<Profile> {
+    let dir = server_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    for (name, text) in [("docker-compose.yml", COMPOSE_TEMPLATE), ("config.yml", CONFIG_TEMPLATE)] {
+        let p = dir.join(name);
+        if !p.exists() {
+            std::fs::write(&p, text).map_err(|e| Error::io(&p, e))?;
+        }
+    }
+    let mut profiles = Profiles::load()?;
+    if !profiles.profiles.contains_key(BENCH_PROFILE) {
+        let p = Profile { kind: Kind::Local, url: BENCH_URL.into(), auth: Auth::None, compose_file: Some(dir.join("docker-compose.yml")), ..Profile::local_default() };
+        let default = profiles.default.clone();
+        profiles.insert(BENCH_PROFILE, p)?;
+        profiles.default = default.or(Some(BENCH_PROFILE.into()));
+        profiles.save()?;
+    }
+    Ok(profiles.profiles[BENCH_PROFILE].clone())
+}
+
+/// Starts the benchmark server (Steam key from the keychain) and waits until it answers.
+pub async fn ensure_running(secrets: &dyn SecretStore, mut log: impl FnMut(&str)) -> Result<Profile> {
+    let p = ensure_files()?;
+    let api = Api::new(&p.url);
+    if api.version().await.is_ok() {
+        return Ok(p);
+    }
+    let key = secrets.get(secrets::STEAM_KEY)?.ok_or_else(|| Error::Secret("no Steam key in the keychain; run stillsuit setup".into()))?;
+    log("starting the benchmark server (the first start installs the server, a few minutes)");
+    let file = p.compose_file.clone().expect("set");
+    tokio::task::spawn_blocking(move || Compose::new(file).up(Some(&key))).await.map_err(|e| Error::Command(e.to_string()))??;
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(900) {
+        if api.version().await.is_ok() {
+            log("benchmark server answers");
+            // The world needs a moment after the API is up.
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            return Ok(p);
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+    Err(Error::Command("the benchmark server did not answer within 15 minutes".into()))
+}
+
+pub fn stop_server() -> Result<()> {
+    server::stop(BENCH_PROFILE, &ensure_files()?).map(|_| ())
+}
+
+/// `auto`: the first free room (by name) with a controller and two sources and no keeper lair.
+async fn pick_room(api: &Api, spec_room: &str) -> Result<String> {
+    if spec_room != "auto" {
+        return Ok(spec_room.into());
+    }
+    let size = api.get_world_size().await.unwrap_or(12);
+    let mut rooms = crate::fishbowl::discover_rooms(api, size).await;
+    rooms.sort();
+    for r in rooms {
+        let v = api.room_objects(&r).await?;
+        let o = v["objects"].as_array().cloned().unwrap_or_default();
+        let count = |t: &str| o.iter().filter(|x| x["type"] == t).count();
+        let ctl = o.iter().find(|x| x["type"] == "controller");
+        let free = ctl.is_some_and(|c| c["user"].is_null() && c["reservation"].is_null());
+        if free && count("source") == 2 && count("keeperLair") == 0 && !o.iter().any(|x| x["user"].is_string()) {
+            return Ok(r);
+        }
+    }
+    Err(Error::Command("no free room with a controller and two sources".into()))
+}
+
+/// Clears the start room: players named `Bench…` removed, leftovers deleted, controller and sources reset.
+async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
+    let names = cli_json(&ctx.cli, "storage.db.users.find({ username: { $regex: '^Bench' } }).then((u) => u.map((x) => x.username))".into()).await?;
+    for n in names.as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str()) {
+        cli_run(&ctx.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: 'zeswarm' }} }})", js(n))).await?;
+        cli_run(&ctx.cli, format!("bots.removeUser({})", js(n))).await?;
+    }
+    paused(&ctx.cli, || async {
+        cli_run(&ctx.cli, format!(
+            "storage.db['rooms.objects'].removeWhere({{ room: {}, type: {{ $nin: ['source', 'mineral', 'controller', 'keeperLair', 'extractor', 'portal', 'wall'] }} }})",
+            js(room)
+        )).await?;
+        cli_run(&ctx.cli, format!(
+            "storage.db['rooms.objects'].update({{ room: {}, type: 'controller' }}, {{ $set: {{ level: 0, progress: 0, user: null, reservation: null, downgradeTime: null, safeMode: null, safeModeAvailable: 0, safeModeCooldown: null, sign: null, upgradeBlocked: null }} }})",
+            js(room)
+        )).await?;
+        cli_run(&ctx.cli, format!(
+            "storage.db['rooms.objects'].find({{ room: {}, type: 'source' }}).then((s) => Promise.all(s.map((x) => storage.db['rooms.objects'].update({{ _id: x._id }}, {{ $set: {{ energy: x.energyCapacity }} }}))))",
+            js(room)
+        )).await?;
+        Ok(())
+    })
+    .await
+}
+
+fn now_unix() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Runs a benchmark for one contender on the benchmark server. `log` gets progress lines.
+pub async fn run(spec: &BenchmarkSpec, contender: &Contender, secrets: Arc<dyn SecretStore>, mut log: impl FnMut(&str) + Send) -> Result<Score> {
+    // What runs: the bot's fetched modules, or a profile's code folder.
+    let (label, version, own_profile) = match contender {
+        Contender::Bot(id) => {
+            let entry = bots::find(id)?;
+            let inst = bots::installed(id).ok_or_else(|| Error::Profile(format!("bot {id} is not fetched yet; get it first")))?;
+            (entry.name, inst.version, None)
+        }
+        Contender::Profile(p) => {
+            let profiles = Profiles::load()?;
+            let (_, prof) = profiles.resolve(Some(p))?;
+            let dir = prof.code_dir.clone().ok_or_else(|| Error::Profile(format!("profile {p} has no code folder")))?;
+            if let Some(cmd) = &prof.build_command {
+                log(&format!("building own code: {cmd}"));
+                let (d, c) = (dir.clone(), cmd.clone());
+                tokio::task::spawn_blocking(move || deploy::build(&d, &c)).await.map_err(|e| Error::Command(e.to_string()))??;
+            }
+            let git = deploy::git_info(&dir);
+            (format!("own code ({p})"), git.map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_else(|| "no git".into()), Some(prof.clone()))
+        }
+    };
+    let bench = ensure_running(secrets.as_ref(), &mut log).await?;
+    let ctx = Ctx {
+        api: Api::new(&bench.url),
+        session: None,
+        cli: Arc::new(ServerCli::for_profile(BENCH_PROFILE, &bench)?),
+        me_id: String::new(),
+        user_ids: Mutex::new(HashMap::new()),
+    };
+    let room = pick_room(&ctx.api, &spec.room).await?;
+    log(&format!("start room {room}"));
+    let old_duration = cli_run(&ctx.cli, "system.getTickDuration()".into()).await.ok().and_then(|s| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().ok());
+    if let Some(d) = spec.tick_duration {
+        cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await?;
+    }
+    let player = PlayerSpec {
+        name: contender.player_name(),
+        room: room.clone(),
+        bot: "zeswarm".into(),
+        code: Some(match contender {
+            Contender::Bot(id) => format!("@bot:{id}"),
+            Contender::Profile(_) => "@profile".into(),
+        }),
+        rcl: None,
+        towers: None,
+        keep: false,
+    };
+    let profile_for_code = own_profile.unwrap_or_else(Profile::local_default);
+
+    let mut runs = Vec::new();
+    for n in 1..=spec.runs {
+        log(&format!("run {n}/{}: resetting {room}", spec.runs));
+        let result = one_run(&ctx, spec, &player, &profile_for_code, &room, &mut log).await;
+        let _ = ctx.remove_player(&player).await;
+        let r = result.unwrap_or_else(|e| RunResult { ticks_to: BTreeMap::new(), reached: false, ticks_run: 0, seconds: 0, error: Some(e.to_string()) });
+        log(&format!(
+            "run {n}: {} after {} ticks ({})",
+            if r.reached { "reached" } else { "not reached" },
+            r.ticks_run,
+            r.ticks_to.iter().map(|(l, t)| format!("RCL {l} at {t}")).collect::<Vec<_>>().join(", ")
+        ));
+        runs.push(r);
+    }
+    if let (Some(_), Some(d)) = (spec.tick_duration, old_duration) {
+        let _ = cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await;
+    }
+    let score = Score {
+        benchmark: spec.name.clone(),
+        contender: contender.clone(),
+        label,
+        version,
+        room,
+        target_rcl: spec.target_rcl,
+        median: median_ticks(&runs, spec.target_rcl),
+        runs,
+        date: now_unix(),
+        tick_duration: spec.tick_duration,
+    };
+    save_score(&score)?;
+    Ok(score)
+}
+
+async fn one_run(ctx: &Ctx<'_>, spec: &BenchmarkSpec, player: &PlayerSpec, profile: &Profile, room: &str, log: &mut (impl FnMut(&str) + Send)) -> Result<RunResult> {
+    reset_room(ctx, room).await?;
+    let id = ctx.create_player(player, Path::new("."), profile, log).await?;
+    let clock = Instant::now();
+    let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
+    let t0 = game_time().await?;
+    let mut ticks_to = BTreeMap::new();
+    let deadline = clock + Duration::from_secs(spec.max_ticks.saturating_mul(2).max(600) + 300);
+    loop {
+        let tick = game_time().await?.saturating_sub(t0);
+        let objects = ctx.api.room_objects(room).await?;
+        let level = objects["objects"]
+            .as_array()
+            .and_then(|a| a.iter().find(|o| o["type"] == "controller" && o["user"] == Value::String(id.clone())))
+            .and_then(|c| c["level"].as_u64())
+            .unwrap_or(0) as u8;
+        for l in 2..=level.min(8) {
+            ticks_to.entry(l).or_insert(tick);
+        }
+        let reached = level >= spec.target_rcl;
+        if reached || tick >= spec.max_ticks || Instant::now() > deadline {
+            return Ok(RunResult { ticks_to, reached, ticks_run: tick, seconds: clock.elapsed().as_secs(), error: None });
+        }
+        tokio::time::sleep(Duration::from_secs(spec.sample_every)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(reached: bool, t: u64) -> RunResult {
+        RunResult { ticks_to: [(4u8, t)].into(), reached, ticks_run: t, seconds: 1, error: None }
+    }
+
+    #[test]
+    fn shipped_specs_parse() {
+        let all: Vec<_> = SHIPPED.iter().map(|t| BenchmarkSpec::parse(t, "s").unwrap()).collect();
+        assert!(all.iter().any(|s| s.name == "rcl4" && s.target_rcl == 4 && s.room == "auto"));
+    }
+
+    #[test]
+    fn bad_specs() {
+        assert!(BenchmarkSpec::parse("name='x'\nroom='nowhere'\ntarget_rcl=4\nmax_ticks=1\nruns=1", "t").is_err());
+        assert!(BenchmarkSpec::parse("name='x'\nroom='auto'\ntarget_rcl=9\nmax_ticks=1\nruns=1", "t").is_err());
+        assert!(BenchmarkSpec::parse("name='x'\nroom='auto'\ntarget_rcl=4\nmax_ticks=1\nruns=0", "t").is_err());
+    }
+
+    #[test]
+    fn medians() {
+        assert_eq!(median_ticks(&[r(true, 300), r(true, 100), r(true, 200)], 4), Some(200));
+        assert_eq!(median_ticks(&[r(true, 300), r(false, 0), r(true, 100)], 4), Some(300), "2 of 3 reached: median of those");
+        assert_eq!(median_ticks(&[r(true, 300), r(false, 0)], 4), None, "half is not enough");
+        assert_eq!(median_ticks(&[], 4), None);
+    }
+
+    #[test]
+    fn contenders() {
+        assert_eq!(Contender::parse("zeswarm").unwrap(), Contender::Bot("zeswarm".into()));
+        assert_eq!(Contender::parse("@profile:local").unwrap(), Contender::Profile("local".into()));
+        assert!(Contender::parse("Bad Bot").is_err());
+        assert_eq!(Contender::Bot("tooangel".into()).player_name(), "Benchtooangel");
+        assert_eq!(Contender::Profile("my-bot".into()).player_name(), "Benchownmybot");
+    }
+}

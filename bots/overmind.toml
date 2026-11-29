@@ -1,0 +1,15 @@
+id = "overmind"
+name = "Overmind"
+author = "Ben Bartlett"
+license = "MIT"
+homepage = "https://github.com/bencbartlett/Overmind"
+about = "A large TypeScript bot (last change 2019); built from source in a container."
+
+[source]
+kind = "git"
+repo = "https://github.com/bencbartlett/Overmind.git"
+commit = "5eca49a0d988a1f810a11b9c73d4d8961efca889"
+image = "node:10-buster"
+prepare = "cp screeps.example.json screeps.json"
+build = "npm install --no-audit --no-fund && npx rollup -c"
+modules = "dist"

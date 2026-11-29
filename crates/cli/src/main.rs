@@ -11,7 +11,7 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
-    announce, deploy, mcp, monitor, rules, scenario,
+    announce, benchmark, bots, deploy, mcp, monitor, rules, scenario,
     session::Session,
     voice,
     socket::{self, SocketEvent},
@@ -112,6 +112,16 @@ enum Cmd {
         #[command(subcommand)]
         action: ScenarioCmd,
     },
+    /// Open-source bots: list the catalogue, fetch (and build) one, remove one
+    Bots {
+        #[command(subcommand)]
+        action: BotsCmd,
+    },
+    /// Benchmarks on a separate benchmark server: run, show highscores, start or stop the server
+    Bench {
+        #[command(subcommand)]
+        action: BenchCmd,
+    },
     /// Claude Code: show the status or register the MCP server for a profile
     Mcp {
         #[command(subcommand)]
@@ -153,6 +163,34 @@ enum ServerCmd {
     Down,
     /// Show the containers
     Ps,
+}
+
+#[derive(Subcommand)]
+enum BotsCmd {
+    /// The catalogue and what is fetched
+    List,
+    /// Fetch a bot from its source (Git bots are built in a throwaway container)
+    Get { id: String },
+    /// Remove a fetched bot
+    Remove { id: String },
+}
+
+#[derive(Subcommand)]
+enum BenchCmd {
+    /// Benchmarks and their best result
+    List,
+    /// Run a benchmark for bots (ids) and/or own code (@profile:<name>)
+    Run {
+        benchmark: String,
+        #[arg(required = true)]
+        contenders: Vec<String>,
+    },
+    /// Highscores of a benchmark
+    Scores { benchmark: String },
+    /// Start the benchmark server
+    Up,
+    /// Stop the benchmark server
+    Down,
 }
 
 #[derive(Subcommand)]
@@ -415,6 +453,8 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Scenario { action } => scenario_cmd(action).await,
+        Cmd::Bots { action } => bots_cmd(action).await,
+        Cmd::Bench { action } => bench_cmd(action).await,
         Cmd::McpServe { profile } => {
             let code = tokio::task::spawn_blocking(move || mcp::serve(&profile, &Keyring)).await??;
             Ok(ExitCode::from(code.clamp(0, 255) as u8))
@@ -762,6 +802,75 @@ async fn watch_cmd(profile: Option<&str>, silent: bool, seconds: Option<u64>, ro
     }
     monitor.abort();
     Ok(ExitCode::SUCCESS)
+}
+
+async fn bots_cmd(action: BotsCmd) -> Result<ExitCode> {
+    match action {
+        BotsCmd::List => {
+            for b in bots::catalogue() {
+                let inst = bots::installed(&b.id).map(|i| format!("fetched {} ({} modules, {} KB)", i.version, i.modules, i.bytes / 1024)).unwrap_or_else(|| "not fetched".into());
+                let kind = match &b.source {
+                    bots::Source::Npm { .. } => "npm",
+                    bots::Source::Git { .. } => "git",
+                };
+                println!("{:10} {:10} {:4} {:9} {}{}\n{:10} {}", b.id, b.name, kind, b.license, inst, if b.copyleft() { "  (copyleft)" } else { "" }, "", b.about);
+            }
+        }
+        BotsCmd::Get { id } => {
+            let entry = bots::find(&id)?;
+            println!("{} by {} ({}) from {}", entry.name, entry.author, entry.license, entry.homepage);
+            if entry.copyleft() {
+                println!("note: {} requires sharing the source of changed versions you pass on", entry.license);
+            }
+            let i = tokio::task::spawn_blocking(move || bots::fetch(&entry, |l| println!("  {l}"))).await??;
+            println!("fetched {} {}", i.id, i.version);
+        }
+        BotsCmd::Remove { id } => {
+            bots::remove(&id)?;
+            println!("removed {id}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn bench_cmd(action: BenchCmd) -> Result<ExitCode> {
+    match action {
+        BenchCmd::List => {
+            for b in benchmark::list() {
+                let best = benchmark::highscores(&b.name).into_iter().find(|s| s.median.is_some());
+                let best = best.map(|s| format!("best: {} in {} ticks", s.label, s.median.unwrap())).unwrap_or_default();
+                println!("{:8} {:40} RCL {} · {} runs · max {} ticks  {best}", b.name, b.about, b.target_rcl, b.runs, b.max_ticks);
+            }
+        }
+        BenchCmd::Run { benchmark: name, contenders } => {
+            let spec = benchmark::find(&name)?;
+            for c in &contenders {
+                let c = benchmark::Contender::parse(c)?;
+                println!("== {} · {}", spec.name, c.key());
+                let s = benchmark::run(&spec, &c, std::sync::Arc::new(Keyring), |l| println!("  {l}")).await?;
+                println!("  median: {}", s.median.map(|m| format!("{m} ticks to RCL {}", spec.target_rcl)).unwrap_or_else(|| "target not reached in most runs".into()));
+            }
+            print_scores(&name);
+        }
+        BenchCmd::Scores { benchmark: name } => print_scores(&name),
+        BenchCmd::Up => {
+            benchmark::ensure_running(&Keyring, |l| println!("{l}")).await?;
+            println!("benchmark server up at {}", benchmark::BENCH_URL);
+        }
+        BenchCmd::Down => {
+            benchmark::stop_server()?;
+            println!("benchmark server stopped");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn print_scores(name: &str) {
+    println!("#   contender              version              median  per run (ticks to target)      date");
+    for (i, s) in benchmark::highscores(name).iter().enumerate() {
+        let runs: Vec<String> = s.runs.iter().map(|r| if r.reached { r.ticks_to.get(&s.target_rcl).map(|t| t.to_string()).unwrap_or_default() } else { format!("–({})", r.ticks_run) }).collect();
+        println!("{:3} {:22} {:16} {:>10}  {:30} {}", i + 1, s.label, s.version, s.median.map(|m| m.to_string()).unwrap_or_else(|| "—".into()), runs.join(" "), ago(s.date));
+    }
 }
 
 fn scenario_dirs() -> Vec<PathBuf> {

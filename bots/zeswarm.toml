@@ -1,0 +1,12 @@
+id = "zeswarm"
+name = "ZeSwarm"
+author = "ags131"
+license = "ISC"
+homepage = "https://github.com/ags131/ZeSwarm"
+about = "A small swarm bot; the default NPC bot of screeps-launcher."
+
+[source]
+kind = "npm"
+package = "screepsbot-zeswarm"
+version = "1.0.3"
+modules = "src"

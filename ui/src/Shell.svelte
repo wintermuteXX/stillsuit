@@ -6,12 +6,16 @@
   import Profiles from './Profiles.svelte';
   import Wizard from './Wizard.svelte';
   import Rooms from './Rooms.svelte';
+  import Bots from './Bots.svelte';
+  import Highscores from './Highscores.svelte';
 
-  type Tab = 'control' | 'rooms' | 'scenarios' | 'profiles';
+  type Tab = 'control' | 'rooms' | 'scenarios' | 'highscores' | 'bots' | 'profiles';
   const TABS: { id: Tab; label: string }[] = [
     { id: 'control', label: 'Control' },
     { id: 'rooms', label: 'Rooms' },
     { id: 'scenarios', label: 'Scenarios' },
+    { id: 'highscores', label: 'Highscores' },
+    { id: 'bots', label: 'Bots' },
     { id: 'profiles', label: 'Profiles' },
   ];
 
@@ -81,6 +85,10 @@
             <button class="link" onclick={() => (tab = 'profiles')}>Profiles</button> or with the setup wizard.</p>
         {/if}
       </div>
+    {:else if tab === 'highscores'}
+      <div class="pane"><Highscores /></div>
+    {:else if tab === 'bots'}
+      <div class="pane"><Bots /></div>
     {:else if tab === 'profiles'}
       <div class="pane"><Profiles onchange={changed} /></div>
     {/if}

@@ -1,0 +1,9 @@
+# screeps-launcher config of the benchmark server, written by STILLSUIT.
+mods:
+  - screepsmod-auth
+  - screepsmod-admin-utils
+bots:
+  # Places the spawn of a benchmark player; its code is then replaced by the bot under test.
+  zeswarm: screepsbot-zeswarm
+serverConfig:
+  tickRate: 100

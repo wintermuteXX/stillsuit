@@ -354,26 +354,27 @@ pub fn load_reports(scenario: &str) -> Vec<Report> {
 
 const MAX_EVENTS: usize = 300;
 
-struct Ctx<'a> {
-    api: Api,
-    session: &'a Session,
-    cli: Arc<ServerCli>,
-    me_id: String,
-    user_ids: Mutex<HashMap<String, Option<String>>>,
+pub(crate) struct Ctx<'a> {
+    pub(crate) api: Api,
+    /// The signed-in user of the profile; benchmarks run without one.
+    pub(crate) session: Option<&'a Session>,
+    pub(crate) cli: Arc<ServerCli>,
+    pub(crate) me_id: String,
+    pub(crate) user_ids: Mutex<HashMap<String, Option<String>>>,
 }
 
-async fn cli_run(cli: &Arc<ServerCli>, js: String) -> Result<String> {
+pub(crate) async fn cli_run(cli: &Arc<ServerCli>, js: String) -> Result<String> {
     let cli = cli.clone();
     tokio::task::spawn_blocking(move || cli.run(&js)).await.map_err(|e| Error::Command(e.to_string()))?
 }
 
-async fn cli_json(cli: &Arc<ServerCli>, expr: String) -> Result<Value> {
+pub(crate) async fn cli_json(cli: &Arc<ServerCli>, expr: String) -> Result<Value> {
     let cli = cli.clone();
     tokio::task::spawn_blocking(move || cli.json(&expr)).await.map_err(|e| Error::Command(e.to_string()))?
 }
 
 /// Runs `body` with the simulation paused, so the processors do not write objects back over the changes.
-async fn paused<F, Fut, T>(cli: &Arc<ServerCli>, body: F) -> Result<T>
+pub(crate) async fn paused<F, Fut, T>(cli: &Arc<ServerCli>, body: F) -> Result<T>
 where
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = Result<T>>,
@@ -385,7 +386,7 @@ where
     r
 }
 
-fn js(v: impl Serialize) -> String {
+pub(crate) fn js(v: impl Serialize) -> String {
     serde_json::to_string(&v).expect("serialisable")
 }
 
@@ -447,7 +448,8 @@ impl Ctx<'_> {
             return Ok(json!(events.iter().filter(|(_, e)| e.source == Source::Console && e.kind == "log" && re.is_match(&e.text)).count()));
         }
         if let Some(path) = &c.memory {
-            let v = self.session.get(&format!("/api/user/memory?path={path}")).await?;
+            let session = self.session.ok_or_else(|| Error::Profile("memory checks need a login".into()))?;
+            let v = session.get(&format!("/api/user/memory?path={path}")).await?;
             let data = &v["data"];
             return Ok(match data.as_str().and_then(|s| s.starts_with("gz:").then(|| socket::unpack(s))).flatten() {
                 Some(text) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
@@ -457,7 +459,9 @@ impl Ctx<'_> {
         unreachable!("validated")
     }
 
-    async fn create_player(&self, p: &PlayerSpec, base: &Path, profile: &Profile, log: &mut impl FnMut(&str)) -> Result<()> {
+    /// Creates a test player; returns its user id. `code`: a file next to the scenario, `@profile` (the given
+    /// profile's code folder) or `@bot:<id>` (a fetched bot from the catalogue).
+    pub(crate) async fn create_player(&self, p: &PlayerSpec, base: &Path, profile: &Profile, log: &mut impl FnMut(&str)) -> Result<String> {
         let objects = self.objects(&p.room).await?;
         let ctl = objects.iter().find(|o| o["type"] == "controller").ok_or_else(|| Error::Command(format!("{} has no controller", p.room)))?;
         if ctl["user"].is_string() || ctl["reservation"].is_object() {
@@ -479,6 +483,8 @@ impl Ctx<'_> {
             let modules = if code == "@profile" {
                 let dir = profile.code_dir.as_deref().ok_or_else(|| Error::Profile("code = \"@profile\" needs a code_dir in the profile".into()))?;
                 deploy::collect(dir)?.modules
+            } else if let Some(id) = code.strip_prefix("@bot:") {
+                crate::bots::load_modules(id)?
             } else {
                 let path = base.join(code);
                 let text = std::fs::read_to_string(&path).map_err(|e| Error::io(&path, e))?;
@@ -548,10 +554,10 @@ impl Ctx<'_> {
             .await?;
             log(&format!("player {}: RCL {}, {} towers", p.name, level.map(|l| l.to_string()).unwrap_or_else(|| "unchanged".into()), tiles.len()));
         }
-        Ok(())
+        Ok(id)
     }
 
-    async fn remove_player(&self, p: &PlayerSpec) -> Result<()> {
+    pub(crate) async fn remove_player(&self, p: &PlayerSpec) -> Result<()> {
         // bots.removeUser only takes bots: the mark comes back first.
         cli_run(&self.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: {} }} }})", js(&p.name), js(&p.bot))).await?;
         cli_run(&self.cli, format!("bots.removeUser({})", js(&p.name))).await?;
@@ -585,7 +591,7 @@ pub async fn run(
     let me = session.me().await?;
     let ctx = Ctx {
         api: Api::new(&profile.url),
-        session: &session,
+        session: Some(&session),
         cli: Arc::new(ServerCli::for_profile(name, profile)?),
         me_id: me.id.clone(),
         user_ids: Mutex::new(HashMap::new()),

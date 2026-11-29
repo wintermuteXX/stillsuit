@@ -547,3 +547,37 @@ First run against the official server (profile with the user's API token, shard3
 - A texture contact sheet and a `?mock` mode for the room view were tried first; the browser pane has no WebGL,
   so the check had to run in the real Tauri window.
 - The prototype in `prototype/` has the same bug; it is kept as a record of step 0 and not fixed.
+
+## 2026-11-29: step 8 started (bots, benchmarks, highscores), paused
+
+### Done so far
+
+- **Bot catalogue** (`bots/*.toml`, user files in `<config>/bots/`): ZeSwarm, Quorum, TooAngel (npm) and Overmind
+  (Git). npm bots are fetched with `npm pack --ignore-scripts` and unpacked in Rust (links and paths leaving the
+  folder refused); Git bots are fetched at a full commit hash and built in a throwaway Docker container that runs
+  as the user, so no root-owned files remain. All four fetched for real: ZeSwarm 4 modules, Quorum 97, TooAngel
+  89, Overmind 1 module of 1.1 MB (built with `node:10-buster` in about a minute).
+- **Benchmark server** (Docker project `stillsuit-bench`, port 21035, own data) and a `bench` profile; started
+  for real (first start installs the server).
+- **Benchmarks** (`benchmarks/rcl4.toml`, `rcl2.toml`): start room `auto` (first free room with a controller and
+  two sources), each run resets the room (old `Bench…` players removed, leftovers deleted, controller and
+  sources reset), the contender (a fetched bot or `@profile:<name>`) plays alone, ticks to each RCL are sampled,
+  several runs, the median counts only if most runs reached the target. Results in
+  `<data>/highscores/<benchmark>.json`.
+- Scenarios can use fetched bots as players: `code = "@bot:<id>"`.
+- CLI: `bots list|get|remove`, `bench list|run|scores|up|down`. App: **Bots** tab (catalogue, licence with a
+  copyleft mark, confirmation before fetching) and **Highscores** tab (table per benchmark, own code highlighted,
+  run panel with live log, benchmark server start/stop).
+
+### Bugs on the way
+
+1. `node:10-bullseye` does not exist (Node 10 only had Buster images).
+2. `git fetch` by an abbreviated hash does not work on GitHub; the catalogue now holds the full hash (tested).
+3. Clippy: a literal in a format string.
+
+### Open (continue here)
+
+- The first real benchmark (`rcl2` with ZeSwarm, TooAngel and own code) was stopped at the start of the first
+  run when the session ended; no result yet. The benchmark server is stopped.
+- Not yet looked at: the Bots and Highscores tabs in the app (only type-checked), Overmind and Quorum actually
+  playing, the full `rcl4` benchmark.

@@ -1,0 +1,8 @@
+# From a fresh spawn to RCL 4, alone in the same start room each run. Measured in ticks.
+name = "rcl4"
+about = "From a fresh spawn to RCL 4"
+room = "auto"        # the first free room with a controller and two sources (the same on every fresh server)
+target_rcl = 4
+max_ticks = 40000
+runs = 3
+tick_duration = 50

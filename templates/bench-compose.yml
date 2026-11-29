@@ -1,0 +1,18 @@
+# Benchmark server, managed by STILLSUIT: a separate world so benchmarks never touch your play server and no
+# other players interfere. The Steam key comes from the OS keychain as STEAM_KEY when STILLSUIT starts it.
+name: stillsuit-bench
+
+services:
+  screeps:
+    image: screepers/screeps-launcher:latest
+    environment:
+      STEAM_KEY: ${STEAM_KEY:?STEAM_KEY is missing - run stillsuit setup}
+    volumes:
+      - ./config.yml:/screeps/config.yml:ro
+      - bench-data:/screeps
+    ports:
+      - "127.0.0.1:21035:21025"
+    restart: "no"
+
+volumes:
+  bench-data:

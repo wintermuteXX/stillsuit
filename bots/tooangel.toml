@@ -1,0 +1,12 @@
+id = "tooangel"
+name = "TooAngel"
+author = "TooAngel"
+license = "AGPL-3.0"
+homepage = "https://github.com/TooAngel/screeps"
+about = "A long-running, actively maintained bot. AGPL: if you change it and share it, share the source."
+
+[source]
+kind = "npm"
+package = "screeps-bot-tooangel"
+version = "1.5.2"
+modules = "src"

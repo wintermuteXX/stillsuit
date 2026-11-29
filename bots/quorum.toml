@@ -1,0 +1,12 @@
+id = "quorum"
+name = "Quorum"
+author = "Screeps Quorum community"
+license = "MIT"
+homepage = "https://github.com/ScreepsQuorum/screeps-quorum"
+about = "A community-run, self-managing bot (last release 2018)."
+
+[source]
+kind = "npm"
+package = "screepsbot-quorum"
+version = "2018.5.7-33485"
+modules = "dist"

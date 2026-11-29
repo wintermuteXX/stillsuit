@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bench;
 mod fishbowl;
 mod scenarios;
 mod setup;
@@ -638,6 +639,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Fishbowl::default())
+        .manage(bench::BenchState::default())
         .manage(scenarios::ScenarioRunner::default())
         .register_asynchronous_uri_scheme_protocol("srv", |ctx, request, responder| {
             badge_scheme(ctx.app_handle(), request, responder)
@@ -722,6 +724,14 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         scenarios::scenario_running,
         scenarios::scenario_run,
         update::update_check,
+        bench::bots_list,
+        bench::bot_get,
+        bench::bot_remove,
+        bench::bench_list,
+        bench::bench_scores,
+        bench::bench_server_status,
+        bench::bench_server,
+        bench::bench_run,
         update::update_install,
         setup::first_run,
         setup::profile_details,
@@ -788,6 +798,14 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         scenarios::scenario_running,
         scenarios::scenario_run,
         update::update_check,
+        bench::bots_list,
+        bench::bot_get,
+        bench::bot_remove,
+        bench::bench_list,
+        bench::bench_scores,
+        bench::bench_server_status,
+        bench::bench_server,
+        bench::bench_run,
         update::update_install,
         setup::first_run,
         setup::profile_details,

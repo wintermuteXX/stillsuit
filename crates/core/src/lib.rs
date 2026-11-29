@@ -2,7 +2,9 @@
 //! It has no UI dependency; the CLI and (later) the Tauri app sit on top of it.
 
 pub mod announce;
+pub mod benchmark;
 pub mod api;
+pub mod bots;
 pub mod deploy;
 pub mod doctor;
 pub mod events;
