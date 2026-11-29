@@ -55,6 +55,19 @@ export function installMock() {
           };
         case 'voice_test':
           return true;
+        case 'scenario_list':
+          return [
+            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
+            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, error: null, last: null },
+            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, error: 'check "x": needs a room', last: null },
+          ];
+        case 'scenario_running':
+          return null;
+        case 'scenario_reports':
+          return [
+            { scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },
+            { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'v3', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [{ name: 'code errors', expect: '== 0', value: 0, ok: true }], events: [], error: null },
+          ];
         default:
           return null;
       }

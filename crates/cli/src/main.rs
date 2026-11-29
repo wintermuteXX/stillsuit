@@ -11,7 +11,7 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
-    announce, deploy, monitor, rules,
+    announce, deploy, monitor, rules, scenario,
     session::Session,
     voice,
     socket::{self, SocketEvent},
@@ -107,6 +107,11 @@ enum Cmd {
         #[command(subcommand)]
         action: RulesCmd,
     },
+    /// Test scenarios on a local server: list, run, show reports, compare runs
+    Scenario {
+        #[command(subcommand)]
+        action: ScenarioCmd,
+    },
     /// Follow one room over the websocket and print what changes each tick (for debugging)
     Room {
         room: String,
@@ -140,6 +145,24 @@ enum ServerCmd {
     Down,
     /// Show the containers
     Ps,
+}
+
+#[derive(Subcommand)]
+enum ScenarioCmd {
+    /// List scenario files (config folder and ./scenarios)
+    List,
+    /// Copy the example scenarios into the config folder
+    Init,
+    /// Run a scenario (file path or name) against a local profile
+    Run {
+        scenario: String,
+        #[arg(short, long)]
+        profile: Option<String>,
+    },
+    /// Show the last report of a scenario
+    Report { scenario: String },
+    /// Compare the last two runs of a scenario side by side
+    Compare { scenario: String },
 }
 
 #[derive(Subcommand)]
@@ -369,6 +392,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        Cmd::Scenario { action } => scenario_cmd(action).await,
         Cmd::Room { room, profile, seconds } => {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
@@ -691,6 +715,103 @@ async fn watch_cmd(profile: Option<&str>, silent: bool, seconds: Option<u64>, ro
         None => announcer.await,
     }
     monitor.abort();
+    Ok(ExitCode::SUCCESS)
+}
+
+fn scenario_dirs() -> Vec<PathBuf> {
+    vec![PathBuf::from("scenarios")]
+}
+
+/// A path, or the name of a scenario in the known folders.
+fn find_scenario(arg: &str) -> Result<PathBuf> {
+    let p = PathBuf::from(arg);
+    if p.is_file() {
+        return Ok(p);
+    }
+    scenario::list(&scenario_dirs())
+        .into_iter()
+        .find(|(path, s)| s.as_ref().map(|s| s.name == arg).unwrap_or(false) || path.file_stem().is_some_and(|f| f == arg))
+        .map(|(p, _)| p)
+        .ok_or_else(|| anyhow::anyhow!("no scenario {arg:?} (try `stillsuit scenario list`)"))
+}
+
+fn value_text(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn print_report(r: &scenario::Report) {
+    let commit = r.git.as_ref().map(|g| format!("{}{} {}", g.commit, if g.dirty { "+" } else { "" }, g.subject)).unwrap_or_else(|| "no git".into());
+    println!("{} {}  (started {}, {} ticks in {} s, ended by {})", if r.ok { "PASS" } else { "FAIL" }, r.scenario, ago(r.started), r.ticks_run, r.seconds, r.ended_by);
+    println!("  code: {commit}");
+    for c in &r.checks {
+        println!("  {} {:24} {:>10}   expected {}", if c.ok { "✔" } else { "✘" }, c.name, value_text(&c.value), c.expect);
+    }
+    if let Some(e) = &r.error {
+        println!("  error: {e}");
+    }
+    let errors: Vec<_> = r.events.iter().filter(|e| e.kind == "error").collect();
+    if !errors.is_empty() {
+        println!("  {} code errors, first at tick {}: {}", errors.len(), errors[0].tick, errors[0].text.lines().next().unwrap_or(""));
+    }
+}
+
+async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
+    match action {
+        ScenarioCmd::List => {
+            for (path, s) in scenario::list(&scenario_dirs()) {
+                match s {
+                    Ok(s) => {
+                        let last = scenario::load_reports(&s.name).pop().map(|r| format!("last: {} {}", if r.ok { "PASS" } else { "FAIL" }, ago(r.started))).unwrap_or_default();
+                        println!("{:18} {:50} {last}\n{:18} {}", s.name, s.about, "", path.display());
+                    }
+                    Err(e) => println!("{:18} invalid: {e}", path.display()),
+                }
+            }
+        }
+        ScenarioCmd::Init => {
+            let written = scenario::init_examples()?;
+            for p in &written {
+                println!("wrote {}", p.display());
+            }
+            if written.is_empty() {
+                println!("examples already there: {}", paths::config_dir().join("scenarios").display());
+            }
+        }
+        ScenarioCmd::Run { scenario: arg, profile } => {
+            let path = find_scenario(&arg)?;
+            let profiles = Profiles::load()?;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            let s = scenario::Scenario::load(&path)?;
+            println!("scenario {} on {name}: {}", s.name, s.about);
+            let r = scenario::run(&path, &name, p, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            println!();
+            print_report(&r);
+            return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+        }
+        ScenarioCmd::Report { scenario: name } => {
+            let r = scenario::load_reports(&name).pop().ok_or_else(|| anyhow::anyhow!("no reports for {name}"))?;
+            print_report(&r);
+        }
+        ScenarioCmd::Compare { scenario: name } => {
+            let reports = scenario::load_reports(&name);
+            let [.., a, b] = reports.as_slice() else { bail!("{name} needs at least two runs to compare") };
+            let col = |r: &scenario::Report| r.git.as_ref().map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_else(|| ago(r.started));
+            println!("{:26} {:>18} {:>18}", name, col(a), col(b));
+            println!("{:26} {:>18} {:>18}", "result", if a.ok { "PASS" } else { "FAIL" }, if b.ok { "PASS" } else { "FAIL" });
+            println!("{:26} {:>18} {:>18}", "ticks", a.ticks_run, b.ticks_run);
+            println!("{:26} {:>18} {:>18}", "ended by", a.ended_by, b.ended_by);
+            for c in &a.checks {
+                let other = b.checks.iter().find(|x| x.name == c.name);
+                let fmt = |x: &scenario::CheckResult| format!("{} {}", value_text(&x.value), if x.ok { "✔" } else { "✘" });
+                println!("{:26} {:>18} {:>18}", c.name, fmt(c), other.map(fmt).unwrap_or_else(|| "—".into()));
+            }
+            let errs = |r: &scenario::Report| r.events.iter().filter(|e| e.kind == "error").count();
+            println!("{:26} {:>18} {:>18}", "(error events)", errs(a), errs(b));
+        }
+    }
     Ok(ExitCode::SUCCESS)
 }
 

@@ -11,6 +11,7 @@ pub mod monitor;
 pub mod error;
 pub mod paths;
 pub mod rules;
+pub mod scenario;
 pub mod profile;
 pub mod secrets;
 pub mod server;

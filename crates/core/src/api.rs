@@ -98,6 +98,11 @@ impl Api {
         res.bytes().await.map(|b| b.to_vec()).map_err(|e| Error::Http { url, message: short_error(&e) })
     }
 
+    /// Unauthenticated GET of any API path.
+    pub async fn get_public(&self, path: &str) -> Result<Value> {
+        self.get(path, None).await
+    }
+
     /// Map width in rooms (`/api/game/world-size`).
     pub async fn get_world_size(&self) -> Result<u64> {
         let v = self.get("/api/game/world-size", None).await?;

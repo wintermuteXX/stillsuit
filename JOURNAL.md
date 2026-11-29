@@ -293,3 +293,60 @@ Automatic choice over 70 s: one rotation after 43 s ("rotation: 19 creeps"), no 
 - App benchmark (`STILLSUIT_FISHBOWL_BENCH=1`, debug builds): opens the fishbowl, measures, picks five
   rooms, watches the chooser for 70 s, prints results and quits; run with and without login.
 - Not tested: the MMO (shard channel names, own rooms only), boosts from a real attack, the steamless client.
+
+## 2026-11-29: step 5a, scenarios
+
+Step 5 of the design has three parts (scenarios, installers, auto-update); this entry covers the scenarios.
+Installers and auto-update need decisions about signing keys and where releases live.
+
+### Research
+
+- The sibling project screeps-ts already had hand-written scenarios in JavaScript (raid on a tower target,
+  keeper gap, fresh start). They control the server through its own CLI (port 21026 inside the container,
+  reached with `docker compose exec … curl`), using `bots.spawn`, `auth.setPassword`, `storage.db`,
+  `system.pauseSimulation` and `system.get/setTickDuration`. STILLSUIT takes over that technique but makes
+  scenarios declarative, so they work for any bot.
+
+### Decisions
+
+- **TOML, not YAML** (as for the voice rules). One file per scenario: `ticks`, `sample_every`,
+  `tick_duration`, `deploy`; `[[player]]` (a bot AI from the server places the spawn; optional own code from a
+  file or `"@profile"` for the profile's code; optional RCL and towers with energy; removed afterwards unless
+  `keep`); `[[step]]` (console or server-CLI JavaScript at a tick offset); `[[check]]` with exactly one of
+  `count` (objects by type and user: me, any or a player name), `rcl`, `errors`, `event` (structured bot
+  events), `console` (regex), `memory` (a Memory path), an `expect` like `== 0` or `>= 3`, and `stop` to end
+  early.
+- **Only local profiles**, since scenarios change the world. The UI can only run files from the scenario list,
+  not any path.
+- **Reports** are JSON files per run (`<data>/scenarios/<name>/<unix time>.json`) with the deployed commit,
+  check results, samples over time, errors and events; `compare` puts the last two side by side.
+- Cleanup always runs: tick duration restored, test players removed, monitor stopped.
+
+### Build
+
+- Core: `ServerCli` (server CLI through `docker compose exec`), `scenario.rs` (format, validation,
+  expectations, runner, player setup ported from screeps-ts, reports, example files built in).
+- CLI: `scenario list | init | run | report | compare`.
+- Example scenarios in `scenarios/`: `smoke` (deploy, 60 ticks, no code errors), `tower-target` (a target
+  player with RCL 5 and two towers), `fresh-start` (your code as a new player in a free room).
+- App: scenarios panel (list with the last result, run with live log lines, the last two reports side by side,
+  invalid files shown with their error, "Add examples").
+
+### Bugs and fixes
+
+1. A "fresh start" player had no creeps after 50 ticks. Not a STILLSUIT bug: the bot AI that places the spawn
+   had already spent its energy on creeps that the setup removes, and a spawn refills by one energy per tick.
+   The setup now fills the spawn to 300 energy when it replaces the code, for a fair start.
+2. `compare` printed "code errors" twice when a check had the same name as the summary row; the summary row is
+   now "(error events)". The report header said "53 s ago" without saying what; now "started 53 s ago".
+
+### Tests
+
+- 58 unit tests (new: scenario parsing and validation, expectations, CLI number parsing, report round trip).
+- Live: `smoke` with the erroring test bot → FAIL (2 code errors, first with its stack line); after fixing the
+  bot → PASS; `compare` shows FAIL→PASS per commit. `tower-target`: player created, code replaced, RCL 5 and
+  two towers placed, watched 208 ticks, player removed, room free again. `fresh-start` (short copy): the
+  profile's code ran as a new player. In the app: `smoke` run through the UI bridge with 13 live log lines and
+  the report saved; panel layout checked with mock data.
+- Not tested: the full 1500-tick `fresh-start`, `memory` and `console` checks against a real bot, steps with
+  `cli`.

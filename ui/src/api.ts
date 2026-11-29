@@ -100,7 +100,42 @@ export interface BotEventPayload {
   event: BusEvent;
 }
 
+export interface CheckResult {
+  name: string;
+  expect: string;
+  value: unknown;
+  ok: boolean;
+}
+
+export interface ScenarioReport {
+  scenario: string;
+  profile: string;
+  started: number;
+  git: { commit: string; subject: string; dirty: boolean } | null;
+  ticks_run: number;
+  seconds: number;
+  ended_by: string;
+  ok: boolean;
+  checks: CheckResult[];
+  events: { tick: number; kind: string; text: string }[];
+  error: string | null;
+}
+
+export interface ScenarioItem {
+  name: string;
+  about: string;
+  path: string;
+  ticks: number;
+  error: string | null;
+  last: ScenarioReport | null;
+}
+
 export const api = {
+  scenarioList: () => invoke<ScenarioItem[]>('scenario_list'),
+  scenarioInit: () => invoke<number>('scenario_init'),
+  scenarioReports: (name: string) => invoke<ScenarioReport[]>('scenario_reports', { name }),
+  scenarioRunning: () => invoke<string | null>('scenario_running'),
+  scenarioRun: (path: string, profile: string) => invoke<ScenarioReport>('scenario_run', { path, profile }),
   fishbowlOpen: (name: string) => invoke<void>('fishbowl_open', { name }),
   voiceView: () => invoke<VoiceView>('voice_view'),
   voiceWatch: (name: string) => invoke<VoiceView>('voice_watch', { name }),

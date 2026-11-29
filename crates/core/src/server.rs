@@ -49,7 +49,7 @@ impl Compose {
     }
 
     /// `docker compose -f <file> …`, run in the file's folder so a `.env` next to it applies.
-    fn command(&self, args: &[&str]) -> Result<Command> {
+    pub(crate) fn command(&self, args: &[&str]) -> Result<Command> {
         if !self.file.exists() {
             return Err(Error::Command(format!(
                 "{} does not exist; run `stillsuit setup`",
@@ -137,6 +137,61 @@ pub fn stop(name: &str, profile: &crate::profile::Profile) -> Result<PathBuf> {
         .ok_or_else(|| Error::Profile(format!("profile {name} is not local; only local servers can be stopped here")))?;
     Compose::new(&file).down()?;
     Ok(file)
+}
+
+/// The server's own CLI (JavaScript, port 21026 inside the container), reached through `docker compose exec`.
+/// It changes the world directly, so it is only used for local profiles.
+pub struct ServerCli {
+    file: PathBuf,
+    service: String,
+}
+
+impl ServerCli {
+    pub fn for_profile(name: &str, profile: &crate::profile::Profile) -> Result<Self> {
+        let file = profile
+            .compose_file()
+            .ok_or_else(|| Error::Profile(format!("profile {name} is not local; the server CLI is only used on local servers")))?;
+        Ok(ServerCli { file, service: "screeps".into() })
+    }
+
+    /// Runs JavaScript in the server CLI and returns what it printed (promises are awaited by the CLI).
+    pub fn run(&self, js: &str) -> Result<String> {
+        let mut cmd = Compose::new(&self.file).command(&[
+            "exec",
+            "-T",
+            &self.service,
+            "sh",
+            "-c",
+            "curl -s -X POST --data-binary @- http://127.0.0.1:21026/cli",
+        ])?;
+        cmd.env("STEAM_KEY", std::env::var("STEAM_KEY").unwrap_or_else(|_| "unused".into()));
+        let mut child = cmd
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| Error::Command(format!("docker: {e}")))?;
+        {
+            use std::io::Write;
+            let mut stdin = child.stdin.take().expect("piped");
+            stdin.write_all(js.as_bytes()).map_err(|e| Error::Command(e.to_string()))?;
+        }
+        let out = child.wait_with_output().map_err(|e| Error::Command(e.to_string()))?;
+        if !out.status.success() {
+            return Err(Error::Command(format!("server CLI failed: {}", String::from_utf8_lossy(&out.stderr).trim())));
+        }
+        let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if text.starts_with("Error") || text.contains("\nError:") {
+            return Err(Error::Command(format!("server CLI: {text}")));
+        }
+        Ok(text)
+    }
+
+    /// Like [`run`](Self::run) for an expression whose value is JSON.
+    pub fn json(&self, expr: &str) -> Result<Value> {
+        let text = self.run(&format!("Promise.resolve({expr}).then((v) => JSON.stringify(v === undefined ? null : v))"))?;
+        serde_json::from_str(&text).map_err(|_| Error::Command(format!("server CLI: not JSON: {text}")))
+    }
 }
 
 /// `docker compose ps --format json` prints one object per line (newer) or one array (older).

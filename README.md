@@ -8,8 +8,8 @@ deploy code, watch the game in a fishbowl view, hear important events, and run t
 Early stage. What exists:
 
 - the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
-  console, server start/stop, deploy, doctor, voice output, and a fishbowl window that picks the liveliest room
-  by itself;
+  console, server start/stop, deploy, doctor, voice output, test scenarios, and a fishbowl window that picks
+  the liveliest room by itself;
 - the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
 - the fishbowl prototype ([prototype/](prototype/README.md)).
 
@@ -55,6 +55,7 @@ target/release/stillsuit doctor
 | `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them |
+| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one, see its report, compare the last two runs |
 | `stillsuit room ROOM [-p NAME]` | follows one room over the websocket and prints the changes, for debugging |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
@@ -82,3 +83,25 @@ console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7' })); //
 
 `stillsuit rules init` writes an editable copy of [rules/default.toml](rules/default.toml) with all options
 explained.
+
+## Scenarios
+
+A scenario sets up a situation on the local server, deploys your code, watches checks and saves a report:
+
+```toml
+name = "smoke"
+ticks = 60
+
+[[check]]
+name = "code errors"
+errors = true
+expect = "== 0"
+```
+
+See the comment at the top of [crates/core/src/scenario.rs](crates/core/src/scenario.rs) for every option,
+and [scenarios/](scenarios) for examples (`stillsuit scenario init` copies them into the config folder).
+Run one, change your code, run it again, then:
+
+```bash
+stillsuit scenario compare smoke
+```

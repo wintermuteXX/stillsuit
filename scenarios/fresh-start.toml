@@ -1,0 +1,24 @@
+# A new player with your own code in a free room: how far it gets from RCL 1.
+name = "fresh-start"
+about = "Your code as a new player in a free room: RCL and creeps after the watch"
+ticks = 1500
+sample_every = 30
+deploy = false
+
+[[player]]
+name = "FreshStart"
+room = "W3N1"
+bot = "zeswarm"
+code = "@profile"
+
+[[check]]
+name = "RCL"
+room = "W3N1"
+rcl = true
+expect = ">= 2"
+
+[[check]]
+name = "creeps"
+room = "W3N1"
+count = { type = "creep", user = "FreshStart" }
+expect = ">= 3"

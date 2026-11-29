@@ -1,0 +1,32 @@
+# A target player with two towers in a free room. Use it to test your raid or defence logic: point your bot at
+# the room with a console step (bot-specific), then check what is left. Change `room` to a free room near you.
+name = "tower-target"
+about = "A target with RCL 5 and two towers; how many towers are left after the watch"
+ticks = 200
+sample_every = 10
+deploy = false
+
+[[player]]
+name = "TowerTarget"
+room = "W1N3"
+bot = "zeswarm"
+code = "towers.js"
+rcl = 5
+towers = 2
+
+# [[step]]
+# at = 5
+# console = 'Memory.attack = "W1N3"'   # however your bot is told to attack
+
+[[check]]
+name = "target towers left"
+room = "W1N3"
+count = { type = "tower", user = "TowerTarget" }
+expect = "== 0"
+stop = true
+
+[[check]]
+name = "target RCL"
+room = "W1N3"
+rcl = true
+expect = ">= 5"

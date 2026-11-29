@@ -1,0 +1,846 @@
+//! Scenarios: repeatable test runs on a local private server. A TOML file sets up players (foreign bots or
+//! test code), deploys your code, runs console or server-CLI steps at given ticks, samples checks, and ends
+//! after a number of ticks or when a `stop` check holds. Every run is saved as a JSON report, so runs before
+//! and after a code change can be compared.
+//!
+//! ```toml
+//! name = "tower-target"
+//! about = "A target with two towers next door"
+//! ticks = 300                # how long to watch
+//! sample_every = 10          # seconds between checks
+//! tick_duration = 200        # ms per tick during the run (restored afterwards)
+//! deploy = true              # upload the profile's code first
+//!
+//! [[player]]
+//! name = "Target"
+//! room = "W1N3"
+//! bot = "zeswarm"            # a bot AI the server has (places the spawn)
+//! code = "towers.js"         # optional: replace the AI (path relative to this file, or "@profile")
+//! rcl = 5                    # optional
+//! towers = 2                 # optional: towers with energy next to the spawn
+//! keep = false               # remove the player afterwards (default)
+//!
+//! [[step]]
+//! at = 0                     # tick offset
+//! console = 'Memory.target = "W1N3"'   # or: cli = '...' (server CLI JavaScript)
+//!
+//! [[check]]
+//! name = "target towers"
+//! room = "W1N3"
+//! count = { type = "tower", user = "Target" }   # user: me, any, or a player name
+//! expect = "== 0"
+//! stop = true                # end the run as soon as this holds
+//! # other kinds: rcl = true (needs room) | errors = true | event = "type" | console = 'regex' | memory = "a.b"
+//! ```
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tokio::sync::mpsc;
+
+use crate::{
+    api::Api,
+    deploy::{self, GitInfo},
+    events::{Event, Source},
+    monitor, paths,
+    profile::{valid_name, valid_room_name, Kind, Profile},
+    secrets::SecretStore,
+    server::ServerCli,
+    session::Session,
+    socket, Error, Result,
+};
+
+fn default_sample() -> u64 {
+    10
+}
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
+    pub ticks: u64,
+    #[serde(default = "default_sample")]
+    pub sample_every: u64,
+    #[serde(default)]
+    pub tick_duration: Option<u64>,
+    #[serde(default = "yes")]
+    pub deploy: bool,
+    #[serde(default, rename = "player")]
+    pub players: Vec<PlayerSpec>,
+    #[serde(default, rename = "step")]
+    pub steps: Vec<Step>,
+    #[serde(default, rename = "check")]
+    pub checks: Vec<CheckSpec>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayerSpec {
+    pub name: String,
+    pub room: String,
+    pub bot: String,
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default)]
+    pub rcl: Option<u8>,
+    #[serde(default)]
+    pub towers: Option<u8>,
+    #[serde(default)]
+    pub keep: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    pub at: u64,
+    #[serde(default)]
+    pub console: Option<String>,
+    #[serde(default)]
+    pub cli: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountSpec {
+    #[serde(default, rename = "type")]
+    pub ty: Option<String>,
+    #[serde(default)]
+    pub user: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckSpec {
+    pub name: String,
+    pub expect: String,
+    #[serde(default)]
+    pub stop: bool,
+    #[serde(default)]
+    pub room: Option<String>,
+    #[serde(default)]
+    pub count: Option<CountSpec>,
+    #[serde(default)]
+    pub rcl: bool,
+    #[serde(default)]
+    pub errors: bool,
+    #[serde(default)]
+    pub event: Option<String>,
+    #[serde(default)]
+    pub console: Option<String>,
+    #[serde(default)]
+    pub memory: Option<String>,
+}
+
+// ---- expectations ----
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Expect {
+    Num(&'static str, f64),
+    Text(bool, String),
+}
+
+pub fn parse_expect(s: &str) -> Result<Expect> {
+    let s = s.trim();
+    for op in ["==", "!=", ">=", "<=", ">", "<"] {
+        if let Some(rest) = s.strip_prefix(op) {
+            let rest = rest.trim();
+            return Ok(match rest.parse::<f64>() {
+                Ok(n) => Expect::Num(op, n),
+                Err(_) if op == "==" || op == "!=" => Expect::Text(op == "==", rest.trim_matches('"').to_string()),
+                Err(_) => return Err(Error::Profile(format!("expect {s:?}: {op} needs a number"))),
+            });
+        }
+    }
+    Err(Error::Profile(format!("expect {s:?}: start with ==, !=, >=, <=, > or <")))
+}
+
+pub fn holds(expect: &Expect, value: &Value) -> bool {
+    match expect {
+        Expect::Num(op, n) => {
+            let Some(v) = value.as_f64().or_else(|| value.as_str().and_then(|s| s.parse().ok())) else {
+                return *op == "!=";
+            };
+            match *op {
+                "==" => v == *n,
+                "!=" => v != *n,
+                ">=" => v >= *n,
+                "<=" => v <= *n,
+                ">" => v > *n,
+                "<" => v < *n,
+                _ => false,
+            }
+        }
+        Expect::Text(eq, t) => {
+            let v = match value {
+                Value::String(s) => s.clone(),
+                Value::Null => String::new(),
+                other => other.to_string(),
+            };
+            (v == *t) == *eq
+        }
+    }
+}
+
+// ---- loading ----
+
+impl Scenario {
+    pub fn parse(text: &str, origin: &Path) -> Result<Self> {
+        let sc: Scenario = toml::from_str(text).map_err(|e| Error::Config { path: origin.into(), message: e.to_string() })?;
+        sc.validate().map_err(|e| Error::Config { path: origin.into(), message: e.to_string() })?;
+        Ok(sc)
+    }
+
+    pub fn load(path: &Path) -> Result<Self> {
+        let text = std::fs::read_to_string(path).map_err(|e| Error::io(path, e))?;
+        Self::parse(&text, path)
+    }
+
+    fn validate(&self) -> Result<()> {
+        let bad = |m: String| Err(Error::Profile(m));
+        if !valid_name(&self.name) {
+            return bad(format!("name {:?}: letters, digits, - and _", self.name));
+        }
+        if self.ticks == 0 || self.sample_every == 0 {
+            return bad("ticks and sample_every must be above 0".into());
+        }
+        for p in &self.players {
+            if !valid_name(&p.name) || !valid_room_name(&p.room) || !valid_name(&p.bot) {
+                return bad(format!("player {:?}: check name, room and bot", p.name));
+            }
+        }
+        for s in &self.steps {
+            if s.console.is_some() == s.cli.is_some() {
+                return bad(format!("step at {}: give exactly one of console or cli", s.at));
+            }
+        }
+        for c in &self.checks {
+            parse_expect(&c.expect)?;
+            let kinds = [c.count.is_some(), c.rcl, c.errors, c.event.is_some(), c.console.is_some(), c.memory.is_some()];
+            if kinds.iter().filter(|k| **k).count() != 1 {
+                return bad(format!("check {:?}: give exactly one of count, rcl, errors, event, console, memory", c.name));
+            }
+            if (c.count.is_some() || c.rcl) && !c.room.as_deref().is_some_and(valid_room_name) {
+                return bad(format!("check {:?}: needs a room", c.name));
+            }
+            if let Some(re) = &c.console {
+                Regex::new(re).map_err(|e| Error::Profile(format!("check {:?}: {e}", c.name)))?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Example scenarios shipped with STILLSUIT, as (file name, content).
+pub const EXAMPLES: &[(&str, &str)] = &[
+    ("smoke.toml", include_str!("../../../scenarios/smoke.toml")),
+    ("tower-target.toml", include_str!("../../../scenarios/tower-target.toml")),
+    ("towers.js", include_str!("../../../scenarios/towers.js")),
+    ("fresh-start.toml", include_str!("../../../scenarios/fresh-start.toml")),
+];
+
+/// Copies the examples into `<config>/scenarios`, keeping files that exist. Returns the files written.
+pub fn init_examples() -> Result<Vec<PathBuf>> {
+    let dir = paths::config_dir().join("scenarios");
+    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    let mut written = Vec::new();
+    for (name, text) in EXAMPLES {
+        let p = dir.join(name);
+        if !p.exists() {
+            std::fs::write(&p, text).map_err(|e| Error::io(&p, e))?;
+            written.push(p);
+        }
+    }
+    Ok(written)
+}
+
+/// Scenario files: `scenarios/*.toml` in the config folder and in the given extra folders.
+pub fn list(extra: &[PathBuf]) -> Vec<(PathBuf, Result<Scenario>)> {
+    let mut dirs = vec![paths::config_dir().join("scenarios")];
+    dirs.extend(extra.iter().cloned());
+    let mut out = Vec::new();
+    for d in dirs {
+        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
+        files.sort();
+        out.extend(files.into_iter().map(|p| {
+            let s = Scenario::load(&p);
+            (p, s)
+        }));
+    }
+    out
+}
+
+// ---- reports ----
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CheckResult {
+    pub name: String,
+    pub expect: String,
+    pub value: Value,
+    pub ok: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Sample {
+    pub tick: u64,
+    pub values: Vec<Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EventLine {
+    pub tick: u64,
+    pub kind: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Report {
+    pub scenario: String,
+    pub file: String,
+    pub profile: String,
+    /// Unix seconds.
+    pub started: u64,
+    pub git: Option<GitInfo>,
+    pub ticks_run: u64,
+    pub seconds: u64,
+    pub ended_by: String,
+    pub ok: bool,
+    pub checks: Vec<CheckResult>,
+    pub samples: Vec<Sample>,
+    pub events: Vec<EventLine>,
+    pub error: Option<String>,
+}
+
+pub fn reports_dir(scenario: &str) -> PathBuf {
+    paths::data_dir().join("scenarios").join(scenario)
+}
+
+pub fn save_report(r: &Report) -> Result<PathBuf> {
+    let dir = reports_dir(&r.scenario);
+    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    let path = dir.join(format!("{}.json", r.started));
+    std::fs::write(&path, serde_json::to_string_pretty(r).expect("serialisable")).map_err(|e| Error::io(&path, e))?;
+    Ok(path)
+}
+
+/// Saved reports of a scenario, oldest first.
+pub fn load_reports(scenario: &str) -> Vec<Report> {
+    let Ok(entries) = std::fs::read_dir(reports_dir(scenario)) else { return vec![] };
+    let mut out: Vec<Report> = entries
+        .filter_map(|e| e.ok())
+        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+        .filter_map(|t| serde_json::from_str(&t).ok())
+        .collect();
+    out.sort_by_key(|r| r.started);
+    out
+}
+
+// ---- running ----
+
+const MAX_EVENTS: usize = 300;
+
+struct Ctx<'a> {
+    api: Api,
+    session: &'a Session,
+    cli: Arc<ServerCli>,
+    me_id: String,
+    user_ids: Mutex<HashMap<String, Option<String>>>,
+}
+
+async fn cli_run(cli: &Arc<ServerCli>, js: String) -> Result<String> {
+    let cli = cli.clone();
+    tokio::task::spawn_blocking(move || cli.run(&js)).await.map_err(|e| Error::Command(e.to_string()))?
+}
+
+async fn cli_json(cli: &Arc<ServerCli>, expr: String) -> Result<Value> {
+    let cli = cli.clone();
+    tokio::task::spawn_blocking(move || cli.json(&expr)).await.map_err(|e| Error::Command(e.to_string()))?
+}
+
+/// Runs `body` with the simulation paused, so the processors do not write objects back over the changes.
+async fn paused<F, Fut, T>(cli: &Arc<ServerCli>, body: F) -> Result<T>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<T>>,
+{
+    cli_run(cli, "system.pauseSimulation()".into()).await?;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let r = body().await;
+    cli_run(cli, "system.resumeSimulation()".into()).await?;
+    r
+}
+
+fn js(v: impl Serialize) -> String {
+    serde_json::to_string(&v).expect("serialisable")
+}
+
+fn random_password() -> String {
+    let mut b = [0u8; 15];
+    getrandom::fill(&mut b).expect("random");
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+impl Ctx<'_> {
+    async fn user_id(&self, name: &str) -> Result<Option<String>> {
+        match name {
+            "me" => return Ok(Some(self.me_id.clone())),
+            "any" => return Ok(None),
+            _ => {}
+        }
+        if let Some(id) = self.user_ids.lock().unwrap().get(name) {
+            return Ok(id.clone());
+        }
+        let v = self.api.get_public(&format!("/api/user/find?username={name}")).await;
+        let id = v.ok().and_then(|v| v["user"]["_id"].as_str().map(String::from));
+        self.user_ids.lock().unwrap().insert(name.into(), id.clone());
+        Ok(id)
+    }
+
+    async fn objects(&self, room: &str) -> Result<Vec<Value>> {
+        Ok(self.api.room_objects(room).await?["objects"].as_array().cloned().unwrap_or_default())
+    }
+
+    async fn value(&self, c: &CheckSpec, events: &[(u64, Event)]) -> Result<Value> {
+        if let Some(count) = &c.count {
+            let room = c.room.as_deref().expect("validated");
+            let user = match count.user.as_deref() {
+                Some(u) => Some(self.user_id(u).await?.unwrap_or_else(|| format!("<unknown {u}>"))),
+                None => None,
+            };
+            let n = self
+                .objects(room)
+                .await?
+                .iter()
+                .filter(|o| count.ty.as_deref().is_none_or(|t| o["type"] == t))
+                .filter(|o| user.as_deref().is_none_or(|u| o["user"] == u))
+                .count();
+            return Ok(json!(n));
+        }
+        if c.rcl {
+            let room = c.room.as_deref().expect("validated");
+            let level = self.objects(room).await?.iter().find(|o| o["type"] == "controller").and_then(|o| o["level"].as_u64());
+            return Ok(json!(level.unwrap_or(0)));
+        }
+        if c.errors {
+            return Ok(json!(events.iter().filter(|(_, e)| e.kind == "error" && e.source == Source::Console).count()));
+        }
+        if let Some(t) = &c.event {
+            return Ok(json!(events.iter().filter(|(_, e)| e.source == Source::Bot && &e.kind == t).count()));
+        }
+        if let Some(re) = &c.console {
+            let re = Regex::new(re).expect("validated");
+            return Ok(json!(events.iter().filter(|(_, e)| e.source == Source::Console && e.kind == "log" && re.is_match(&e.text)).count()));
+        }
+        if let Some(path) = &c.memory {
+            let v = self.session.get(&format!("/api/user/memory?path={path}")).await?;
+            let data = &v["data"];
+            return Ok(match data.as_str().and_then(|s| s.starts_with("gz:").then(|| socket::unpack(s))).flatten() {
+                Some(text) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
+                None => data.clone(),
+            });
+        }
+        unreachable!("validated")
+    }
+
+    async fn create_player(&self, p: &PlayerSpec, base: &Path, profile: &Profile, log: &mut impl FnMut(&str)) -> Result<()> {
+        let objects = self.objects(&p.room).await?;
+        let ctl = objects.iter().find(|o| o["type"] == "controller").ok_or_else(|| Error::Command(format!("{} has no controller", p.room)))?;
+        if ctl["user"].is_string() || ctl["reservation"].is_object() {
+            return Err(Error::Command(format!("{} is taken", p.room)));
+        }
+        if self.user_id(&p.name).await?.is_some() {
+            return Err(Error::Command(format!("a player {} exists already", p.name)));
+        }
+        log(&format!("player {}: {} in {}", p.name, p.bot, p.room));
+        cli_run(&self.cli, format!("bots.spawn({}, {}, {{ username: {} }})", js(&p.bot), js(&p.room), js(&p.name))).await?;
+        self.user_ids.lock().unwrap().remove(&p.name);
+        let id = cli_json(&self.cli, format!("storage.db.users.findOne({{ username: {} }}).then((u) => u && u._id)", js(&p.name)))
+            .await?
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| Error::Command(format!("player {} was not created", p.name)))?;
+
+        if let Some(code) = &p.code {
+            let modules = if code == "@profile" {
+                let dir = profile.code_dir.as_deref().ok_or_else(|| Error::Profile("code = \"@profile\" needs a code_dir in the profile".into()))?;
+                deploy::collect(dir)?.modules
+            } else {
+                let path = base.join(code);
+                let text = std::fs::read_to_string(&path).map_err(|e| Error::io(&path, e))?;
+                serde_json::Map::from_iter([("main".to_string(), Value::String(text))])
+            };
+            let password = random_password();
+            cli_run(&self.cli, format!("auth.setPassword({}, {})", js(&p.name), js(&password))).await?;
+            let token = self.api.signin(&p.name, &password).await?;
+            self.api.post_authed("/api/user/code", &token, &json!({ "branch": "default", "modules": modules })).await?;
+            paused(&self.cli, || async {
+                cli_run(&self.cli, format!("storage.db.users.update({{ _id: {} }}, {{ $unset: {{ bot: true }} }})", js(&id))).await?;
+                cli_run(&self.cli, format!("storage.db[\"rooms.objects\"].removeWhere({{ type: \"creep\", user: {} }})", js(&id))).await?;
+                cli_run(&self.cli, format!("storage.env.set({}, \"{{}}\")", js(format!("memory:{id}")))).await?;
+                // The bot AI may already have spent the spawn's energy on creeps that are gone now: a fair start.
+                cli_run(&self.cli, format!("storage.db[\"rooms.objects\"].update({{ type: \"spawn\", user: {} }}, {{ $set: {{ store: {{ energy: 300 }} }} }})", js(&id))).await?;
+                Ok(())
+            })
+            .await?;
+            log(&format!("player {}: own code ({code})", p.name));
+        }
+
+        if p.rcl.is_some() || p.towers.is_some() {
+            let spawn = cli_json(&self.cli, format!("storage.db[\"rooms.objects\"].findOne({{ type: \"spawn\", user: {} }})", js(&id))).await?;
+            let (sx, sy) = (spawn["x"].as_i64().unwrap_or(25), spawn["y"].as_i64().unwrap_or(25));
+            let terrain = self.api.room_terrain(&p.room, None).await?;
+            let mut taken: std::collections::HashSet<(i64, i64)> =
+                self.objects(&p.room).await?.iter().filter_map(|o| Some((o["x"].as_i64()?, o["y"].as_i64()?))).collect();
+            let mut tiles = Vec::new();
+            let want = p.towers.unwrap_or(0) as usize;
+            'outer: for r in 2..=4i64 {
+                for dx in -r..=r {
+                    for dy in -r..=r {
+                        if tiles.len() >= want {
+                            break 'outer;
+                        }
+                        let (x, y) = (sx + dx, sy + dy);
+                        if dx.abs().max(dy.abs()) != r || !(3..=46).contains(&x) || !(3..=46).contains(&y) {
+                            continue;
+                        }
+                        if terrain.as_bytes()[(y * 50 + x) as usize] & 1 == 1 || taken.contains(&(x, y)) {
+                            continue;
+                        }
+                        taken.insert((x, y));
+                        tiles.push((x, y));
+                    }
+                }
+            }
+            let level = p.rcl.map(|l| l.max(if want > 0 { 3 } else { 1 }));
+            paused(&self.cli, || async {
+                if let Some(l) = level {
+                    cli_run(&self.cli, format!(
+                        "storage.db[\"rooms.objects\"].update({{ room: {}, type: \"controller\" }}, {{ $set: {{ level: {l}, progress: 0, safeMode: null, safeModeAvailable: 0, safeModeCooldown: null }} }})",
+                        js(&p.room)
+                    ))
+                    .await?;
+                }
+                for (x, y) in &tiles {
+                    let tower = json!({
+                        "type": "tower", "x": x, "y": y, "room": p.room, "user": id, "notifyWhenAttacked": true,
+                        "store": { "energy": 1000 }, "storeCapacityResource": { "energy": 1000 }, "hits": 3000, "hitsMax": 3000,
+                        "actionLog": { "attack": null, "heal": null, "repair": null }
+                    });
+                    cli_run(&self.cli, format!("storage.db[\"rooms.objects\"].insert({tower})")).await?;
+                }
+                Ok(())
+            })
+            .await?;
+            log(&format!("player {}: RCL {}, {} towers", p.name, level.map(|l| l.to_string()).unwrap_or_else(|| "unchanged".into()), tiles.len()));
+        }
+        Ok(())
+    }
+
+    async fn remove_player(&self, p: &PlayerSpec) -> Result<()> {
+        // bots.removeUser only takes bots: the mark comes back first.
+        cli_run(&self.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: {} }} }})", js(&p.name), js(&p.bot))).await?;
+        cli_run(&self.cli, format!("bots.removeUser({})", js(&p.name))).await?;
+        Ok(())
+    }
+}
+
+fn now_unix() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn first_number(s: &str) -> Option<u64> {
+    let digits: String = s.chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+/// Runs a scenario file against a local profile. `log` gets progress lines. The report is saved and returned.
+pub async fn run(
+    path: &Path,
+    name: &str,
+    profile: &Profile,
+    secrets: Arc<dyn SecretStore>,
+    mut log: impl FnMut(&str) + Send,
+) -> Result<Report> {
+    let sc = Scenario::load(path)?;
+    let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    if profile.kind != Kind::Local {
+        return Err(Error::Profile(format!("scenarios change the world; profile {name} is not local")));
+    }
+    let session = Session::open(name, profile, secrets.as_ref()).await?;
+    let me = session.me().await?;
+    let ctx = Ctx {
+        api: Api::new(&profile.url),
+        session: &session,
+        cli: Arc::new(ServerCli::for_profile(name, profile)?),
+        me_id: me.id.clone(),
+        user_ids: Mutex::new(HashMap::new()),
+    };
+    let started = now_unix();
+    let clock = Instant::now();
+
+    // Events (console errors, bot events) for checks and the report.
+    let events: Arc<Mutex<Vec<(u64, Event)>>> = Arc::new(Mutex::new(Vec::new()));
+    let tick_now = Arc::new(AtomicU64::new(0));
+    let (tx, mut rx) = mpsc::channel(512);
+    let mon = tokio::spawn(monitor::run(name.into(), profile.clone(), secrets.clone(), tx, Duration::from_secs(3600)));
+    let collector = {
+        let (events, tick_now) = (events.clone(), tick_now.clone());
+        tokio::spawn(async move {
+            while let Some(e) = rx.recv().await {
+                if e.kind == "monitor" || (e.kind == "log" && e.source == Source::Console && events.lock().unwrap().len() > 5000) {
+                    continue;
+                }
+                events.lock().unwrap().push((tick_now.load(Ordering::Relaxed), e));
+            }
+        })
+    };
+
+    let old_duration = first_number(&cli_run(&ctx.cli, "system.getTickDuration()".into()).await?);
+    let mut created: Vec<&PlayerSpec> = Vec::new();
+    let mut git = None;
+
+    let body = async {
+        if sc.deploy {
+            let r = deploy::deploy(name, profile, &session, |s| log(s)).await?;
+            git = r.git;
+        } else {
+            git = profile.code_dir.as_deref().and_then(deploy::git_info);
+        }
+        for p in &sc.players {
+            ctx.create_player(p, &base, profile, &mut log).await?;
+            created.push(p);
+        }
+        if let Some(d) = sc.tick_duration {
+            cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await?;
+            log(&format!("tick duration {d} ms"));
+        }
+        // Give the monitor a moment to connect before tick 0.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+
+        let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
+        let t0 = game_time().await?;
+        let deadline = clock + Duration::from_secs(sc.ticks * 5 + 300);
+        let specs: Vec<Expect> = sc.checks.iter().map(|c| parse_expect(&c.expect)).collect::<Result<_>>()?;
+        let mut done = vec![false; sc.steps.len()];
+        let mut samples = Vec::new();
+        let mut last: Vec<Value>;
+        let ended_by;
+        loop {
+            let tick = game_time().await?.saturating_sub(t0);
+            tick_now.store(tick, Ordering::Relaxed);
+            for (i, s) in sc.steps.iter().enumerate() {
+                if done[i] || s.at > tick {
+                    continue;
+                }
+                done[i] = true;
+                if let Some(c) = &s.console {
+                    session.console(c).await?;
+                    log(&format!("tick {tick}: console {c}"));
+                } else if let Some(c) = &s.cli {
+                    let out = cli_run(&ctx.cli, c.clone()).await?;
+                    log(&format!("tick {tick}: cli → {}", out.chars().take(120).collect::<String>()));
+                }
+                events.lock().unwrap().push((tick, Event::new(Source::Server, "step", None, format!("step at {}", s.at))));
+            }
+            let snapshot = events.lock().unwrap().clone();
+            let mut values = Vec::new();
+            for c in &sc.checks {
+                values.push(ctx.value(c, &snapshot).await.unwrap_or_else(|e| json!(format!("error: {e}"))));
+            }
+            let summary: Vec<String> = sc.checks.iter().zip(&values).map(|(c, v)| format!("{}={}", c.name, v)).collect();
+            log(&format!("tick {tick}: {}", summary.join(", ")));
+            samples.push(Sample { tick, values: values.clone() });
+            last = values;
+            if let Some(c) = sc.checks.iter().zip(&specs).zip(&last).find(|((c, e), v)| c.stop && holds(e, v)).map(|((c, _), _)| c) {
+                ended_by = format!("stop: {}", c.name);
+                break;
+            }
+            if tick >= sc.ticks {
+                ended_by = "ticks".to_string();
+                break;
+            }
+            if Instant::now() > deadline {
+                ended_by = "time limit (server too slow)".to_string();
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(sc.sample_every)).await;
+        }
+        Ok::<_, Error>((samples, last, specs, ended_by))
+    };
+    let outcome = body.await;
+
+    // Clean up whatever happened.
+    let mut cleanup_errors = Vec::new();
+    if let (Some(_), Some(d)) = (sc.tick_duration, old_duration) {
+        if let Err(e) = cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await {
+            cleanup_errors.push(e.to_string());
+        }
+    }
+    for p in created.iter().filter(|p| !p.keep) {
+        match ctx.remove_player(p).await {
+            Ok(()) => log(&format!("player {} removed", p.name)),
+            Err(e) => cleanup_errors.push(e.to_string()),
+        }
+    }
+    mon.abort();
+    collector.abort();
+
+    let ticks_run = tick_now.load(Ordering::Relaxed);
+    let event_lines: Vec<EventLine> = events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, e)| !(e.source == Source::Console && e.kind == "log"))
+        .take(MAX_EVENTS)
+        .map(|(t, e)| EventLine { tick: *t, kind: e.kind.clone(), text: e.text.chars().take(300).collect() })
+        .collect();
+    let (samples, checks, ended_by, error) = match outcome {
+        Ok((samples, last, specs, ended_by)) => {
+            let checks = sc
+                .checks
+                .iter()
+                .zip(&specs)
+                .zip(last)
+                .map(|((c, e), v)| CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: holds(e, &v), value: v })
+                .collect();
+            (samples, checks, ended_by, None)
+        }
+        Err(e) => (vec![], vec![], "error".to_string(), Some(e.to_string())),
+    };
+    let error = match (error, cleanup_errors.is_empty()) {
+        (Some(e), _) => Some(e),
+        (None, false) => Some(format!("cleanup: {}", cleanup_errors.join("; "))),
+        (None, true) => None,
+    };
+    let ok = error.is_none() && checks.iter().all(|c: &CheckResult| c.ok);
+    let report = Report {
+        scenario: sc.name.clone(),
+        file: path.display().to_string(),
+        profile: name.into(),
+        started,
+        git,
+        ticks_run,
+        seconds: clock.elapsed().as_secs(),
+        ended_by,
+        ok,
+        checks,
+        samples,
+        events: event_lines,
+        error,
+    };
+    save_report(&report)?;
+    Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EXAMPLE: &str = r#"
+name = "tower-target"
+ticks = 300
+tick_duration = 200
+
+[[player]]
+name = "Target"
+room = "W1N3"
+bot = "zeswarm"
+code = "towers.js"
+rcl = 5
+towers = 2
+
+[[step]]
+at = 10
+console = 'Memory.x = 1'
+
+[[check]]
+name = "towers"
+room = "W1N3"
+count = { type = "tower", user = "Target" }
+expect = "== 0"
+stop = true
+
+[[check]]
+name = "errors"
+errors = true
+expect = "== 0"
+"#;
+
+    #[test]
+    fn parse_example() {
+        let s = Scenario::parse(EXAMPLE, Path::new("x")).unwrap();
+        assert_eq!(s.players[0].towers, Some(2));
+        assert!(s.deploy, "deploy defaults to true");
+        assert_eq!(s.sample_every, 10);
+        assert_eq!(s.checks[0].count.as_ref().unwrap().ty.as_deref(), Some("tower"));
+    }
+
+    #[test]
+    fn invalid_scenarios() {
+        let bad = |t: &str| Scenario::parse(t, Path::new("x")).unwrap_err().to_string();
+        assert!(bad("name='x'\nticks=10\n[[check]]\nname='c'\nexpect='== 1'").contains("exactly one"));
+        assert!(bad("name='x'\nticks=10\n[[check]]\nname='c'\nrcl=true\nexpect='== 1'").contains("needs a room"));
+        assert!(bad("name='x'\nticks=10\n[[check]]\nname='c'\nerrors=true\nexpect='about 1'").contains("start with"));
+        assert!(bad("name='x'\nticks=10\n[[step]]\nat=1").contains("exactly one of console or cli"));
+        assert!(bad("name='x'\nticks=10\n[[player]]\nname='P'\nroom='nowhere'\nbot='z'").contains("check name"));
+        assert!(bad("name='x'\nticks=10\ntypo=1").contains("unknown field"));
+        assert!(bad("name='bad name'\nticks=10").contains("letters"));
+    }
+
+    #[test]
+    fn expectations() {
+        let e = |s: &str, v: Value| holds(&parse_expect(s).unwrap(), &v);
+        assert!(e("== 0", json!(0)));
+        assert!(e(">= 3", json!(4)));
+        assert!(!e("< 3", json!(3)));
+        assert!(e("!= 2", json!("error: x")), "non-numbers are not equal to a number");
+        assert!(!e(">= 1", json!(null)));
+        assert!(e("== W5N8", json!("W5N8")));
+        assert!(e("!= done", json!("running")));
+        assert!(e("== 5", json!("5")), "numeric strings compare as numbers");
+        assert!(parse_expect("> abc").is_err());
+    }
+
+    #[test]
+    fn numbers_from_cli_output() {
+        assert_eq!(first_number("200"), Some(200));
+        assert_eq!(first_number("Current minimal tick duration is 250ms"), Some(250));
+        assert_eq!(first_number("none"), None);
+    }
+
+    #[test]
+    fn report_round_trip() {
+        let r = Report {
+            scenario: "s".into(),
+            file: "f".into(),
+            profile: "p".into(),
+            started: 1,
+            git: None,
+            ticks_run: 10,
+            seconds: 3,
+            ended_by: "ticks".into(),
+            ok: true,
+            checks: vec![CheckResult { name: "c".into(), expect: "== 0".into(), value: json!(0), ok: true }],
+            samples: vec![Sample { tick: 0, values: vec![json!(0)] }],
+            events: vec![],
+            error: None,
+        };
+        let text = serde_json::to_string(&r).unwrap();
+        assert_eq!(serde_json::from_str::<Report>(&text).unwrap(), r);
+    }
+}

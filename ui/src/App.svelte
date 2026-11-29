@@ -5,6 +5,7 @@
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
   import Voice from './Voice.svelte';
+  import Scenarios from './Scenarios.svelte';
 
   let profiles = $state<ProfileView[]>([]);
   let selected = $state('');
@@ -204,6 +205,8 @@
       </section>
 
       {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
+
+      {#if current}<Scenarios profile={selected} local={current.local} />{/if}
 
       <Doctor profile={selected} />
     </aside>

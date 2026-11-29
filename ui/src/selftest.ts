@@ -57,6 +57,16 @@ export async function maybeSelftest() {
   un3();
   await report({ step: 'bot_events', count: bots.length, sample: bots.slice(0, 3) });
   await report({ step: 'voice_notices', count: notices.length, said: notices.filter((n) => n.startsWith('say:')), kinds: [...new Set(notices.filter((n) => n.startsWith('ev:')))] });
+  const scenarios = await step('scenario_list', api.scenarioList, (l) => l.map((x) => `${x.name}${x.error ? ' (invalid)' : ''}`));
+  const smoke = scenarios?.find((x) => x.name === 'smoke');
+  if (smoke) {
+    const lines: string[] = [];
+    const un4 = await listen<{ line: string }>('scenario-log', (e) => lines.push(e.payload.line));
+    await step('scenario_run', () => api.scenarioRun(smoke.path, name), (r) => ({ ok: r.ok, ticks: r.ticks_run, ended: r.ended_by, checks: r.checks.map((c) => `${c.name}=${JSON.stringify(c.value)} ${c.ok}`), commit: r.git?.commit }));
+    un4();
+    await report({ step: 'scenario_log', lines: lines.length, first: lines.slice(0, 3) });
+    await step('scenario_reports', () => api.scenarioReports('smoke'), (r) => r.map((x) => `${x.git?.commit}:${x.ok}`));
+  }
   await report({ step: 'ui_text', text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 900) });
   unlisten();
   await invoke('dev_quit');

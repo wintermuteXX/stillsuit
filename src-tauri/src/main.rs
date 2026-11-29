@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod fishbowl;
+mod scenarios;
 mod voice;
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
@@ -542,6 +543,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .manage(Fishbowl::default())
+        .manage(scenarios::ScenarioRunner::default())
         .register_asynchronous_uri_scheme_protocol("srv", |ctx, request, responder| {
             badge_scheme(ctx.app_handle(), request, responder)
         })
@@ -612,6 +614,11 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         voice_stop,
         voice_mute,
         voice_test,
+        scenarios::scenario_list,
+        scenarios::scenario_init,
+        scenarios::scenario_reports,
+        scenarios::scenario_running,
+        scenarios::scenario_run,
         fishbowl_open,
         fishbowl_start,
         fishbowl_status,
@@ -643,6 +650,11 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         voice_stop,
         voice_mute,
         voice_test,
+        scenarios::scenario_list,
+        scenarios::scenario_init,
+        scenarios::scenario_reports,
+        scenarios::scenario_running,
+        scenarios::scenario_run,
         fishbowl_open,
         fishbowl_start,
         fishbowl_status,

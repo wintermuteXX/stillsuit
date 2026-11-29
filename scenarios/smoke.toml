@@ -1,0 +1,10 @@
+# Deploy your code and let it run: no runtime errors, and it keeps logging.
+name = "smoke"
+about = "Deploy and run 60 ticks without code errors"
+ticks = 60
+sample_every = 5
+
+[[check]]
+name = "code errors"
+errors = true
+expect = "== 0"
