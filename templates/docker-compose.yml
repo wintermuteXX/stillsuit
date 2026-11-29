@@ -1,0 +1,19 @@
+# Local Screeps private server, managed by `stillsuit setup` / `stillsuit server up|down`.
+# The Steam key comes from the OS keychain as STEAM_KEY when stillsuit starts the server; it is never written here.
+name: stillsuit
+
+services:
+  screeps:
+    image: screepers/screeps-launcher:latest
+    environment:
+      STEAM_KEY: ${STEAM_KEY:?STEAM_KEY is missing - run stillsuit setup}
+    volumes:
+      - ./config.yml:/screeps/config.yml:ro
+      - screeps-data:/screeps
+    ports:
+      # Local access only
+      - "127.0.0.1:21025:21025"
+    restart: unless-stopped
+
+volumes:
+  screeps-data:

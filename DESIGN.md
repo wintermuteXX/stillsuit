@@ -3,7 +3,8 @@
 **S**creeps **T**elemetry, **I**nsights, **L**ogs, **L**auncher, **S**pectator, **U**nattended **I**ntegration **T**esting.
 Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `stillsuit`.
 
-Status: sketch; the step 0 prototype runs (2026-11-29, see [Prototype results](#prototype-results-2026-11-29)).
+Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
+step 1 (core, CLI, `doctor`, server up/down) is built. The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
 
@@ -155,7 +156,9 @@ A window or second screen that shows rooms and switches between them by itself.
    - Find out whether the renderer's textures come with the npm packages (`@screeps/renderer-metadata`) or
      only from the client files.
    - If it does not run smoothly, plan with the external-window fallback from the start.
-1. **Core, CLI and `doctor`:** profiles, server status, server up and down.
+1. **Core, CLI and `doctor`:** profiles, server status, server up and down. *Built.* The server template
+   uses screeps-launcher with its built-in database for now; MongoDB and Redis come when a scenario needs
+   them. A profile can also point at an existing compose file instead of the managed one.
 2. **Tauri shell:** tray, control window, deploy.
 3. **Voice output** on the event bus.
 4. **Fishbowl** with own viewer and room choice; steamless client as an option.

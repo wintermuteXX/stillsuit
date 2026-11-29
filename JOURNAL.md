@@ -72,3 +72,51 @@ The design itself lives in [DESIGN.md](DESIGN.md).
 - `WEBKIT_DISABLE_DMABUF_RENDERER=1` halves the frame rate; use it only when the window stays black.
 - Decision: the own viewer on `@screeps/renderer` in the Tauri window is the plan; the external browser
   window stays a fallback. Details in DESIGN.md, section "Prototype results".
+
+## 2026-11-29: step 1, core, CLI and `doctor`
+
+### Build
+
+- Cargo workspace at the root with `crates/core` (library, no UI dependency) and `crates/cli` (`stillsuit`).
+  The prototype stays outside the workspace.
+- **Profiles** (`profile.rs`): kind local/private/mmo, URL, shard, branch, auth none/password/token, username,
+  and for local profiles an optional existing compose file. Stored as TOML in the config folder, validated on
+  load. Without a file there is a built-in `local` profile.
+- **Secrets** (`secrets.rs`): Steam key, passwords and tokens only in the OS keychain (`keyring` 3: Secret
+  Service, Credential Manager, Keychain). An in-memory store for tests.
+- **API client** (`api.rs`): version, tick duration per shard (`/api/game/shards/info`, works without login on
+  private servers and the MMO), password sign-in, token check.
+- **Server** (`server.rs`): wraps `docker compose` (run in the compose file's folder so its `.env` applies),
+  up/down/ps, and writes the templates from `templates/`. The Steam key goes to Compose only as an environment
+  variable.
+- **Doctor** (`doctor.rs`): Docker, daemon, Compose, server files, Steam key, port, server, tick rate, login,
+  Steam client, Claude Code MCP. Each check has a level (ok/warn/fail/skip) and a concrete fix, with
+  OS-specific install hints. Machine access goes through a `System` trait, so the checks are tested with a
+  fake system. `--json` output for the later UI.
+- CLI: `doctor`, `status`, `setup`, `server up|down|ps`, `profile list|show|add|remove|default|login|logout`.
+
+### Decisions
+
+- The server template uses screeps-launcher with its built-in database, the setup already proven in
+  screeps-ts; MongoDB and Redis wait until scenarios need them.
+- A local profile can point at an existing compose file, so people with a server already running (like
+  screeps-ts) need not set up a second one on the same port.
+- Dependencies: `keyring` 3 instead of 4 (4 changed its API completely) and `reqwest` 0.12 as in the prototype
+  (0.13 renamed the TLS features).
+
+### Bugs and fixes
+
+1. `cargo add` picked `reqwest` 0.13 and `keyring` 4, whose feature names differ; pinned to the known major
+   versions.
+2. The fix lines under failed checks were misaligned without colour output (the text marks are wider than the
+   symbols); the indent now depends on the mode.
+
+### Tests
+
+- 19 unit tests (profiles, API parsing, templates, compose output, doctor with a fake system), Clippy clean.
+- Against the real screeps-ts server, with config and data folders in a scratch directory: `doctor` for the
+  managed profile (files and Steam key missing, server found) and for a profile with the screeps-ts compose file
+  (all good, 512 ms per tick); `server down`, `doctor` while down, `server up`; `setup` with skipped and with an
+  invalid key; `docker compose config` accepts the template.
+- Not tested: `profile login` with real credentials and starting the managed server (both need secrets only
+  the user has).

@@ -1,0 +1,159 @@
+//! Screeps HTTP API (the parts the core needs so far). Works for private servers and the MMO.
+
+use std::time::Duration;
+
+use serde_json::Value;
+
+use crate::{Error, Result};
+
+pub struct Api {
+    base: String,
+    http: reqwest::Client,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ServerVersion {
+    pub protocol: Option<u64>,
+    pub users: Option<u64>,
+    /// Feature names the server reports, e.g. `screepsmod-auth`.
+    pub features: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShardTick {
+    pub shard: Option<String>,
+    /// Average milliseconds per tick.
+    pub tick_ms: f64,
+    pub rooms: Option<u64>,
+}
+
+impl Api {
+    pub fn new(base: &str) -> Self {
+        let http = reqwest::Client::builder()
+            .user_agent(concat!("stillsuit/", env!("CARGO_PKG_VERSION")))
+            .timeout(Duration::from_secs(5))
+            .build()
+            .expect("http client");
+        Api { base: base.trim_end_matches('/').to_string(), http }
+    }
+
+    async fn send(&self, req: reqwest::RequestBuilder, url: &str) -> Result<Value> {
+        let http_err = |e: reqwest::Error| Error::Http { url: url.into(), message: short_error(&e) };
+        let res = req.send().await.map_err(http_err)?;
+        let status = res.status();
+        let text = res.text().await.map_err(http_err)?;
+        let body: Value = serde_json::from_str(&text).map_err(|_| Error::Http {
+            url: url.into(),
+            message: format!("{status}, not a Screeps API answer"),
+        })?;
+        if let Some(e) = body.get("error") {
+            return Err(Error::Api(e.as_str().unwrap_or("error").to_string()));
+        }
+        if !status.is_success() {
+            return Err(Error::Http { url: url.into(), message: status.to_string() });
+        }
+        Ok(body)
+    }
+
+    async fn get(&self, path: &str, token: Option<&str>) -> Result<Value> {
+        let url = format!("{}{}", self.base, path);
+        let mut req = self.http.get(&url);
+        if let Some(t) = token {
+            req = req.header("X-Token", t).header("X-Username", t);
+        }
+        self.send(req, &url).await
+    }
+
+    pub async fn version(&self) -> Result<ServerVersion> {
+        Ok(parse_version(&self.get("/api/version", None).await?))
+    }
+
+    /// Tick duration per shard, from `/api/game/shards/info` (no login needed).
+    pub async fn shard_ticks(&self) -> Result<Vec<ShardTick>> {
+        Ok(parse_shard_ticks(&self.get("/api/game/shards/info", None).await?))
+    }
+
+    /// Password login (screepsmod-auth). Returns a session token.
+    pub async fn signin(&self, username: &str, password: &str) -> Result<String> {
+        let url = format!("{}/api/auth/signin", self.base);
+        let req = self.http.post(&url).json(&serde_json::json!({ "email": username, "password": password }));
+        let body = self.send(req, &url).await?;
+        body["token"].as_str().map(String::from).ok_or_else(|| Error::Api("no token in answer".into()))
+    }
+
+    /// Checks a token and returns the username it belongs to.
+    pub async fn whoami(&self, token: &str) -> Result<String> {
+        let body = self.get("/api/auth/me", Some(token)).await?;
+        body["username"].as_str().map(String::from).ok_or_else(|| Error::Api("not signed in".into()))
+    }
+}
+
+fn short_error(e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        "timed out".into()
+    } else if e.is_connect() {
+        "connection refused or host unreachable".into()
+    } else {
+        e.to_string()
+    }
+}
+
+pub fn parse_version(v: &Value) -> ServerVersion {
+    let features = v["serverData"]["features"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|f| f["name"].as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    ServerVersion { protocol: v["protocol"].as_u64(), users: v["users"].as_u64(), features }
+}
+
+pub fn parse_shard_ticks(v: &Value) -> Vec<ShardTick> {
+    v["shards"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| {
+                    Some(ShardTick {
+                        shard: s["name"].as_str().map(String::from),
+                        tick_ms: s["tick"].as_f64()?,
+                        rooms: s["rooms"].as_u64(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn version_from_private_server() {
+        let v = json!({"ok":1,"protocol":14,"users":1,"serverData":{"features":[
+            {"name":"auth","version":1},{"name":"screepsmod-auth","version":"2.10.1"}]}});
+        let p = parse_version(&v);
+        assert_eq!(p.protocol, Some(14));
+        assert_eq!(p.users, Some(1));
+        assert_eq!(p.features, vec!["auth", "screepsmod-auth"]);
+    }
+
+    #[test]
+    fn shard_ticks_private_and_mmo() {
+        let private = json!({"ok":1,"shards":[{"cpuLimit":0,"lastTicks":[843],"rooms":121,"tick":854.5}]});
+        assert_eq!(
+            parse_shard_ticks(&private),
+            vec![ShardTick { shard: None, tick_ms: 854.5, rooms: Some(121) }]
+        );
+        let mmo = json!({"ok":1,"shards":[{"name":"shard0","tick":4100.2},{"name":"shard3","tick":3200.0,"rooms":40000}]});
+        let t = parse_shard_ticks(&mmo);
+        assert_eq!(t.len(), 2);
+        assert_eq!(t[1].shard.as_deref(), Some("shard3"));
+    }
+
+    #[tokio::test]
+    async fn unreachable_server_is_an_error() {
+        let api = Api::new("http://127.0.0.1:1");
+        assert!(matches!(api.version().await, Err(Error::Http { .. })));
+    }
+}

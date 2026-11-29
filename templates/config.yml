@@ -1,0 +1,7 @@
+# screeps-launcher config, written by `stillsuit setup`. The Steam key is not stored here.
+mods:
+  - screepsmod-auth        # password login, needed for code upload through the API
+  - screepsmod-admin-utils # tick rate, world management
+
+serverConfig:
+  tickRate: 1000 # milliseconds per tick
