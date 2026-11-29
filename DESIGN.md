@@ -5,7 +5,8 @@ Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `sti
 
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
 steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy), 3 (voice output)
-4 (fishbowl) and 5 (scenarios, installers, auto-update) are built; the first release is not out yet.
+4 (fishbowl) and 5 (scenarios, installers, auto-update) are built; the first release (v0.1.0) is being built.
+Steps 6–9 (setup in the app, room view, bots and highscores, links and API) were added on 2026-11-29.
 The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
@@ -15,10 +16,19 @@ single place to:
 
 - set up and run a local private server (Docker), and check that everything works;
 - connect to servers (local, other private servers, the MMO) and deploy code;
-- watch the game: status, console, alerts, and a **fishbowl** view that cycles through rooms by itself;
+- watch the game: status, console, alerts, a **room view** to look at any room and move between rooms, and the
+  **fishbowl**, an autopilot on top of that view that picks rooms by itself;
 - hear what matters: **voice output** for selected log and game events;
-- run repeatable test **scenarios** against foreign bots;
+- run repeatable test **scenarios** against foreign bots, download well-known open-source bots for them with
+  one click, and keep **highscores** of benchmark runs;
+- have the community's **links** and an offline **API reference** at hand;
 - optionally hook up Claude Code through an MCP server.
+
+**Universal, not for one bot.** Everything must work for any bot, with nothing from the user's own bot built
+into STILLSUIT. Where a feature gets better with knowledge of the bot (operations, remote rooms, the bucket),
+STILLSUIT offers three layers, in this order: (1) what the game itself shows for every bot, (2) rules the user
+writes against their bot's console output, (3) a small open protocol a bot can adopt (`@stillsuit` lines, see
+part 4). screeps-ts is the first adopter, never a special case.
 
 Non-goals: a code editor or IDE, a replacement for the bot's own stats dashboard, and shipping any part of
 the official client.
@@ -44,11 +54,12 @@ stillsuit/
   crates/core       profiles, API + websocket client, event bus, rules, Docker, scenarios
   crates/cli        `stillsuit doctor | setup | server up|down | deploy | scenario run …`
   src-tauri/        Tauri app: tray, windows, commands exposed to the UI
-  ui/               TypeScript UI: control, fishbowl, settings
-  viewer/           fishbowl room viewer on @screeps/renderer
+  ui/               TypeScript UI: control window with tabs, fishbowl window, settings
   templates/        docker-compose and server config templates
-  scenarios/        example scenarios (YAML)
-  rules/            example voice rules (YAML)
+  scenarios/        example scenarios (TOML)
+  rules/            example voice rules (TOML)
+  bots/             catalogue of open-source bots: where to get them, licence, how to build (TOML)
+  links/            the default link list (TOML)
 ```
 
 The core does not depend on the UI: it is tested without a window, and the CLI works headless.
@@ -80,12 +91,47 @@ The core does not depend on the UI: it is tested without a window, and the CLI w
 - **Profiles:** local server, other private servers, MMO shards. Each holds the URL, auth and the code branch.
 - **Control window:** status tiles (server, tick, bucket, GCL, CPU), the live console, start and stop for
   the server, and deploy, which shows the commit running on each target.
+- **Tabs in the control window** (planned): **Control** (today's view), **Rooms** (room view and fishbowl,
+  part 3), **Scenarios** (part 5), **Highscores** (part 6), **Links** and **API** (part 7). The fishbowl window
+  stays separate so it can sit on a second screen.
+- **Setup in the app** (planned): a first-start wizard and a profile panel, so nobody needs the terminal:
+  add a server, log in, pick the code folder and build command, Steam key and local server, connect Claude Code.
 - **Tray:** status and quick actions, plus notifications for alerts.
 
-### 3. Fishbowl
+### 3. Room view and fishbowl
 
-A window or second screen that shows rooms and switches between them by itself.
+The **room view** shows one room of the selected profile, on the MMO as on a private server, and lets the user
+move around. The **fishbowl** is not a separate thing but an autopilot on top of the same view: switched on, it
+picks rooms by itself; any manual move pauses it until the user hands back control. The view can be a tab in the
+control window or its own window (second screen, fullscreen).
 
+- **Moving around** (works for any bot, data from the game only):
+  - type a room name, or step to the neighbour rooms with arrow keys or edge buttons (crossing W0/E0 and N0/S0
+    correctly), with a shard picker on the MMO;
+  - a small world map: room grid with owners and levels (`/api/game/map-stats`), own rooms highlighted;
+  - lists to jump from: own rooms, reserved rooms, rooms with recent events, bookmarks the user keeps.
+- **Fishbowl settings** (per profile, a TOML file plus a panel):
+  - **Presets** that set the weights of the score parts: *Combat* (fights and hostiles first), *Empire* (own
+    rooms in turn), *Growth* (construction, new structures, RCL changes), *Tour* (every candidate in turn), and
+    *Custom*.
+  - **Weights** behind the presets: combat, hostiles in own rooms, creep count, own room, new structures,
+    events.
+  - **Room lists:** pinned rooms (always in the rotation), excluded rooms (never shown), and the "stay here"
+    lock.
+  - **Times:** minimum and maximum time per room, how long an event boost lasts.
+  - **Event boosts** per event kind (attack, nuke, RCL, room lost/gained, the bot's `focus`).
+- **How this stays universal** (the open question; proposal):
+  1. *Game signals* every bot produces: ownership, controller level, creeps and hostiles, new structures, nukes,
+     and the room watcher's events. On private servers every room can be scored; on the MMO only own and
+     reserved rooms, rooms from events, and pins, because room data there needs a websocket subscription each.
+  2. *User rules on the console*, in the same TOML form as the voice rules: a regex with a named group `room`
+     on the bot's own log lines boosts that room, e.g. `pattern = 'Launching attack on (?P<room>[WE]\d+[NS]\d+)'`.
+     This covers any bot that logs what it does, without changing the bot.
+  3. *The open protocol* for bots that want more: `@stillsuit {"type":"focus","room":…,"weight":…}`,
+     and a new `{"type":"rooms","remote":[…],"operations":[…]}` that declares the rooms a bot works in beyond
+     the ones it owns (remote mining, attacks), so the fishbowl knows them on the MMO too. The protocol gets its
+     own short spec in the repository, so other bot authors can adopt it.
+- **Renderers:**
 - **Renderers:**
   1. **Default: own viewer on [`@screeps/renderer`](https://github.com/screeps/renderer)**, the
      client's own PixiJS graphics engine, published for third-party tools. It looks like the original,
@@ -97,10 +143,9 @@ A window or second screen that shows rooms and switches between them by itself.
      page on the same origin.
   - Fallback where the webview cannot keep up: the same pages in an external browser window (app or kiosk
     mode).
-- **Choosing rooms** is the real value:
-  - Scored by recent events: combat, many creeps, new structures, own rooms and operations.
-  - Minimum dwell time, no flicker between two rooms.
-  - "Stay here" lock, and manual pick.
+- **Choosing rooms** (built): scored by combat, creeps, own rooms and new structures; boosts from events;
+  minimum dwell time and no flicker; "stay here" lock and manual pick. The settings above make the weights and
+  lists configurable.
 - **MMO limits:** websocket room subscriptions are limited, so only a few rooms are watched at a time.
 - **Other clients**, for reference:
   - [Screeps3D](https://github.com/thmsndk/Screeps3D) (Unity, 3D)
@@ -124,7 +169,8 @@ A window or second screen that shows rooms and switches between them by itself.
   - repeats are merged ("3 attacks in W7N7");
   - quiet hours.
 - **Optional structured events:** bots that opt in print `@stillsuit {"type": "...", ...}`, so nobody has to
-  parse log text. `say` speaks a text, `stats` with `bucket` fills the bucket tile. screeps-ts would be the first.
+  parse log text. `say` speaks a text, `stats` with `bucket` fills the bucket tile, `focus` pulls the fishbowl
+  to a room; `rooms` (planned, part 3) declares remote and operation rooms. screeps-ts would be the first.
 - **Voices:**
   - system voices through the system's tools (speech-dispatcher or espeak-ng, SAPI, `say`);
   - better offline voices with Piper as a sidecar (German and English);
@@ -143,12 +189,53 @@ A window or second screen that shows rooms and switches between them by itself.
 - **Compare:** runs before and after a code change can be put side by side ("did the fix break the
   stronghold?").
 
+### 6. Bots, benchmarks and highscores
+
+- **Bot catalogue** (`bots/*.toml`, extendable by the user): name, source, licence, maintenance status, and how
+  to get a runnable version. STILLSUIT downloads from the original source on the user's request and never ships
+  or mirrors other people's bots. Two kinds:
+  - *npm bots* (e.g. `screepsbot-zeswarm`, `screepsbot-quorum`, `screeps-bot-tooangel`): screeps-launcher
+    installs them through the `bots:` list of `config.yml`; they are then available to `bots.spawn` and to
+    scenarios as `bot = "…"`.
+  - *Git bots* (e.g. Overmind, The International): a repository at a fixed commit and a build recipe. The
+    build runs **inside a throwaway Docker container** (a Node image of the version the bot needs), never on
+    the host, because building runs the bot's own scripts. The result (`main.js` and modules) is stored per
+    bot and commit and can be used in scenarios as `code = "@bot:overmind"`.
+  - One click in the app: "Get" shows the source, licence and size first, then downloads or builds. Bots with a
+    licence that requires sharing changes (TooAngel: AGPL) are marked, since a user who modifies and shares
+    them must share the source.
+- **Benchmarks** are scenarios with fixed conditions so results are comparable:
+  - a **separate benchmark server** (its own Docker project and port), so the user's play server is never
+    touched and no other players interfere; reset before each run;
+  - the same map and start room each time (a bundled benchmark map imported with screepsmod-admin-utils), the
+    same CPU limit, GCL 1, and the server version recorded with the result;
+  - measured in **ticks** (not seconds), so the tick rate does not matter: ticks to RCL 2, 3, 4 …, plus CPU used
+    per tick, code errors, creeps lost;
+  - several runs per bot, the median counts.
+  - Example: "Benchmark RCL 4": each selected bot alone in the start room until RCL 4 or 30 000 ticks.
+- **Highscores tab:** one table per benchmark: bot or own code (with version or commit), ticks to each RCL,
+  CPU, errors, date and number of runs; sortable, with the user's own runs highlighted and the history of the
+  own code over commits. Stored locally; export as CSV. A shared online highscore list would need a service and
+  is an open question.
+
+### 7. Links and API reference
+
+- **Links tab:** a curated list of community resources (official site and docs, API reference, forum, Discord,
+  wiki, screepers on GitHub, tools such as screeps-launcher and the server mods, bot repositories), grouped and
+  searchable, opened in the system browser. The defaults live in `links/default.toml`; users add their own.
+- **API tab:** a searchable offline reference of the game API (classes, methods, properties, constants) built
+  from the MIT-licensed type definitions (`@types/screeps`), with a link to the matching page of the official
+  documentation. The official docs themselves carry no licence, so their text is not copied into the app.
+  Optionally a second section for the server's HTTP API that STILLSUIT itself uses.
+
 ## Security
 
 - Secrets only in the OS keychain.
 - A fixed allowlist of actions (Tauri capabilities).
 - Local servers bind to `127.0.0.1`.
 - The steamless client and renderer assets come from the user's own install or npm, never redistributed.
+- Other people's bots are fetched from their source on request, never mirrored. Git bots are built only inside
+  a throwaway container; bot code runs only inside the Screeps server's sandbox, and only on local servers.
 
 ## Order
 
@@ -174,6 +261,17 @@ A window or second screen that shows rooms and switches between them by itself.
    steps, test players, reports and compare). Installers and auto-update *built*: GitHub Actions builds
    installers for all three systems on a version tag, the updater checks signed releases on GitHub. Not
    code-signed for Windows and macOS yet.
+6. **Setup in the app:** tabs in the control window, a first-start wizard and a profile panel (servers, login,
+   code folder, Steam key, local server), the "connect Claude Code" step.
+7. **Room view and fishbowl settings:** move between rooms on any profile, world map, bookmarks; the fishbowl as
+   an autopilot on that view with presets, weights, pinned and excluded rooms, console rules with a `room`
+   group, and the `rooms` protocol event. Test on the MMO.
+8. **Bots, benchmarks and highscores:** catalogue, npm bots through the launcher, Git bots built in a container,
+   a benchmark server and map, benchmark scenarios, the Highscores tab.
+9. **Links and API tabs.**
+
+Later: Piper voices, the steamless client, code signing, the CLI in the installers, screeps-ts adopting the
+protocol.
 
 ## Prototype results (2026-11-29)
 
@@ -221,3 +319,8 @@ Chromium webview to see whether 38 fps is WebKitGTK or the renderer itself, and 
 - Licences and maintenance status of the steamless client and the other clients (`@screeps/renderer`: ISC,
   maintained).
 - How the bot's stats dashboard fits in: a link, an embedded view, or later a port.
+- Shared online highscores: they need a service, trust in submitted results (anyone can claim a time), and
+  someone to run it. Local highscores first.
+- Which Git bots still build today: Overmind and The International have not been updated since 2024; each
+  catalogue entry needs a tested recipe (Node version, build command, output files).
+- How far the fishbowl can look on the MMO without a bot that declares its rooms (subscription limits).

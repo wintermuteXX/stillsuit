@@ -389,3 +389,29 @@ Installers and auto-update need decisions about signing keys and where releases 
   - the same package with one changed byte is refused ("signature verification failed").
 - All CI steps pass locally. Not tested: the GitHub workflows themselves (nothing is pushed yet), Windows and
   macOS builds, installing an update over a running app.
+
+## 2026-11-29: design extended (steps 6–9)
+
+Two wishes went into DESIGN.md, plus the order of the next steps:
+
+- **Room view with the fishbowl on top.** On any profile, MMO or test server, one room is shown and the user can
+  move to other rooms (room name, neighbours, a small world map, own rooms, bookmarks). The fishbowl becomes an
+  autopilot on that view and gets settings: presets (combat, empire, growth, tour), weights, pinned and excluded
+  rooms, times, event boosts. The open question was how to do this for any bot rather than for screeps-ts. The
+  proposal has three layers: what the game shows for every bot; user rules on the bot's console output (the
+  voice rule form, with a named regex group `room`), which needs no change to the bot; and the open
+  `@stillsuit` protocol, extended by a `rooms` event that declares remote and operation rooms (important on the
+  MMO, where room data needs a subscription per room).
+- **Open-source bots, benchmarks and highscores.** A catalogue of bots with source and licence, downloaded on
+  request from their original source: npm bots through screeps-launcher's `bots:` list, Git bots built inside a
+  throwaway Docker container because building runs their own scripts. Benchmarks are scenarios on a separate
+  benchmark server with a fixed map and start room, measured in ticks, several runs, the median counts. A
+  Highscores tab shows the results.
+- **Tabs:** Control, Rooms, Scenarios, Highscores, Links, API. The API tab is an offline reference built from the
+  MIT-licensed `@types/screeps`, linking to the official docs, whose text has no licence and is not copied.
+
+Checked for this: which bots exist and under which licence (zeswarm and quorum on npm, ISC/MIT; TooAngel on npm,
+AGPL-3.0; Overmind and The International on GitHub, MIT, no updates since 2024), and the licences of the docs
+(none) and type definitions (MIT).
+
+Next: step 6, setup in the app.
