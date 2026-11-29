@@ -3,7 +3,7 @@
 **S**creeps **T**elemetry, **I**nsights, **L**ogs, **L**auncher, **S**pectator, **U**nattended **I**ntegration **T**esting.
 Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `stillsuit`.
 
-Status: sketch, nothing built yet (2026-11-28).
+Status: sketch; the step 0 prototype runs (2026-11-29, see [Prototype results](#prototype-results-2026-11-29)).
 
 ## Goal
 
@@ -161,10 +161,50 @@ A window or second screen that shows rooms and switches between them by itself.
 4. **Fishbowl** with own viewer and room choice; steamless client as an option.
 5. **Scenarios**, installers for all systems, auto-update.
 
+## Prototype results (2026-11-29)
+
+Code in [`prototype/`](prototype/README.md). It shows `@screeps/renderer` 1.6.10 in a Tauri 2.12 window, with data from the
+local private server, and cycles through the most active rooms.
+
+- **Textures: no client files needed.** All 126 textures the metadata names ship as SVG/PNG in
+  `@screeps/renderer-metadata/images`. Both packages are ISC-licensed, maintained by Screeps, and bundle PixiJS 7.
+  1.7.0 came out on 2026-11-28; the prototype pins 1.6.10.
+- **It renders correctly in WebKitGTK** (Ubuntu, GNOME on Wayland, Intel UHD 630): terrain, swamps, structures,
+  creeps, roads, ramparts and badges, no black window.
+- **Performance, 1000×1000 window, busiest room (W7N7, 305 objects):**
+
+  | | default | `WEBKIT_DISABLE_DMABUF_RENDERER=1` |
+  |---|---|---|
+  | idle frame rate | 38 fps (renderer's own count: 46), p95 frame 37 ms | 19 fps, p95 frame 99 ms |
+  | room switch until visible | avg 512 ms, max 698 ms | avg 615 ms, max 935 ms |
+  | worst frame right after a switch | avg 201 ms, max 331 ms | avg 270 ms, max 488 ms |
+
+  Switching takes about 0.1 s fetching and 0.1–0.2 s building the scene, plus one hitch of 0.2–0.3 s. For a
+  fishbowl that changes rooms every few seconds this is fine; hide the hitch with a short fade. The DMABUF
+  workaround halves the frame rate, so use it only when the window actually stays black.
+- **Decision:** the default renderer works in the Tauri webview on Linux. The external-window fallback stays an
+  option, not the plan.
+
+Things the renderer needs that are documented nowhere (found by reading its source maps):
+
+- `worldConfigs`: `metadata` (from `window.RENDERER_METADATA`), `CELL_SIZE: 100`, `ROOM_SIZE: 50`,
+  `VIEW_BOX: 5000`, `RENDER_SIZE`, `BADGE_URL` with `%1` for the username, and `gameData` with `player`,
+  `showMyNames` / `showEnemyNames` (objects keyed `creeps`, `spawns`), `showFlagsNames`, `showCreepSpeech`.
+- `resourceMap`: texture name → URL. Small SVGs must **not** be inlined as `data:` URIs (Vite's default):
+  PixiJS then loads them as text and the renderer crashes.
+- Users need a `color` (`#rrggbb`); the server sends none.
+- Screeps servers send no CORS headers, so all requests go through Rust. Badges come through a custom
+  `srv://` scheme that adds CORS headers; the URL must end in `.svg` so PixiJS picks the SVG loader.
+- On the private server, `room-terrain` and `room-objects` work without login; `map-stats` and the websocket
+  need a token. The prototype polls `room-objects` once a second.
+
+Not covered yet: login and the websocket (live updates on the MMO), Windows and macOS, a frame rate check in a
+Chromium webview to see whether 38 fps is WebKitGTK or the renderer itself, and smaller canvas sizes.
+
 ## Open questions
 
 - UI framework (Svelte, React or Vue).
 - Licence.
-- Licences and maintenance status of `@screeps/renderer`, the steamless client and the other clients.
-- Whether the renderer's textures need files from the official client.
+- Licences and maintenance status of the steamless client and the other clients (`@screeps/renderer`: ISC,
+  maintained).
 - How the bot's stats dashboard fits in: a link, an embedded view, or later a port.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>STILLSUIT fishbowl prototype</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+      #stage { position: absolute; inset: 0; display: grid; place-items: center; }
+      #stage canvas { display: block; }
+      #hud { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.65); padding: 8px 10px; border-radius: 6px; min-width: 220px; }
+      #hud b { color: #f0b43c; }
+      #hud button { margin: 6px 4px 0 0; }
+      #err { color: #ff6b6b; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="hud">
+      <div><b>STILLSUIT</b> fishbowl prototype</div>
+      <div id="info">starting…</div>
+      <div id="err"></div>
+      <button id="prev">◀</button><button id="next">▶</button><button id="lock">lock</button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
