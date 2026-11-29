@@ -1,0 +1,222 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { listen } from '@tauri-apps/api/event';
+  import { api, ago, type DeployRecord, type ProfileView, type Status } from './api';
+  import Console from './Console.svelte';
+  import Doctor from './Doctor.svelte';
+
+  let profiles = $state<ProfileView[]>([]);
+  let selected = $state('');
+  let status = $state<Status | null>(null);
+  let deploys = $state<Record<string, DeployRecord>>({});
+  let cpu = $state<{ used: number; memory: number } | null>(null);
+  let busy = $state('');
+  let message = $state<{ text: string; error: boolean } | null>(null);
+  let deployStep = $state('');
+  let loadError = $state('');
+
+  const current = $derived(profiles.find((p) => p.name === selected));
+
+  async function load() {
+    try {
+      profiles = await api.profiles();
+      if (!profiles.some((p) => p.name === selected)) {
+        selected = (profiles.find((p) => p.is_default) ?? profiles[0])?.name ?? '';
+      }
+      deploys = await api.deploys();
+      loadError = '';
+    } catch (e) {
+      loadError = String(e);
+    }
+  }
+
+  async function refresh() {
+    if (!selected) return;
+    const name = selected;
+    try {
+      const s = await api.status(name);
+      if (name === selected) status = s;
+    } catch (e) {
+      if (name === selected) status = { reachable: false, error: String(e) } as Status;
+    }
+  }
+
+  $effect(() => {
+    selected;
+    status = null;
+    cpu = null;
+    refresh();
+  });
+
+  load();
+  const timer = setInterval(refresh, 10_000);
+  const unlistenRefresh = listen('refresh', () => {
+    refresh();
+    load();
+  });
+  const unlistenStep = listen<{ profile: string; step: string }>('deploy-step', (e) => (deployStep = e.payload.step));
+  onDestroy(() => {
+    clearInterval(timer);
+    unlistenRefresh.then((u) => u());
+    unlistenStep.then((u) => u());
+  });
+
+  async function act(label: string, fn: () => Promise<string>) {
+    busy = label;
+    message = null;
+    try {
+      message = { text: await fn(), error: false };
+    } catch (e) {
+      message = { text: String(e), error: true };
+    } finally {
+      busy = '';
+      deployStep = '';
+      refresh();
+      deploys = await api.deploys().catch(() => deploys);
+    }
+  }
+
+  const serverUp = () => act('up', () => api.serverUp(selected));
+  const serverDown = () => act('down', () => api.serverDown(selected));
+  const deploy = () =>
+    act('deploy', async () => {
+      const r = await api.deploy(selected);
+      const commit = r.git ? ` at ${r.git.commit}${r.git.dirty ? ' (uncommitted changes)' : ''}` : '';
+      return `Deployed ${r.modules.length} modules${commit}.`;
+    });
+
+  const fmtTick = (ms: number | null | undefined) => (ms == null ? '—' : ms >= 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+</script>
+
+<div class="app">
+  <header class="top">
+    <h1>STILLSUIT</h1>
+    <select bind:value={selected} aria-label="Profile">
+      {#each profiles as p (p.name)}
+        <option value={p.name}>{p.name} · {p.kind} · {p.url}{p.shard ? ` ${p.shard}` : ''}</option>
+      {/each}
+    </select>
+    <span class="dot {status == null ? '' : status.reachable ? 'ok' : 'fail'}" title={status?.error ?? ''}>
+      {status == null ? '…' : status.reachable ? 'up' : 'down'}
+    </span>
+    {#if loadError}<span class="fail">{loadError}</span>{/if}
+  </header>
+
+  <div class="tiles">
+    <div class="tile">
+      <div class="label">Server</div>
+      <div class="value {status?.reachable ? 'ok' : status ? 'fail' : ''}">{status == null ? '…' : status.reachable ? 'Up' : 'Down'}</div>
+      <div class="sub">{status?.reachable ? `protocol ${status.protocol ?? '?'} · ${status.users ?? '?'} users` : (status?.error ?? '')}</div>
+    </div>
+    <div class="tile">
+      <div class="label">Tick</div>
+      <div class="value">{fmtTick(status?.tick_ms)}</div>
+      <div class="sub">{status?.mods.join(', ') ?? ''}</div>
+    </div>
+    <div class="tile">
+      <div class="label">GCL</div>
+      <div class="value">{status?.user?.gcl_level ?? '—'}</div>
+      {#if status?.user?.gcl_progress != null}
+        <div class="bar" title="{Math.round(status.user.gcl_progress * 100)} %"><div style="width: {status.user.gcl_progress * 100}%"></div></div>
+      {:else}<div class="sub">{status?.login_error ?? (current?.login ? '' : 'no login')}</div>{/if}
+    </div>
+    <div class="tile">
+      <div class="label">CPU</div>
+      <div class="value">{cpu ? cpu.used.toFixed(1) : '—'}<span class="muted"> / {status?.user?.cpu ?? '—'}</span></div>
+      <div class="sub">{cpu ? `memory ${(cpu.memory / 1024).toFixed(1)} KB` : 'from the live console'}</div>
+    </div>
+    <div class="tile">
+      <div class="label">Deployed</div>
+      {#if deploys[selected]}
+        {@const d = deploys[selected]}
+        <div class="value mono">{d.git ? d.git.commit : 'no git'}{d.git?.dirty ? '+' : ''}</div>
+        <div class="sub">{d.git?.subject ?? ''} · {ago(d.at)}</div>
+      {:else}
+        <div class="value">—</div>
+        <div class="sub">not deployed by STILLSUIT</div>
+      {/if}
+    </div>
+  </div>
+
+  <main>
+    {#if current}
+      <Console profile={selected} canLogin={current.login} oncpu={(c, m) => (cpu = { used: c, memory: m })} />
+    {/if}
+
+    <aside>
+      {#if message}<p class="message {message.error ? 'fail' : 'ok'}">{message.text}</p>{/if}
+
+      {#if current?.local}
+        <section>
+          <h2>Local server</h2>
+          <div class="row">
+            <button onclick={serverUp} disabled={!!busy || status?.reachable}>{busy === 'up' ? 'Starting…' : 'Start'}</button>
+            <button onclick={serverDown} disabled={!!busy || !status?.reachable}>{busy === 'down' ? 'Stopping…' : 'Stop'}</button>
+          </div>
+        </section>
+      {/if}
+
+      <section>
+        <h2>Deploy</h2>
+        <div class="row">
+          <button class="primary" onclick={deploy} disabled={!!busy || !current?.can_deploy}>
+            {busy === 'deploy' ? 'Deploying…' : `Deploy to ${selected}`}
+          </button>
+        </div>
+        {#if busy === 'deploy' && deployStep}<p class="muted small">{deployStep}</p>{/if}
+        {#if current && !current.can_deploy}<p class="muted small">Needs a login and a code folder: stillsuit profile add {selected} … --code-dir</p>{/if}
+        <table>
+          <tbody>
+            {#each profiles as p (p.name)}
+              <tr class:current={p.name === selected}>
+                <td>{p.name}</td>
+                {#if deploys[p.name]}
+                  {@const d = deploys[p.name]}
+                  <td class="mono">{d.git?.commit ?? '—'}{d.git?.dirty ? '+' : ''}</td>
+                  <td class="muted">{d.branch} · {ago(d.at)}</td>
+                {:else}
+                  <td class="muted" colspan="2">—</td>
+                {/if}
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </section>
+
+      <Doctor profile={selected} />
+    </aside>
+  </main>
+</div>
+
+<style>
+  .app { display: grid; grid-template-rows: auto auto 1fr; height: 100%; gap: 12px; padding: 12px; }
+  .top { display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 16px; letter-spacing: 0.12em; margin: 0; color: var(--accent); }
+  .top select { max-width: 460px; flex: 1; }
+  .dot { font-size: 12px; color: var(--muted); }
+  .dot::before { content: '●'; margin-right: 4px; }
+  .dot.ok { color: var(--ok); }
+  .dot.fail { color: var(--fail); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .value span { font-size: 14px; font-weight: 400; }
+  .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 6px; margin-top: 8px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; }
+  aside { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }
+  aside :global(section) { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  h2 { font-size: 14px; margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .message { margin: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; word-break: break-word; white-space: pre-wrap; }
+  .small { font-size: 12px; margin: 6px 0 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+  td { padding: 3px 4px; border-top: 1px solid var(--line); }
+  tr.current td:first-child { color: var(--accent); }
+  .mono { font-family: var(--mono); }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 1fr) auto; }
+  }
+</style>

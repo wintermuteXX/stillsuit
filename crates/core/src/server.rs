@@ -111,6 +111,34 @@ impl Compose {
     }
 }
 
+/// Starts a local profile's server. The managed server gets the Steam key from the keychain; an external
+/// compose setup brings its own (`.env`).
+pub fn start(name: &str, profile: &crate::profile::Profile, secrets: &dyn crate::secrets::SecretStore) -> Result<PathBuf> {
+    let file = profile
+        .compose_file()
+        .ok_or_else(|| Error::Profile(format!("profile {name} is not local; only local servers can be started here")))?;
+    let key = if profile.is_managed() {
+        Some(
+            secrets
+                .get(crate::secrets::STEAM_KEY)?
+                .ok_or_else(|| Error::Secret("no Steam key in the keychain; run `stillsuit setup`".into()))?,
+        )
+    } else {
+        None
+    };
+    Compose::new(&file).up(key.as_deref())?;
+    Ok(file)
+}
+
+/// Stops a local profile's server; data is kept.
+pub fn stop(name: &str, profile: &crate::profile::Profile) -> Result<PathBuf> {
+    let file = profile
+        .compose_file()
+        .ok_or_else(|| Error::Profile(format!("profile {name} is not local; only local servers can be stopped here")))?;
+    Compose::new(&file).down()?;
+    Ok(file)
+}
+
 /// `docker compose ps --format json` prints one object per line (newer) or one array (older).
 pub fn parse_ps(text: &str) -> Vec<ServiceState> {
     let text = text.trim();

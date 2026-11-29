@@ -1,0 +1,18 @@
+[package]
+name = "stillsuit-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+stillsuit-core = { path = "../crates/core" }
+# Same minor as @tauri-apps/api (2.12.x); the CLI refuses mismatched minors.
+tauri = { version = "~2.12", features = ["tray-icon"] }
+tauri-plugin-notification = "~2.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time"] }

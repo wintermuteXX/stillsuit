@@ -64,6 +64,20 @@ impl Api {
         self.send(req, &url).await
     }
 
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
+    pub async fn get_authed(&self, path: &str, token: &str) -> Result<Value> {
+        self.get(path, Some(token)).await
+    }
+
+    pub async fn post_authed(&self, path: &str, token: &str, body: &Value) -> Result<Value> {
+        let url = format!("{}{}", self.base, path);
+        let req = self.http.post(&url).header("X-Token", token).header("X-Username", token).json(body);
+        self.send(req, &url).await
+    }
+
     pub async fn version(&self) -> Result<ServerVersion> {
         Ok(parse_version(&self.get("/api/version", None).await?))
     }

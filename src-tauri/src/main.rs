@@ -1,0 +1,439 @@
+//! STILLSUIT desktop app: tray, control window and the fixed list of commands the UI may call.
+//! All server access, Docker control and secrets stay in Rust (stillsuit-core); the UI runs no shell commands.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::{collections::HashMap, sync::Arc, time::Duration};
+
+use serde::Serialize;
+use stillsuit_core::{
+    api::Api,
+    deploy::{self, DeployRecord},
+    doctor::{self, Check, RealSystem},
+    profile::{Auth, Kind, Profile, Profiles},
+    secrets::Keyring,
+    server,
+    session::{Session, UserInfo},
+    socket::{self, SocketEvent},
+};
+use tauri::{
+    async_runtime::{self, JoinHandle},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, State, WindowEvent,
+};
+use tauri_plugin_notification::NotificationExt;
+use tokio::sync::Mutex;
+
+const TRAY_ID: &str = "main";
+const WATCH_EVERY: Duration = Duration::from_secs(15);
+
+#[derive(Default)]
+struct AppState {
+    /// Signed-in sessions per profile, reused so the server does not see a login every poll.
+    sessions: Mutex<HashMap<String, Arc<Session>>>,
+    console: Mutex<Option<JoinHandle<()>>>,
+}
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn profile(name: Option<&str>) -> CmdResult<(String, Profile)> {
+    let profiles = Profiles::load().map_err(err)?;
+    let (n, p) = profiles.resolve(name).map_err(err)?;
+    Ok((n, p.clone()))
+}
+
+async fn session(state: &AppState, name: &str, p: &Profile, fresh: bool) -> CmdResult<Arc<Session>> {
+    let mut sessions = state.sessions.lock().await;
+    if !fresh {
+        if let Some(s) = sessions.get(name) {
+            return Ok(s.clone());
+        }
+    }
+    let s = Arc::new(Session::open(name, p, &Keyring).await.map_err(err)?);
+    sessions.insert(name.to_string(), s.clone());
+    Ok(s)
+}
+
+// ---- profiles ----
+
+#[derive(Serialize)]
+struct ProfileView {
+    name: String,
+    kind: Kind,
+    url: String,
+    shard: Option<String>,
+    branch: String,
+    login: bool,
+    local: bool,
+    can_deploy: bool,
+    is_default: bool,
+}
+
+#[tauri::command]
+fn profiles() -> CmdResult<Vec<ProfileView>> {
+    let all = Profiles::load().map_err(err)?;
+    Ok(all
+        .profiles
+        .iter()
+        .map(|(name, p)| ProfileView {
+            name: name.clone(),
+            kind: p.kind,
+            url: p.url.clone(),
+            shard: p.shard.clone(),
+            branch: p.branch.clone(),
+            login: p.auth != Auth::None,
+            local: p.kind == Kind::Local,
+            can_deploy: p.auth != Auth::None && p.code_dir.is_some(),
+            is_default: all.default.as_deref() == Some(name),
+        })
+        .collect())
+}
+
+// ---- status ----
+
+#[derive(Serialize, Default)]
+struct Status {
+    reachable: bool,
+    error: Option<String>,
+    protocol: Option<u64>,
+    users: Option<u64>,
+    mods: Vec<String>,
+    tick_ms: Option<f64>,
+    user: Option<UserInfo>,
+    login_error: Option<String>,
+}
+
+async fn public_status(p: &Profile) -> Status {
+    let api = Api::new(&p.url);
+    let mut s = Status::default();
+    match api.version().await {
+        Ok(v) => {
+            s.reachable = true;
+            s.protocol = v.protocol;
+            s.users = v.users;
+            s.mods = v.features.into_iter().filter(|f| f.starts_with("screepsmod-")).collect();
+        }
+        Err(e) => {
+            s.error = Some(e.to_string());
+            return s;
+        }
+    }
+    if let Ok(ticks) = api.shard_ticks().await {
+        let t = match &p.shard {
+            Some(sh) => ticks.iter().find(|t| t.shard.as_deref() == Some(sh.as_str())),
+            None => ticks.first(),
+        };
+        s.tick_ms = t.map(|t| t.tick_ms);
+    }
+    s
+}
+
+#[tauri::command]
+async fn status(state: State<'_, AppState>, name: String) -> CmdResult<Status> {
+    let (name, p) = profile(Some(&name))?;
+    let mut s = public_status(&p).await;
+    if s.reachable && p.auth != Auth::None {
+        // One retry with a fresh login: tokens of private servers expire.
+        for fresh in [false, true] {
+            match session(&state, &name, &p, fresh).await {
+                Ok(sess) => match sess.me().await {
+                    Ok(u) => {
+                        s.user = Some(u);
+                        s.login_error = None;
+                        break;
+                    }
+                    Err(e) => s.login_error = Some(e.to_string()),
+                },
+                Err(e) => {
+                    s.login_error = Some(e);
+                    break;
+                }
+            }
+        }
+    }
+    Ok(s)
+}
+
+#[tauri::command]
+async fn run_doctor(name: String) -> CmdResult<Vec<Check>> {
+    let (name, p) = profile(Some(&name))?;
+    Ok(doctor::run(&name, &p, &Keyring, &RealSystem).await)
+}
+
+// ---- server ----
+
+async fn server_action(name: &str, up: bool) -> CmdResult<String> {
+    let (name, p) = profile(Some(name))?;
+    async_runtime::spawn_blocking(move || {
+        if up {
+            server::start(&name, &p, &Keyring).map(|_| format!("Server of {name} is starting."))
+        } else {
+            server::stop(&name, &p).map(|_| format!("Server of {name} stopped; data is kept."))
+        }
+    })
+    .await
+    .map_err(err)?
+    .map_err(err)
+}
+
+#[tauri::command]
+async fn server_up(name: String) -> CmdResult<String> {
+    server_action(&name, true).await
+}
+
+#[tauri::command]
+async fn server_down(name: String) -> CmdResult<String> {
+    server_action(&name, false).await
+}
+
+// ---- deploy ----
+
+#[derive(Clone, Serialize)]
+struct DeployStep {
+    profile: String,
+    step: String,
+}
+
+async fn do_deploy(app: &AppHandle, name: &str) -> CmdResult<DeployRecord> {
+    let state = app.state::<AppState>();
+    let (name, p) = profile(Some(name))?;
+    let sess = session(&state, &name, &p, true).await?;
+    let emitter = app.clone();
+    let profile_name = name.clone();
+    deploy::deploy(&name, &p, &sess, move |step| {
+        let _ = emitter.emit("deploy-step", DeployStep { profile: profile_name.clone(), step: step.to_string() });
+    })
+    .await
+    .map_err(err)
+}
+
+#[tauri::command]
+async fn run_deploy(app: AppHandle, name: String) -> CmdResult<DeployRecord> {
+    do_deploy(&app, &name).await
+}
+
+#[tauri::command]
+fn deploys() -> CmdResult<std::collections::BTreeMap<String, DeployRecord>> {
+    deploy::load_records().map_err(err)
+}
+
+// ---- console ----
+
+#[derive(Clone, Serialize)]
+struct ConsoleEvent {
+    profile: String,
+    event: SocketEvent,
+}
+
+/// Starts following one profile's console (and CPU); replaces a running subscription.
+#[tauri::command]
+async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<String> {
+    if let Some(h) = state.console.lock().await.take() {
+        h.abort();
+    }
+    let (name, p) = profile(Some(&name))?;
+    let sess = session(&state, &name, &p, true).await?;
+    let me = sess.me().await.map_err(err)?;
+    let mut stream = socket::connect(&p.url, &sess.token, &me.id).await.map_err(err)?;
+    let profile_name = name.clone();
+    let handle = async_runtime::spawn(async move {
+        while let Some(event) = stream.events.recv().await {
+            let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
+        }
+    });
+    *state.console.lock().await = Some(handle);
+    Ok(me.username)
+}
+
+#[tauri::command]
+async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
+    if let Some(h) = state.console.lock().await.take() {
+        h.abort();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn console_exec(state: State<'_, AppState>, name: String, expression: String) -> CmdResult<()> {
+    let (name, p) = profile(Some(&name))?;
+    let sess = session(&state, &name, &p, false).await?;
+    sess.console(&expression).await.map_err(err)
+}
+
+// ---- debug-only self-test hooks (STILLSUIT_SELFTEST=1); not compiled into release builds ----
+
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_selftest() -> bool {
+    std::env::var_os("STILLSUIT_SELFTEST").is_some()
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_report(line: String) {
+    println!("[selftest] {line}");
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+// ---- tray ----
+
+fn notify(app: &AppHandle, body: &str) {
+    let _ = app.notification().builder().title("STILLSUIT").body(body).show();
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn tray_action(app: &AppHandle, id: &str) {
+    let app = app.clone();
+    let id = id.to_string();
+    async_runtime::spawn(async move {
+        let default = match profile(None) {
+            Ok((n, _)) => n,
+            Err(e) => return notify(&app, &e),
+        };
+        let result = match id.as_str() {
+            "up" => server_action(&default, true).await,
+            "down" => server_action(&default, false).await,
+            "deploy" => do_deploy(&app, &default).await.map(|r| {
+                let commit = r.git.map(|g| format!(" ({})", g.commit)).unwrap_or_default();
+                format!("Deployed to {default}{commit}.")
+            }),
+            _ => return,
+        };
+        notify(&app, &result.unwrap_or_else(|e| format!("Failed: {e}")));
+        let _ = app.emit("refresh", ());
+    });
+}
+
+/// Polls the default profile without login, keeps the tray tooltip current and notifies when the server
+/// goes down or comes back.
+fn watch(app: AppHandle) {
+    async_runtime::spawn(async move {
+        let mut last: Option<bool> = None;
+        loop {
+            if let Ok((name, p)) = profile(None) {
+                let s = public_status(&p).await;
+                let tip = match (s.reachable, s.tick_ms) {
+                    (true, Some(t)) => format!("STILLSUIT · {name}: up, {t:.0} ms/tick"),
+                    (true, None) => format!("STILLSUIT · {name}: up"),
+                    (false, _) => format!("STILLSUIT · {name}: not reachable"),
+                };
+                if let Some(tray) = app.tray_by_id(TRAY_ID) {
+                    let _ = tray.set_tooltip(Some(&tip));
+                }
+                if last.is_some() && last != Some(s.reachable) {
+                    notify(&app, &if s.reachable { format!("{name}: server is up") } else { format!("{name}: server is not reachable") });
+                    let _ = app.emit("refresh", ());
+                }
+                last = Some(s.reachable);
+            }
+            tokio::time::sleep(WATCH_EVERY).await;
+        }
+    });
+}
+
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let menu = Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "show", "Show STILLSUIT", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "up", "Start server", true, None::<&str>)?,
+            &MenuItem::with_id(app, "down", "Stop server", true, None::<&str>)?,
+            &MenuItem::with_id(app, "deploy", "Deploy", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
+        ],
+    )?;
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+        .tooltip("STILLSUIT")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main(app),
+            "quit" => app.exit(0),
+            id => tray_action(app, id),
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    Ok(())
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .manage(AppState::default())
+        .setup(|app| {
+            build_tray(app)?;
+            watch(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the window keeps the app in the tray.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(handlers())
+        .run(tauri::generate_context!())
+        .expect("error while running STILLSUIT");
+}
+
+#[cfg(debug_assertions)]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
+    tauri::generate_handler![
+        profiles,
+        status,
+        run_doctor,
+        server_up,
+        server_down,
+        run_deploy,
+        deploys,
+        console_start,
+        console_stop,
+        console_exec,
+        dev_selftest,
+        dev_report,
+        dev_quit
+    ]
+}
+
+#[cfg(not(debug_assertions))]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
+    tauri::generate_handler![
+        profiles,
+        status,
+        run_doctor,
+        server_up,
+        server_down,
+        run_deploy,
+        deploys,
+        console_start,
+        console_stop,
+        console_exec
+    ]
+}

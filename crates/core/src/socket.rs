@@ -1,0 +1,198 @@
+//! Screeps websocket: live console and CPU of the signed-in user.
+//!
+//! Protocol: connect to `/socket/websocket`, send `auth <token>`, wait for `auth ok`, then
+//! `subscribe user:<id>/console` and `user:<id>/cpu`. Data frames are `[channel, data]` JSON, on the MMO
+//! often as `gz:` + base64 of gzip.
+
+use std::io::Read;
+
+use base64::Engine;
+use futures_util::{SinkExt, StreamExt};
+use serde::Serialize;
+use serde_json::Value;
+use tokio::{sync::mpsc, task::JoinHandle};
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::{Error, Result};
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum SocketEvent {
+    Connected,
+    /// `console.log` lines from the user's code.
+    Log { shard: Option<String>, lines: Vec<String> },
+    /// Results of console expressions.
+    Result { shard: Option<String>, lines: Vec<String> },
+    /// Runtime errors of the user's code.
+    Error { shard: Option<String>, message: String },
+    Cpu { cpu: f64, memory: u64 },
+    Disconnected { reason: String },
+}
+
+pub fn socket_url(base: &str) -> String {
+    let base = base.trim_end_matches('/');
+    let ws = if let Some(rest) = base.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = base.strip_prefix("http://") {
+        format!("ws://{rest}")
+    } else {
+        base.to_string()
+    };
+    format!("{ws}/socket/websocket")
+}
+
+/// Unpacks `gz:` frames (base64 of gzip, or of raw zlib on some servers).
+pub fn unpack(text: &str) -> Option<String> {
+    let Some(b64) = text.strip_prefix("gz:") else { return Some(text.to_string()) };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    let mut out = String::new();
+    if flate2::read::GzDecoder::new(&bytes[..]).read_to_string(&mut out).is_ok() {
+        return Some(out);
+    }
+    out.clear();
+    flate2::read::ZlibDecoder::new(&bytes[..]).read_to_string(&mut out).ok()?;
+    Some(out)
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array()
+        .map(|a| a.iter().map(|x| x.as_str().map(String::from).unwrap_or_else(|| x.to_string())).collect())
+        .unwrap_or_default()
+}
+
+/// Turns one data frame into events. Non-data frames (`time`, `protocol`, `auth ok`) give none.
+pub fn parse_frame(text: &str) -> Vec<SocketEvent> {
+    let Some(text) = unpack(text) else { return vec![] };
+    let Ok(Value::Array(frame)) = serde_json::from_str::<Value>(&text) else { return vec![] };
+    let (Some(channel), Some(data)) = (frame.first().and_then(Value::as_str), frame.get(1)) else { return vec![] };
+    let shard = data["shard"].as_str().map(String::from);
+    let mut out = Vec::new();
+    if channel.ends_with("/console") {
+        let log = strings(&data["messages"]["log"]);
+        let results = strings(&data["messages"]["results"]);
+        if !log.is_empty() {
+            out.push(SocketEvent::Log { shard: shard.clone(), lines: log });
+        }
+        if !results.is_empty() {
+            out.push(SocketEvent::Result { shard: shard.clone(), lines: results });
+        }
+        if let Some(e) = data["error"].as_str() {
+            out.push(SocketEvent::Error { shard, message: e.to_string() });
+        }
+    } else if channel.ends_with("/cpu") {
+        if let Some(cpu) = data["cpu"].as_f64() {
+            out.push(SocketEvent::Cpu { cpu, memory: data["memory"].as_u64().unwrap_or(0) });
+        }
+    }
+    out
+}
+
+/// A running subscription. Dropping it closes the connection.
+pub struct ConsoleStream {
+    pub events: mpsc::Receiver<SocketEvent>,
+    task: JoinHandle<()>,
+}
+
+impl Drop for ConsoleStream {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+/// Connects, signs in and subscribes to the user's console and CPU channels.
+pub async fn connect(base: &str, token: &str, user_id: &str) -> Result<ConsoleStream> {
+    let url = socket_url(base);
+    let (mut ws, _) = tokio_tungstenite::connect_async(&url)
+        .await
+        .map_err(|e| Error::Http { url: url.clone(), message: e.to_string() })?;
+    let ws_err = |e: tokio_tungstenite::tungstenite::Error| Error::Http { url: url.clone(), message: e.to_string() };
+
+    ws.send(Message::text(format!("auth {token}"))).await.map_err(ws_err)?;
+    // Wait for the auth answer; the server sends `time`/`protocol` lines first.
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let msg = tokio::time::timeout_at(deadline, ws.next())
+            .await
+            .map_err(|_| Error::Api("websocket: no auth answer".into()))?;
+        match msg {
+            Some(Ok(Message::Text(t))) if t.starts_with("auth ok") => break,
+            Some(Ok(Message::Text(t))) if t.starts_with("auth failed") => {
+                return Err(Error::Api("websocket: auth failed".into()))
+            }
+            Some(Ok(_)) => continue,
+            Some(Err(e)) => return Err(ws_err(e)),
+            None => return Err(Error::Api("websocket closed during auth".into())),
+        }
+    }
+    for channel in ["console", "cpu"] {
+        ws.send(Message::text(format!("subscribe user:{user_id}/{channel}"))).await.map_err(ws_err)?;
+    }
+
+    let (tx, rx) = mpsc::channel(256);
+    let task = tokio::spawn(async move {
+        let _ = tx.send(SocketEvent::Connected).await;
+        let reason = loop {
+            match ws.next().await {
+                Some(Ok(Message::Text(t))) => {
+                    for ev in parse_frame(&t) {
+                        if tx.send(ev).await.is_err() {
+                            return; // receiver gone
+                        }
+                    }
+                }
+                Some(Ok(Message::Ping(p))) => {
+                    let _ = ws.send(Message::Pong(p)).await;
+                }
+                Some(Ok(Message::Close(c))) => break c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into()),
+                Some(Ok(_)) => {}
+                Some(Err(e)) => break e.to_string(),
+                None => break "closed".into(),
+            }
+        };
+        let _ = tx.send(SocketEvent::Disconnected { reason }).await;
+    });
+    Ok(ConsoleStream { events: rx, task })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn urls() {
+        assert_eq!(socket_url("http://127.0.0.1:21025"), "ws://127.0.0.1:21025/socket/websocket");
+        assert_eq!(socket_url("https://screeps.com/"), "wss://screeps.com/socket/websocket");
+    }
+
+    #[test]
+    fn console_frame() {
+        let f = r#"["user:abc/console",{"messages":{"log":["hello","<b>x</b>"],"results":["42"]},"shard":"shard3"}]"#;
+        let ev = parse_frame(f);
+        assert_eq!(ev.len(), 2);
+        assert_eq!(ev[0], SocketEvent::Log { shard: Some("shard3".into()), lines: vec!["hello".into(), "<b>x</b>".into()] });
+        assert_eq!(ev[1], SocketEvent::Result { shard: Some("shard3".into()), lines: vec!["42".into()] });
+        let err = parse_frame(r#"["user:abc/console",{"error":"TypeError: x is undefined"}]"#);
+        assert!(matches!(&err[0], SocketEvent::Error { message, .. } if message.starts_with("TypeError")));
+    }
+
+    #[test]
+    fn cpu_and_noise() {
+        assert_eq!(
+            parse_frame(r#"["user:abc/cpu",{"cpu":12.5,"memory":2048}]"#),
+            vec![SocketEvent::Cpu { cpu: 12.5, memory: 2048 }]
+        );
+        assert!(parse_frame("time 1795970354620").is_empty());
+        assert!(parse_frame("protocol 14").is_empty());
+        assert!(parse_frame(r#"["room:W1N1",{"objects":{}}]"#).is_empty());
+    }
+
+    #[test]
+    fn gzip_frame() {
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(br#"["user:abc/cpu",{"cpu":3,"memory":1}]"#).unwrap();
+        let b64 = base64::engine::general_purpose::STANDARD.encode(gz.finish().unwrap());
+        assert_eq!(parse_frame(&format!("gz:{b64}")), vec![SocketEvent::Cpu { cpu: 3.0, memory: 1 }]);
+        assert_eq!(unpack("gz:H4sIAAAAAAAAA6uuBQBDv6ajAgAAAA==").as_deref(), Some("{}"));
+    }
+}

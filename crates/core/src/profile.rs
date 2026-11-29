@@ -47,6 +47,12 @@ pub struct Profile {
     /// Local only: an existing compose file. Without it, the server from `stillsuit setup` is used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compose_file: Option<PathBuf>,
+    /// Folder with the built bot code (`main.js` and other modules) that deploy uploads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_dir: Option<PathBuf>,
+    /// Run before each deploy, in the repository root of `code_dir` (e.g. `npm run build`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build_command: Option<String>,
 }
 
 fn default_branch() -> String {
@@ -63,6 +69,8 @@ impl Profile {
             auth: Auth::None,
             username: None,
             compose_file: None,
+            code_dir: None,
+            build_command: None,
         }
     }
 
@@ -236,8 +244,9 @@ mod tests {
                 shard: Some("shard3".into()),
                 branch: "main".into(),
                 auth: Auth::Token,
-                username: None,
-                compose_file: None,
+                code_dir: Some("/home/me/bot/dist".into()),
+                build_command: Some("npm run build".into()),
+                ..Profile::local_default()
             },
         )
         .unwrap();

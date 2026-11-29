@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: core events and notifications. App commands are the fixed list in main.rs; no shell access.",
+  "windows": ["main"],
+  "permissions": ["core:default", "notification:default"]
+}

@@ -1,0 +1,140 @@
+<script lang="ts">
+  import { onDestroy, tick } from 'svelte';
+  import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+  import { api, type ConsoleEvent } from './api';
+
+  let { profile, canLogin, oncpu }: { profile: string; canLogin: boolean; oncpu: (cpu: number, memory: number) => void } =
+    $props();
+
+  type Line = { id: number; time: string; kind: 'log' | 'result' | 'error' | 'info' | 'input'; text: string };
+  const MAX_LINES = 1000;
+
+  let lines = $state<Line[]>([]);
+  let conn = $state<'off' | 'connecting' | 'live'>('off');
+  let expression = $state('');
+  let follow = $state(true);
+  let box: HTMLDivElement | undefined = $state();
+  let nextId = 0;
+  let unlisten: UnlistenFn | undefined;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let current = '';
+
+  // Screeps logs may carry HTML (colours); show it as plain text, never as markup.
+  const parser = new DOMParser();
+  const plain = (s: string) => parser.parseFromString(s, 'text/html').body.textContent ?? s;
+
+  async function push(kind: Line['kind'], texts: string[]) {
+    const time = new Date().toLocaleTimeString();
+    for (const t of texts) lines.push({ id: nextId++, time, kind, text: kind === 'input' ? t : plain(t) });
+    if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+    if (follow) {
+      await tick();
+      box?.scrollTo({ top: box.scrollHeight });
+    }
+  }
+
+  async function connect(name: string) {
+    clearTimeout(reconnectTimer);
+    current = name;
+    conn = 'connecting';
+    try {
+      const user = await api.consoleStart(name);
+      if (current === name) push('info', [`connected to ${name} as ${user}`]);
+    } catch (e) {
+      conn = 'off';
+      push('error', [`console: ${e}`]);
+    }
+  }
+
+  async function onEvent(e: ConsoleEvent) {
+    if (e.profile !== current) return;
+    const ev = e.event;
+    switch (ev.kind) {
+      case 'connected': conn = 'live'; break;
+      case 'log': push('log', ev.lines); break;
+      case 'result': push('result', ev.lines); break;
+      case 'error': push('error', [ev.message]); break;
+      case 'cpu': oncpu(ev.cpu, ev.memory); break;
+      case 'disconnected':
+        conn = 'off';
+        push('info', [`disconnected (${ev.reason}); reconnecting in 5 s`]);
+        reconnectTimer = setTimeout(() => connect(current), 5000);
+        break;
+    }
+  }
+
+  listen<ConsoleEvent>('console', (e) => onEvent(e.payload)).then((u) => (unlisten = u));
+
+  $effect(() => {
+    const name = profile;
+    lines = [];
+    if (canLogin) connect(name);
+    else {
+      api.consoleStop();
+      conn = 'off';
+      current = name;
+      push('info', [`profile ${name} has no login; console needs one (stillsuit profile login ${name})`]);
+    }
+  });
+
+  onDestroy(() => {
+    clearTimeout(reconnectTimer);
+    unlisten?.();
+    api.consoleStop();
+  });
+
+  async function run(ev: SubmitEvent) {
+    ev.preventDefault();
+    const expr = expression.trim();
+    if (!expr) return;
+    push('input', [`> ${expr}`]);
+    expression = '';
+    try {
+      await api.consoleExec(profile, expr);
+    } catch (e) {
+      push('error', [String(e)]);
+    }
+  }
+
+  function onScroll() {
+    if (!box) return;
+    follow = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  }
+</script>
+
+<section class="console">
+  <header>
+    <h2>Console</h2>
+    <span class="state {conn}">{conn === 'live' ? '● live' : conn === 'connecting' ? '○ connecting' : '○ off'}</span>
+    <span class="spacer"></span>
+    <button onclick={() => (lines = [])}>Clear</button>
+    {#if conn === 'off' && canLogin}<button onclick={() => connect(profile)}>Connect</button>{/if}
+  </header>
+  <div class="lines" bind:this={box} onscroll={onScroll} role="log" aria-live="polite">
+    {#each lines as l (l.id)}
+      <div class="line {l.kind}"><span class="time">{l.time}</span><span class="text">{l.text}</span></div>
+    {/each}
+  </div>
+  <form onsubmit={run}>
+    <input bind:value={expression} placeholder="Game.time" disabled={conn !== 'live'} aria-label="Console expression" />
+    <button type="submit" disabled={conn !== 'live' || !expression.trim()}>Run</button>
+  </form>
+</section>
+
+<style>
+  .console { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 14px; margin: 0; }
+  .spacer { flex: 1; }
+  .state { font-size: 12px; color: var(--muted); }
+  .state.live { color: var(--ok); }
+  .lines { flex: 1; overflow: auto; padding: 6px 12px; font: 12.5px/1.5 var(--mono); }
+  .line { display: flex; gap: 10px; white-space: pre-wrap; word-break: break-word; }
+  .time { color: var(--muted); flex: none; }
+  .result .text { color: var(--accent); }
+  .error .text { color: var(--fail); }
+  .info .text { color: var(--muted); font-style: italic; }
+  .input .text { color: var(--muted); }
+  form { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+  form input { flex: 1; font-family: var(--mono); }
+</style>

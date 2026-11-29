@@ -120,3 +120,60 @@ The design itself lives in [DESIGN.md](DESIGN.md).
   invalid key; `docker compose config` accepts the template.
 - Not tested: `profile login` with real credentials and starting the managed server (both need secrets only
   the user has).
+
+## 2026-11-29: step 2, Tauri shell, control window and deploy
+
+### Decisions
+
+- **UI framework: Svelte 5** (smallest bundle, little boilerplate; fits an always-on tray app). Vite 8,
+  `@sveltejs/vite-plugin-svelte` 7, Tauri 2.12, `tauri-plugin-notification` 2.8.
+- **Deploy source:** each profile names a code folder (`code_dir`, e.g. a bot's `dist/`) and an optional
+  `build_command` that runs in that folder's repository root. Every `.js` file becomes a module, `.wasm` files
+  binary modules. The git commit (with a dirty flag) is recorded per profile, so the UI shows which commit runs
+  where.
+- **Testing with a login:** the sibling project's credentials stay off limits, so a separate test account
+  `stillsuit-test` was registered on the local test server (screepsmod-auth registration endpoint) with a
+  generated password that went straight into the keychain through `stillsuit profile login --stdin`. It got a
+  spawn in W1N4, the free room farthest from the other players, so its code runs and the console has output.
+- **Bucket** is not available through the API; it needs the bot's opt-in structured events (design part 4).
+  The CPU tile shows used CPU from the websocket and the limit from `/api/auth/me`.
+
+### Build
+
+- Core: `session.rs` (sign-in with the stored password or token, user info with GCL level from points,
+  console expressions), `socket.rs` (websocket: `auth`, subscribe to `user:<id>/console` and `/cpu`, parse
+  frames incl. `gz:` gzip frames, events as a channel), `deploy.rs` (build, collect, upload, record).
+  Server start/stop with the Steam key logic moved from the CLI into the core so CLI and app share it.
+- CLI: `deploy`, `deploys`, `console [expression]` (follow the live log, or run one expression), and
+  `api <path> [--post json]` for signed-in debugging requests.
+- App (`src-tauri/`, `ui/`): tray with show / start server / stop server / deploy / quit, tooltip with the
+  default profile's state, a notification when the server goes down or comes back; closing the window keeps the
+  app in the tray. Control window: profile picker, tiles (server, tick, GCL with progress, CPU, deployed commit),
+  live console with expression input and auto-reconnect, server start/stop for local profiles, deploy with
+  progress and a per-profile table, doctor panel. Log lines are shown as plain text (Screeps logs may contain
+  HTML). The UI only calls a fixed list of commands; capabilities allow nothing else.
+- Dev aids: `?mock` shows the UI with canned data in a normal browser (for layout checks without Tauri);
+  `STILLSUIT_SELFTEST=1` makes a debug build drive every command through the real IPC bridge and print the
+  results. Both exist only in debug builds.
+
+### Bugs and fixes
+
+1. `cargo test` does not rebuild the debug binary, so a first CLI test ran an old binary ("unrecognized
+   subcommand deploy"). Rebuilt with `cargo build`.
+2. Reading the keychain entry by hand with `secret-tool` found nothing (the `keyring` crate uses other
+   attribute names); added `stillsuit api` instead, which reads it through the same code path.
+3. A Svelte component variable named `state` collided with the `$state` rune (type errors "used before its
+   declaration"); renamed to `conn`.
+4. The memory endpoint answers `gz:` + base64 of **gzip**, not zlib as some docs say; the socket parser tries
+   gzip first and falls back to zlib.
+
+### Tests
+
+- 28 unit tests (new: GCL formula, `/api/auth/me` parsing, websocket frames incl. gzip, module collection,
+  build failure output), Clippy clean, release build compiles without the debug commands.
+- Real server: `profile login` (step 1's untested path), `deploy` with build step and recorded commit,
+  `console` following live output and running an expression.
+- App self-test through the IPC bridge: profiles, status (login, GCL 1, CPU limit 100), doctor (all ok),
+  deploy with progress events, console (12 CPU events, 6 log events, the expression's result), and the rendered
+  UI text. Layout checked in the browser with mock data, wide and narrow.
+- Not tested: clicking tray menu entries and seeing notifications (no access to the tray from here).

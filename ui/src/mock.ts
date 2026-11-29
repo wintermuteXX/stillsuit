@@ -1,0 +1,52 @@
+// Dev-only: canned answers so the UI can be looked at in a plain browser (`?mock`), without Tauri.
+import { mockIPC } from '@tauri-apps/api/mocks';
+import { emit } from '@tauri-apps/api/event';
+
+const now = Math.floor(Date.now() / 1000);
+
+export function installMock() {
+  mockIPC(
+    (cmd, args) => {
+      switch (cmd) {
+        case 'profiles':
+          return [
+            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, can_deploy: true, is_default: true },
+            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, can_deploy: true, is_default: false },
+          ];
+        case 'status':
+          return {
+            reachable: true, error: null, protocol: 14, users: 3, mods: ['screepsmod-auth', 'screepsmod-admin-utils'], tick_ms: 723.5,
+            user: { id: 'abc', username: 'stillsuit-test', cpu: 100, gcl_level: 3, gcl_progress: 0.42 }, login_error: null,
+          };
+        case 'deploys':
+          return {
+            local: { branch: 'default', at: now - 300, bytes: 48211, modules: ['main'], git: { commit: 'e655e88', subject: 'Tower repair priorities', dirty: true } },
+            mmo: { branch: 'main', at: now - 86400 * 2, bytes: 48100, modules: ['main'], git: { commit: '1a2b3c4', subject: 'Release 0.9', dirty: false } },
+          };
+        case 'run_doctor':
+          return [
+            { id: 'docker', name: 'Docker', level: 'ok', detail: 'Docker version 29.1.3' },
+            { id: 'steam-key', name: 'Steam key', level: 'fail', detail: 'not set', fix: 'stillsuit setup' },
+            { id: 'tick', name: 'Tick rate', level: 'ok', detail: '724 ms per tick' },
+            { id: 'mcp', name: 'Claude Code MCP', level: 'skip', detail: 'not found (optional)' },
+          ];
+        case 'console_start':
+          setTimeout(() => emit('console', { profile: (args as { name: string }).name, event: { kind: 'connected' } }), 50);
+          let t = 624500;
+          setInterval(() => {
+            t += 2;
+            const profile = 'local';
+            emit('console', { profile, event: { kind: 'log', shard: null, lines: [`tick ${t} <span style="color:#f88">harvest</span> W1N4 cpu=0.3`] } });
+            emit('console', { profile, event: { kind: 'cpu', cpu: 12.4, memory: 20480 } });
+            if (t % 20 === 0) emit('console', { profile, event: { kind: 'error', shard: null, message: 'TypeError: Cannot read properties of undefined (reading "pos")\n    at main:12:7' } });
+          }, 1000);
+          return 'stillsuit-test';
+        case 'console_exec':
+          return null;
+        default:
+          return null;
+      }
+    },
+    { shouldMockEvents: true },
+  );
+}

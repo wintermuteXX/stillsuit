@@ -4,7 +4,8 @@
 Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `stillsuit`.
 
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
-step 1 (core, CLI, `doctor`, server up/down) is built. The path so far is in [JOURNAL.md](JOURNAL.md).
+steps 1 (core, CLI, `doctor`, server up/down) and 2 (tray, control window, live console, deploy) are built.
+The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
 
@@ -26,7 +27,7 @@ the official client.
 - **Core in Rust** (Tauri backend): profiles, Screeps HTTP API and websocket, Docker control, event bus and
   rules, voice output. Tauri capabilities allow only a fixed list of commands; the UI never runs free shell
   commands.
-- **UI in TypeScript** (Svelte, React or Vue; to be decided) in the system webview.
+- **UI in TypeScript with Svelte 5** in the system webview.
 - **Sidecars** only where Rust has no good option: Piper for voice, and optionally Node for the steamless
   client.
 - **Why Tauri over Electron:** about 10 MB instead of 150, little RAM (always-on tray app, fishbowl on a
@@ -159,7 +160,9 @@ A window or second screen that shows rooms and switches between them by itself.
 1. **Core, CLI and `doctor`:** profiles, server status, server up and down. *Built.* The server template
    uses screeps-launcher with its built-in database for now; MongoDB and Redis come when a scenario needs
    them. A profile can also point at an existing compose file instead of the managed one.
-2. **Tauri shell:** tray, control window, deploy.
+2. **Tauri shell:** tray, control window, deploy. *Built.* Deploy uploads a profile's code folder (optional build
+   command first) and records the git commit per profile. The bucket tile waits for the structured events of
+   part 4, since the API has no bucket.
 3. **Voice output** on the event bus.
 4. **Fishbowl** with own viewer and room choice; steamless client as an option.
 5. **Scenarios**, installers for all systems, auto-update.
@@ -206,7 +209,6 @@ Chromium webview to see whether 38 fps is WebKitGTK or the renderer itself, and 
 
 ## Open questions
 
-- UI framework (Svelte, React or Vue).
 - Licence.
 - Licences and maintenance status of the steamless client and the other clients (`@screeps/renderer`: ISC,
   maintained).

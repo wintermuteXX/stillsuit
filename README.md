@@ -7,11 +7,28 @@ deploy code, watch the game in a fishbowl view, hear important events, and run t
 
 Early stage. What exists:
 
-- the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core)):
-  profiles, `doctor`, server status, local server setup and up/down;
+- the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
+  console, server start/stop, deploy and doctor;
+- the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
 - the fishbowl prototype ([prototype/](prototype/README.md)).
 
 See [DESIGN.md](DESIGN.md) for the plan and [JOURNAL.md](JOURNAL.md) for how it got here.
+
+## Desktop app
+
+Needs Rust, Node and the Tauri system libraries (Ubuntu: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
+`librsvg2-dev`, `libayatana-appindicator3-dev`).
+
+```bash
+npm install --ignore-scripts
+```
+
+```bash
+npx tauri dev
+```
+
+Closing the window keeps STILLSUIT in the tray; quit from the tray menu. For UI work without Tauri, run
+`npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
 ## Command line
 
@@ -30,10 +47,18 @@ target/release/stillsuit doctor
 | `stillsuit setup` | writes the local server's compose file and config, stores the Steam key in the keychain |
 | `stillsuit server up\|down\|ps [-p NAME]` | starts, stops or lists the local server |
 | `stillsuit profile list\|show\|add\|remove\|default\|login\|logout` | manages profiles; `login` checks the password or token with the server and stores it in the keychain |
+| `stillsuit deploy [-p NAME]` | runs the profile's build command, uploads its code folder, records the git commit |
+| `stillsuit deploys` | which commit was last deployed to each profile |
+| `stillsuit console [EXPR] [-p NAME]` | follows the live console, or runs one expression and prints the result |
+| `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
 Profiles live in `~/.config/stillsuit/profiles.toml` (no secrets); without that file there is one profile,
 `local` on `http://127.0.0.1:21025`. To use an existing server setup instead of the managed one:
 
 ```bash
-stillsuit profile add mine --kind local --url http://127.0.0.1:21025 --compose-file ~/screeps/docker-compose.yml
+stillsuit profile add mine --kind local --url http://127.0.0.1:21025 --compose-file ~/screeps/docker-compose.yml --auth password --username me --code-dir ~/screeps-bot/dist --build-command "npm run build"
+```
+
+```bash
+stillsuit profile login mine
 ```

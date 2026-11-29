@@ -11,7 +11,22 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
+    deploy,
+    session::Session,
+    socket::{self, SocketEvent},
 };
+
+/// "5 min ago" style age of a unix timestamp.
+fn ago(at: u64) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(at);
+    let s = now.saturating_sub(at);
+    match s {
+        0..=59 => format!("{s} s ago"),
+        60..=3599 => format!("{} min ago", s / 60),
+        3600..=86399 => format!("{} h ago", s / 3600),
+        _ => format!("{} days ago", s / 86400),
+    }
+}
 
 #[derive(Parser)]
 #[command(name = "stillsuit", version, about = "Screeps telemetry, insights, logs, launcher, spectator and testing")]
@@ -49,6 +64,32 @@ enum Cmd {
         #[command(subcommand)]
         action: ServerCmd,
         #[arg(short, long, global = true)]
+        profile: Option<String>,
+    },
+    /// Build (if configured) and upload the profile's code; remembers the commit per profile
+    Deploy {
+        #[arg(short, long)]
+        profile: Option<String>,
+    },
+    /// Show which commit was last deployed to each profile
+    Deploys,
+    /// Follow the live console; with an expression, run it and print the result
+    Console {
+        expression: Option<String>,
+        #[arg(short, long)]
+        profile: Option<String>,
+        /// Stop after this many seconds
+        #[arg(long)]
+        seconds: Option<u64>,
+    },
+    /// Signed-in request to the server API, printed as JSON (for debugging)
+    Api {
+        /// Path, e.g. /api/auth/me
+        path: String,
+        /// Send a POST with this JSON body instead of a GET
+        #[arg(long)]
+        post: Option<String>,
+        #[arg(short, long)]
         profile: Option<String>,
     },
     /// Manage server profiles
@@ -123,6 +164,12 @@ struct AddArgs {
     /// Local only: use an existing docker-compose.yml instead of the one from `stillsuit setup`
     #[arg(long)]
     compose_file: Option<PathBuf>,
+    /// Folder with the built code that `deploy` uploads (main.js and other modules)
+    #[arg(long)]
+    code_dir: Option<PathBuf>,
+    /// Command run before each deploy, in the code folder's repository root
+    #[arg(long)]
+    build_command: Option<String>,
 }
 
 #[tokio::main]
@@ -143,6 +190,86 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Setup { force, steam_key_stdin } => setup_cmd(force, steam_key_stdin),
         Cmd::Server { action, profile } => server_cmd(action, profile.as_deref()),
         Cmd::Profile { action } => profile_cmd(action).await,
+        Cmd::Deploy { profile } => {
+            let profiles = Profiles::load()?;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            let session = Session::open(&name, p, &Keyring).await?;
+            let r = deploy::deploy(&name, p, &session, |step| println!("{step}")).await?;
+            let commit = r.git.as_ref().map(|g| format!(" at {}{}", g.commit, if g.dirty { " (dirty)" } else { "" })).unwrap_or_default();
+            println!("deployed to {name}{commit}: {}", r.modules.join(", "));
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Deploys => {
+            let profiles = Profiles::load()?;
+            let records = deploy::load_records()?;
+            for name in profiles.profiles.keys() {
+                match records.get(name) {
+                    Some(r) => {
+                        let git = r
+                            .git
+                            .as_ref()
+                            .map(|g| format!("{}{}  {}", g.commit, if g.dirty { "+" } else { "" }, g.subject))
+                            .unwrap_or_else(|| "(no git)".into());
+                        println!("{name:16} {git}  [{} , {} bytes, {}]", r.branch, r.bytes, ago(r.at));
+                    }
+                    None => println!("{name:16} not deployed by stillsuit"),
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Console { expression, profile, seconds } => {
+            let profiles = Profiles::load()?;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            let session = Session::open(&name, p, &Keyring).await?;
+            let me = session.me().await?;
+            let mut stream = socket::connect(&p.url, &session.token, &me.id).await?;
+            let wait = seconds.unwrap_or(if expression.is_some() { 10 } else { u64::MAX / 2 });
+            let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(wait);
+            let mut sent = false;
+            loop {
+                let ev = match tokio::time::timeout_at(deadline, stream.events.recv()).await {
+                    Ok(Some(ev)) => ev,
+                    Ok(None) | Err(_) => break,
+                };
+                match ev {
+                    SocketEvent::Connected => {
+                        eprintln!("connected to {} as {}", p.url, me.username);
+                        if let Some(e) = &expression {
+                            session.console(e).await?;
+                            sent = true;
+                        }
+                    }
+                    SocketEvent::Log { lines, .. } if expression.is_none() => lines.iter().for_each(|l| println!("{l}")),
+                    SocketEvent::Result { lines, .. } => {
+                        lines.iter().for_each(|l| println!("{l}"));
+                        if sent {
+                            break;
+                        }
+                    }
+                    SocketEvent::Error { message, .. } => eprintln!("error: {message}"),
+                    SocketEvent::Disconnected { reason } => bail!("disconnected: {reason}"),
+                    _ => {}
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Api { path, post, profile } => {
+            if !path.starts_with("/api/") {
+                bail!("path must start with /api/");
+            }
+            let profiles = Profiles::load()?;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            let session = Session::open(&name, p, &Keyring).await?;
+            let answer = match post {
+                Some(body) => {
+                    let body: serde_json::Value = serde_json::from_str(&body).context("--post is not valid JSON")?;
+                    session.post(&path, &body).await?
+                }
+                None => session.get(&path).await?,
+            };
+            println!("{}", serde_json::to_string_pretty(&answer)?);
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }
 
@@ -278,20 +405,11 @@ fn server_cmd(action: ServerCmd, profile: Option<&str>) -> Result<ExitCode> {
     let compose = Compose::new(file);
     match action {
         ServerCmd::Up => {
-            let key = if p.is_managed() {
-                let key = Keyring.get(secrets::STEAM_KEY)?;
-                if key.is_none() {
-                    bail!("no Steam key in the keychain; run `stillsuit setup`");
-                }
-                key
-            } else {
-                None // an external compose setup brings its own (.env)
-            };
-            compose.up(key.as_deref())?;
+            server::start(&name, p, &Keyring)?;
             println!("Server starting ({}). It can take a minute; check with `stillsuit doctor`.", compose.file().display());
         }
         ServerCmd::Down => {
-            compose.down()?;
+            server::stop(&name, p)?;
             println!("Server stopped; data is kept.");
         }
         ServerCmd::Ps => {
@@ -342,6 +460,8 @@ async fn profile_cmd(action: ProfileCmd) -> Result<ExitCode> {
                 },
                 username: a.username,
                 compose_file: a.compose_file.map(|f| f.canonicalize().unwrap_or(f)),
+                code_dir: a.code_dir.map(|f| f.canonicalize().unwrap_or(f)),
+                build_command: a.build_command,
             };
             profiles.insert(&a.name, p)?;
             profiles.save()?;
