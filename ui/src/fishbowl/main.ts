@@ -108,6 +108,9 @@ let size = 0;
 
 async function createRenderer() {
   size = Math.floor(Math.min(window.innerWidth, window.innerHeight));
+  // WebKitGTK uploads images decoded with createImageBitmap (PixiJS's default, in a worker) into the wrong GPU
+  // textures: the tiled floor then showed pieces of other textures. Plain image elements upload correctly.
+  w.PIXI.Assets.setPreferences({ preferWorkers: false, preferCreateImageBitmap: false });
   GameRenderer.compileMetadata(metadata);
   renderer = new GameRenderer({
     size: { width: size, height: size },
@@ -335,7 +338,24 @@ setInterval(() => {
 
 // ---- start ----
 async function main() {
+  // Dev only: `?mock` runs the view in a plain browser with a demo room (for checking the drawing).
+  if (import.meta.env.DEV && location.search.includes('mock')) {
+    const { mockIPC } = await import('@tauri-apps/api/mocks');
+    let terrain = '';
+    for (let i = 0; i < 2500; i++) {
+      const x = i % 50;
+      const y = (i / 50) | 0;
+      terrain += x === 0 || y === 0 || x === 49 || y === 49 ? (x % 10 === 5 || y % 10 === 5 ? '0' : '1') : x > 30 && y > 30 && x < 38 ? '2' : '0';
+    }
+    mockIPC((cmd) => {
+      if (cmd === 'fishbowl_status') return { profile: 'demo', kind: 'local', url: null, current: 'W1N1', locked: false, autopilot: true, preset: 'balanced', own_rooms: [], bookmarks: [], declared: [], ranking: [] };
+      if (cmd === 'fishbowl_terrain') return terrain;
+      if (cmd === 'fishbowl_map') return [];
+      return null;
+    }, { shouldMockEvents: true });
+  }
   await createRenderer();
+  if (import.meta.env.DEV) (window as any).__renderer = renderer;
   await listen<RoomChange>('fishbowl-room', (e) => switchTo(e.payload.room, e.payload.reason).catch(showError));
   await listen<RoomUpdate>('fishbowl-state', (e) => onState(e.payload));
   await listen('fishbowl-ranking', () => refreshPicker());
@@ -361,6 +381,30 @@ async function bench() {
   await until(() => !!shown && !waitingFirst, 60_000);
   await new Promise((r) => setTimeout(r, 4000));
   const st = await invoke<Status>('fishbowl_status');
+  // Debug: every tiled or large sprite with its texture source, layer and blend mode, plus a snapshot.
+  const PIXI = (window as any).PIXI;
+  const seen: unknown[] = [];
+  const walk = (o: any, depth: number) => {
+    if (!o) return;
+    const tex = o.texture;
+    const src = tex?.baseTexture?.resource?.src ?? tex?.baseTexture?.resource?.url ?? tex?.baseTexture?.cacheId ?? '';
+    const tiled = o instanceof PIXI.TilingSprite;
+    if (tiled || (o instanceof PIXI.Sprite && o.width * o.scale.x >= 1000)) {
+      seen.push({ tiled, src: String(src).split('/').pop()?.slice(0, 60), w: Math.round(o.width), h: Math.round(o.height),
+        tex: tex ? `${tex.width}x${tex.height}` : null, tileScale: tiled ? `${o.tileScale.x.toFixed(2)}` : undefined,
+        layer: o.parentLayer?.__id, blend: o.blendMode, alpha: +o.alpha.toFixed(2), visible: o.visible, depth });
+    }
+    for (const c of o.children ?? []) walk(c, depth + 1);
+  };
+  walk(renderer.app.stage, 0);
+  await report({ event: 'sprites', list: seen });
+  try {
+    const dataUrl: string = await renderer.app.renderer.extract.base64(renderer.app.stage, 'image/png');
+    await report({ event: 'snapshot', bytes: dataUrl.length });
+    await invoke('dev_snapshot', { name: `room-${shown}`, dataUrl });
+  } catch (e) {
+    await report({ event: 'snapshot-failed', error: String(e) });
+  }
   await report({ event: 'idle', room: shown, ...fps(), renderer: renderer.metrics?.fps, objects: renderer.metrics?.gameObjectCounter, ranking: st.ranking.slice(0, 6) });
   const results: unknown[] = [];
   for (const r of st.ranking.slice(0, 5)) {

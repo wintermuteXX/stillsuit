@@ -20,3 +20,4 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 tauri-plugin-updater = "~2.14"
 tauri-plugin-dialog = "~2.4"
 tauri-plugin-opener = "~2.5"
+base64 = "0.22"

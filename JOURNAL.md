@@ -532,3 +532,18 @@ First run against the official server (profile with the user's API token, shard3
 - Result after the fixes: own rooms found and scored (the MMO does answer `room-objects` with a token), switches
   visible after 0.7–1.2 s, about 40 fps (renderer 60), a step east onto the highway W0N8 and back, the map
   with own RCL 8 rooms, and a rotation by the autopilot after 45 s. No errors.
+
+## 2026-11-29: stray shapes in the room floor
+
+- **Reported:** the room background showed repeated shapes (rings, discs, octagons, bars, triangles) in a grid.
+  They were already visible in the step 0 snapshots, where I had wrongly put them down to the snapshot function.
+- **Diagnosis:** a debug step in the benchmark lists every tiled or large sprite with its texture source, layer
+  and blend mode, and saves snapshots. The scene was right (`ground.png` tiled ×3, `ground-mask.png` ×7), but
+  hiding those two sprites removed the shapes, and switching their mipmaps off made the floor show *other*
+  pictures (arrows, icons). So the GPU texture behind `ground.png` held pixels of other textures.
+- **Cause and fix:** PixiJS decodes images with `createImageBitmap` in a worker by default; WebKitGTK uploads
+  those into the wrong GPU textures. `Assets.setPreferences({ preferWorkers: false, preferCreateImageBitmap:
+  false })` loads them as plain image elements; the floor is now a calm texture and the walls show their relief.
+- A texture contact sheet and a `?mock` mode for the room view were tried first; the browser pane has no WebGL,
+  so the check had to run in the real Tauri window.
+- The prototype in `prototype/` has the same bug; it is kept as a record of step 0 and not fixed.

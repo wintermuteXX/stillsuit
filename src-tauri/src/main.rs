@@ -447,6 +447,21 @@ fn dev_report(line: String) {
     println!("[selftest] {line}");
 }
 
+/// Debug builds: saves a PNG data URL to `$STILLSUIT_OUT` (default `out/`), for checking the drawing.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_snapshot(name: String, data_url: String) -> CmdResult<String> {
+    use base64::Engine;
+    let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let b64 = data_url.strip_prefix("data:image/png;base64,").ok_or("expected a PNG data URL")?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(err)?;
+    let dir = std::path::PathBuf::from(std::env::var("STILLSUIT_OUT").unwrap_or_else(|_| "out".into()));
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let path = dir.join(format!("{safe}.png"));
+    std::fs::write(&path, bytes).map_err(err)?;
+    Ok(path.display().to_string())
+}
+
 #[cfg(debug_assertions)]
 #[tauri::command]
 fn dev_rooms_only() -> bool {
@@ -743,6 +758,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         dev_update_only,
         dev_setup_only,
         dev_rooms_only,
+        dev_snapshot,
         dev_report,
         dev_quit
     ]
