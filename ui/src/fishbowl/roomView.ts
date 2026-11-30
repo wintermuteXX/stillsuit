@@ -343,8 +343,19 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     );
   }
 
-  const goTo = (room: string) => invoke('fishbowl_pick', { room: room.trim().toUpperCase() }).catch(showError);
-  const step = (dir: string) => invoke('fishbowl_step', { dir }).catch(showError);
+  // If the chooser was stopped meanwhile (e.g. another profile's view was opened and closed), start it again for
+  // the profile this view shows, then try once more.
+  async function moving<T>(call: () => Promise<T>) {
+    try {
+      return await call();
+    } catch (e) {
+      if (!String(e).includes('not running')) throw e;
+      await setProfile(st?.profile ?? opts.profile ?? null);
+      return await call();
+    }
+  }
+  const goTo = (room: string) => moving(() => invoke('fishbowl_pick', { room: room.trim().toUpperCase() })).catch(showError);
+  const step = (dir: string) => moving(() => invoke('fishbowl_step', { dir })).catch(showError);
 
   $('goto').addEventListener('submit', (e) => {
     e.preventDefault();

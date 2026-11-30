@@ -692,9 +692,8 @@ fn main() {
             // Closing the window keeps the app in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "fishbowl" {
-                    // Closing the fishbowl really closes it and stops following rooms.
-                    let app = window.app_handle().clone();
-                    async_runtime::spawn(async move { app.state::<Fishbowl>().stop().await });
+                    // Closing the room view window really closes it, but the chooser keeps running: the room view in
+                    // the Control tab follows it too.
                     return;
                 }
                 api.prevent_close();

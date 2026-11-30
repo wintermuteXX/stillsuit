@@ -8,7 +8,7 @@ use std::{
 };
 
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use stillsuit_core::{
     api::Api,
     events::Event,
@@ -24,6 +24,8 @@ use tokio::sync::{mpsc, Mutex};
 
 const SCAN_EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_secs(1);
+/// The map asks the server for room owners at most this often per area.
+const MAP_STATS_EVERY: Duration = Duration::from_secs(60);
 
 struct Running {
     profile: String,
@@ -48,6 +50,8 @@ pub struct Fishbowl {
     pub host: Arc<StdMutex<Option<String>>>,
     /// The logged-in player's id, so the room view draws own ramparts and structures in the owner colours.
     player: StdMutex<Option<String>>,
+    /// Last `map-stats` answer (centre and radius, when, answer): the MMO allows few of these per hour.
+    map_stats: StdMutex<Option<(String, i32, std::time::Instant, Value)>>,
     terrain: StdMutex<HashMap<String, String>>,
     config: Arc<StdMutex<FishbowlConfig>>,
     matcher: StdMutex<BoostMatcher>,
@@ -65,6 +69,7 @@ impl Default for Fishbowl {
             chooser: Arc::new(StdMutex::new(Chooser::default())),
             host: Arc::new(StdMutex::new(None)),
             player: StdMutex::new(None),
+            map_stats: StdMutex::new(None),
             terrain: StdMutex::new(HashMap::new()),
             matcher: StdMutex::new(BoostMatcher::new(&cfg)),
             config: Arc::new(StdMutex::new(cfg)),
@@ -232,12 +237,29 @@ impl Fishbowl {
         let session = self.running.lock().await.as_ref().and_then(|r| r.session.clone());
         let mut info: HashMap<String, (Option<bool>, RoomOwner)> = HashMap::new();
         if let Some(s) = &session {
-            let me = s.me().await.map_err(|e| e.to_string())?.id;
-            let mut body = json!({ "rooms": names, "statName": "owner0" });
-            if let Some(sh) = &s.shard {
-                body["shard"] = json!(sh);
-            }
-            if let Ok(v) = s.post("/api/game/map-stats", &body).await {
+            let me = self.player.lock().unwrap().clone().unwrap_or_default();
+            let cached = self
+                .map_stats
+                .lock()
+                .unwrap()
+                .as_ref()
+                .filter(|(c, r, at, _)| *c == center && *r == radius && at.elapsed() < MAP_STATS_EVERY)
+                .map(|(_, _, _, v)| v.clone());
+            let answer = match cached {
+                Some(v) => Some(v),
+                None => {
+                    let mut body = json!({ "rooms": names, "statName": "owner0" });
+                    if let Some(sh) = &s.shard {
+                        body["shard"] = json!(sh);
+                    }
+                    let v = s.post("/api/game/map-stats", &body).await.ok();
+                    if let Some(v) = &v {
+                        *self.map_stats.lock().unwrap() = Some((center.clone(), radius, std::time::Instant::now(), v.clone()));
+                    }
+                    v
+                }
+            };
+            if let Some(v) = answer {
                 for r in &names {
                     let st = &v["stats"][r];
                     let exists = st.is_object().then(|| st["status"].as_str() != Some("out of borders"));

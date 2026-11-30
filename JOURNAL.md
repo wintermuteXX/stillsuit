@@ -803,3 +803,15 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the map `display: grid`, and an author `display` rule beats the browser's own `[hidden] { display: none }`. The
   old `#map` rule had the same effect. Now `.roomview [hidden]` is `display: none !important`; checked with the
   computed style in the browser (hidden map `none`, open map `grid`).
+
+- **"The room view is not running" in the Control tab.** Closing the room view window stopped the chooser in Rust
+  (right while the window was the only view). Since the Control tab shows the room view too, closing the window
+  left it with its last picture, and every move answered "not running". Closing the window no longer stops the
+  chooser; and if it is not running anyway (e.g. after a failed start), the room view starts it again for its
+  profile on the next move and repeats the move.
+- Traffic: no rate limit caused this, but the map was a candidate for one. While it was open it asked the server
+  for `map-stats` (few allowed per hour on the MMO) and `auth/me` on every ranking update (every 30 s) and room
+  change; since the map could not be closed (see above), that ran all the time. The map now uses the player id the
+  chooser already has and keeps a `map-stats` answer for a minute per area. A refused `map-stats` only leaves
+  the map without owners; it never stopped the view.
+- Tests: clippy, type check; the running app was rebuilt. Not tried against the MMO here.
