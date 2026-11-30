@@ -267,7 +267,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   function onState(s: RoomUpdate) {
     if (!renderer || s.room !== shown) return;
     const now = performance.now();
-    const tick = waitingFirst ? 0 : Math.min(1500, now - lastStateAt);
+    // The renderer wants the tick's length in seconds (its animations multiply by 1000); in milliseconds every
+    // animation took 1000 times as long, e.g. tower beams stayed on screen for minutes.
+    const tick = waitingFirst ? 0 : Math.min(1.5, (now - lastStateAt) / 1000);
     lastStateAt = now;
     renderer.applyState({ objects: s.objects, users: colourUsers(s.users), gameTime: s.game_time ?? undefined }, tick);
     if (waitingFirst) requestAnimationFrame(() => requestAnimationFrame(reveal));

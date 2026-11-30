@@ -815,3 +815,13 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   chooser already has and keeps a `map-stats` answer for a minute per area. A refused `map-stats` only leaves
   the map without owners; it never stopped the view.
 - Tests: clippy, type check; the running app was rebuilt. Not tried against the MMO here.
+
+## 2026-11-30: tower beams stayed on screen
+
+- Parts of yellow beams (a tower repairing a rampart) stayed visible. The renderer draws such shots with a
+  function that destroys the line when its time is up (`restTime`, from `1000 * duration`), and all its animations
+  take seconds (`TimeableAction`: `time * 1000`). STILLSUIT passed the time between two room updates in
+  milliseconds (up to 1500), so a beam meant to last 0.9 s lasted 15 minutes and new ones piled up; every other
+  animation (moves, flashes) was slowed the same way. The room view now passes seconds (up to 1.5). The old
+  prototype had the same mistake (`POLL_MS`), which is probably where it came from.
+- Tests: type check. Not seen in a running room view here (the browser pane has no WebGL).
