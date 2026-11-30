@@ -639,3 +639,9 @@ First run against the official server (profile with the user's API token, shard3
 
 With step 9, every step of the plan in DESIGN.md is built. Open: the full `rcl4` benchmark, Overmind in a
 benchmark, the first release with the new signing key, Piper voices, the steamless client, code signing.
+
+## 2026-11-30: header details
+
+- Hovering "STILLSUIT" explains the acronym (an `<abbr>` with a title, so screen readers get it too); the app's
+  version (from Tauri's `getVersion`, allowed by `core:default`) stands left of "Setup wizard". Checked in the real
+  app: "v0.1.0" and the full acronym. Comes with the next release, since v0.1.0 was tagged before.

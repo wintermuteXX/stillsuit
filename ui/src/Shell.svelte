@@ -1,5 +1,6 @@
 <script lang="ts">
   import { emit } from '@tauri-apps/api/event';
+  import { getVersion } from '@tauri-apps/api/app';
   import { api, setup, type ProfileView } from './api';
   import Control from './Control.svelte';
   import Scenarios from './Scenarios.svelte';
@@ -22,6 +23,10 @@
     { id: 'api', label: 'API' },
     { id: 'profiles', label: 'Profiles' },
   ];
+
+  const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
+  let version = $state('');
+  getVersion().then((v) => (version = v)).catch(() => (version = 'dev'));
 
   let tab = $state<Tab>('control');
   let wizard = $state(false);
@@ -58,7 +63,7 @@
 
 <div class="shell">
   <nav aria-label="Sections">
-    <span class="brand">STILLSUIT</span>
+    <abbr class="brand" title={ACRONYM}>STILLSUIT</abbr>
     <div role="tablist">
       {#each TABS as t, i (t.id)}
         <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title="Ctrl+{i + 1}">
@@ -67,6 +72,7 @@
       {/each}
     </div>
     <span class="grow"></span>
+    {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
     <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
   </nav>
 
@@ -115,7 +121,8 @@
 <style>
   .shell { display: flex; flex-direction: column; height: 100%; }
   nav { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); }
+  .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-decoration: none; cursor: help; }
+  .version { font: 12px var(--mono); color: var(--muted); }
   [role='tablist'] { display: flex; gap: 4px; }
   [role='tab'] { background: none; border: 1px solid transparent; padding: 4px 10px; }
   [role='tab'].active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
