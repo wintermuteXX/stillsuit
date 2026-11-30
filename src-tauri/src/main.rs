@@ -465,6 +465,12 @@ fn dev_snapshot(name: String, data_url: String) -> CmdResult<String> {
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+fn dev_bench_only() -> bool {
+    std::env::var_os("STILLSUIT_BENCH_TEST").is_some()
+}
+
+#[cfg(debug_assertions)]
+#[tauri::command]
 fn dev_rooms_only() -> bool {
     std::env::var_os("STILLSUIT_ROOMS_TEST").is_some()
 }
@@ -768,6 +774,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         dev_update_only,
         dev_setup_only,
         dev_rooms_only,
+        dev_bench_only,
         dev_snapshot,
         dev_report,
         dev_quit

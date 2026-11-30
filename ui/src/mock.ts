@@ -75,6 +75,31 @@ export function installMock() {
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
         case 'fishbowl_config_save':
           return null;
+        case 'bots_list':
+          return [
+            { entry: { id: 'overmind', name: 'Overmind', author: 'Ben Bartlett', license: 'MIT', homepage: 'https://github.com/bencbartlett/Overmind', about: 'A large TypeScript bot (last change 2019); built from source in a container.',
+              source: { kind: 'git', repo: 'https://github.com/bencbartlett/Overmind.git', commit: '5eca49a0d988a1f810a11b9c73d4d8961efca889', image: 'node:10-buster', build: 'npm install && npx rollup -c', modules: 'dist' } },
+              version: '5eca49a0d988', copyleft: false, installed: null },
+            { entry: { id: 'tooangel', name: 'TooAngel', author: 'TooAngel', license: 'AGPL-3.0', homepage: 'https://github.com/TooAngel/screeps', about: 'A long-running, actively maintained bot.',
+              source: { kind: 'npm', package: 'screeps-bot-tooangel', version: '1.5.2', modules: 'src' } }, version: '1.5.2', copyleft: true,
+              installed: { id: 'tooangel', version: '1.5.2', fetched: now - 3600, modules: 89, bytes: 457000 } },
+            { entry: { id: 'zeswarm', name: 'ZeSwarm', author: 'ags131', license: 'ISC', homepage: '', about: 'A small swarm bot.',
+              source: { kind: 'npm', package: 'screepsbot-zeswarm', version: '1.0.3', modules: 'src' } }, version: '1.0.3', copyleft: false,
+              installed: { id: 'zeswarm', version: '1.0.3', fetched: now - 7200, modules: 4, bytes: 33000 } },
+          ];
+        case 'bench_list':
+          return [{ spec: { name: 'rcl4', about: 'From a fresh spawn to RCL 4', room: 'auto', target_rcl: 4, max_ticks: 40000, runs: 3, tick_duration: 50, sample_every: 5 }, best: null, results: 3 }];
+        case 'bench_scores':
+          return [
+            { benchmark: 'rcl4', contender: { kind: 'bot', id: 'tooangel' }, label: 'TooAngel', version: '1.5.2', room: 'W1N3', target_rcl: 4, median: 9120, date: now - 600, tick_duration: 50,
+              runs: [{ ticks_to: { 2: 610, 3: 3200, 4: 9120 }, reached: true, ticks_run: 9120, seconds: 600, error: null }, { ticks_to: { 2: 640, 3: 3300, 4: 9400 }, reached: true, ticks_run: 9400, seconds: 600, error: null }, { ticks_to: { 2: 600, 3: 3100, 4: 8900 }, reached: true, ticks_run: 8900, seconds: 600, error: null }] },
+            { benchmark: 'rcl4', contender: { kind: 'profile', id: 'local' }, label: 'Own code (local)', version: 'c09a182', room: 'W1N3', target_rcl: 4, median: 11200, date: now - 300, tick_duration: 50,
+              runs: [{ ticks_to: { 2: 700, 3: 4000, 4: 11200 }, reached: true, ticks_run: 11200, seconds: 700, error: null }] },
+            { benchmark: 'rcl4', contender: { kind: 'bot', id: 'zeswarm' }, label: 'ZeSwarm', version: '1.0.3', room: 'W1N3', target_rcl: 4, median: null, date: now - 900, tick_duration: 50,
+              runs: [{ ticks_to: { 2: 1500 }, reached: false, ticks_run: 40000, seconds: 900, error: null }] },
+          ];
+        case 'bench_server_status':
+          return { url: 'http://127.0.0.1:21035', up: true, running: null };
         case 'first_run':
           return location.search.includes('wizard');
         case 'profile_details':

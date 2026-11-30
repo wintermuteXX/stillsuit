@@ -241,6 +241,27 @@ pub fn stop_server() -> Result<()> {
     server::stop(BENCH_PROFILE, &ensure_files()?).map(|_| ())
 }
 
+fn rooms_path() -> PathBuf {
+    server_dir().join("rooms.json")
+}
+
+/// The start room of a benchmark. With `auto` it is chosen once and then kept, so every contender plays in the same
+/// room (the room is reset before each run anyway; leftovers would otherwise make it look taken).
+async fn start_room(api: &Api, spec: &BenchmarkSpec) -> Result<String> {
+    if spec.room != "auto" {
+        return Ok(spec.room.clone());
+    }
+    let mut known: BTreeMap<String, String> = std::fs::read_to_string(rooms_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    if let Some(r) = known.get(&spec.name) {
+        return Ok(r.clone());
+    }
+    let r = pick_room(api, "auto").await?;
+    known.insert(spec.name.clone(), r.clone());
+    let p = rooms_path();
+    std::fs::write(&p, serde_json::to_string_pretty(&known).expect("json")).map_err(|e| Error::io(p, e))?;
+    Ok(r)
+}
+
 /// `auto`: the first free room (by name) with a controller and two sources and no keeper lair.
 async fn pick_room(api: &Api, spec_room: &str) -> Result<String> {
     if spec_room != "auto" {
@@ -321,7 +342,7 @@ pub async fn run(spec: &BenchmarkSpec, contender: &Contender, secrets: Arc<dyn S
         me_id: String::new(),
         user_ids: Mutex::new(HashMap::new()),
     };
-    let room = pick_room(&ctx.api, &spec.room).await?;
+    let room = start_room(&ctx.api, spec).await?;
     log(&format!("start room {room}"));
     let old_duration = cli_run(&ctx.cli, "system.getTickDuration()".into()).await.ok().and_then(|s| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().ok());
     if let Some(d) = spec.tick_duration {

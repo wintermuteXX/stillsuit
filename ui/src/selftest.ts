@@ -28,6 +28,16 @@ export async function maybeSelftest() {
   const steps: string[] = [];
   listen<{ step: string }>('deploy-step', (e) => steps.push(e.payload.step));
 
+  if (await invoke<boolean>('dev_bench_only').catch(() => false)) {
+    const { bench } = await import('./api');
+    await step('bots_list', bench.bots, (b) => b.map((x) => `${x.entry.id}:${x.installed ? x.installed.version : 'no'}:copyleft=${x.copyleft}`));
+    await step('bench_list', bench.list, (b) => b.map((x) => `${x.spec.name}:results=${x.results}:best=${x.best?.label ?? '-'}`));
+    await step('bench_scores rcl2', () => bench.scores('rcl2'), (s) => s.map((x) => `${x.label}:${x.median}:${x.room}`));
+    await step('bench_server_status', bench.server);
+    await step('bench_run without contenders refused', () => bench.run('rcl2', []));
+    await invoke('dev_quit');
+    return;
+  }
   if (await invoke<boolean>('dev_rooms_only').catch(() => false)) {
     await roomsTest(step);
     await invoke('dev_quit');

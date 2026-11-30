@@ -82,7 +82,9 @@ pub fn git_info(dir: &Path) -> Option<GitInfo> {
 
 /// Runs the profile's build command in the repository root of the code folder (or the folder itself).
 pub fn build(code_dir: &Path, command: &str) -> Result<()> {
-    let root = git(code_dir, &["rev-parse", "--show-toplevel"]).map(PathBuf::from).unwrap_or_else(|| code_dir.into());
+    // Before the first build the code folder (e.g. `dist`) may not exist yet: start from the nearest folder that does.
+    let existing = code_dir.ancestors().find(|p| p.is_dir()).unwrap_or(code_dir);
+    let root = git(existing, &["rev-parse", "--show-toplevel"]).map(PathBuf::from).unwrap_or_else(|| existing.into());
     let mut cmd = if cfg!(windows) {
         let mut c = Command::new("cmd");
         c.arg("/C").arg(command);
@@ -200,6 +202,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("other.js"), "x").unwrap();
         assert!(matches!(collect(dir.path()), Err(Error::Command(m)) if m.contains("main.js")));
+    }
+
+    #[test]
+    fn build_creates_a_missing_code_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let dist = dir.path().join("dist");
+        build(&dist, "mkdir -p dist && echo 'module.exports.loop=()=>{}' > dist/main.js").unwrap();
+        assert!(collect(&dist).is_ok());
     }
 
     #[test]

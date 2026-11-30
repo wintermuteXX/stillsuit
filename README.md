@@ -8,8 +8,8 @@ deploy code, watch the game in a fishbowl view, hear important events, and run t
 Early stage. What exists:
 
 - the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
-  console, server start/stop, deploy, doctor, voice output, test scenarios, and a fishbowl window that picks
-  the liveliest room by itself;
+  console, server start/stop, deploy, doctor, voice output, test scenarios, open-source bots and benchmarks with
+  highscores, and a room view whose autopilot (the fishbowl) picks the liveliest room by itself;
 - the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
 - the fishbowl prototype ([prototype/](prototype/README.md)).
 
@@ -66,6 +66,8 @@ target/release/stillsuit doctor
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them |
 | `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one, see its report, compare the last two runs |
 | `stillsuit room ROOM [-p NAME]` | follows one room over the websocket and prints the changes, for debugging |
+| `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
+| `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel @profile:local` |
 | `stillsuit mcp status\|connect [-p NAME]` | Claude Code: show whether it is connected, or register the MCP server |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 

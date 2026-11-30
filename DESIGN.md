@@ -6,7 +6,7 @@ Like the Fremen stillsuit, it keeps everything around the bot running. CLI: `sti
 Status (2026-11-29): the step 0 prototype runs (see [Prototype results](#prototype-results-2026-11-29));
 steps 1 (core, CLI, `doctor`, server up/down), 2 (tray, control window, live console, deploy), 3 (voice output)
 4 (fishbowl) and 5 (scenarios, installers, auto-update) are built; the first release (v0.1.0) is being built.
-Steps 6–9 (setup in the app, room view, bots and highscores, links and API) were added on 2026-11-29; steps 6 and 7 are built and tried on the MMO.
+Steps 6–9 (setup in the app, room view, bots and highscores, links and API) were added on 2026-11-29; steps 6 and 7 are built and tried on the MMO, step 8 is built.
 The path so far is in [JOURNAL.md](JOURNAL.md).
 
 ## Goal
@@ -270,7 +270,10 @@ control window or its own window (second screen, fullscreen).
    group, and the `rooms` protocol event. Test on the MMO. *Built* (room view with autopilot, Rooms tab) and tested
    on the MMO (shard3).
 8. **Bots, benchmarks and highscores:** catalogue, npm bots through the launcher, Git bots built in a container,
-   a benchmark server and map, benchmark scenarios, the Highscores tab.
+   a benchmark server and map, benchmark scenarios, the Highscores tab. *Built.* Changes to the sketch: npm bots
+   are not installed through the launcher but unpacked (no scripts) and uploaded as a player's code, like Git bots,
+   so every bot plays the same way; the start room is the first free room of the default map, chosen once per
+   benchmark, instead of an imported benchmark map. First results in JOURNAL.md.
 9. **Links and API tabs.**
 
 Later: Piper voices, the steamless client, code signing, the CLI in the installers, screeps-ts adopting the

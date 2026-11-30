@@ -581,3 +581,24 @@ First run against the official server (profile with the user's API token, shard3
   run when the session ended; no result yet. The benchmark server is stopped.
 - Not yet looked at: the Bots and Highscores tabs in the app (only type-checked), Overmind and Quorum actually
   playing, the full `rcl4` benchmark.
+
+## 2026-11-30: step 8 finished, first real benchmarks
+
+- The session scratch folder was emptied overnight (a reboot clears `/tmp`): the test configuration, the test
+  bot and the fetched bots were gone; the user's real configuration, the keychain and the benchmark server's
+  Docker volume were not affected. Rebuilt: a test bot that harvests and upgrades, a `test` profile with a build
+  command, the three npm bots fetched again.
+- **First real benchmark (`rcl2`, one run each):** TooAngel reached RCL 2 after 382 ticks, Quorum after 1031,
+  ZeSwarm not within 5005 ticks; own code failed to build. The 5000-tick ZeSwarm run took most of the 40 minutes.
+- **Bug: different start rooms.** Every contender got another room (W1N4, W1N7, W1N8): after a run, leftovers such
+  as ruins keep a `user` field, so `auto` thought the room was taken. The start room is now chosen once per
+  benchmark and kept (`<data>/bench/rooms.json`); it is reset before every run anyway.
+- **Bug: own code did not build.** Before the first build the code folder (`dist`) does not exist, so the build had
+  no working folder. It now starts from the nearest existing parent (unit-tested).
+- **Rerun, all in W2N2:** own test bot 352 ticks, TooAngel 404, Quorum 893. That the test bot wins is plausible:
+  it does nothing but upgrade, while the others build up their base.
+- App: the Bots and Highscores tabs were checked with mock data (licence marks, confirmation before fetching,
+  own code highlighted) and the bot and benchmark commands through the IPC bridge (catalogue, list with best
+  result, scores, server status, a run without contenders refused).
+- Not done: the full `rcl4` benchmark (up to 40000 ticks and three runs per bot; hours), Overmind playing in a
+  benchmark, finding out why ZeSwarm does not reach RCL 2 when it runs as a player's code.
