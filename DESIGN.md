@@ -195,13 +195,19 @@ control window or its own window (second screen, fullscreen).
 - **Bot catalogue** (`bots/*.toml`, extendable by the user): name, source, licence, maintenance status, and how
   to get a runnable version. STILLSUIT downloads from the original source on the user's request and never ships
   or mirrors other people's bots. Two kinds:
-  - *npm bots* (e.g. `screepsbot-zeswarm`, `screepsbot-quorum`, `screeps-bot-tooangel`): screeps-launcher
-    installs them through the `bots:` list of `config.yml`; they are then available to `bots.spawn` and to
-    scenarios as `bot = "…"`.
-  - *Git bots* (e.g. Overmind, The International): a repository at a fixed commit and a build recipe. The
-    build runs **inside a throwaway Docker container** (a Node image of the version the bot needs), never on
+  - *npm bots* (e.g. `screepsbot-zeswarm`, `screepsbot-quorum`, `screeps-bot-tooangel`): downloaded straight
+    from the npm registry and checked against the registry's SHA-512; unpacked without running any scripts.
+    npm itself is not needed.
+  - *Git bots* (e.g. Overmind, The International): a repository at a fixed commit, optionally with a build recipe.
+    GitHub repositories come as the archive of that commit (no `git` needed); other hosts fall back to `git`.
+    A build runs **inside a throwaway Docker container** (a Node image of the version the bot needs), never on
     the host, because building runs the bot's own scripts. The result (`main.js` and modules) is stored per
-    bot and commit and can be used in scenarios as `code = "@bot:overmind"`.
+    bot and can be used in scenarios as `code = "@bot:overmind"`.
+  - *Archives*: a `.tar.gz` link, pinned by the SHA-256 taken when it was added.
+  - *Local folders*: a bot on this computer; each "Get" takes a fresh snapshot.
+  - **Adding bots:** "Add a bot" takes a folder (with a picker) or a web address (npm package page, GitHub
+    repository, `.tar.gz`). STILLSUIT works out name, licence, modules folder and whether a build is needed,
+    shows it for editing and writes `<config>/bots/<id>.toml`. Bots added this way can be removed from the list.
   - One click in the app: "Get" shows the source, licence and size first, then downloads or builds. Bots with a
     licence that requires sharing changes (TooAngel: AGPL) are marked, since a user who modifies and shares
     them must share the source.
@@ -273,7 +279,8 @@ control window or its own window (second screen, fullscreen).
    a benchmark server and map, benchmark scenarios, the Highscores tab. *Built.* Changes to the sketch: npm bots
    are not installed through the launcher but unpacked (no scripts) and uploaded as a player's code, like Git bots,
    so every bot plays the same way; the start room is the first free room of the default map, chosen once per
-   benchmark, instead of an imported benchmark map. First results in JOURNAL.md.
+   benchmark, instead of an imported benchmark map. First results in JOURNAL.md. Later: no npm or git needed
+   (registry and GitHub archive downloads), and bots can be added from a folder or a web address.
 9. **Links and API tabs.** *Built.* The API reference is generated from `@types/screeps` at build time and
    links to the official docs by anchor; the docs' text is not copied.
 

@@ -645,3 +645,50 @@ benchmark, the first release with the new signing key, Piper voices, the steamle
 - Hovering "STILLSUIT" explains the acronym (an `<abbr>` with a title, so screen readers get it too); the app's
   version (from Tauri's `getVersion`, allowed by `core:default`) stands left of "Setup wizard". Checked in the real
   app: "v0.1.0" and the full acronym. Comes with the next release, since v0.1.0 was tagged before.
+
+## 2026-11-30: bots without npm or git, and adding bots
+
+The Bots tab showed `npm screeps-bot-tooangel@…`, and fetching really did run `npm pack` (and `git` for Overmind),
+neither of which comes with the app. Now only Docker is needed, and only for bots that must be built.
+
+### Path
+
+- **npm bots** are looked up in the registry (`registry.npmjs.org/<package>/<version>`), the tarball is downloaded
+  and checked against the registry's `dist.integrity` (SHA-512) before anything is unpacked. Unpacking stays as
+  before: files and folders only, no links, nothing outside the target, no scripts.
+- **GitHub repositories** come as the archive of the pinned commit (`codeload.github.com/…/tar.gz/<commit>`);
+  archives are unpacked into their single top folder. `git` is only used for repositories outside GitHub.
+  A build is now optional, so a repository that already contains `main.js` can be used as it is.
+- Two new source kinds: **archive** (a `.tar.gz` link, pinned by the SHA-256 taken when it was added, so a changed
+  file is refused) and **local** (a folder on this computer, read on each "Get"; its version is the folder's
+  git commit if it has one).
+- **Adding bots:** `detect` works out an entry from a folder or a web address. A folder or archive: the
+  modules folder is the first of `.`, `dist`, `src` with a `main.js`, name/licence/description come from
+  `package.json`. An npm page or `npm:<name>`: the latest version, its licence, and the folder of its `main`.
+  A GitHub URL (optionally `/tree/<ref>`): the GitHub API gives the commit, licence and description; a ready
+  `main.js` in `dist`, `src` or the top folder means no build, otherwise a `package.json` gets a guessed
+  `npm run build` in `node:20-bookworm`, which the form asks to check. The entry is shown for editing and
+  saved as `<config>/bots/<id>.toml` (same format as the shipped ones). Ids are suggested from the name, with
+  `screeps-bot-` style prefixes dropped and a number added if taken.
+- Bots tab: "+ Add a bot" with a "Choose folder…" picker and an address field; added bots get "Remove from list"
+  (with a confirmation; a local folder itself is never touched). CLI: `stillsuit bots add <folder|url> [--id]`
+  and `stillsuit bots forget <id>`. Fetching is async now; only the Docker build runs on a blocking thread.
+
+### Bugs and fixes
+
+1. A first version guessed a build for TooAngel's GitHub repository because it has a `package.json`, although
+   `src/main.js` is ready to use. A ready `main.js` now wins; a build is only guessed when there is none.
+2. An empty author showed as "by " (CLI) and the name ran into "by" in the tab after hiding it ("Overmindby"):
+   Svelte drops leading whitespace inside an `{#if}` block; an explicit `{' '}` fixes it.
+
+### Tests
+
+- Unit tests: SHA-512 integrity and SHA-256, archives with and without a top folder, GitHub URL parsing, id
+  suggestions, entry round trip through TOML, invalid entries (relative local path, http archive, short hash),
+  detecting a local folder.
+- Real sources with a scratch config: added and fetched TooAngel from npm (89 modules, checksum matched),
+  TooAngel from GitHub without a build, ZeSwarm as a `.tar.gz` link, a local test bot; the shipped Overmind
+  entry was downloaded from the GitHub archive and built in `node:10-buster` (1139 KB) without git.
+  Overmind added by its GitHub URL gets the guessed `npm run build`, which would need editing (its real recipe
+  is in the shipped entry) — that is what the hint in the form is for.
+- The form in the browser with mock data: look up, edit fields, layout.

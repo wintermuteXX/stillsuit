@@ -30,15 +30,47 @@ pub struct BotView {
     pub entry: BotEntry,
     pub version: String,
     pub copyleft: bool,
+    pub needs_docker: bool,
+    /// Added by the user (can be removed from the list again).
+    pub user: bool,
     pub installed: Option<Installed>,
 }
 
 #[tauri::command]
 pub fn bots_list() -> Vec<BotView> {
+    let user = bots::user_ids();
     bots::catalogue()
         .into_iter()
-        .map(|e| BotView { version: e.version(), copyleft: e.copyleft(), installed: bots::installed(&e.id), entry: e })
+        .map(|e| BotView {
+            version: e.version(),
+            copyleft: e.copyleft(),
+            needs_docker: e.needs_docker(),
+            user: user.contains(&e.id),
+            installed: bots::installed(&e.id),
+            entry: e,
+        })
         .collect()
+}
+
+/// Works out a catalogue entry from a folder path or a web address (not saved yet).
+#[tauri::command]
+pub async fn bot_detect(input: String) -> R<BotEntry> {
+    bots::detect(&input).await.map_err(err)
+}
+
+/// Saves a user entry to `<config>/bots/<id>.toml`.
+#[tauri::command]
+pub fn bot_save(entry: BotEntry) -> R<String> {
+    bots::save_user(&entry).map(|p| p.display().to_string()).map_err(err)
+}
+
+/// Removes a user entry from the list (and its fetched code).
+#[tauri::command]
+pub fn bot_delete_entry(id: String) -> R<()> {
+    if !bots::user_ids().contains(&id) {
+        return Err(format!("{id} is a shipped bot; only bots you added can be removed from the list"));
+    }
+    bots::remove_user(&id).map_err(err)
 }
 
 #[derive(Clone, Serialize)]
@@ -59,14 +91,11 @@ pub async fn bot_get(app: AppHandle, st: State<'_, BenchState>, id: String) -> R
     }
     let emitter = app.clone();
     let topic = id.clone();
-    let r = tauri::async_runtime::spawn_blocking(move || {
-        bots::fetch(&entry, |l| {
-            let _ = emitter.emit("bot-log", Line { topic: topic.clone(), line: l.to_string() });
-        })
+    let r = bots::fetch(&entry, move |l| {
+        let _ = emitter.emit("bot-log", Line { topic: topic.clone(), line: l.to_string() });
     })
     .await
-    .map_err(err)
-    .and_then(|r| r.map_err(err));
+    .map_err(err);
     *st.fetching.lock().await = None;
     r
 }

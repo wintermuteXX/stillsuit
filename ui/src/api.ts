@@ -238,10 +238,12 @@ export const fishbowl = {
 
 export type BotSource =
   | { kind: 'npm'; package: string; version: string; modules: string }
-  | { kind: 'git'; repo: string; commit: string; image: string; prepare?: string | null; build: string; modules: string };
+  | { kind: 'git'; repo: string; commit: string; image?: string | null; prepare?: string | null; build?: string | null; modules: string }
+  | { kind: 'archive'; url: string; sha256: string; modules: string }
+  | { kind: 'local'; path: string; modules: string };
 export interface BotEntry { id: string; name: string; author: string; license: string; homepage: string; about: string; source: BotSource }
 export interface Installed { id: string; version: string; fetched: number; modules: number; bytes: number }
-export interface BotView { entry: BotEntry; version: string; copyleft: boolean; installed: Installed | null }
+export interface BotView { entry: BotEntry; version: string; copyleft: boolean; needs_docker: boolean; user: boolean; installed: Installed | null }
 export interface BenchmarkSpec { name: string; about: string; room: string; target_rcl: number; max_ticks: number; runs: number; tick_duration: number | null; sample_every: number }
 export interface RunResult { ticks_to: Record<string, number>; reached: boolean; ticks_run: number; seconds: number; error: string | null }
 export interface Score {
@@ -263,6 +265,9 @@ export const bench = {
   bots: () => invoke<BotView[]>('bots_list'),
   get: (id: string) => invoke<Installed>('bot_get', { id }),
   remove: (id: string) => invoke<void>('bot_remove', { id }),
+  detect: (input: string) => invoke<BotEntry>('bot_detect', { input }),
+  save: (entry: BotEntry) => invoke<string>('bot_save', { entry }),
+  forget: (id: string) => invoke<void>('bot_delete_entry', { id }),
   list: () => invoke<BenchView[]>('bench_list'),
   scores: (name: string) => invoke<Score[]>('bench_scores', { name }),
   server: () => invoke<BenchServer>('bench_server_status'),

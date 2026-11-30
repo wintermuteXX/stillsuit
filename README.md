@@ -68,6 +68,7 @@ target/release/stillsuit doctor
 | `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one, see its report, compare the last two runs |
 | `stillsuit room ROOM [-p NAME]` | follows one room over the websocket and prints the changes, for debugging |
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
+| `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
 | `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel @profile:local` |
 | `stillsuit mcp status\|connect [-p NAME]` | Claude Code: show whether it is connected, or register the MCP server |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |

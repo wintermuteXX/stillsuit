@@ -173,6 +173,16 @@ enum BotsCmd {
     Get { id: String },
     /// Remove a fetched bot
     Remove { id: String },
+    /// Add a bot to the catalogue: a folder path, an npm package page (or npm:<name>), a GitHub repository or a
+    /// .tar.gz URL. Writes <config>/bots/<id>.toml, which can be edited afterwards.
+    Add {
+        source: String,
+        /// The id to use instead of the suggested one
+        #[arg(long)]
+        id: Option<String>,
+    },
+    /// Remove a bot you added from the catalogue (and its fetched code)
+    Forget { id: String },
 }
 
 #[derive(Subcommand)]
@@ -812,22 +822,45 @@ async fn bots_cmd(action: BotsCmd) -> Result<ExitCode> {
                 let kind = match &b.source {
                     bots::Source::Npm { .. } => "npm",
                     bots::Source::Git { .. } => "git",
+                    bots::Source::Archive { .. } => "tgz",
+                    bots::Source::Local { .. } => "dir",
                 };
                 println!("{:10} {:10} {:4} {:9} {}{}\n{:10} {}", b.id, b.name, kind, b.license, inst, if b.copyleft() { "  (copyleft)" } else { "" }, "", b.about);
             }
         }
         BotsCmd::Get { id } => {
             let entry = bots::find(&id)?;
-            println!("{} by {} ({}) from {}", entry.name, entry.author, entry.license, entry.homepage);
+            let by = if entry.author.is_empty() { String::new() } else { format!(" by {}", entry.author) };
+            let at = if entry.homepage.is_empty() { String::new() } else { format!(" from {}", entry.homepage) };
+            println!("{}{by} ({}){at}", entry.name, entry.license);
             if entry.copyleft() {
                 println!("note: {} requires sharing the source of changed versions you pass on", entry.license);
             }
-            let i = tokio::task::spawn_blocking(move || bots::fetch(&entry, |l| println!("  {l}"))).await??;
+            let i = bots::fetch(&entry, |l| println!("  {l}")).await?;
             println!("fetched {} {}", i.id, i.version);
         }
         BotsCmd::Remove { id } => {
             bots::remove(&id)?;
             println!("removed {id}");
+        }
+        BotsCmd::Add { source, id } => {
+            let mut e = bots::detect(&source).await?;
+            if let Some(id) = id {
+                e.id = id;
+            }
+            let p = bots::save_user(&e)?;
+            println!("added {} ({}, {}) as {}\n  {}", e.name, e.license, e.version(), e.id, p.display());
+            if e.needs_docker() {
+                println!("  it is built in a Docker container when fetched; check the build line in the file");
+            }
+            println!("fetch it with: stillsuit bots get {}", e.id);
+        }
+        BotsCmd::Forget { id } => {
+            if !bots::user_ids().contains(&id) {
+                return Err(stillsuit_core::Error::Profile(format!("{id} is not a bot you added")).into());
+            }
+            bots::remove_user(&id)?;
+            println!("removed {id} from the catalogue");
         }
     }
     Ok(ExitCode::SUCCESS)

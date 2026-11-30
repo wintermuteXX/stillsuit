@@ -84,14 +84,19 @@ export function installMock() {
           return [
             { entry: { id: 'overmind', name: 'Overmind', author: 'Ben Bartlett', license: 'MIT', homepage: 'https://github.com/bencbartlett/Overmind', about: 'A large TypeScript bot (last change 2019); built from source in a container.',
               source: { kind: 'git', repo: 'https://github.com/bencbartlett/Overmind.git', commit: '5eca49a0d988a1f810a11b9c73d4d8961efca889', image: 'node:10-buster', build: 'npm install && npx rollup -c', modules: 'dist' } },
-              version: '5eca49a0d988', copyleft: false, installed: null },
+              version: '5eca49a0d988', copyleft: false, needs_docker: true, user: false, installed: null },
             { entry: { id: 'tooangel', name: 'TooAngel', author: 'TooAngel', license: 'AGPL-3.0', homepage: 'https://github.com/TooAngel/screeps', about: 'A long-running, actively maintained bot.',
-              source: { kind: 'npm', package: 'screeps-bot-tooangel', version: '1.5.2', modules: 'src' } }, version: '1.5.2', copyleft: true,
+              source: { kind: 'npm', package: 'screeps-bot-tooangel', version: '1.5.2', modules: 'src' } }, version: '1.5.2', copyleft: true, needs_docker: false, user: false,
               installed: { id: 'tooangel', version: '1.5.2', fetched: now - 3600, modules: 89, bytes: 457000 } },
             { entry: { id: 'zeswarm', name: 'ZeSwarm', author: 'ags131', license: 'ISC', homepage: '', about: 'A small swarm bot.',
-              source: { kind: 'npm', package: 'screepsbot-zeswarm', version: '1.0.3', modules: 'src' } }, version: '1.0.3', copyleft: false,
+              source: { kind: 'npm', package: 'screepsbot-zeswarm', version: '1.0.3', modules: 'src' } }, version: '1.0.3', copyleft: false, needs_docker: false, user: false,
               installed: { id: 'zeswarm', version: '1.0.3', fetched: now - 7200, modules: 4, bytes: 33000 } },
           ];
+        case 'bot_detect':
+          return { id: 'my-bot', name: 'my-bot', author: '', license: 'MIT', homepage: '', about: 'Detected from the demo input.',
+            source: { kind: 'local', path: String((args as { input?: string })?.input ?? '/home/me/my-bot'), modules: 'dist' } };
+        case 'bot_save':
+          return '/home/me/.config/stillsuit/bots/my-bot.toml';
         case 'bench_list':
           return [{ spec: { name: 'rcl4', about: 'From a fresh spawn to RCL 4', room: 'auto', target_rcl: 4, max_ticks: 40000, runs: 3, tick_duration: 50, sample_every: 5 }, best: null, results: 3 }];
         case 'bench_scores':
