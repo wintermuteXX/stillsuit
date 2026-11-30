@@ -37,7 +37,17 @@ export function installMock() {
           setInterval(() => {
             t += 2;
             const profile = 'local';
-            emit('console', { profile, event: { kind: 'log', shard: null, lines: [`tick ${t} <span style="color:#f88">harvest</span> W1N4 cpu=0.3`] } });
+            emit('console', { profile, event: { kind: 'log', shard: null, lines: [`tick ${t} <span style="color:#f88">harvest</span> <a href="#!/room/W1N4" style="color:inherit;text-decoration:underline">W1N4</a> cpu=0.3`] } });
+            if (t % 10 === 0) emit('console', { profile, event: { kind: 'log', shard: null, lines: [
+              // Demo output in the style bots use: a table, an icon, links that run or fill in a command, and two
+              // lines that try to run code (they must show as harmless text).
+              '<table style="border-collapse:collapse"><tr><th style="padding:0 8px;color:#aaa">Room</th><th style="padding:0 8px;color:#aaa">RCL</th><th style="padding:0 8px;color:#aaa">Energy</th></tr>' +
+                '<tr><td style="padding:0 8px"><a href="#!/room/W1N4">W1N4</a></td><td style="padding:0 8px;color:#8f8">5</td><td style="padding:0 8px"><img src="https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/energy.png" alt="energy" style="height:16px;vertical-align:middle"> 120k</td></tr></table>',
+              `<b>Commands:</b> <a onclick="try{var i=angular.element(document.body).injector();i.get('Console').sendCommand('Game.time',i.get('Auth').Me._id)}catch(x){}return false" style="text-decoration:underline;cursor:pointer">show tick</a> · ` +
+                `<a onclick="var e=document.querySelector('.console-input .ace_editor'),d=e&&e.env&&e.env.editor;if(d){d.setValue('Game.rooms[\\'W1N4\\']',1)}" style="text-decoration:underline;cursor:pointer">inspect W1N4</a>`,
+              '<img src="x" onerror="alert(1)" alt="[blocked image]"> <script>alert(2)</script><span style="position:fixed;top:0;background:url(https://evil.example/x)">styled text stays, the tricks go</span>',
+              'Error: demo\n    at loop (<runtime>:15:7) — a < b stays text',
+            ] } });
             emit('console', { profile, event: { kind: 'cpu', cpu: 12.4, memory: 20480 } });
             emit('bot-event', { profile, event: { source: 'bot', kind: 'stats', room: null, text: '', fields: { type: 'stats', bucket: String(9200 + (t % 7) * 100) } } });
             if (t % 20 === 0) emit('console', { profile, event: { kind: 'error', shard: null, message: 'TypeError: Cannot read properties of undefined (reading "pos")\n    at main:12:7' } });

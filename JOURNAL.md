@@ -740,3 +740,27 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the search. GitHub star counts from the page were left out, since they go stale.
 - Tests: the shipped list parses, has at least 60 links in 7 groups and no link twice; badges checked with mock
   data; the real app's self-test lists all seven groups.
+
+## 2026-11-30: console like the Screeps client, pause
+
+- **Rendering:** the console used to strip formatting tags, so coloured logs lost their colours and tables fell
+  apart. Bots (screeps-ts among them) write HTML for the official client: coloured spans, tables, `<b>`, `<br>`,
+  resource icons, room links and clickable links with `onclick`. Logs and results are now shown as HTML through
+  DOMPurify (3.4.17; 3.2.6 was tried first and `npm audit` listed known bypasses) with a short list of formatting
+  tags. Bot output is untrusted and the app has more rights than a browser tab, so:
+  - `onclick` never survives. The three idioms the official client is driven with are recognised instead:
+    `Console.sendCommand('…')` becomes "run this command" (it goes through STILLSUIT's console, shown as input),
+    the Ace editor's `setValue('…')` fills the input box, and an object selection keeps its room link.
+  - `#!/room/[shard/]W1N1` links open the room view on that room; https links open in the browser; nothing
+    navigates the app window.
+  - Styles keep layout and colour properties only, without `url(...)` or fixed positioning.
+  - Images: only the official resource icons (`s3.amazonaws.com/static.screeps.com/…`, also allowed in the CSP);
+    other images show their alt text.
+  - A `<` that does not start an allowed tag stays text, so stack traces keep `(<runtime>:15:7)`.
+  Errors, your own input and notes stay plain text.
+- **Pause:** holds the bot's new log lines (up to 1000) while you read; your commands, their results and errors
+  still show. "Resume (N new)" adds the held lines and scrolls to the end.
+- Tests in the browser with mock data that now includes a table, an icon, run/fill-in/room links and two lines
+  trying to run code: no event handlers, scripts, `url()` or fixed styles in the DOM; the image with `onerror`
+  shows its alt text; "show tick" ran `Game.time`, "inspect W1N4" filled the input and focused it; pause held 7
+  lines, resume added them. Opening the room view from a room link was not tried in the real app yet.

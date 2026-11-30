@@ -234,6 +234,7 @@ export const fishbowl = {
   save: (profile: string, config: FishbowlConfig) => invoke<void>('fishbowl_config_save', { profile, config }),
   status: () => invoke<FishbowlStatus>('fishbowl_status'),
   autopilot: (on: boolean) => invoke<void>('fishbowl_autopilot', { on }),
+  pick: (room: string) => invoke<void>('fishbowl_pick', { room }),
 };
 
 export type BotSource =
