@@ -717,3 +717,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   live site plus cache.
 - In the browser with mock data: the `Source` table, highlighted examples for `Creep.moveTo`.
 - In the real app (self-test): `api_examples` read the live site in 1.4 s, 182 entries.
+
+- **The API tab stayed at "Loading…" in the demo view.** The reference data is loaded the first time the tab is
+  opened; in that moment the dev server was not running (a preview server had been stopped), the import failed
+  and nothing reported it. The tab now shows the error with a "Reload" button (a page reload, since browsers may
+  remember a failed module import). Only possible in development: the built app has the file locally. The
+  `transformCallback` errors in the console at the same time came from Vite re-optimising its dependencies
+  (after highlight.js was added) and reloading; a normal load has the mocks in place.

@@ -25,10 +25,18 @@
   let input: HTMLInputElement | undefined = $state();
 
   // Loaded on first use: about 300 KB of JSON, generated from @types/screeps at build time.
-  import('./generated/api-ref.json').then((m) => {
-    ref = m.default as Ref;
-    selected = ref.entries.find((e) => e.n === 'Game') ?? null;
-  });
+  // Can only fail in development (the dev server was stopped or restarted); a failed import may be remembered by
+  // the browser, so "Reload" reloads the page.
+  let loadError = $state('');
+  function loadRef() {
+    import('./generated/api-ref.json')
+      .then((m) => {
+        ref = m.default as Ref;
+        selected = ref.entries.find((e) => e.n === 'Game') ?? null;
+      })
+      .catch((e) => (loadError = String(e)));
+  }
+  loadRef();
 
   // Examples from docs.screeps.com, read by the app at runtime (the documentation has no licence, so none ship).
   type Examples = { examples: Record<string, string[]>; fetched: number; problem?: string | null };
@@ -97,7 +105,10 @@
         <button role="radio" aria-checked={kind === k.id} class:on={kind === k.id} onclick={() => (kind = k.id)}>{k.label}</button>
       {/each}
     </div>
-    {#if !ref}<p class="muted small">Loading…</p>{/if}
+    {#if loadError}
+      <p class="fail small">The API reference could not be loaded: {loadError}</p>
+      <button onclick={() => location.reload()}>Reload</button>
+    {:else if !ref}<p class="muted small">Loading…</p>{/if}
     <ul>
       {#each results as e (e.n)}
         <li>
