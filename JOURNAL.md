@@ -838,3 +838,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   of the previous room stayed until that player's ramparts changed in the new room, and in some cases never left.
   The room view now destroys and forgets those overlays together with `erase()`.
 - Tests: type check. Not seen in the running room view here (no WebGL in the browser pane).
+
+## 2026-11-30: release v0.2.0
+
+- Version 0.2.0 in `Cargo.toml` (workspace), the CLI's pinned core dependency, `package.json`/`package-lock.json`
+  and `tauri.conf.json`; tag `v0.2.0` starts the release workflow, which builds a draft with `latest.json`. The
+  old v0.1.0 draft (built before this day's changes) was left untouched; it was never published.
