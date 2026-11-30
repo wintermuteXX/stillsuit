@@ -1,23 +1,47 @@
 # The default link list of the Links tab. Add your own in <config>/stillsuit/links.toml (same format); a group
-# with the same name gets your links added.
+# with the same name gets your links added. Optional tags: tip, active, archive, or a language (TS, JS, Rust,
+# Python, C#). Every link was checked on 2026-11-30.
 
 [[group]]
 name = "Official"
 
 [[group.link]]
-title = "Screeps: World"
+title = "Screeps"
 url = "https://screeps.com/"
-about = "The game's website and the MMO client in the browser."
+about = "Start page for World and Arena (currently forwards to the store)."
+tags = ["tip"]
+
+[[group.link]]
+title = "Screeps: World on Steam"
+url = "https://store.steampowered.com/app/464350/Screeps_World/"
+about = "The persistent MMO; the client a private server's Steam key belongs to."
+
+[[group.link]]
+title = "Screeps: Arena on Steam"
+url = "https://store.steampowered.com/app/1137320/Screeps_Arena/"
+about = "Fast one-against-one matches with seasons and rating."
+
+[[group.link]]
+title = "Screeps: Arena (web)"
+url = "https://arena.screeps.com/"
+about = "Arena in the browser."
 
 [[group.link]]
 title = "Documentation"
 url = "https://docs.screeps.com/"
-about = "Introduction, game mechanics, control, power, and more."
+about = "Game mechanics, control levels, CPU, market and more."
+tags = ["tip"]
 
 [[group.link]]
 title = "API reference"
 url = "https://docs.screeps.com/api/"
-about = "Every game object, method and constant (the API tab has an offline index with links here)."
+about = "Every game object, method and constant (the API tab has an index with links here)."
+tags = ["tip"]
+
+[[group.link]]
+title = "Seasonal World"
+url = "https://screeps.com/season/"
+about = "Archive and profiles of the season servers with special rules."
 
 [[group.link]]
 title = "Auth tokens"
@@ -25,70 +49,202 @@ url = "https://screeps.com/a/#!/account/auth-tokens"
 about = "Create the API token for an MMO profile."
 
 [[group.link]]
-title = "Forum"
-url = "https://screeps.com/forum/"
-about = "Announcements, help, and discussion."
-
-[[group.link]]
-title = "Screeps on Steam"
-url = "https://store.steampowered.com/app/464350/"
-about = "The game client; needed for the Steam Web API key of a private server."
-
-[[group.link]]
 title = "Steam Web API key"
 url = "https://steamcommunity.com/dev/apikey"
 about = "The key a private server needs."
 
-[[group]]
-name = "Community"
-
 [[group.link]]
 title = "Screeps Discord"
 url = "https://discord.gg/screeps"
-about = "The community chat."
+about = "The community's meeting place for World and Arena (replaced the old Slack)."
+tags = ["tip", "active"]
 
 [[group.link]]
-title = "Screeps Wiki"
-url = "https://wiki.screepspl.us/"
-about = "Community wiki: strategies, tools, guides."
+title = "Forum"
+url = "https://screeps.com/forum/"
+about = "Read-only archive with many old discussions and announcements."
+tags = ["archive"]
 
 [[group.link]]
-title = "ScreepsPlus"
-url = "https://screepspl.us/"
-about = "Community services such as stats dashboards."
+title = "Blog"
+url = "https://blog.screeps.com/"
+about = "The developers' blog; last post 2019."
+tags = ["archive"]
 
 [[group.link]]
-title = "screepers on GitHub"
-url = "https://github.com/screepers"
-about = "Community tools and libraries."
+title = "Screeps on GitHub"
+url = "https://github.com/screeps"
+about = "Official organisation: server, engine, driver, season mods."
+
+[[group.link]]
+title = "Screeps on YouTube"
+url = "https://www.youtube.com/@ScreepsGame"
+about = "Official channel."
+
+[[group.link]]
+title = "Screeps on Twitch"
+url = "https://twitch.tv/ScreepsGame"
+about = "Official Twitch channel."
+
+[[group.link]]
+title = "r/screeps"
+url = "https://www.reddit.com/r/screeps/"
+about = "Official subreddit."
 
 [[group]]
-name = "Servers and tools"
+name = "Wikis and learning"
 
 [[group.link]]
-title = "Screeps server"
-url = "https://github.com/screeps/screeps"
-about = "The official standalone server."
+title = "Screeps Wiki (ScreepsPlus)"
+url = "https://wiki.screepspl.us/"
+about = "Community wiki: getting started, strategies, private servers."
+tags = ["tip", "active"]
 
 [[group.link]]
-title = "screeps-launcher"
-url = "https://github.com/screepers/screeps-launcher"
-about = "Runs a private server with mods and bots (STILLSUIT's local servers use it)."
+title = "Community channels"
+url = "https://wiki.screepspl.us/Community_Communication"
+about = "Where the community meets and how to get there."
 
 [[group.link]]
-title = "screepsmod-auth"
-url = "https://github.com/ScreepsMods/screepsmod-auth"
-about = "Password login on private servers."
+title = "Seasonal World in the wiki"
+url = "https://wiki.screepspl.us/Seasonal_World"
+about = "Every season so far with rules and winners."
 
 [[group.link]]
-title = "screepsmod-admin-utils"
-url = "https://github.com/ScreepsMods/screepsmod-admin-utils"
-about = "Tick rate, maps and world tools for private servers."
+title = "Third-party list (official docs)"
+url = "https://docs.screeps.com/third-party.html"
+about = "Officially kept list of tools, API clients and extensions."
+
+[[group.link]]
+title = "Screeps reading list"
+url = "https://github.com/thigg/screeps-reading-list"
+about = "Curated articles, blogs and bots worth reading."
+
+[[group]]
+name = "Open-source bots"
+
+[[group.link]]
+title = "Overmind"
+url = "https://github.com/bencbartlett/Overmind"
+about = "The best-known bot: overlord architecture, very well documented."
+tags = ["tip", "TS"]
+
+[[group.link]]
+title = "TooAngel"
+url = "https://github.com/TooAngel/screeps"
+about = "Long-running bot that also plays as an NPC on the official server."
+tags = ["JS"]
+
+[[group.link]]
+title = "Screeps Quorum"
+url = "https://github.com/ScreepsQuorum/screeps-quorum"
+about = "A bot whose pull requests the community votes on."
+tags = ["JS"]
+
+[[group.link]]
+title = "The International"
+url = "https://github.com/The-International-Screeps-Bot/The-International-Open-Source"
+about = "Large, actively developed bot with a template repository."
+tags = ["active", "TS"]
+
+[[group.link]]
+title = "Hivemind"
+url = "https://github.com/Mirroar/hivemind"
+about = "Fully automatic AI core, popular as an opponent on private servers."
+tags = ["active", "JS"]
+
+[[group.link]]
+title = "Screeps Bot Choreographer"
+url = "https://github.com/ryanrolds/screeps-bot-choreographer"
+about = "OS-style bot with processes, message queues and event streams."
+tags = ["TS"]
+
+[[group.link]]
+title = "glitchassassin/screeps"
+url = "https://github.com/glitchassassin/screeps"
+about = "Readable bot with many architecture ideas; no longer maintained."
+tags = ["archive", "TS"]
+
+[[group]]
+name = "Languages and starter kits"
+
+[[group.link]]
+title = "screeps-typescript-starter"
+url = "https://github.com/screepers/screeps-typescript-starter"
+about = "The usual start for TypeScript, with build and upload."
+tags = ["tip", "TS"]
 
 [[group.link]]
 title = "typed-screeps"
 url = "https://github.com/screepers/typed-screeps"
-about = "TypeScript definitions of the game API (source of the API tab)."
+about = "TypeScript definitions of the whole API (source of the API tab)."
+tags = ["TS"]
+
+[[group.link]]
+title = "screeps-game-api (Rust)"
+url = "https://github.com/rustyscreeps/screeps-game-api"
+about = "Typed Rust bindings for WASM bots."
+tags = ["Rust"]
+
+[[group.link]]
+title = "screeps-starter-python"
+url = "https://github.com/daboross/screeps-starter-python/"
+about = "Screeps in Python, translated with Transcrypt."
+tags = ["Python"]
+
+[[group.link]]
+title = "ScreepsDotNet"
+url = "https://github.com/thomasfn/ScreepsDotNet"
+about = "Bots for World and Arena in .NET 8 (C#)."
+tags = ["C#"]
+
+[[group.link]]
+title = "node-screeps-api"
+url = "https://github.com/screepers/node-screeps-api"
+about = "Unofficial API client for Node.js (code upload, console, memory)."
+tags = ["JS"]
+
+[[group.link]]
+title = "python-screeps"
+url = "https://github.com/screepers/python-screeps"
+about = "Unofficial API client for Python."
+tags = ["Python"]
+
+[[group]]
+name = "Visualizers and clients"
+
+[[group.link]]
+title = "Screeps3D"
+url = "https://github.com/thmsndk/Screeps3D"
+about = "3D client for Screeps built on Unity."
+tags = ["tip"]
+
+[[group.link]]
+title = "RoomVisual"
+url = "https://github.com/screepers/RoomVisual"
+about = "Draws structures, roads, resource icons and markers with RoomVisual."
+
+[[group.link]]
+title = "screeps-visual"
+url = "https://github.com/screepers/screeps-visual"
+about = "Early visualisation project of the screepers."
+tags = ["archive"]
+
+[[group.link]]
+title = "Screeps Tools (planner)"
+url = "https://admon84.github.io/screeps-tools/"
+about = "Building planner and creep designer in the browser."
+tags = ["tip"]
+
+[[group.link]]
+title = "screeps-room-planner"
+url = "https://github.com/admon84/screeps-room-planner"
+about = "Source of the room planner."
+
+[[group.link]]
+title = "Steamless client"
+url = "https://github.com/screepers/steamless-client"
+about = "The official client in a browser, without Steam (macOS, Linux, Windows)."
 
 [[group.link]]
 title = "Screeps renderer"
@@ -96,6 +252,116 @@ url = "https://github.com/screeps/renderer"
 about = "The game's graphics engine, used by STILLSUIT's room view."
 
 [[group.link]]
+title = "Screeps-SC"
+url = "https://github.com/stybbe/Screeps-SC"
+about = "Browser extension with battle radar and an extended leaderboard."
+
+[[group.link]]
+title = "screeps-browser-ext"
+url = "https://github.com/screepers/screeps-browser-ext"
+about = "Userscripts such as a room claim assistant and an alliance overlay."
+
+[[group]]
+name = "Community projects and stats"
+
+[[group.link]]
+title = "League of Automated Nations"
+url = "https://www.leagueofautomatednations.com/"
+about = "Alliance rankings, shard maps and player statistics."
+tags = ["tip", "active"]
+
+[[group.link]]
+title = "ScreepsPlus"
+url = "https://screepspl.us/"
+about = "Community hub: wiki, hosted Grafana, badge generator, streaming."
+
+[[group.link]]
+title = "ScreepsPlus Grafana"
+url = "https://screepspl.us/services/grafana/"
+about = "Hosted dashboards for your bot's statistics."
+
+[[group.link]]
+title = "Creep calculator"
+url = "https://screepspl.us/services/creep-calculator/"
+about = "Body parts, cost and performance of creeps."
+
+[[group.link]]
+title = "screepers on GitHub"
+url = "https://github.com/screepers"
+about = "Home of the community's tools (60+ repositories)."
+tags = ["tip"]
+
+[[group.link]]
+title = "screeps-grafana"
+url = "https://github.com/screepers/screeps-grafana"
+about = "Self-hosted statistics graphs with Grafana."
+
+[[group.link]]
+title = "screeps-profiler"
+url = "https://github.com/screepers/screeps-profiler"
+about = "Finds what eats the CPU in your code."
+
+[[group.link]]
+title = "screeps-cartographer"
+url = "https://github.com/screepers/screeps-cartographer"
+about = "Movement and pathfinding library."
+
+[[group.link]]
+title = "screeps_console"
+url = "https://github.com/screepers/screeps_console"
+about = "A stand-alone console for the terminal."
+
+[[group.link]]
 title = "Screeps MCP server"
 url = "https://www.npmjs.com/package/screeps-mcp"
 about = "Lets Claude Code read and play Screeps (STILLSUIT's Claude Code connection uses it)."
+
+[[group]]
+name = "Private servers and mods"
+
+[[group.link]]
+title = "Screeps server"
+url = "https://github.com/screeps/screeps"
+about = "The official open-source server for your own worlds."
+tags = ["tip"]
+
+[[group.link]]
+title = "screeps-launcher"
+url = "https://github.com/screepers/screeps-launcher"
+about = "The easiest way to run a private server with mods (STILLSUIT's local servers use it)."
+tags = ["tip"]
+
+[[group.link]]
+title = "xxscreeps"
+url = "https://github.com/laverdet/xxscreeps"
+about = "A complete rewrite of the Screeps backend."
+
+[[group.link]]
+title = "screepsmods"
+url = "https://github.com/screepsmods"
+about = "Mod collection: auth, MongoDB/Redis, admin tools, market, portals."
+
+[[group.link]]
+title = "screepsmod-auth"
+url = "https://github.com/screepsmods/screepsmod-auth"
+about = "Login with username and password on private servers."
+
+[[group.link]]
+title = "screepsmod-admin-utils"
+url = "https://github.com/ScreepsMods/screepsmod-admin-utils"
+about = "Tick rate, maps and world tools for private servers."
+
+[[group.link]]
+title = "screepsmod-mongo"
+url = "https://github.com/screepsmods/screepsmod-mongo"
+about = "Replaces LokiJS with MongoDB and Redis."
+
+[[group.link]]
+title = "Community servers"
+url = "https://docs.screeps.com/community-servers.html"
+about = "How community servers get into the official server list."
+
+[[group.link]]
+title = "screeps-server-mockup"
+url = "https://github.com/Hiryus/screeps-server-mockup"
+about = "A private server as a package for unit tests."

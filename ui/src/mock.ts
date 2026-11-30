@@ -83,8 +83,8 @@ export function installMock() {
           } };
         case 'links_list':
           return { user_file: '/home/me/.config/stillsuit/links.toml', problem: null, groups: [
-            { name: 'Official', links: [{ title: 'Screeps: World', url: 'https://screeps.com/', about: 'The game website and the MMO client.' }, { title: 'API reference', url: 'https://docs.screeps.com/api/', about: 'Every game object, method and constant.' }] },
-            { name: 'Community', links: [{ title: 'Screeps Discord', url: 'https://discord.gg/screeps', about: 'The community chat.' }, { title: 'Screeps Wiki', url: 'https://wiki.screepspl.us/', about: 'Community wiki.' }] },
+            { name: 'Official', links: [{ title: 'Screeps', url: 'https://screeps.com/', about: 'Start page for World and Arena.', tags: ['tip'] }, { title: 'API reference', url: 'https://docs.screeps.com/api/', about: 'Every game object, method and constant.' }] },
+            { name: 'Community', links: [{ title: 'Screeps Discord', url: 'https://discord.gg/screeps', about: 'The community chat.', tags: ['tip', 'active'] }, { title: 'Overmind', url: 'https://github.com/bencbartlett/Overmind', about: 'A well-documented bot.', tags: ['TS'] }, { title: 'Forum', url: 'https://screeps.com/forum/', about: 'Read-only archive.', tags: ['archive'] }, { title: 'Screeps Wiki', url: 'https://wiki.screepspl.us/', about: 'Community wiki.' }] },
           ] };
         case 'bots_list':
           return [

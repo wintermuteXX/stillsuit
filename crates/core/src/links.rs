@@ -14,6 +14,9 @@ pub struct Link {
     pub url: String,
     #[serde(default)]
     pub about: String,
+    /// `tip`, `active`, `archive` or a language such as `TS`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -75,7 +78,13 @@ mod tests {
     fn shipped_list_is_valid() {
         let f = parse(SHIPPED, "shipped").unwrap();
         assert!(f.groups.len() >= 3);
-        assert!(f.groups.iter().flat_map(|g| &g.links).count() >= 15);
+        assert!(f.groups.len() >= 7);
+        assert!(f.groups.iter().flat_map(|g| &g.links).count() >= 60);
+        let mut urls: Vec<&str> = f.groups.iter().flat_map(|g| &g.links).map(|l| l.url.as_str()).collect();
+        let all = urls.len();
+        urls.sort();
+        urls.dedup();
+        assert_eq!(urls.len(), all, "no link twice");
     }
 
     #[test]

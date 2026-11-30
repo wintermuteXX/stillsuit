@@ -2,7 +2,8 @@
   import { invoke } from '@tauri-apps/api/core';
   import { openExternal } from './api';
 
-  type Link = { title: string; url: string; about: string };
+  type Link = { title: string; url: string; about: string; tags?: string[] };
+  const LABEL: Record<string, string> = { tip: 'Tip', active: 'active', archive: 'archive' };
   type Group = { name: string; link: Link[] };
   type View = { groups: { name: string; links: Link[] }[]; user_file: string; problem: string | null };
 
@@ -29,7 +30,9 @@
         {#each g.link as l (l.url)}
           <li>
             <button class="link" onclick={() => openExternal(l.url)} title={l.url}>{l.title}</button>
-            <span class="muted small">{l.about}</span>
+            <span class="muted small">{l.about}
+              {#each l.tags ?? [] as t (t)}<span class="tag {LABEL[t] ? t : 'lang'}">{LABEL[t] ?? t}</span>{/each}
+            </span>
           </li>
         {/each}
       </ul>
@@ -49,6 +52,11 @@
   li { display: grid; grid-template-columns: 200px 1fr; gap: 10px; align-items: baseline; }
   .link { background: none; border: none; padding: 0; color: var(--accent); text-align: left; cursor: pointer; text-decoration: underline; }
   .small { font-size: 12.5px; }
+  .tag { display: inline-block; font: 500 10.5px/1 var(--mono); padding: 3px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+  .tag.tip { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .tag.active { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .tag.archive { background: var(--panel-2); color: var(--muted); }
+  .tag.lang { border: 1px solid var(--line); color: var(--muted); }
   code { font-family: var(--mono); font-size: 12px; word-break: break-all; }
   @media (max-width: 640px) { li { grid-template-columns: 1fr; gap: 2px; } }
 </style>

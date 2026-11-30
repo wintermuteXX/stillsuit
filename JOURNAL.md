@@ -724,3 +724,19 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   remember a failed module import). Only possible in development: the built app has the file locally. The
   `transformCallback` errors in the console at the same time came from Vite re-optimising its dependencies
   (after highlight.js was added) and reloading; a normal load has the mocks in place.
+
+## 2026-11-30: full link list
+
+- The Links tab had 18 links. The user's own "Screeps Linkliste" (a page made earlier, 60 links in 7 categories,
+  in German) is now the base: translated to English, merged with the STILLSUIT-specific links (auth tokens,
+  Steam Web API key, renderer, admin-utils, screeps-mcp). 63 links in 7 groups: Official, Wikis and learning,
+  Open-source bots, Languages and starter kits, Visualizers and clients, Community projects and stats, Private
+  servers and mods.
+- Every link was checked again. Dropped: Screeps Wargames (`screepswargames.us` no longer resolves). League of
+  Automated Nations was an http link; https works, so it stays (the tab only takes https). Both Discord invites
+  belong to the same "Screeps" server (checked through Discord's invite API); the short one stays. Reddit and npm
+  answer 403 to scripts only.
+- Links can carry tags (`tip`, `active`, `archive`, or a language such as `TS`), shown as small badges and found by
+  the search. GitHub star counts from the page were left out, since they go stale.
+- Tests: the shipped list parses, has at least 60 links in 7 groups and no link twice; badges checked with mock
+  data; the real app's self-test lists all seven groups.
