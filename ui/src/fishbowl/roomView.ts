@@ -247,6 +247,22 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     onVisible = null;
   }
 
+  // The renderer draws each player's (non-public) ramparts as one overlay, cached on the stage per player, and
+  // erase() leaves that cache alone: ramparts of the room shown before stayed on screen (seen in W5N8 with
+  // ramparts from W6N9 and W6N3 sitting in rock).
+  function clearRampartOverlays() {
+    const cache = renderer?.app?.stage?.terrainObjects?.rampartsObjects as Record<string, { sprite: any; md5: string }> | undefined;
+    if (!cache) return;
+    for (const [id, r] of Object.entries(cache)) {
+      try {
+        r.sprite?.destroy(r.sprite._generatedSvgTexture);
+      } catch {}
+      r.sprite = null;
+      r.md5 = '';
+      delete cache[id];
+    }
+  }
+
   async function switchTo(room: string, reason: string) {
     switchStarted = performance.now();
     if (document.activeElement !== $('room')) ($('room') as HTMLInputElement).value = room;
@@ -259,6 +275,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const [terrain] = await Promise.all([invoke<string>('fishbowl_terrain', { room }), new Promise((r) => setTimeout(r, 220))]);
     if (shown !== room) return;
     renderer.erase();
+    clearRampartOverlays();
     renderer.setTerrain(terrainObjects(room, terrain));
     firstStateTimer = setTimeout(reveal, FIRST_STATE_TIMEOUT);
     refreshPicker();

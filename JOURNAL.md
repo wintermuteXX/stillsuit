@@ -825,3 +825,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   animation (moves, flashes) was slowed the same way. The room view now passes seconds (up to 1.5). The old
   prototype had the same mistake (`POLL_MS`), which is probably where it came from.
 - Tests: type check. Not seen in a running room view here (the browser pane has no WebGL).
+
+## 2026-11-30: ramparts of the previous room stayed on screen
+
+- In W5N8 the room view showed green rampart rings in natural rock (two side by side at the right edge, two
+  more at the top and bottom). The server's data for the room had no object there. Matching the screenshot
+  against the room (scale from the five real ramparts, about 12.9 px per tile) put them at (19,3), (19,43),
+  (47,15) and (47,16); the user's other rooms on shard3 (public `user/rooms` and `room-objects`) have ramparts at
+  exactly those tiles: W6N9 the first three, W6N3 the last.
+- The renderer draws each player's non-public ramparts as one SVG overlay, cached per player on the stage
+  (`stage.terrainObjects.rampartsObjects`), and `erase()` only removes game objects. On a room change the overlay
+  of the previous room stayed until that player's ramparts changed in the new room, and in some cases never left.
+  The room view now destroys and forgets those overlays together with `erase()`.
+- Tests: type check. Not seen in the running room view here (no WebGL in the browser pane).
