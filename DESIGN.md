@@ -282,7 +282,8 @@ control window or its own window (second screen, fullscreen).
    benchmark, instead of an imported benchmark map. First results in JOURNAL.md. Later: no npm or git needed
    (registry and GitHub archive downloads), and bots can be added from a folder or a web address.
 9. **Links and API tabs.** *Built.* The API reference is generated from `@types/screeps` at build time and
-   links to the official docs by anchor; the docs' text is not copied.
+   links to the official docs by anchor; the docs' text is not copied. The examples of the official docs are
+   read from docs.screeps.com by the app at runtime (cached for a week) and shown highlighted; none are shipped.
 
 Later: Piper voices, the steamless client, code signing, the CLI in the installers, screeps-ts adopting the
 protocol.

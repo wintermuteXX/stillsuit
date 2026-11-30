@@ -6,6 +6,7 @@ pub mod benchmark;
 pub mod api;
 pub mod bots;
 pub mod deploy;
+pub mod docs;
 pub mod doctor;
 pub mod events;
 pub mod fishbowl;

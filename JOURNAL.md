@@ -692,3 +692,28 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Overmind added by its GitHub URL gets the guessed `npm run build`, which would need editing (its real recipe
   is in the shipped entry) — that is what the hint in the form is for.
 - The form in the browser with mock data: look up, edit fields, layout.
+
+## 2026-11-30: API tab, tables and examples
+
+- **Tables:** `@types/screeps` writes some facts as Markdown tables (`Source`: energy amount and regeneration),
+  with a value continued over several rows that have an empty first cell. The tab showed them as raw text. The
+  description is now split into text, tables and code fences; continuation rows are merged into the row above.
+- **Examples:** the official documentation's examples were wanted. The docs repository has no licence, so they
+  must not ship with STILLSUIT, and typed-screeps has only one example. Decision (with the user): the app reads
+  docs.screeps.com/api/ at runtime, like a browser, and shows the examples of the selected entry. The page's
+  `h1`/`h2` ids are the same anchors the tab already uses; every `<pre class="highlight javascript">` belongs to
+  the heading above it (`h3` sections such as "Return value" stay with their `h2`). Tags are stripped and
+  entities decoded, so only plain text reaches the UI, which highlights it itself (highlight.js 11.11.1, BSD,
+  JavaScript and TypeScript only; colours from the app's palette, light and dark). The result is cached in
+  `<data>/cache/docs-examples.json` for a week; "Reload" refreshes it, and without internet an older copy is
+  shown with the problem noted. The mock data has its own demo examples, not copied ones.
+- Bot errors came out as "profile: not a folder …" because the bot module used the profile error variant; they
+  use the plain one now.
+
+### Tests
+
+- Unit test with a synthetic page (anchors, `h3` sections, entities, skipped JSON and option blocks); ignored
+  tests for a saved copy of the real page (182 entries, 266 examples, e.g. 5 for `Creep.moveTo`) and for the
+  live site plus cache.
+- In the browser with mock data: the `Source` table, highlighted examples for `Creep.moveTo`.
+- In the real app (self-test): `api_examples` read the live site in 1.4 s, 182 entries.

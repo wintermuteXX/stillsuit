@@ -75,6 +75,12 @@ export function installMock() {
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
         case 'fishbowl_config_save':
           return null;
+        case 'api_examples':
+          // Demo examples written for the mock, not taken from the documentation.
+          return { fetched: now - 86400, examples: {
+            Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
+            'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
+          } };
         case 'links_list':
           return { user_file: '/home/me/.config/stillsuit/links.toml', problem: null, groups: [
             { name: 'Official', links: [{ title: 'Screeps: World', url: 'https://screeps.com/', about: 'The game website and the MMO client.' }, { title: 'API reference', url: 'https://docs.screeps.com/api/', about: 'Every game object, method and constant.' }] },

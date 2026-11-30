@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { openExternal } from './api';
+  import { invoke } from '@tauri-apps/api/core';
+  import { ago, openExternal } from './api';
+  import { blocks, highlight } from './doc';
 
   type Kind = 'interface' | 'method' | 'property' | 'constant' | 'function' | 'type' | 'global';
   type Entry = { n: string; k: Kind; p: string | null; s: string[]; d: string; dep: boolean; a: string | null };
@@ -27,6 +29,18 @@
     ref = m.default as Ref;
     selected = ref.entries.find((e) => e.n === 'Game') ?? null;
   });
+
+  // Examples from docs.screeps.com, read by the app at runtime (the documentation has no licence, so none ship).
+  type Examples = { examples: Record<string, string[]>; fetched: number; problem?: string | null };
+  let ex = $state<Examples | null>(null);
+  let exLoading = $state(false);
+  async function loadExamples(refresh: boolean) {
+    exLoading = true;
+    ex = await invoke<Examples>('api_examples', { refresh }).catch((e) => ({ examples: {}, fetched: 0, problem: String(e) }));
+    exLoading = false;
+  }
+  loadExamples(false);
+  const examples = $derived((selected?.a && ex?.examples[selected.a]) || []);
 
   const byName = $derived(new Map((ref?.entries ?? []).map((e) => [e.n, e])));
 
@@ -109,7 +123,22 @@
         <p class="small">Member of <button class="link" onclick={() => select(byName.get(selected!.p!))}>{selected.p}</button></p>
       {/if}
       {#each selected.s as s, i (i)}<pre class="sig">{s}</pre>{/each}
-      {#if selected.d}<p class="doc">{selected.d}</p>{:else}<p class="muted small">No description in the type definitions.</p>{/if}
+      {#if selected.d}
+        {#each blocks(selected.d) as b, i (i)}
+          {#if b.kind === 'text'}<p class="doc">{b.text}</p>
+          {:else if b.kind === 'code'}<pre class="code"><code>{@html highlight(b.code, b.lang)}</code></pre>
+          {:else}
+            <table class="tbl">
+              {#if b.head}<thead><tr>{#each b.head as h, j (j)}<th>{h}</th>{/each}</tr></thead>{/if}
+              <tbody>{#each b.rows as r, j (j)}<tr>{#each r as c, k (k)}<td>{c}</td>{/each}</tr>{/each}</tbody>
+            </table>
+          {/if}
+        {/each}
+      {:else}<p class="muted small">No description in the type definitions.</p>{/if}
+      {#if examples.length}
+        <h3>Examples <span class="muted small">from docs.screeps.com</span></h3>
+        {#each examples as code, i (i)}<pre class="code"><code>{@html highlight(code)}</code></pre>{/each}
+      {/if}
       {#if members.length}
         <h3>Members</h3>
         <ul class="members">
@@ -122,7 +151,14 @@
         </ul>
       {/if}
     {/if}
-    {#if ref}<p class="muted small credit">From {ref.source}. The official documentation's text is not copied; "Official docs" opens the matching page.</p>{/if}
+    {#if ref}
+      <p class="muted small credit">
+        From {ref.source}. The official documentation's text is not copied; "Official docs" opens the matching page.
+        Examples are read from docs.screeps.com by the app while you use it{#if ex?.fetched} (loaded {ago(ex.fetched)}){/if}.
+        <button class="link" onclick={() => loadExamples(true)} disabled={exLoading}>{exLoading ? 'Loading…' : 'Reload'}</button>
+        {#if ex?.problem}<br /><span class="fail">Examples: {ex.problem}</span>{/if}
+      </p>
+    {/if}
   </div>
 </div>
 
@@ -146,6 +182,26 @@
   .depmark { font-size: 11px; color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 0 6px; }
   .sig { font: 12.5px/1.5 var(--mono); background: var(--panel-2); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; margin: 8px 0; }
   .doc { white-space: pre-wrap; line-height: 1.5; }
+  .code { font: 12.5px/1.5 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; overflow-x: auto; }
+  .tbl { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  .tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; vertical-align: top; white-space: pre-line; }
+  .tbl td:first-child { color: var(--muted); }
+  /* highlight.js tokens, in the app's colours */
+  .code :global(.hljs-keyword), .code :global(.hljs-literal) { color: #c792ea; }
+  .code :global(.hljs-string), .code :global(.hljs-regexp) { color: #9ccc65; }
+  .code :global(.hljs-number) { color: #f78c6c; }
+  .code :global(.hljs-comment) { color: var(--muted); font-style: italic; }
+  .code :global(.hljs-title), .code :global(.hljs-title.function_) { color: #82aaff; }
+  .code :global(.hljs-built_in), .code :global(.hljs-variable.constant_) { color: var(--accent); }
+  .code :global(.hljs-attr), .code :global(.hljs-property) { color: #7fdbca; }
+  .code :global(.hljs-params) { color: var(--text); }
+  @media (prefers-color-scheme: light) {
+    .code :global(.hljs-keyword), .code :global(.hljs-literal) { color: #7c3aed; }
+    .code :global(.hljs-string), .code :global(.hljs-regexp) { color: #2e7d32; }
+    .code :global(.hljs-number) { color: #c2410c; }
+    .code :global(.hljs-title), .code :global(.hljs-title.function_) { color: #1d4ed8; }
+    .code :global(.hljs-attr), .code :global(.hljs-property) { color: #0f766e; }
+  }
   .members li { display: grid; grid-template-columns: 180px 1fr; gap: 8px; padding: 2px 0; border-top: 1px solid var(--line); }
   .members .link { font-family: var(--mono); font-size: 12.5px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-align: left; }

@@ -36,6 +36,8 @@ export async function maybeSelftest() {
     await step('bench_server_status', bench.server);
     await step('bench_run without contenders refused', () => bench.run('rcl2', []));
     await step('links_list', () => invoke<{ groups: { name: string; links: unknown[] }[]; problem: string | null }>('links_list'), (v) => ({ groups: v.groups.map((g) => `${g.name}:${g.links.length}`), problem: v.problem }));
+    await step('api_examples', () => invoke<{ examples: Record<string, string[]>; fetched: number; problem?: string | null }>('api_examples', { refresh: false }), (v) => ({ anchors: Object.keys(v.examples).length, moveTo: v.examples['Creep.moveTo']?.length, problem: v.problem ?? null }));
+    await step('bot_detect folder', () => invoke('bot_detect', { input: '/definitely/not/here' }));
     await report({ step: 'header', nav: document.querySelector('nav')?.textContent?.replace(/\s+/g, ' ').trim(), brandTitle: document.querySelector('.brand')?.getAttribute('title') });
     await step('open_url refuses non-https', () => invoke('open_url', { url: 'http://example.org' }));
     await invoke('dev_quit');

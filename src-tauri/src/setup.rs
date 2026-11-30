@@ -279,3 +279,9 @@ pub fn links_list() -> LinksView {
     let (groups, problem) = stillsuit_core::links::load();
     LinksView { groups, user_file: stillsuit_core::links::user_path().display().to_string(), problem }
 }
+
+/// Examples from the official API documentation, read from docs.screeps.com at runtime (cached for a week).
+#[tauri::command]
+pub async fn api_examples(refresh: bool) -> stillsuit_core::docs::Examples {
+    stillsuit_core::docs::examples(refresh).await
+}

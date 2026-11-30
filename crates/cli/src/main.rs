@@ -857,7 +857,7 @@ async fn bots_cmd(action: BotsCmd) -> Result<ExitCode> {
         }
         BotsCmd::Forget { id } => {
             if !bots::user_ids().contains(&id) {
-                return Err(stillsuit_core::Error::Profile(format!("{id} is not a bot you added")).into());
+                return Err(stillsuit_core::Error::Command(format!("{id} is not a bot you added")).into());
             }
             bots::remove_user(&id)?;
             println!("removed {id} from the catalogue");

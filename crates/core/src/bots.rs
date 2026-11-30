@@ -176,12 +176,12 @@ pub fn catalogue() -> Vec<BotEntry> {
 }
 
 pub fn find(id: &str) -> Result<BotEntry> {
-    catalogue().into_iter().find(|b| b.id == id).ok_or_else(|| Error::Profile(format!("no bot {id:?} in the catalogue")))
+    catalogue().into_iter().find(|b| b.id == id).ok_or_else(|| Error::Command(format!("no bot {id:?} in the catalogue")))
 }
 
 /// Writes a user entry (`<config>/bots/<id>.toml`).
 pub fn save_user(e: &BotEntry) -> Result<PathBuf> {
-    validate(e).map_err(Error::Profile)?;
+    validate(e).map_err(Error::Command)?;
     let dir = user_dir();
     std::fs::create_dir_all(&dir).map_err(|err| Error::io(&dir, err))?;
     let p = dir.join(format!("{}.toml", e.id));
@@ -193,7 +193,7 @@ pub fn save_user(e: &BotEntry) -> Result<PathBuf> {
 /// Removes a user entry and its fetched bundle.
 pub fn remove_user(id: &str) -> Result<()> {
     if !valid_id(id) {
-        return Err(Error::Profile(format!("invalid id {id:?}")));
+        return Err(Error::Command(format!("invalid id {id:?}")));
     }
     let p = user_dir().join(format!("{id}.toml"));
     if p.exists() {
@@ -223,7 +223,7 @@ pub fn installed(id: &str) -> Option<Installed> {
 /// The fetched modules of a bot, ready to upload as a player's code.
 pub fn load_modules(id: &str) -> Result<Map<String, Value>> {
     let p = bot_dir(id).join("modules.json");
-    let t = std::fs::read_to_string(&p).map_err(|_| Error::Profile(format!("bot {id} is not fetched yet; get it first")))?;
+    let t = std::fs::read_to_string(&p).map_err(|_| Error::Command(format!("bot {id} is not fetched yet; get it first")))?;
     serde_json::from_str(&t).map_err(|e| Error::Config { path: p, message: e.to_string() })
 }
 
@@ -279,7 +279,7 @@ async fn get_json(url: &str) -> Result<Value> {
 
 async fn download(url: &str) -> Result<Vec<u8>> {
     if !url.starts_with("https://") {
-        return Err(Error::Profile("downloads only over https".into()));
+        return Err(Error::Command("downloads only over https".into()));
     }
     let r = http().get(url).send().await.map_err(|e| Error::Http { url: url.into(), message: e.to_string() })?;
     if !r.status().is_success() {
@@ -555,7 +555,7 @@ pub async fn detect(input: &str) -> Result<BotEntry> {
     }
     if input.starts_with("https://") {
         if !(input.ends_with(".tgz") || input.ends_with(".tar.gz")) {
-            return Err(Error::Profile("web addresses: an npm package page, a GitHub repository, or a .tar.gz archive".into()));
+            return Err(Error::Command("web addresses: an npm package page, a GitHub repository, or a .tar.gz archive".into()));
         }
         let bytes = download(input).await?;
         let sha = sha256_hex(&bytes);
@@ -580,7 +580,7 @@ pub async fn detect(input: &str) -> Result<BotEntry> {
     // A folder on this computer.
     let path = if let Some(rest) = input.strip_prefix("~/") { dirs::home_dir().unwrap_or_default().join(rest) } else { PathBuf::from(input) };
     if !path.is_absolute() || !path.is_dir() {
-        return Err(Error::Profile(format!("not a folder: {input}")));
+        return Err(Error::Command(format!("not a folder: {input}")));
     }
     let modules = find_modules(&path).ok_or_else(|| Error::Command("no main.js in the folder (looked in it, dist and src)".into()))?;
     let pkg = package_json(&path);

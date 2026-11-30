@@ -13,7 +13,8 @@
   "dependencies": {
     "@screeps/renderer": "1.6.10",
     "@screeps/renderer-metadata": "1.6.10",
-    "@tauri-apps/api": "2.12.4"
+    "@tauri-apps/api": "2.12.4",
+    "highlight.js": "11.11.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.1",
