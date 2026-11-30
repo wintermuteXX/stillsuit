@@ -602,3 +602,40 @@ First run against the official server (profile with the user's API token, shard3
   result, scores, server status, a run without contenders refused).
 - Not done: the full `rcl4` benchmark (up to 40000 ticks and three runs per bot; hours), Overmind playing in a
   benchmark, finding out why ZeSwarm does not reach RCL 2 when it runs as a player's code.
+
+## 2026-11-30: step 9, Links and API tabs
+
+### Decisions
+
+- **Links tab:** a curated list in `links/default.toml` (Official, Community, Servers and tools; 19 links) plus
+  the user's `<config>/links.toml`, merged by group name. https only; links open in the system browser. Every
+  shipped link was checked before it went in: the screeps-mcp repository answers 404, so its npm page is linked;
+  the Discord invite was checked through Discord's invite API (it belongs to the "Screeps" server), since an
+  invite page answers 200 either way.
+- **API tab:** an offline reference generated at build time (`scripts/gen-api.mjs`, TypeScript compiler API)
+  from `@types/screeps` 3.4.0 (MIT): 1176 entries (classes, methods with all overloads, properties, constants,
+  types), JSDoc text with `{@link}` targets kept, deprecated members marked. The official documentation has no
+  licence, so its text is not copied; only its anchor names are kept (`scripts/api-anchors.json`, 645 names),
+  so 745 entries get an "Official docs" button that opens the matching place. The generated JSON is not
+  committed; `npm run dev`, `build` and `check` create it, so CI builds it as well. The tab loads it on first
+  use.
+- Search ranks exact names, then member names, prefixes, substrings, and for longer queries the description;
+  filters by kind; `/` focuses the search, Enter opens the first hit; classes list their members.
+
+### Bugs and fixes
+
+1. JSDoc `{@link X}` parts came out empty ("one of the  constants"); link parts now keep their target's name.
+2. **The Links tab was empty in the real app** although it worked with mock data: `serde(rename = "link")`
+   renames in both directions, so the app sent `link` while the UI reads `links` (and the mock data had used
+   `links`). The rename now applies to reading TOML only; a unit test checks the JSON shape.
+
+### Tests
+
+- 85 unit tests (new: shipped links valid, https only, JSON shape). Clean generation and build as in CI.
+- In the browser with mock data: API search ("moveto" → `Creep.moveTo` first, both overloads, parameters, a
+  deprecated member struck through), Links tab layout.
+- Through the app bridge: the shipped list plus a user file (a link added to "Community", a new group "Mine"),
+  `open_url` refusing a non-https link. Opening links was not tried, to avoid browser windows on the user's screen.
+
+With step 9, every step of the plan in DESIGN.md is built. Open: the full `rcl4` benchmark, Overmind in a
+benchmark, the first release with the new signing key, Piper voices, the steamless client, code signing.

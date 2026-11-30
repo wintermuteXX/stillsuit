@@ -8,14 +8,18 @@
   import Rooms from './Rooms.svelte';
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
+  import Links from './Links.svelte';
+  import ApiRef from './ApiRef.svelte';
 
-  type Tab = 'control' | 'rooms' | 'scenarios' | 'highscores' | 'bots' | 'profiles';
+  type Tab = 'control' | 'rooms' | 'scenarios' | 'highscores' | 'bots' | 'links' | 'api' | 'profiles';
   const TABS: { id: Tab; label: string }[] = [
     { id: 'control', label: 'Control' },
     { id: 'rooms', label: 'Rooms' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },
+    { id: 'links', label: 'Links' },
+    { id: 'api', label: 'API' },
     { id: 'profiles', label: 'Profiles' },
   ];
 
@@ -89,6 +93,10 @@
       <div class="pane"><Highscores /></div>
     {:else if tab === 'bots'}
       <div class="pane"><Bots /></div>
+    {:else if tab === 'links'}
+      <div class="pane"><Links /></div>
+    {:else if tab === 'api'}
+      <div class="pane fill"><ApiRef /></div>
     {:else if tab === 'profiles'}
       <div class="pane"><Profiles onchange={changed} /></div>
     {/if}
@@ -116,6 +124,7 @@
   .content { flex: 1; min-height: 0; }
   .pane { height: 100%; padding: 12px; overflow: auto; }
   .pane[hidden] { display: none; }
+  .pane.fill { overflow: hidden; }
   .narrow { max-width: 760px; }
   .pick { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }

@@ -75,6 +75,11 @@ export function installMock() {
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
         case 'fishbowl_config_save':
           return null;
+        case 'links_list':
+          return { user_file: '/home/me/.config/stillsuit/links.toml', problem: null, groups: [
+            { name: 'Official', links: [{ title: 'Screeps: World', url: 'https://screeps.com/', about: 'The game website and the MMO client.' }, { title: 'API reference', url: 'https://docs.screeps.com/api/', about: 'Every game object, method and constant.' }] },
+            { name: 'Community', links: [{ title: 'Screeps Discord', url: 'https://discord.gg/screeps', about: 'The community chat.' }, { title: 'Screeps Wiki', url: 'https://wiki.screepspl.us/', about: 'Community wiki.' }] },
+          ] };
         case 'bots_list':
           return [
             { entry: { id: 'overmind', name: 'Overmind', author: 'Ben Bartlett', license: 'MIT', homepage: 'https://github.com/bencbartlett/Overmind', about: 'A large TypeScript bot (last change 2019); built from source in a container.',

@@ -9,7 +9,8 @@ Early stage. What exists:
 
 - the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
   console, server start/stop, deploy, doctor, voice output, test scenarios, open-source bots and benchmarks with
-  highscores, and a room view whose autopilot (the fishbowl) picks the liveliest room by itself;
+  highscores, a room view whose autopilot (the fishbowl) picks the liveliest room by itself, community links,
+  and an offline API reference;
 - the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
 - the fishbowl prototype ([prototype/](prototype/README.md)).
 

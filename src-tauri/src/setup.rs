@@ -265,3 +265,17 @@ pub fn open_url(app: AppHandle, url: String) -> R<()> {
     }
     app.opener().open_url(url, None::<&str>).map_err(err)
 }
+
+#[derive(Serialize)]
+pub struct LinksView {
+    pub groups: Vec<stillsuit_core::links::Group>,
+    pub user_file: String,
+    pub problem: Option<String>,
+}
+
+/// The Links tab: shipped links plus the user's `links.toml`.
+#[tauri::command]
+pub fn links_list() -> LinksView {
+    let (groups, problem) = stillsuit_core::links::load();
+    LinksView { groups, user_file: stillsuit_core::links::user_path().display().to_string(), problem }
+}

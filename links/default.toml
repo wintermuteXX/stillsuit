@@ -1,0 +1,101 @@
+# The default link list of the Links tab. Add your own in <config>/stillsuit/links.toml (same format); a group
+# with the same name gets your links added.
+
+[[group]]
+name = "Official"
+
+[[group.link]]
+title = "Screeps: World"
+url = "https://screeps.com/"
+about = "The game's website and the MMO client in the browser."
+
+[[group.link]]
+title = "Documentation"
+url = "https://docs.screeps.com/"
+about = "Introduction, game mechanics, control, power, and more."
+
+[[group.link]]
+title = "API reference"
+url = "https://docs.screeps.com/api/"
+about = "Every game object, method and constant (the API tab has an offline index with links here)."
+
+[[group.link]]
+title = "Auth tokens"
+url = "https://screeps.com/a/#!/account/auth-tokens"
+about = "Create the API token for an MMO profile."
+
+[[group.link]]
+title = "Forum"
+url = "https://screeps.com/forum/"
+about = "Announcements, help, and discussion."
+
+[[group.link]]
+title = "Screeps on Steam"
+url = "https://store.steampowered.com/app/464350/"
+about = "The game client; needed for the Steam Web API key of a private server."
+
+[[group.link]]
+title = "Steam Web API key"
+url = "https://steamcommunity.com/dev/apikey"
+about = "The key a private server needs."
+
+[[group]]
+name = "Community"
+
+[[group.link]]
+title = "Screeps Discord"
+url = "https://discord.gg/screeps"
+about = "The community chat."
+
+[[group.link]]
+title = "Screeps Wiki"
+url = "https://wiki.screepspl.us/"
+about = "Community wiki: strategies, tools, guides."
+
+[[group.link]]
+title = "ScreepsPlus"
+url = "https://screepspl.us/"
+about = "Community services such as stats dashboards."
+
+[[group.link]]
+title = "screepers on GitHub"
+url = "https://github.com/screepers"
+about = "Community tools and libraries."
+
+[[group]]
+name = "Servers and tools"
+
+[[group.link]]
+title = "Screeps server"
+url = "https://github.com/screeps/screeps"
+about = "The official standalone server."
+
+[[group.link]]
+title = "screeps-launcher"
+url = "https://github.com/screepers/screeps-launcher"
+about = "Runs a private server with mods and bots (STILLSUIT's local servers use it)."
+
+[[group.link]]
+title = "screepsmod-auth"
+url = "https://github.com/ScreepsMods/screepsmod-auth"
+about = "Password login on private servers."
+
+[[group.link]]
+title = "screepsmod-admin-utils"
+url = "https://github.com/ScreepsMods/screepsmod-admin-utils"
+about = "Tick rate, maps and world tools for private servers."
+
+[[group.link]]
+title = "typed-screeps"
+url = "https://github.com/screepers/typed-screeps"
+about = "TypeScript definitions of the game API (source of the API tab)."
+
+[[group.link]]
+title = "Screeps renderer"
+url = "https://github.com/screeps/renderer"
+about = "The game's graphics engine, used by STILLSUIT's room view."
+
+[[group.link]]
+title = "Screeps MCP server"
+url = "https://www.npmjs.com/package/screeps-mcp"
+about = "Lets Claude Code read and play Screeps (STILLSUIT's Claude Code connection uses it)."
