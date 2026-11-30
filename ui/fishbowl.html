@@ -4,32 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>STILLSUIT room view</title>
+    <style>html, body, #app { margin: 0; height: 100%; background: #0d0e10; overflow: hidden; }</style>
   </head>
   <body>
-    <div id="stage"></div>
-    <div id="veil"></div>
-    <button class="edge" id="edge-north" data-dir="north" aria-label="Room to the north">▲</button>
-    <button class="edge" id="edge-east" data-dir="east" aria-label="Room to the east">▶</button>
-    <button class="edge" id="edge-south" data-dir="south" aria-label="Room to the south">▼</button>
-    <button class="edge" id="edge-west" data-dir="west" aria-label="Room to the west">◀</button>
-    <div id="hud">
-      <div class="room">
-        <form id="goto"><input id="room" aria-label="Room name" spellcheck="false" autocomplete="off" /></form>
-        <span id="lockmark" hidden title="Locked">🔒</span>
-        <button id="bookmark" class="icon" title="Bookmark this room (B)" aria-pressed="false">☆</button>
-      </div>
-      <div id="reason" class="muted"></div>
-      <div class="controls">
-        <button id="autopilot" title="Autopilot: pick rooms by itself (A)" aria-pressed="true">Autopilot</button>
-        <select id="picker" aria-label="Jump to a room"></select>
-        <button id="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
-        <button id="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
-        <button id="full" title="Fullscreen (F)">⛶</button>
-      </div>
-      <div id="map" hidden></div>
-      <div id="debug" hidden></div>
-      <div id="error"></div>
-    </div>
+    <div id="app"></div>
     <script type="module" src="/src/fishbowl/main.ts"></script>
   </body>
 </html>

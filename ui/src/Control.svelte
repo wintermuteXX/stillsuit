@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
   import { api, ago, type UpdateInfo, type BotEventPayload, type DeployRecord, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
@@ -79,7 +80,41 @@
       message = { text: `Update failed: ${e}`, error: true };
     }
   }
+  // The room view sits where the console was; it is loaded on first use (the renderer is large) and follows the
+  // selected profile. ⛶ in it opens the separate room view window, which shows the same room.
+  let viewBox = $state<HTMLDivElement>();
+  let view: RoomView | null = null;
+  let viewLoading = false;
+  let viewError = $state('');
+  $effect(() => {
+    const box = viewBox;
+    const name = selected;
+    const login = current?.login;
+    if (!box || !name || !login) return;
+    untrack(async () => {
+      if (view) return view.setProfile(name);
+      if (viewLoading) return;
+      viewLoading = true;
+      viewError = '';
+      try {
+        const { mountRoomView } = await import('./fishbowl/roomView');
+        view = await mountRoomView(box, {
+          embedded: true,
+          profile: name,
+          onPopOut: () => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true })),
+        });
+        if (selected !== name) view.setProfile(selected);
+      } catch (e) {
+        box.replaceChildren();
+        viewError = String(e instanceof Error ? e.message : e);
+      } finally {
+        viewLoading = false;
+      }
+    });
+  });
+
   onDestroy(() => {
+    view?.destroy();
     unlistenUpdate.then((u) => u());
     unlistenProgress.then((u) => u());
     clearInterval(timer);
@@ -188,9 +223,18 @@
   </div>
 
   <main>
-    {#if current}
-      <Console profile={selected} canLogin={current.login} oncpu={(c, m) => (cpu = { used: c, memory: m })} />
-    {/if}
+    <div class="left">
+      <div class="view" title="Click into the room view to use its keys (arrows, A, L, M, B)">
+        <div class="view-root" bind:this={viewBox}></div>
+        {#if current && !current.login}<p class="view-note muted">The room view needs a login for {selected} (Profiles tab).</p>
+        {:else if viewError}<p class="view-note fail">The room view could not start: {viewError}</p>{/if}
+      </div>
+      {#if current}
+        <div class="console-box">
+          <Console profile={selected} canLogin={current.login} oncpu={(c, m) => (cpu = { used: c, memory: m })} />
+        </div>
+      {/if}
+    </div>
 
     <aside>
       {#if message}<p class="message {message.error ? 'fail' : 'ok'}">{message.text}</p>{/if}
@@ -259,6 +303,14 @@
   .bar { height: 6px; margin-top: 8px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
   .bar div { height: 100%; background: var(--accent); }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; flex: 1; }
+  .left { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+  /* The room view's height can be dragged at its lower edge; the console takes the rest. */
+  .view { position: relative; flex: none; height: clamp(240px, 58vh, 1100px); min-height: 160px; max-height: calc(100% - 160px);
+    resize: vertical; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #0d0e10; }
+  .view-root { position: absolute; inset: 0; }
+  .view-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 13px; }
+  .console-box { flex: 1; min-height: 160px; display: flex; flex-direction: column; }
+  .console-box > :global(*) { flex: 1; }
   aside { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }
   aside :global(section) { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   h2 { font-size: 14px; margin: 0 0 8px; }

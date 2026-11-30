@@ -1,0 +1,61 @@
+/* The room view, scoped to its root so it can live inside the main window too. */
+.roomview {
+  --rv-accent: #f0b43c; --rv-muted: #9aa1ab; --rv-fail: #ef6461;
+  position: relative; overflow: hidden; background: #0d0e10; color: #e3e5e8; font: 13px/1.4 system-ui, sans-serif;
+}
+.roomview.standalone { height: 100%; }
+.roomview:focus { outline: none; }
+.roomview.embedded:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: -2px; }
+.roomview .rv-stage { position: absolute; inset: 0; display: grid; place-items: center; }
+.roomview .rv-stage canvas { display: block; }
+.roomview .rv-veil { position: absolute; inset: 0; background: #0d0e10; opacity: 1; pointer-events: none; transition: opacity 220ms ease; }
+.roomview .rv-veil.open { opacity: 0; }
+.roomview .hud {
+  position: absolute; z-index: 3; top: 10px; left: 10px; max-width: min(420px, calc(100% - 20px));
+  background: rgba(13, 14, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
+  padding: 8px 10px; transition: opacity 300ms ease;
+}
+.roomview.idle .hud { opacity: 0; }
+.roomview .room { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; letter-spacing: 0.04em; color: var(--rv-accent); }
+.roomview .muted { color: var(--rv-muted); }
+.roomview .controls { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.roomview select, .roomview button {
+  font: inherit; color: #e3e5e8; background: #1d2026; border: 1px solid #343941; border-radius: 6px; padding: 3px 8px;
+}
+.roomview select { max-width: 240px; }
+.roomview button[aria-pressed='true'] { border-color: var(--rv-accent); color: var(--rv-accent); }
+.roomview button:focus-visible, .roomview select:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 1px; }
+.roomview .debug { margin-top: 6px; font: 12px/1.4 ui-monospace, monospace; color: var(--rv-muted); }
+.roomview .error { color: var(--rv-fail); white-space: pre-wrap; font-size: 12px; }
+.roomview form { margin: 0; }
+.roomview [data-rv='room'] {
+  font: 600 20px/1.2 system-ui, sans-serif; letter-spacing: 0.04em; color: var(--rv-accent); background: transparent;
+  border: 1px solid transparent; border-radius: 6px; padding: 0 4px; width: 8.5ch;
+}
+.roomview [data-rv='room']:hover, .roomview [data-rv='room']:focus { border-color: #343941; background: #1d2026; }
+.roomview .icon { background: none; border: none; font-size: 18px; padding: 0 4px; color: var(--rv-accent); }
+.roomview .edge {
+  position: absolute; z-index: 2; opacity: 0; transition: opacity 200ms ease; background: rgba(13, 14, 16, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1); color: #e3e5e8; font-size: 14px; padding: 6px 10px;
+}
+.roomview:not(.idle) .edge { opacity: 0.55; }
+.roomview .edge:hover, .roomview .edge:focus-visible { opacity: 1 !important; }
+.roomview [data-rv='edge-north'] { top: 8px; left: 50%; transform: translateX(-50%); }
+.roomview [data-rv='edge-south'] { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.roomview [data-rv='edge-west'] { left: 8px; top: 50%; transform: translateY(-50%); }
+.roomview [data-rv='edge-east'] { right: 8px; top: 50%; transform: translateY(-50%); }
+.roomview .map { display: grid; gap: 2px; margin-top: 8px; }
+.roomview .map button {
+  font: 10px/1 ui-monospace, monospace; padding: 0; height: 30px; min-width: 0; border-radius: 3px;
+  border: 1px solid transparent; background: #24272d; color: #9aa1ab; overflow: hidden;
+}
+.roomview .map button.own { background: #1f4a33; color: #c9f0d8; }
+.roomview .map button.taken { background: #4a2626; color: #f0c9c9; }
+.roomview .map button.none { background: transparent; color: #444; }
+.roomview .map button.current { border-color: var(--rv-accent); }
+.roomview .map button.excluded { opacity: 0.35; }
+.roomview .map button.pinned::after { content: '•'; color: var(--rv-accent); }
+.roomview .paused { color: #e5a442; }
+/* Embedded: smaller HUD so the room keeps most of the space. */
+.roomview.embedded .room, .roomview.embedded [data-rv='room'] { font-size: 16px; }
+.roomview.embedded .hud { padding: 6px 8px; font-size: 12px; }

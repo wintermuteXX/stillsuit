@@ -764,3 +764,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   trying to run code: no event handlers, scripts, `url()` or fixed styles in the DOM; the image with `onerror`
   shows its alt text; "show tick" ran `Game.time`, "inspect W1N4" filled the input and focused it; pause held 7
   lines, resume added them. Opening the room view from a room link was not tried in the real app yet.
+
+## 2026-11-30: room view in the Control tab
+
+- The Control tab now shows the room view where the console was; the console sits below it. The view's height can
+  be dragged at its lower edge (CSS `resize`), the console takes the rest.
+- The room view was a page of its own (`fishbowl.html` with `fishbowl/main.ts`, ids on `document`, sized by the
+  window). It is now a module, `fishbowl/roomView.ts`, with `mountRoomView(root, { embedded, profile, onPopOut })`,
+  used twice: the window mounts it on its whole page, the Control tab inside a box. Differences when embedded:
+  size from the box (ResizeObserver instead of the window's resize event), keys only while the view has focus
+  (click into it), the HUD fades with the mouse over the view, ⛶ opens the room view window instead of
+  fullscreen, drawing stops while the Control tab is hidden (IntersectionObserver stops PixiJS). Elements are found
+  by `data-rv` inside the root and the CSS is scoped to `.roomview`, so nothing collides with the main window.
+- Both views follow the one chooser in Rust, so they show the same room. Switching the profile at the top of the
+  Control tab restarts the chooser for that profile. The renderer is loaded on first use, since it is large.
+- If the view cannot start (no WebGL, no server), it says so in its box instead of staying black; a profile
+  without a login gets a note.
+- Tests: type check; the layout in the browser with mock data (room view with its controls on top, console below,
+  sidebar unchanged). The browser pane has no WebGL, so drawing the room was not checked there; the real app
+  with a running server was not tried yet.

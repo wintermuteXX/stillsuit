@@ -83,6 +83,18 @@ export function installMock() {
         case 'fishbowl_status':
           return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: false, autopilot: true, preset: 'combat', own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [],
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
+        case 'fishbowl_terrain': {
+          let terrain = '';
+          for (let i = 0; i < 2500; i++) {
+            const x = i % 50, y = (i / 50) | 0;
+            terrain += x === 0 || y === 0 || x === 49 || y === 49 ? (x % 10 === 5 || y % 10 === 5 ? '0' : '1') : x > 30 && y > 30 && x < 38 ? '2' : '0';
+          }
+          return terrain;
+        }
+        case 'fishbowl_map':
+          return [];
+        case 'fishbowl_start':
+          return 'W7N7';
         case 'fishbowl_config_save':
           return null;
         case 'api_examples':
