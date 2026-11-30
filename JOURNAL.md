@@ -783,3 +783,18 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: type check; the layout in the browser with mock data (room view with its controls on top, console below,
   sidebar unchanged). The browser pane has no WebGL, so drawing the room was not checked there; the real app
   with a running server was not tried yet.
+
+## 2026-11-30: owner colours in the room view
+
+- Ramparts were purple instead of green, and structures had purple outlines. The renderer has two colour modes:
+  per-player colours (taken from `users[id].color`, which the server does not send, so STILLSUIT made one from a
+  hash of the name — purple for the user), or the client's owner colours (`userOwnerColor`): own ramparts green
+  (`#44ff44` on `#105010`), everyone else's red, own structure outlines green (`#8fbb93`), others `#FF7777`. That
+  mode needs to know who is watching (`gameData.player`), which STILLSUIT never passed.
+- The room view backend now reports the logged-in player's id (`player` in the status; it already asked
+  `/api/auth/me` for the chooser). The room view turns on `userOwnerColor` and fills in `gameData.player` when the
+  status arrives; the renderer reads `gameData` on every update (a shallow copy keeps our object), and when the
+  player changes the room is drawn again, since colours are worked out when objects appear.
+- Without a login (private servers can run the view without one) there is no player, so everything shows in the
+  "others" colours.
+- Tests: type check and clippy; the running app was rebuilt with the change. Seen on a real room: not yet.

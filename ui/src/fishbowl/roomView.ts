@@ -25,6 +25,7 @@ type Status = {
   bookmarks: string[];
   declared: string[];
   ranking: { room: string; score: number; reasons: string[] }[];
+  player: string | null;
 };
 type MapCell = {
   room: string; exists: boolean | null; owner: string | null; level: number | null; own: boolean;
@@ -160,6 +161,15 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   }
 
   // ---- renderer ----
+  // The renderer reads this on every update, so `player` can be filled in once the chooser reports it.
+  const gameData: Record<string, unknown> = {
+    player: null,
+    showCreepSpeech: true,
+    showFlagsNames: true,
+    showMyNames: { creeps: false, spawns: true },
+    showEnemyNames: { creeps: false, spawns: true },
+    swampTexture: 'animated',
+  };
   let renderer: any;
   let size = 0;
   const boxSize = () => Math.max(50, Math.floor(embedded ? Math.min(root.clientWidth, root.clientHeight) : Math.min(window.innerWidth, window.innerHeight)));
@@ -184,14 +194,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         RENDER_SIZE: { width: 2048, height: 2048 },
         BADGE_URL,
         lighting: 'normal',
-        gameData: {
-          player: null,
-          showCreepSpeech: true,
-          showFlagsNames: true,
-          showMyNames: { creeps: false, spawns: true },
-          showEnemyNames: { creeps: false, spawns: true },
-          swampTexture: 'animated',
-        },
+        // As in the Screeps client: own ramparts and structure outlines green, everyone else's red (needs `player`).
+        userOwnerColor: true,
+        gameData,
       },
     });
     await renderer.init($('stage'));
@@ -291,6 +296,11 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   async function refreshPicker() {
     st = await invoke<Status>('fishbowl_status');
     if (!alive) return st;
+    if ((st.player ?? null) !== gameData.player) {
+      gameData.player = st.player ?? null;
+      // Colours are worked out when objects appear: draw the room again with the new owner.
+      if (shown && renderer) switchTo(shown, $('reason').textContent ?? '').catch(showError);
+    }
     $('lock').setAttribute('aria-pressed', String(st.locked));
     $('lockmark').hidden = !st.locked;
     const auto = $('autopilot');

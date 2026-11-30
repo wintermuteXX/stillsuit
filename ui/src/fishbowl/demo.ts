@@ -11,5 +11,5 @@ export function demoTerrain(): string {
 
 export const demoStatus = {
   profile: 'local', kind: 'local', url: null, current: 'W1N4', locked: false, autopilot: true, preset: 'balanced',
-  own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [], ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }],
+  own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [], player: null, ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }],
 };

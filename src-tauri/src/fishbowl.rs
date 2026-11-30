@@ -46,6 +46,8 @@ pub struct Fishbowl {
     pub chooser: Arc<StdMutex<Chooser>>,
     /// Server URL of the running profile, for the badge scheme.
     pub host: Arc<StdMutex<Option<String>>>,
+    /// The logged-in player's id, so the room view draws own ramparts and structures in the owner colours.
+    player: StdMutex<Option<String>>,
     terrain: StdMutex<HashMap<String, String>>,
     config: Arc<StdMutex<FishbowlConfig>>,
     matcher: StdMutex<BoostMatcher>,
@@ -62,6 +64,7 @@ impl Default for Fishbowl {
             running: Mutex::new(None),
             chooser: Arc::new(StdMutex::new(Chooser::default())),
             host: Arc::new(StdMutex::new(None)),
+            player: StdMutex::new(None),
             terrain: StdMutex::new(HashMap::new()),
             matcher: StdMutex::new(BoostMatcher::new(&cfg)),
             config: Arc::new(StdMutex::new(cfg)),
@@ -107,6 +110,8 @@ pub struct FishbowlStatus {
     pub bookmarks: Vec<String>,
     pub declared: Vec<String>,
     pub ranking: Vec<Ranked>,
+    /// Id of the logged-in player (none without a login).
+    pub player: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -142,6 +147,7 @@ impl Fishbowl {
             profile,
             kind,
             url: self.host.lock().unwrap().clone(),
+            player: self.player.lock().unwrap().clone(),
             current: c.current().map(String::from),
             locked: c.locked,
             autopilot: c.autopilot,
@@ -315,6 +321,7 @@ impl Fishbowl {
             Some(s) => Some(s.me().await.map_err(|e| e.to_string())?.id),
             None => None,
         };
+        *self.player.lock().unwrap() = me.clone();
 
         let (picks_tx, picks_rx) = mpsc::channel(8);
         let scan = tauri::async_runtime::spawn(scan_loop(ScanCtx {

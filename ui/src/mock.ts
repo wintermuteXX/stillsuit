@@ -81,7 +81,7 @@ export function installMock() {
             min_dwell: 12, max_dwell: 45, boost_for: 120, boosts: { nuke: 300, focus: 250, attack: 200, 'room-lost': 150, 'room-gained': 80, rcl: 60 },
             rule: [{ name: 'raid', pattern: 'Launching attack on (?P<room>[WE]\\d+[NS]\\d+)', boost: 150 }] };
         case 'fishbowl_status':
-          return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: false, autopilot: true, preset: 'combat', own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [],
+          return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: false, autopilot: true, preset: 'combat', own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [], player: null,
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
         case 'fishbowl_terrain': {
           let terrain = '';
