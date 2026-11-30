@@ -798,3 +798,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Without a login (private servers can run the view without one) there is no player, so everything shows in the
   "others" colours.
 - Tests: type check and clippy; the running app was rebuilt with the change. Seen on a real room: not yet.
+
+- **The map in the room view did not close.** Toggling sets the `hidden` attribute, but the room view's CSS gives
+  the map `display: grid`, and an author `display` rule beats the browser's own `[hidden] { display: none }`. The
+  old `#map` rule had the same effect. Now `.roomview [hidden]` is `display: none !important`; checked with the
+  computed style in the browser (hidden map `none`, open map `grid`).

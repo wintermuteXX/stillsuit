@@ -4,6 +4,8 @@
   position: relative; overflow: hidden; background: #0d0e10; color: #e3e5e8; font: 13px/1.4 system-ui, sans-serif;
 }
 .roomview.standalone { height: 100%; }
+/* `display` rules below would otherwise override the hidden attribute (the map stayed open). */
+.roomview [hidden] { display: none !important; }
 .roomview:focus { outline: none; }
 .roomview.embedded:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: -2px; }
 .roomview .rv-stage { position: absolute; inset: 0; display: grid; place-items: center; }
