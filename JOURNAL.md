@@ -1027,3 +1027,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: unit tests for decoding the API answer (gzip, missing path, error text) and for paths; in the browser with
   mock data: tree, editing, invalid JSON caught, the confirmation text, search, the read-only dotted key, a segment.
   Not tried against a real server yet (it reads and writes the user's live memory).
+- **Memory loads by itself the first time.** Opening the tab reads the profile's Memory once; the result is kept
+  while the app runs (per profile, with what was expanded), so leaving the tab and coming back shows it again
+  without a read, and switching to another profile reads that one once. Load reads again. The automatic read runs
+  untracked, otherwise typing in the path field would have started a read per key. Counted in the browser: one read
+  on opening, none while typing or after returning to the tab, one for a second profile, none going back.

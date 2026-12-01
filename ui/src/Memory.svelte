@@ -1,9 +1,18 @@
+<script lang="ts" module>
+  // Kept while the app runs, so leaving the tab and coming back neither loses the view nor reads Memory again:
+  // per profile, what was loaded last.
+  type Loaded = { base: string; data: unknown; open: Set<string> };
+  const loadedFor = new Map<string, Loaded>();
+  let lastProfile = '';
+</script>
+
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { api, type ProfileView } from './api';
 
-  // Memory and memory segments of a profile's player. Loaded on request only: the MMO allows few memory reads per
-  // day (about one a minute on average) and fewer writes. Writes act in the player's next tick and are confirmed
+  // Memory and memory segments of a profile's player. Read once when a profile is first shown, then only on request:
+  // the MMO allows few memory reads per day (about one a minute on average) and fewer writes. Writes act in the player's next tick and are confirmed
   // first, showing exactly what will be written.
   type Section = 'memory' | 'segments';
   type Hit = { path: string; preview: string };
@@ -15,7 +24,8 @@
   let section = $state<Section>('memory');
   api.profiles().then((p) => {
     profiles = p.filter((x) => x.login);
-    profile = (profiles.find((x) => x.is_default) ?? profiles[0])?.name ?? '';
+    const keep = profiles.find((x) => x.name === lastProfile);
+    profile = (keep ?? profiles.find((x) => x.is_default) ?? profiles[0])?.name ?? '';
   }).catch(() => {});
 
   // ---- memory ----
@@ -63,6 +73,7 @@
       data = await invoke('memory_get', { name: profile, path });
       loadedBase = path;
       open = new Set(['']);
+      loadedFor.set(profile, { base: path, data, open });
       more = {};
       selected = null;
       confirm = null;
@@ -78,6 +89,32 @@
     if (s.has(rel)) s.delete(rel);
     else s.add(rel);
     open = s;
+    const l = loadedFor.get(profile);
+    if (l) l.open = s;
+  }
+
+  // A profile shown for the first time is read at once; one read before is shown as it was (load again for news).
+  // Only `profile` is a dependency: the rest runs untracked (load() reads the path field, which must not re-trigger).
+  $effect(() => {
+    const name = profile;
+    if (!name) return;
+    untrack(() => showProfile(name));
+  });
+  function showProfile(name: string) {
+    lastProfile = name;
+    const l = loadedFor.get(name);
+    if (l) {
+      base = l.base;
+      loadedBase = l.base;
+      data = l.data;
+      open = l.open;
+      selected = null;
+      confirm = null;
+    } else {
+      data = undefined;
+      base = '';
+      load();
+    }
   }
 
   function select(rel: string) {
@@ -197,7 +234,7 @@
         onkeydown={(e) => e.key === 'Enter' && load()} />
       <button class="primary" onclick={load} disabled={loading || !profile}>{loading ? 'Loading…' : 'Load'}</button>
     </div>
-    <p class="small muted">Loaded only when you ask: the MMO allows few memory reads per day. Load a smaller path to keep it quick.</p>
+    <p class="small muted">Read once when you open a profile here, after that only with Load: the MMO allows few memory reads per day. Load a smaller path to keep it quick.</p>
     {#if error}<p class="fail small">{error}</p>{/if}
 
     {#if data !== undefined}
