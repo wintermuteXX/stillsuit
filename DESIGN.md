@@ -281,8 +281,26 @@ control window or its own window (second screen, fullscreen).
    links to the official docs by anchor; the docs' text is not copied. The examples of the official docs are
    read from docs.screeps.com by the app at runtime (cached for a week) and shown highlighted; none are shipped.
 
+10. **RoomVisuals** in the room view: what the bot draws with `room.visual`, from the server's `roomVisual`
+    channel, as the client shows it.
+11. **Memory view and editing:** Memory as a tree with search, memory segments; values can be changed and deleted,
+    each write confirmed first, since it acts on the running game at once.
+12. **Empire tab:** all own rooms at a glance (level, energy, storage, attacks, downgrade warnings); a click opens
+    the room in the room view. Hideable like every tab.
+13. **History:** CPU, GCL progress and storage recorded locally and shown as charts; fine for recent days,
+    condensed to hourly values for older data, 30 days in all.
+14. **Market** (MMO): prices, own orders, history.
+15. **Help:** a keyboard shortcut overview (`?`) and short explanations where things are.
+16. **UI tests:** automated tests for the UI's logic (the console's sanitiser, the tile panel's texts) and a start
+    test of the real app in CI.
+17. **Diagnostics:** a log file and "Copy diagnostics" for bug reports.
+18. **Resources and limits:** what the running app uses (memory, drawing), and one shared brake so the MMO never gets
+    too many requests.
+19. **Release:** a published release for all systems and a real auto-update run. Without code signing for now (the
+    user first wants to look into the certificates).
+
 Later: Piper voices, the steamless client, code signing, the CLI in the installers, screeps-ts adopting the
-protocol.
+protocol, a language switch (German/English), editing voice rules in the app.
 
 ## Prototype results (2026-11-29)
 
