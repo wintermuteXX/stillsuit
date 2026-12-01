@@ -1057,3 +1057,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   storage, creep counts, warnings); the summary of the real W5N8 (public data): RCL 8, 12,600 energy capacity
   (60 extensions and 2 spawns), 6 towers, storage 429k of 1M, no warnings. In the browser with mock data: one
   request on opening, the cards, a click picking the room and switching to Control.
+- **A sketch of each room** on its Empire card (150 px, 3 px per tile, left of the details), to recognise rooms at
+  a glance: terrain (walls, swamps), then roads, then built walls and ramparts, then the other structures, sources,
+  mineral and controller in fixed colours; others' structures red. The positions come from the room objects the
+  tab loads anyway; the terrain is fetched once per room and kept on disk (`<data>/cache/terrain/`), since it never
+  changes and the MMO allows few terrain requests. Drawn again on each refresh, but it only changes with the
+  buildings. Checked in the browser with W5N8's real terrain and 134 structures fed into the demo view.

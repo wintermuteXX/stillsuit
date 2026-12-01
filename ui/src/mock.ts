@@ -97,12 +97,23 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
-        case 'empire_get':
+        case 'empire_get': {
+          // Made-up rooms: a ring of walls with exits, a swamp, and a few buildings.
+          let terrain = '';
+          for (let i = 0; i < 2500; i++) {
+            const x = i % 50, y = (i / 50) | 0;
+            const edge = x < 2 || y < 2 || x > 47 || y > 47;
+            terrain += edge && !(x > 20 && x < 30) ? '1' : x > 30 && y > 30 && x < 40 ? '2' : '0';
+          }
+          const features = [['controller', 25, 10], ['source', 12, 30], ['source', 38, 15], ['mineral', 40, 40], ['spawn', 25, 25], ['storage', 26, 27], ['tower', 24, 27],
+            ...Array.from({ length: 10 }, (_, i) => ['extension', 22 + (i % 5), 21 + Math.floor(i / 5)]), ...Array.from({ length: 12 }, (_, i) => ['road', 25, 26 + i])];
+          const sketch = { terrain, features };
           return { game_time: 624510, problems: [], rooms: [
-            { room: 'W7N7', level: 4, progress: 0.62, downgrade_in: 3200, safe_mode_for: null, energy: 900, energy_capacity: 1300, storage_energy: 42000, storage_used: 51000, storage_capacity: 1000000, terminal_used: null, spawns: 1, spawning: [], towers: 1, own_creeps: 9, hostile_creeps: 3, invaders: 0, construction_sites: 2, warnings: ['3 hostile creeps', 'downgrade in 3200 ticks'] },
-            { room: 'W1N4', level: 6, progress: 0.31, downgrade_in: 140000, safe_mode_for: null, energy: 2300, energy_capacity: 2300, storage_energy: 180000, storage_used: 260000, storage_capacity: 1000000, terminal_used: 48000, spawns: 2, spawning: ['Hauler12'], towers: 3, own_creeps: 21, hostile_creeps: 0, invaders: 0, construction_sites: 0, warnings: [] },
-            { room: 'W2N4', level: 2, progress: 0.8, downgrade_in: 9000, safe_mode_for: 4200, energy: 300, energy_capacity: 550, storage_energy: null, storage_used: null, storage_capacity: null, terminal_used: null, spawns: 1, spawning: [], towers: 0, own_creeps: 4, hostile_creeps: 0, invaders: 0, construction_sites: 5, warnings: [] },
+            { room: 'W7N7', level: 4, progress: 0.62, downgrade_in: 3200, safe_mode_for: null, energy: 900, energy_capacity: 1300, storage_energy: 42000, storage_used: 51000, storage_capacity: 1000000, terminal_used: null, spawns: 1, spawning: [], towers: 1, own_creeps: 9, hostile_creeps: 3, invaders: 0, construction_sites: 2, warnings: ['3 hostile creeps', 'downgrade in 3200 ticks'], ...sketch },
+            { room: 'W1N4', level: 6, progress: 0.31, downgrade_in: 140000, safe_mode_for: null, energy: 2300, energy_capacity: 2300, storage_energy: 180000, storage_used: 260000, storage_capacity: 1000000, terminal_used: 48000, spawns: 2, spawning: ['Hauler12'], towers: 3, own_creeps: 21, hostile_creeps: 0, invaders: 0, construction_sites: 0, warnings: [], ...sketch },
+            { room: 'W2N4', level: 2, progress: 0.8, downgrade_in: 9000, safe_mode_for: 4200, energy: 300, energy_capacity: 550, storage_energy: null, storage_used: null, storage_capacity: null, terminal_used: null, spawns: 1, spawning: [], towers: 0, own_creeps: 4, hostile_creeps: 0, invaders: 0, construction_sites: 5, warnings: [], terrain: '', features: [] },
           ] };
+        }
         case 'memory_get':
           // Demo memory, made up for the mock. A read of creeps.Harvester1.working answers as if the bot changed it.
           if ((args as { path?: string })?.path === 'creeps.Harvester1.working') return false;

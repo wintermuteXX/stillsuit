@@ -5,7 +5,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{session::Session, Result};
+use crate::{paths, session::Session, Result};
 
 /// Control points from one level to the next (CONTROLLER_LEVELS).
 const LEVEL_POINTS: [f64; 8] = [0.0, 200.0, 45_000.0, 135_000.0, 405_000.0, 1_215_000.0, 3_645_000.0, 10_935_000.0];
@@ -36,6 +36,10 @@ pub struct RoomSummary {
     pub invaders: u32,
     pub construction_sites: u32,
     pub warnings: Vec<String>,
+    /// For the sketch: the room's terrain (2500 digits; bit 1 wall, bit 2 swamp), empty if unknown.
+    pub terrain: String,
+    /// For the sketch: what stands where, `[type, x, y]` (structures, sources, mineral, controller).
+    pub features: Vec<(String, u8, u8)>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -72,6 +76,14 @@ pub fn summarize(room: &str, objects: &[Value], me: &str, time: Option<u64>) -> 
     let t = time.map(|t| t as i64);
     for o in objects {
         let mine = o["user"].as_str() == Some(me);
+        let kind = o["type"].as_str().unwrap_or("");
+        if !matches!(kind, "creep" | "powerCreep" | "tombstone" | "ruin" | "resource" | "energy" | "flag" | "constructionSite") {
+            if let (Some(x), Some(y)) = (o["x"].as_u64(), o["y"].as_u64()) {
+                // Others' structures are marked so the sketch can tell them apart.
+                let tag = if o["user"].is_string() && !mine && !matches!(kind, "controller") { format!("{kind}!") } else { kind.to_string() };
+                s.features.push((tag, x as u8, y as u8));
+            }
+        }
         match o["type"].as_str().unwrap_or("") {
             "controller" => {
                 s.level = o["level"].as_u64().unwrap_or(0) as u32;
@@ -140,6 +152,27 @@ pub fn summarize(room: &str, objects: &[Value], me: &str, time: Option<u64>) -> 
     s
 }
 
+/// A room's terrain, from a cache on disk (terrain never changes; the MMO allows few terrain requests).
+async fn terrain(session: &Session, room: &str) -> String {
+    let host: String = session.api.base().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    let file = paths::data_dir().join("cache").join("terrain").join(format!("{host}-{}-{room}.txt", session.shard.as_deref().unwrap_or("")));
+    if let Ok(t) = std::fs::read_to_string(&file) {
+        if t.len() == 2500 {
+            return t;
+        }
+    }
+    match session.api.room_terrain(room, session.shard.as_deref()).await {
+        Ok(t) if t.len() == 2500 => {
+            if let Some(dir) = file.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&file, &t);
+            t
+        }
+        _ => String::new(),
+    }
+}
+
 /// All own rooms of the session's player on its shard.
 pub async fn load(session: &Session) -> Result<Empire> {
     let me = session.me().await?.id;
@@ -151,7 +184,9 @@ pub async fn load(session: &Session) -> Result<Empire> {
         match session.get(&format!("/api/game/room-objects?room={room}{shard_q}")).await {
             Ok(v) => {
                 let objects = v["objects"].as_array().cloned().unwrap_or_default();
-                out.rooms.push(summarize(&room, &objects, &me, game_time));
+                let mut summary = summarize(&room, &objects, &me, game_time);
+                summary.terrain = terrain(session, &room).await;
+                out.rooms.push(summary);
             }
             Err(e) => out.problems.push((room, e.to_string())),
         }
@@ -198,6 +233,9 @@ mod tests {
         assert_eq!(s.spawning, vec!["Harvester7"]);
         assert_eq!((s.own_creeps, s.hostile_creeps, s.invaders), (1, 2, 1), "source keepers are not hostile here");
         assert_eq!(s.warnings, vec!["1 hostile creep, 1 invader", "downgrade in 100 ticks"]);
+        assert!(s.features.is_empty(), "the test objects have no positions");
+        let with_pos = summarize("W1N4", &[json!({"type":"spawn","user":"me","x":25,"y":20}), json!({"type":"tower","user":"enemy","x":1,"y":2}), json!({"type":"creep","user":"me","x":3,"y":3})], "me", None);
+        assert_eq!(with_pos.features, vec![("spawn".to_string(), 25, 20), ("tower!".to_string(), 1, 2)]);
     }
 
     /// `STILLSUIT_ROOM_OBJECTS=<saved room-objects answer> STILLSUIT_ME=<user id> STILLSUIT_TIME=<game time>`
