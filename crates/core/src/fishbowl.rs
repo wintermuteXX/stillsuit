@@ -38,6 +38,8 @@ pub struct RoomState {
     pub objects: BTreeMap<String, Value>,
     pub users: Map<String, Value>,
     pub game_time: Option<u64>,
+    /// The logged-in player's RoomVisuals of the last tick (one JSON object per line), as the websocket sends them.
+    pub visual: String,
 }
 
 impl RoomState {
@@ -64,6 +66,10 @@ impl RoomState {
         }
         if let Some(t) = data["gameTime"].as_u64() {
             self.game_time = Some(t);
+        }
+        // Every frame carries the whole drawing of its tick (empty when the bot drew nothing).
+        if let Some(v) = data.get("visual") {
+            self.visual = v.as_str().unwrap_or_default().to_string();
         }
     }
 
@@ -618,6 +624,17 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert!(list.iter().all(|o| o["room"] == "W1N1" && o["_id"].is_string()));
         assert_eq!(s.users["u"]["username"], "me");
+    }
+
+    #[test]
+    fn visuals_are_replaced_each_frame() {
+        let mut s = RoomState::new("W1N1");
+        s.apply(&json!({"visual": "{\"t\":\"c\",\"x\":1,\"y\":2}\n"}));
+        assert_eq!(s.visual, "{\"t\":\"c\",\"x\":1,\"y\":2}\n");
+        s.apply(&json!({"objects": {}}));
+        assert!(!s.visual.is_empty(), "a frame without the field keeps the drawing");
+        s.apply(&json!({"visual": ""}));
+        assert!(s.visual.is_empty(), "an empty field clears it");
     }
 
     #[test]

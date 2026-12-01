@@ -62,6 +62,8 @@
 .roomview.embedded .room, .roomview.embedded [data-rv='room'] { font-size: 16px; }
 .roomview.embedded .hud { padding: 6px 8px; font-size: 12px; }
 /* Clicked tile: a frame on the room and a panel on the right, like the client's side panel. */
+/* The bot's RoomVisuals, over the room and under the HUD; clicks go through to the room. */
+.roomview .rv-visuals { position: absolute; z-index: 1; pointer-events: none; }
 .roomview .tile-mark { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--rv-accent); border-radius: 2px; pointer-events: none; box-shadow: 0 0 6px rgba(240, 180, 60, 0.6); }
 /* The panel works on its own (it can be docked outside the room view, in the Control tab's sidebar). */
 .rv-info { --rv-accent: #f0b43c; --rv-muted: #9aa1ab; --rv-line: rgba(255, 255, 255, 0.12); color: #e3e5e8; font-size: 12px; }

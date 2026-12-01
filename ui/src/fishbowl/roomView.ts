@@ -8,11 +8,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
+import { drawVisuals, parseVisuals } from './visuals';
 import { cardsAt, groupStore, n, resourceName, type Card, type Held } from './objectInfo';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
-type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: number | null };
+type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: number | null; visual?: string };
 type RoomChange = { profile: string; room: string; reason: string };
 type Status = {
   profile: string | null;
@@ -71,12 +72,14 @@ const MARKUP = `
       <select data-rv="picker" aria-label="Jump to a room"></select>
       <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
       <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
+      <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
       <button data-rv="full" title="Fullscreen (F)">⛶</button>
     </div>
     <div class="map" data-rv="map" hidden></div>
     <div class="debug" data-rv="debug" hidden></div>
     <div class="error" data-rv="error"></div>
   </div>
+  <canvas class="rv-visuals" data-rv="visuals"></canvas>
   <div class="tile-mark" data-rv="mark" hidden></div>
   <aside class="info rv-info" data-rv="info" hidden aria-live="polite"></aside>
   <div class="toast rv-toast" data-rv="toast" role="status" hidden></div>`;
@@ -221,7 +224,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       size = next;
       renderer.resize({ width: size, height: size });
       renderer.zoomLevel = size / VIEW_BOX;
-      requestAnimationFrame(placeMark);
+      requestAnimationFrame(() => {
+        placeMark();
+        drawRoomVisuals();
+      });
     }, 150);
   });
   resized.observe(root);
@@ -285,6 +291,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const [terrain] = await Promise.all([invoke<string>('fishbowl_terrain', { room }), new Promise((r) => setTimeout(r, 220))]);
     if (shown !== room) return;
     roomTerrain = terrain;
+    lastVisual = '';
+    drawRoomVisuals();
     lastState = null;
     select(null);
     renderer.erase();
@@ -305,6 +313,50 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (waitingFirst) requestAnimationFrame(() => requestAnimationFrame(reveal));
     lastState = s;
     if (selected) showInfo();
+    if (s.visual !== undefined && s.visual !== lastVisual) {
+      lastVisual = s.visual;
+      drawRoomVisuals();
+    }
+  }
+
+  // ---- RoomVisuals: the bot's drawing of the last tick, on a canvas over the room ----
+  let lastVisual = '';
+  let showVisuals = (() => {
+    try {
+      return localStorage.getItem('stillsuit.visuals') !== 'off';
+    } catch {
+      return true;
+    }
+  })();
+
+  function drawRoomVisuals() {
+    const canvas = $('visuals') as HTMLCanvasElement;
+    const room = $('stage').querySelector('canvas');
+    if (!room) return;
+    // Same place and size as the room; sharp on high-density screens.
+    const c = room.getBoundingClientRect();
+    const r = root.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    Object.assign(canvas.style, { left: `${c.left - r.left}px`, top: `${c.top - r.top}px`, width: `${c.width}px`, height: `${c.height}px` });
+    const w = Math.round(c.width * dpr);
+    if (canvas.width !== w || canvas.height !== w) {
+      canvas.width = w;
+      canvas.height = w;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.hidden = !showVisuals;
+    if (showVisuals && lastVisual) drawVisuals(ctx, parseVisuals(lastVisual), canvas.width / 50);
+  }
+
+  function toggleVisuals() {
+    showVisuals = !showVisuals;
+    try {
+      localStorage.setItem('stillsuit.visuals', showVisuals ? 'on' : 'off');
+    } catch {}
+    $('visbtn').setAttribute('aria-pressed', String(showVisuals));
+    drawRoomVisuals();
   }
 
   // ---- clicked tile: what is there (like the client's side panel) ----
@@ -461,6 +513,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     toast(`ID copied: ${text}`);
   }
   cleanups.push(() => clearTimeout(toastTimer));
+  if (import.meta.env.DEV) (root as any).__visual = (text: string) => {
+    lastVisual = text;
+    drawRoomVisuals();
+  };
   if (import.meta.env.DEV) (root as any).__select = (x: number, y: number, state?: RoomUpdate, terrain?: string) => {
     if (state) lastState = state;
     if (terrain) roomTerrain = terrain;
@@ -592,6 +648,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   $('autopilot').addEventListener('click', toggleAutopilot);
   $('lock').addEventListener('click', toggleLock);
   $('mapbtn').addEventListener('click', toggleMap);
+  $('visbtn').addEventListener('click', toggleVisuals);
+  $('visbtn').setAttribute('aria-pressed', String(showVisuals));
   $('bookmark').addEventListener('click', toggleBookmark);
   $('full').addEventListener('click', () => toggleFull().catch(showError));
   const ARROWS: Record<string, string> = { ArrowUp: 'north', ArrowRight: 'east', ArrowDown: 'south', ArrowLeft: 'west' };
@@ -609,6 +667,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     } else if (k === 'a') toggleAutopilot();
     else if (k === 'l') toggleLock();
     else if (k === 'm') toggleMap();
+    else if (k === 'v') toggleVisuals();
     else if (k === 'b') toggleBookmark();
     else if (k === 'f') toggleFull().catch(showError);
     else if (k === 'd') $('debug').hidden = !$('debug').hidden;

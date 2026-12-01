@@ -93,6 +93,8 @@ pub struct RoomUpdate {
     pub objects: Vec<serde_json::Value>,
     pub users: serde_json::Map<String, serde_json::Value>,
     pub game_time: Option<u64>,
+    /// RoomVisuals of the last tick, one JSON object per line.
+    pub visual: String,
 }
 
 #[derive(Serialize)]
@@ -580,7 +582,7 @@ fn emit_state(app: &AppHandle, st: &RoomState) {
     let _ = app.emit_to(
         "fishbowl",
         "fishbowl-state",
-        RoomUpdate { room: st.room.clone(), objects: st.objects_list(), users: st.users.clone(), game_time: st.game_time },
+        RoomUpdate { room: st.room.clone(), objects: st.objects_list(), users: st.users.clone(), game_time: st.game_time, visual: st.visual.clone() },
     );
 }
 

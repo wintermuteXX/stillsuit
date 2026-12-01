@@ -987,3 +987,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   stays, as the way back. A hidden Control tab keeps its console and status running in the background. If the open
   tab is hidden, the app moves to the first tab still shown. Checked in the browser: all six listed, hiding Control
   and Bots removed them from the bar while Control stayed mounted.
+
+## 2026-12-01: step 10, RoomVisuals in the room view
+
+- The renderer has no RoomVisuals; the client draws them itself. The server (checked in the Screeps server code
+  that comes with the Steam install, `backend/lib/game/socket/rooms.js` and `engine/src/game/console.js`) adds a
+  `visual` field to every room update over the websocket: the logged-in player's drawing of the last tick, for
+  that room and for "all rooms", one JSON object per line (`t`: c circle, l line, r rect, p poly, t text; `s`: style).
+  STILLSUIT dropped that field.
+- Rust keeps it per room frame (`RoomState.visual`, replaced by each frame that carries it, an empty field clears it)
+  and sends it with the room update. The room view draws it on a 2D canvas over the room, sized and placed like the
+  room's canvas (sharp on high-density screens), under the HUD and the frame of a clicked tile; clicks go through.
+  `fishbowl/visuals.ts` parses and draws, with the documented defaults (white, opacity 0.5, width 0.1, radius 0.15,
+  text 0.5 tiles, centred, background padding 0.3; `font` as a number or "bold 0.7 serif"; dashed and dotted lines;
+  poly points as [x, y] or {x, y}); a broken line is skipped. A "Visuals" button (key V) shows or hides them; the
+  choice is remembered per window.
+- Map visuals (`Game.map.visual`) are for the world map and not shown.
+- Tests: Rust unit test for the field (set, kept, cleared). In the browser (stand-in for the WebGL canvas, the
+  visuals canvas is real): all five kinds drawn at the right tiles, a broken line skipped, the overlay exactly over
+  the room, the toggle and the remembered setting, clicks reaching the room. Not yet seen with a bot's real drawing:
+  screeps-ts draws its room plan on request (`os.plan.show('<room>')`).
