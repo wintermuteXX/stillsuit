@@ -20,6 +20,39 @@ const METAL: Record<string, string> = { U: 'Utrium', K: 'Keanium', L: 'Lemergium
 const BARS: Record<string, string> = { reductant: 'Reductant (hydrogen bar)', oxidant: 'Oxidant (oxygen bar)',
   purifier: 'Purifier (catalyst bar)', ghodium_melt: 'Ghodium melt', ops: 'Ops' };
 
+// Groups and their order, as the game lists resources: energy first, then minerals by tier, then commodities.
+const METALS = ['U', 'K', 'L', 'Z', 'G'];
+const T1 = ['OH', 'ZK', 'UL', ...METALS.flatMap((m) => [`${m}H`, `${m}O`])];
+const T2 = METALS.flatMap((m) => [`${m}H2O`, `${m}HO2`]);
+const GROUPS: { label: string; order: string[] }[] = [
+  { label: 'Energy', order: ['energy', 'power', 'ops'] },
+  { label: 'Minerals', order: ['H', 'O', 'U', 'L', 'K', 'Z', 'X', 'G'] },
+  { label: 'Compounds', order: T1 },
+  { label: 'Acids and alkalides', order: T2 },
+  { label: 'Catalyzed', order: T2.map((c) => `X${c}`) },
+  { label: 'Bars', order: ['utrium_bar', 'lemergium_bar', 'zynthium_bar', 'keanium_bar', 'ghodium_melt', 'oxidant', 'reductant', 'purifier', 'battery'] },
+  { label: 'Commodities', order: ['silicon', 'metal', 'biomass', 'mist',
+    'wire', 'switch', 'transistor', 'microchip', 'circuit', 'device',
+    'cell', 'phlegm', 'tissue', 'muscle', 'organoid', 'organism',
+    'alloy', 'tube', 'fixtures', 'frame', 'hydraulics', 'machine',
+    'condensate', 'concentrate', 'extract', 'spirit', 'emanation', 'essence',
+    'composite', 'crystal', 'liquid'] },
+];
+
+/** Resources in the game's order, in groups; anything unknown goes last ("Other"), by name. */
+export function groupStore(held: Held[]): { label: string; items: Held[] }[] {
+  const out: { label: string; items: Held[] }[] = [];
+  const placed = new Set<string>();
+  for (const g of GROUPS) {
+    const items = g.order.map((res) => held.find((h) => h.res === res)).filter((h): h is Held => !!h);
+    items.forEach((h) => placed.add(h.res));
+    if (items.length) out.push({ label: g.label, items });
+  }
+  const rest = held.filter((h) => !placed.has(h.res)).sort((a, b) => a.res.localeCompare(b.res));
+  if (rest.length) out.push({ label: 'Other', items: rest });
+  return out;
+}
+
 export function resourceName(code: string): string {
   if (BASE[code]) return BASE[code];
   if (BARS[code]) return BARS[code];

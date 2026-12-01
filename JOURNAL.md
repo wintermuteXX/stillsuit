@@ -878,3 +878,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: names checked with Node for 15 codes; in the browser with W5N8's storage (37 resources): all 37 icons
   loaded, hovering O shows "Oxygen", and a following update with a new amount (21k → 22.2k) kept the same element,
   still hovered.
+
+- **Order and structure for stores.** The icons stood in one wrapped row by amount, which looked wild for a full
+  storage. Resources now follow the game's order in groups: Energy (energy, power, ops), Minerals (H O U L K Z X G),
+  Compounds (OH ZK UL, then hydrides and oxides by metal), Acids and alkalides, Catalyzed, Bars, Commodities (raw,
+  then the chains), anything unknown under Other. Each group is a grid of three equal columns with the amount
+  right-aligned, so a resource is always in the same place. Up to three resources are a small table instead:
+  icon, full name, amount.
+- Tests in the browser with W5N8's storage (37 resources in 7 groups, in the expected order) and a tower (one
+  line: Energy 870).

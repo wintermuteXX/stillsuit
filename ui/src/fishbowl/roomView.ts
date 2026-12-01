@@ -8,7 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
-import { cardsAt, n, resourceName, type Card } from './objectInfo';
+import { cardsAt, groupStore, n, resourceName, type Card, type Held } from './objectInfo';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
@@ -320,11 +320,23 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       : '';
     const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
     // The game's resource icons (as in the client); the full name shows on hover, the code if an icon is missing.
-    const store = c.store?.length
-      ? `<div class="store">${c.store
-          .map((h) => `<span class="res" data-name="${esc(resourceName(h.res))}"><img src="${ICONS}${encodeURIComponent(h.res)}.png" alt="${esc(h.res)}" />${esc(n(h.amount))}</span>`)
-          .join('')}</div>`
-      : '';
+    // A few resources: a small table with names. Many: groups in the game's order, three aligned columns each.
+    const icon = (h: Held) => `<img src="${ICONS}${encodeURIComponent(h.res)}.png" alt="${esc(h.res)}" />`;
+    let store = '';
+    if (c.store?.length && c.store.length <= 3) {
+      store = `<table class="store-list">${groupStore(c.store)
+        .flatMap((g) => g.items)
+        .map((h) => `<tr><td>${icon(h)}</td><td>${esc(resourceName(h.res))}</td><td class="num">${esc(n(h.amount))}</td></tr>`)
+        .join('')}</table>`;
+    } else if (c.store?.length) {
+      store = groupStore(c.store)
+        .map(
+          (g) => `<div class="store-group"><div class="store-label">${esc(g.label)}</div><div class="store-grid">${g.items
+            .map((h) => `<span class="res" data-name="${esc(resourceName(h.res))}">${icon(h)}<span class="num">${esc(n(h.amount))}</span></span>`)
+            .join('')}</div></div>`,
+        )
+        .join('');
+    }
     return `<section class="card"><h4>${esc(c.title)}${c.kind ? ` <small>${esc(c.kind)}</small>` : ''}</h4>
       <dl>${rows(c.rows)}</dl>${store}${body}
       ${c.more.length ? `<details><summary>More</summary><dl>${rows(c.more)}</dl></details>` : ''}</section>`;
