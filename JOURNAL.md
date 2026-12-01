@@ -865,3 +865,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   In the browser the renderer's drawing was replaced by a stand-in canvas (no WebGL there); real clicks on it
   with the room's data selected storage, tower, controller, a creep and a rampart on the right tiles, a second
   click and Esc closed the panel. Not yet tried in the real app.
+
+- **Resource icons in the tile panel.** Store contents (and a mineral's type, a dropped resource) are shown with the
+  game's own icons from `static.screeps.com` (the host the client uses; already allowed in the CSP for console
+  icons) and the amount next to each; hovering shows the full name (Oxygen, Ghodium hydride, Catalyzed ghodium
+  alkalide, Utrium bar, Reductant (hydrogen bar) …: base minerals and bars by table, compounds built from the game's
+  naming, commodities from their id). A missing icon falls back to the code. All resources are shown, no longer
+  only eight.
+- The panel is rebuilt every tick, which would cut off a hover tooltip (and a native `title` tooltip disappears
+  whenever its element is replaced). The panel now only patches the text when nothing but text changed (same
+  markup without text), so elements stay; the tooltip is drawn with CSS (`::after` from `data-name`).
+- Tests: names checked with Node for 15 codes; in the browser with W5N8's storage (37 resources): all 37 icons
+  loaded, hovering O shows "Oxygen", and a following update with a new amount (21k → 22.2k) kept the same element,
+  still hovered.

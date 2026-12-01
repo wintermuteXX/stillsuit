@@ -5,7 +5,31 @@
 export type Obj = { _id: string; type: string; x: number; y: number; [k: string]: any };
 export type Users = Record<string, { username?: string; [k: string]: unknown }>;
 export type Row = [label: string, value: string];
-export type Card = { title: string; kind: string; rows: Row[]; body?: { part: string; count: number; boosted: number }[]; more: Row[] };
+export type Held = { res: string; amount: number };
+export type Card = {
+  title: string; kind: string; rows: Row[]; more: Row[];
+  body?: { part: string; count: number; boosted: number }[];
+  /** Resources held (store, mineral, dropped resource), biggest first; shown with the game's icons. */
+  store?: Held[];
+};
+
+// Full names for the icons' tooltips. Compounds follow the game's naming; commodities are their id in words.
+const BASE: Record<string, string> = { H: 'Hydrogen', O: 'Oxygen', U: 'Utrium', L: 'Lemergium', K: 'Keanium', Z: 'Zynthium',
+  X: 'Catalyst', G: 'Ghodium', OH: 'Hydroxide', ZK: 'Zynthium keanite', UL: 'Utrium lemergite' };
+const METAL: Record<string, string> = { U: 'Utrium', K: 'Keanium', L: 'Lemergium', Z: 'Zynthium', G: 'Ghodium' };
+const BARS: Record<string, string> = { reductant: 'Reductant (hydrogen bar)', oxidant: 'Oxidant (oxygen bar)',
+  purifier: 'Purifier (catalyst bar)', ghodium_melt: 'Ghodium melt', ops: 'Ops' };
+
+export function resourceName(code: string): string {
+  if (BASE[code]) return BASE[code];
+  if (BARS[code]) return BARS[code];
+  const m = code.match(/^(X?)([UKLZG])(H|O|H2O|HO2)$/);
+  if (m) {
+    const kind = { H: 'hydride', O: 'oxide', H2O: 'acid', HO2: 'alkalide' }[m[3]]!;
+    return `${m[1] ? 'Catalyzed ' + METAL[m[2]].toLowerCase() : METAL[m[2]]} ${kind}`;
+  }
+  return code.charAt(0).toUpperCase() + code.slice(1).replace(/_/g, ' ');
+}
 
 const NAMES: Record<string, string> = {
   constructedWall: 'Wall', constructionSite: 'Construction site', powerSpawn: 'Power spawn', powerBank: 'Power bank',
@@ -25,19 +49,16 @@ const HANDLED = new Set(['_id', 'type', 'x', 'y', 'room', 'user', 'name', 'hits'
 
 const title = (s: string) => NAMES[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 const short = (v: number, unit: number, suffix: string) => `${+(v / unit).toFixed(Math.abs(v) >= unit * 100 ? 0 : 1)}${suffix}`;
-const n = (v: number) => (Math.abs(v) >= 1e6 ? short(v, 1e6, 'M') : Math.abs(v) >= 1e4 ? short(v, 1e3, 'k') : String(Math.round(v)));
+export const n = (v: number) => (Math.abs(v) >= 1e6 ? short(v, 1e6, 'M') : Math.abs(v) >= 1e4 ? short(v, 1e3, 'k') : String(Math.round(v)));
 const ticks = (t: number) => (t > 1 ? `${n(t)} ticks` : t === 1 ? '1 tick' : 'now');
 
-function storeRows(o: Obj): Row[] {
+function storeOf(o: Obj): { rows: Row[]; held: Held[] } {
   const store: Record<string, number> = o.store ?? {};
-  const held = Object.entries(store).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const held = Object.entries(store).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([res, amount]) => ({ res, amount }));
   const cap = o.storeCapacity ?? (o.storeCapacityResource ? Object.values(o.storeCapacityResource as Record<string, number>).reduce((a, b) => a + b, 0) : null);
-  if (!held.length && !cap) return [];
-  const total = held.reduce((a, [, v]) => a + v, 0);
-  const rows: Row[] = [['Store', cap ? `${n(total)} / ${n(cap)}` : n(total)]];
-  for (const [res, v] of held.slice(0, 8)) rows.push([`· ${res}`, n(v)]);
-  if (held.length > 8) rows.push(['·', `${held.length - 8} more`]);
-  return rows;
+  if (!held.length && !cap) return { rows: [], held };
+  const total = held.reduce((a, h) => a + h.amount, 0);
+  return { rows: [['Store', cap ? `${n(total)} / ${n(cap)}` : n(total)]], held };
 }
 
 export function describe(o: Obj, users: Users, gameTime: number | null): Card {
@@ -49,6 +70,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   else if (o.hits != null) rows.push(['Hits', n(o.hits)]);
 
   let body: Card['body'];
+  let store: Held[] | undefined;
   switch (o.type) {
     case 'creep':
     case 'powerCreep': {
@@ -82,7 +104,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       if (o.nextRegenerationTime && gameTime) rows.push(['Regenerates in', ticks(o.nextRegenerationTime - t)]);
       break;
     case 'mineral':
-      rows.push(['Mineral', `${o.mineralType} · ${n(o.mineralAmount ?? 0)}`]);
+      store = [{ res: o.mineralType, amount: o.mineralAmount ?? 0 }];
       if (o.density) rows.push(['Density', String(o.density)]);
       if (o.nextRegenerationTime && gameTime) rows.push(['Regenerates in', ticks(o.nextRegenerationTime - t)]);
       break;
@@ -91,7 +113,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       if (o.progressTotal) rows.push(['Progress', `${n(o.progress ?? 0)} / ${n(o.progressTotal)}`]);
       break;
     case 'resource':
-      rows.push([o.resourceType ?? 'amount', n(o.amount ?? 0)]);
+      store = [{ res: o.resourceType ?? 'energy', amount: o.amount ?? 0 }];
       break;
     case 'rampart':
       rows.push(['Public', o.isPublic ? 'yes' : 'no']);
@@ -104,7 +126,9 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
     rows.push(['Spawning', `${o.spawning.name ?? '?'}${o.spawning.spawnTime && gameTime ? ` · ${ticks(o.spawning.spawnTime - t)}` : ''}`]);
   }
   if (o.energyCapacity != null && o.type !== 'source' && o.store == null) rows.push(['Energy', `${n(o.energy ?? 0)} / ${n(o.energyCapacity)}`]);
-  rows.push(...storeRows(o));
+  const held = storeOf(o);
+  rows.push(...held.rows);
+  if (held.held.length) store = held.held;
   if (o.cooldownTime && gameTime && o.cooldownTime > t) rows.push(['Cooldown', ticks(o.cooldownTime - t)]);
   else if (o.cooldown) rows.push(['Cooldown', ticks(o.cooldown)]);
   const decay = o.decayTime ?? o.nextDecayTime;
@@ -118,7 +142,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   more.push(['id', o._id]);
 
   const label = o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
-  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, more };
+  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, store, more };
 }
 
 /** Topmost first, as the client lists them: creeps, then structures, then the rest. */

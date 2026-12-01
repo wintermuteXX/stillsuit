@@ -8,7 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
-import { cardsAt, type Card } from './objectInfo';
+import { cardsAt, n, resourceName, type Card } from './objectInfo';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
@@ -306,6 +306,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   let roomTerrain = '';
   let selected: { x: number; y: number } | null = null;
   const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
+  let lastInfoHtml = '';
+  const shape = (h: string) => h.replace(/>[^<]*</g, '><');
   const PART_COLORS: Record<string, string> = { move: '#a9b7c6', work: '#ffe56d', carry: '#777', attack: '#f93842',
     ranged_attack: '#5d80b2', heal: '#65fd62', tough: '#fff', claim: '#b99cfb' };
 
@@ -316,8 +319,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
           .join('')}</div>`
       : '';
     const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    // The game's resource icons (as in the client); the full name shows on hover, the code if an icon is missing.
+    const store = c.store?.length
+      ? `<div class="store">${c.store
+          .map((h) => `<span class="res" data-name="${esc(resourceName(h.res))}"><img src="${ICONS}${encodeURIComponent(h.res)}.png" alt="${esc(h.res)}" />${esc(n(h.amount))}</span>`)
+          .join('')}</div>`
+      : '';
     return `<section class="card"><h4>${esc(c.title)}${c.kind ? ` <small>${esc(c.kind)}</small>` : ''}</h4>
-      <dl>${rows(c.rows)}</dl>${body}
+      <dl>${rows(c.rows)}</dl>${store}${body}
       ${c.more.length ? `<details><summary>More</summary><dl>${rows(c.more)}</dl></details>` : ''}</section>`;
   }
 
@@ -332,13 +341,42 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const v = roomTerrain ? roomTerrain.charCodeAt(y * 50 + x) - 48 : 0;
     const ground = v & 1 ? 'wall' : v & 2 ? 'swamp' : 'plain';
     const cards = lastState ? cardsAt(lastState.objects as any, lastState.users as any, lastState.game_time, x, y) : [];
-    // Keep open <details> open across the per-tick refresh.
-    const open = [...info.querySelectorAll('details')].map((d) => d.open);
-    info.innerHTML = `<header><b>${esc(shown)} · ${x}, ${y}</b><span class="muted">${ground}</span><button class="close" title="Close (Esc)" aria-label="Close">×</button></header>
+    const html = `<header><b>${esc(shown)} · ${x}, ${y}</b><span class="muted">${ground}</span><button class="close" title="Close (Esc)" aria-label="Close">×</button></header>
       ${cards.length ? cards.map(cardHtml).join('') : '<p class="muted">Nothing here.</p>'}`;
-    info.querySelectorAll('details').forEach((d, i) => (d.open = open[i] ?? false));
+    if (html !== lastInfoHtml) {
+      // Every tick brings new numbers. If only text changed, patch the text, so the elements (and a hover tooltip
+      // or an open "More") stay; otherwise rebuild the panel.
+      const patched = !info.hidden && lastInfoHtml && shape(html) === shape(lastInfoHtml) && patchText(info, html);
+      if (!patched) {
+        const open = [...info.querySelectorAll('details')].map((d) => d.open);
+        info.innerHTML = html;
+        info.querySelectorAll('details').forEach((d, i) => (d.open = open[i] ?? false));
+        info.querySelectorAll('img').forEach((img) =>
+          img.addEventListener('error', () => img.replaceWith(document.createTextNode(`${img.alt} `)), { once: true }),
+        );
+      }
+      lastInfoHtml = html;
+    }
     info.hidden = false;
     placeMark();
+  }
+
+  function patchText(target: HTMLElement, html: string): boolean {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const texts = (root: Node) => {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const out: Text[] = [];
+      while (w.nextNode()) out.push(w.currentNode as Text);
+      return out;
+    };
+    const have = texts(target);
+    const want = texts(t.content);
+    if (have.length !== want.length) return false;
+    have.forEach((node, i) => {
+      if (node.nodeValue !== want[i].nodeValue) node.nodeValue = want[i].nodeValue;
+    });
+    return true;
   }
 
   // The frame around the selected tile, over the canvas (which is square and centred in the stage).
@@ -355,6 +393,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
 
   function select(tile: { x: number; y: number } | null) {
     selected = tile;
+    lastInfoHtml = '';
     showInfo();
   }
 

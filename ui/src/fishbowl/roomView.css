@@ -81,3 +81,11 @@
 .roomview .info details { margin-top: 4px; }
 .roomview .info summary { cursor: pointer; color: var(--rv-muted); }
 .roomview.embedded .info { width: min(250px, calc(100% - 20px)); }
+.roomview .info .store { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 5px; }
+.roomview .info .res { position: relative; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; cursor: default; }
+.roomview .info .res img { height: 16px; width: auto; vertical-align: middle; }
+/* Own tooltip: a native title would vanish whenever the panel updates. */
+.roomview .info .res:hover::after {
+  content: attr(data-name); position: absolute; left: 0; bottom: calc(100% + 3px); z-index: 5; white-space: nowrap;
+  background: #1d2026; color: #e3e5e8; border: 1px solid #343941; border-radius: 4px; padding: 1px 6px; font-size: 11px; pointer-events: none;
+}
