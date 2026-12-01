@@ -969,3 +969,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   before Settings, Settings → Tabs hiding API and adding a tab updated the bar at once, Profiles and Rooms show
   under Settings, the wiki page embedded in its tab. Not yet tried in the real app (it was not rebuilt here, to
   spare memory): the frame there depends on the CSP change and WebKitGTK, and "Open in window" only exists there.
+
+## 2026-12-01: desktop shortcut, start notices
+
+- A desktop shortcut "STILLSUIT (dev)" (also in the app menu) runs `~/.local/bin/stillsuit-dev` in a terminal:
+  it loads nvm, runs `npx tauri dev` in the project and waits for Enter at the end. Outside the repository; no
+  shortcut for an installed release yet, since none is installed.
+- The start printed "no Svelte config found"; `ui/svelte.config.js` (defaults) silences it. The other notice,
+  "libayatana-appindicator is deprecated", comes from the system's tray library that Tauri's tray links to; it is
+  harmless and cannot be switched off from STILLSUIT.
