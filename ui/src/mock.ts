@@ -97,6 +97,12 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'empire_get':
+          return { game_time: 624510, problems: [], rooms: [
+            { room: 'W7N7', level: 4, progress: 0.62, downgrade_in: 3200, safe_mode_for: null, energy: 900, energy_capacity: 1300, storage_energy: 42000, storage_used: 51000, storage_capacity: 1000000, terminal_used: null, spawns: 1, spawning: [], towers: 1, own_creeps: 9, hostile_creeps: 3, invaders: 0, construction_sites: 2, warnings: ['3 hostile creeps', 'downgrade in 3200 ticks'] },
+            { room: 'W1N4', level: 6, progress: 0.31, downgrade_in: 140000, safe_mode_for: null, energy: 2300, energy_capacity: 2300, storage_energy: 180000, storage_used: 260000, storage_capacity: 1000000, terminal_used: 48000, spawns: 2, spawning: ['Hauler12'], towers: 3, own_creeps: 21, hostile_creeps: 0, invaders: 0, construction_sites: 0, warnings: [] },
+            { room: 'W2N4', level: 2, progress: 0.8, downgrade_in: 9000, safe_mode_for: 4200, energy: 300, energy_capacity: 550, storage_energy: null, storage_used: null, storage_capacity: null, terminal_used: null, spawns: 1, spawning: [], towers: 0, own_creeps: 4, hostile_creeps: 0, invaders: 0, construction_sites: 5, warnings: [] },
+          ] };
         case 'memory_get':
           // Demo memory, made up for the mock. A read of creeps.Harvester1.working answers as if the bot changed it.
           if ((args as { path?: string })?.path === 'creeps.Harvester1.working') return false;

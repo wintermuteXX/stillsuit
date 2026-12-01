@@ -13,6 +13,7 @@ pub mod fishbowl;
 pub mod links;
 pub mod memory;
 pub mod monitor;
+pub mod empire;
 pub mod error;
 pub mod paths;
 pub mod rooms;

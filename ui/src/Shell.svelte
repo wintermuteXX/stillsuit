@@ -8,6 +8,9 @@
   import Settings from './Settings.svelte';
   import WebTab from './WebTab.svelte';
   import Memory from './Memory.svelte';
+  import Empire from './Empire.svelte';
+  import { invoke } from '@tauri-apps/api/core';
+  import { fishbowl } from './api';
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
   import Links from './Links.svelte';
@@ -16,6 +19,7 @@
   // Fixed tabs (each can be hidden in Settings → Tabs); own tabs (web pages) come before Settings.
   const FIXED: { id: string; label: string }[] = [
     { id: 'control', label: 'Control' },
+    { id: 'empire', label: 'Empire' },
     { id: 'memory', label: 'Memory' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
@@ -62,6 +66,14 @@
   setup.firstRun().then((first) => (wizard = first)).catch(() => {});
   loadProfiles();
 
+  /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to Control. */
+  async function showRoom(profile: string, room: string) {
+    const st = await fishbowl.status().catch(() => null);
+    if (st?.profile !== profile) await invoke('fishbowl_start', { name: profile }).catch(() => {});
+    await fishbowl.pick(room).catch(() => {});
+    if (TABS.some((t) => t.id === 'control')) tab = 'control';
+  }
+
   function onKey(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey)) return;
     const i = Number(e.key) - 1;
@@ -106,6 +118,8 @@
             <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
         {/if}
       </div>
+    {:else if tab === 'empire'}
+      <div class="pane"><Empire onshow={showRoom} /></div>
     {:else if tab === 'memory'}
       <div class="pane fill"><Memory /></div>
     {:else if tab === 'highscores'}

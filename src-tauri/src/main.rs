@@ -201,6 +201,16 @@ async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
 }
 
+// ---- empire ----
+
+/// A summary of every own room of the profile's player.
+#[tauri::command]
+async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::empire::Empire> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::empire::load(&s).await.map_err(err)
+}
+
 // ---- memory ----
 
 /// Memory at `path` of the profile's player (all of it for an empty path).
@@ -732,6 +742,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::pick_file,
         setup::open_url,
         setup::links_list,
+        empire_get,
         memory_get,
         memory_set,
         segment_get,
@@ -815,6 +826,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::pick_file,
         setup::open_url,
         setup::links_list,
+        empire_get,
         memory_get,
         memory_set,
         segment_get,

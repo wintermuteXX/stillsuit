@@ -1038,3 +1038,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   path again (one extra read) and compares it with what was loaded (key order ignored). The confirmation then says
   "Unchanged since you loaded it", or warns "Changed since you loaded it" with the value now and a button to take
   that value into the editor instead. Checked in the browser with mock answers for both cases.
+
+## 2026-12-01: step 12, Empire tab
+
+- New tab **Empire** (after Control, hideable): every own room as a card with controller level and progress to
+  the next, downgrade countdown, safe mode, energy in spawns and extensions (disabled extensions left out),
+  storage and terminal, own and hostile creeps (invaders counted apart, source keepers not hostile), spawns with
+  what they build, towers, construction sites. Warnings (hostile creeps, downgrade within 5,000 ticks, no spawn)
+  are shown on the card, which gets a yellow frame, and such rooms come first. A summary line counts rooms, creeps,
+  energy in storages and rooms with warnings. A click on a room shows it in the Control tab's room view (the chooser
+  is started for the profile if it follows another one).
+- Data (`crates/core/src/empire.rs`, command `empire_get`): own rooms from `/api/user/rooms` (by shard on the MMO,
+  a plain list on private servers, read in the server code), the game time, and `room-objects` per room. Loaded
+  when the tab opens and every minute while it is open; rooms that cannot be read are listed with the reason.
+- Bugs found on the way: the automatic load read `loading` and would have re-triggered itself after every load
+  (run untracked now, as in the Memory tab); a missing space before "·" (Svelte drops it at the start of `{#if}`).
+- Tests: unit tests for the own-rooms answers and a room summary (level progress, downgrade, safe mode, energy,
+  storage, creep counts, warnings); the summary of the real W5N8 (public data): RCL 8, 12,600 energy capacity
+  (60 extensions and 2 spawns), 6 towers, storage 429k of 1M, no warnings. In the browser with mock data: one
+  request on opening, the cards, a click picking the room and switching to Control.
