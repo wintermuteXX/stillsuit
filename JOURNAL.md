@@ -916,3 +916,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Each card has two separator lines: under its title, and between the data and what follows (the resources or a
   creep's body).
 - Checked in the browser with W5N8's terminal (stand-in canvas as before).
+
+- **A click on the ID copies it** to the clipboard (the clipboard API, with the old selection-and-copy way as a
+  fallback) and shows "ID copied: …" for 1.6 s at the bottom right of the room view. The notice lives outside the
+  panel, so the per-tick update of the panel cannot remove it; the ID shows a copy cursor and turns yellow on hover.
+- Tested in the browser: the click shows the notice, which then disappears; reading the clipboard back is not
+  allowed there, so the copied text itself is checked in the app.

@@ -78,7 +78,8 @@ const MARKUP = `
     <div class="error" data-rv="error"></div>
   </div>
   <div class="tile-mark" data-rv="mark" hidden></div>
-  <aside class="info" data-rv="info" hidden aria-live="polite"></aside>`;
+  <aside class="info" data-rv="info" hidden aria-live="polite"></aside>
+  <div class="toast" data-rv="toast" role="status" hidden></div>`;
 
 export type RoomViewOptions = {
   /** In the Control tab: sized by its box, keys only while it has focus, ⛶ opens the room view window. */
@@ -318,7 +319,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
           .map((b) => `<span class="part" style="border-color:${PART_COLORS[b.part] ?? '#888'}" title="${esc(b.part)}${b.boosted ? `, ${b.boosted} boosted` : ''}">${esc(b.part.replace('_attack', ''))} ${b.count}${b.boosted ? '★' : ''}</span>`)
           .join('')}</div>`
       : '';
-    const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === 'ID' ? ' class="id"' : ''}>${esc(v)}</dd>`).join('');
+    const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === 'ID' ? ' class="id" title="Click to copy"' : ''}>${esc(v)}</dd>`).join('');
     // The game's resource icons (as in the client); the full name shows on hover, the code if an icon is missing.
     // A few resources: a small table with names. Many: groups in the game's order, three aligned columns each.
     const icon = (h: Held) => `<img src="${ICONS}${encodeURIComponent(h.res)}.png" alt="${esc(h.res)}" />`;
@@ -419,8 +420,39 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     select(selected && selected.x === x && selected.y === y ? null : { x, y });
   });
   on($('info'), 'click', (e: MouseEvent) => {
-    if ((e.target as Element).closest('.close')) select(null);
+    const target = e.target as Element;
+    if (target.closest('.close')) select(null);
+    const id = target.closest('dd.id');
+    if (id?.textContent) copy(id.textContent.trim());
   });
+
+  // A click on an ID copies it. The clipboard API needs a secure context (the app has one); the old way through a
+  // selection is the fallback. The notice sits outside the panel, so the per-tick update does not remove it.
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  function toast(text: string) {
+    const t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 1600);
+  }
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      root.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      if (!ok) return toast('Could not copy the ID');
+    }
+    toast(`ID copied: ${text}`);
+  }
+  cleanups.push(() => clearTimeout(toastTimer));
   if (import.meta.env.DEV) (root as any).__select = (x: number, y: number, state?: RoomUpdate, terrain?: string) => {
     if (state) lastState = state;
     if (terrain) roomTerrain = terrain;

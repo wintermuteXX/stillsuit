@@ -103,4 +103,11 @@
 .roomview .info dl + .store-list, .roomview .info dl + .store-group, .roomview .info dl + .body {
   margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
-.roomview .info dd.id { font: 11px ui-monospace, monospace; color: var(--rv-muted); user-select: all; }
+.roomview .info dd.id { font: 11px ui-monospace, monospace; color: var(--rv-muted); user-select: all; cursor: copy; }
+.roomview .info dd.id:hover { color: var(--rv-accent); }
+/* Short notice, e.g. "ID copied". */
+.roomview .toast {
+  position: absolute; z-index: 6; right: 14px; bottom: 16px; max-width: min(280px, calc(100% - 28px));
+  background: #1d2026; color: #e3e5e8; border: 1px solid var(--rv-accent); border-radius: 6px; padding: 5px 10px;
+  font-size: 12px; overflow-wrap: anywhere; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
