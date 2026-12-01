@@ -2,13 +2,13 @@
 
 **S**creeps **T**elemetry, **I**nsights, **L**ogs, **L**auncher, **S**pectator, **U**nattended **I**ntegration **T**esting.
 
-A standalone desktop tool for Screeps players: set up and run a private server, connect to servers and
-deploy code, watch the game in a fishbowl view, hear important events, and run test scenarios.
+A standalone desktop tool for Screeps players: set up and run a private server, connect to servers, watch the
+game in a room view with a fishbowl autopilot, hear important events, and run test scenarios and benchmarks.
 
 Early stage. What exists:
 
 - the desktop app ([src-tauri/](src-tauri), UI in [ui/](ui)): tray, control window with status tiles, live
-  console, server start/stop, deploy, doctor, voice output, test scenarios, open-source bots and benchmarks with
+  console, server start/stop, doctor, voice output, test scenarios, open-source bots and benchmarks with
   highscores, a room view whose autopilot (the fishbowl) picks the liveliest room by itself, community links,
   and an offline API reference;
 - the `stillsuit` command line tool ([crates/cli](crates/cli)) on the core library ([crates/core](crates/core));
@@ -36,7 +36,7 @@ npx tauri dev
 ```
 
 On the first start a setup wizard asks what to connect (local test server, another private server, or the
-MMO), checks the login and optionally the code folder and Claude Code; everything can be changed later in the
+MMO), checks the login and optionally the code folder (for scenarios and benchmarks); everything can be changed later in the
 Profiles tab. Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The room view opens from the tray, the Control tab or the Rooms tab: arrow keys or the edge buttons move to the
 neighbour rooms, `G` types a room name, `M` shows a map, `B` bookmarks, `A` switches the autopilot (the fishbowl,
 which picks rooms by itself; set it up in the Rooms tab), `L` locks the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
@@ -54,13 +54,11 @@ target/release/stillsuit doctor
 
 | Command | What it does |
 |---|---|
-| `stillsuit doctor [-p NAME] [--json]` | checks Docker, server files, Steam key, port, server, tick rate, login, Steam client, MCP; a fix for each problem |
+| `stillsuit doctor [-p NAME] [--json]` | checks Docker, server files, Steam key, port, server, tick rate, login, Steam client; a fix for each problem |
 | `stillsuit status [-p NAME]` | protocol, users, tick rate per shard, mods |
 | `stillsuit setup` | writes the local server's compose file and config, stores the Steam key in the keychain |
 | `stillsuit server up\|down\|ps [-p NAME]` | starts, stops or lists the local server |
 | `stillsuit profile list\|show\|add\|remove\|default\|login\|logout` | manages profiles; `login` checks the password or token with the server and stores it in the keychain |
-| `stillsuit deploy [-p NAME]` | runs the profile's build command, uploads its code folder, records the git commit |
-| `stillsuit deploys` | which commit was last deployed to each profile |
 | `stillsuit console [EXPR] [-p NAME]` | follows the live console, or runs one expression and prints the result |
 | `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
@@ -70,7 +68,6 @@ target/release/stillsuit doctor
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
 | `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel @profile:local` |
-| `stillsuit mcp status\|connect [-p NAME]` | Claude Code: show whether it is connected, or register the MCP server |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
 Profiles live in `~/.config/stillsuit/profiles.toml` (no secrets); without that file there is one profile,
@@ -101,7 +98,7 @@ explained.
 
 ## Scenarios
 
-A scenario sets up a situation on the local server, deploys your code, watches checks and saves a report:
+A scenario sets up a situation on the local server, uploads your code, watches checks and saves a report:
 
 ```toml
 name = "smoke"

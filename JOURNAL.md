@@ -887,3 +887,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   icon, full name, amount.
 - Tests in the browser with W5N8's storage (37 resources in 7 groups, in the expected order) and a tower (one
   line: Energy 870).
+
+## 2026-12-01: deploy and the Claude Code connection removed
+
+- Taken out at the user's request, for now:
+  - **Deploy:** the Deploy panel and "Deployed" tile in the Control tab, the tray's "Deploy" entry, the app
+    commands `run_deploy`/`deploys` and the `deploy-step` events, `stillsuit deploy` and `stillsuit deploys`,
+    and `can_deploy` in the profile list. Asked first how far it should go: scenarios and benchmarks keep
+    uploading the profile's code to the test server (the core's `deploy` module stays for them), so the code
+    folder and build command stay in the profile and the wizard, now explained as "for scenarios and benchmarks".
+  - **Claude Code / MCP:** `crates/core/src/mcp.rs`, the hidden `stillsuit-app mcp-serve` entry point, the app
+    commands `mcp_status`/`mcp_connect`, `stillsuit mcp status|connect` and `mcp-serve`, the Doctor's "Claude
+    Code MCP" check (and its two test assertions), the "Claude Code" panel in Profiles and the wizard's Claude
+    step (the wizard now goes from the code step straight to the checks). The `screeps-mcp` link stays in the
+    Links tab as a community project.
+- README and DESIGN no longer list them (DESIGN notes the removal under steps 2 and 6).
+- A slip on the way: cutting the CLI's `McpCmd` enum took the `ScenarioCmd` enum after it along; the compiler
+  caught it and it was restored from the last commit. The final diff of the CLI was checked line by line to
+  contain only deploy and MCP lines.
+- Tests: 88 unit tests (two fewer with the MCP module), clippy, type check; the CLI's command list; the running
+  app rebuilt and started; the Control tab in the browser (five tiles, sidebar with local server, voice, doctor).

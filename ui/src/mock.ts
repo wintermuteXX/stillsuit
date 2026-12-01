@@ -10,25 +10,19 @@ export function installMock() {
       switch (cmd) {
         case 'profiles':
           return [
-            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, can_deploy: true, is_default: true },
-            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, can_deploy: true, is_default: false },
+            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, is_default: true },
+            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, is_default: false },
           ];
         case 'status':
           return {
             reachable: true, error: null, protocol: 14, users: 3, mods: ['screepsmod-auth', 'screepsmod-admin-utils'], tick_ms: 723.5,
             user: { id: 'abc', username: 'stillsuit-test', cpu: 100, gcl_level: 3, gcl_progress: 0.42 }, login_error: null,
           };
-        case 'deploys':
-          return {
-            local: { branch: 'default', at: now - 300, bytes: 48211, modules: ['main'], git: { commit: 'e655e88', subject: 'Tower repair priorities', dirty: true } },
-            mmo: { branch: 'main', at: now - 86400 * 2, bytes: 48100, modules: ['main'], git: { commit: '1a2b3c4', subject: 'Release 0.9', dirty: false } },
-          };
         case 'run_doctor':
           return [
             { id: 'docker', name: 'Docker', level: 'ok', detail: 'Docker version 29.1.3' },
             { id: 'steam-key', name: 'Steam key', level: 'fail', detail: 'not set', fix: 'stillsuit setup' },
             { id: 'tick', name: 'Tick rate', level: 'ok', detail: '724 ms per tick' },
-            { id: 'mcp', name: 'Claude Code MCP', level: 'skip', detail: 'not found (optional)' },
           ];
         case 'console_start':
           setTimeout(() => emit('update-available', { current: '0.1.0', version: '0.2.0', notes: 'Fishbowl boosts, scenario compare', date: null }), 300);
@@ -155,8 +149,6 @@ export function installMock() {
             { id: 'daemon', name: 'Docker daemon', level: 'ok', detail: 'running, version 29.1.3' },
             { id: 'compose', name: 'Docker Compose', level: 'ok', detail: '2.40.3' },
           ];
-        case 'mcp_status':
-          return { node: 'v24.22.1', node_ok: true, claude_cli: false, registered: false, command: 'claude mcp add --scope user stillsuit-local -- /usr/bin/stillsuit-app mcp-serve local' };
         case 'update_check':
           return null;
         case 'scenario_running':

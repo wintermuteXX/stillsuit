@@ -11,7 +11,7 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
-    announce, benchmark, bots, deploy, mcp, monitor, rules, scenario,
+    announce, benchmark, bots, monitor, rules, scenario,
     session::Session,
     voice,
     socket::{self, SocketEvent},
@@ -67,13 +67,6 @@ enum Cmd {
         #[arg(short, long, global = true)]
         profile: Option<String>,
     },
-    /// Build (if configured) and upload the profile's code; remembers the commit per profile
-    Deploy {
-        #[arg(short, long)]
-        profile: Option<String>,
-    },
-    /// Show which commit was last deployed to each profile
-    Deploys,
     /// Follow the live console; with an expression, run it and print the result
     Console {
         expression: Option<String>,
@@ -122,14 +115,6 @@ enum Cmd {
         #[command(subcommand)]
         action: BenchCmd,
     },
-    /// Claude Code: show the status or register the MCP server for a profile
-    Mcp {
-        #[command(subcommand)]
-        action: McpCmd,
-    },
-    /// Run the Screeps MCP server for a profile on stdin/stdout (what Claude Code starts)
-    #[command(name = "mcp-serve", hide = true)]
-    McpServe { profile: String },
     /// Follow one room over the websocket and print what changes each tick (for debugging)
     Room {
         room: String,
@@ -201,20 +186,6 @@ enum BenchCmd {
     Up,
     /// Stop the benchmark server
     Down,
-}
-
-#[derive(Subcommand)]
-enum McpCmd {
-    /// Node, Claude Code CLI and registration for a profile
-    Status {
-        #[arg(short, long)]
-        profile: Option<String>,
-    },
-    /// Register STILLSUIT's MCP server for a profile in Claude Code (user scope)
-    Connect {
-        #[arg(short, long)]
-        profile: Option<String>,
-    },
 }
 
 #[derive(Subcommand)]
@@ -319,10 +290,10 @@ struct AddArgs {
     /// Local only: use an existing docker-compose.yml instead of the one from `stillsuit setup`
     #[arg(long)]
     compose_file: Option<PathBuf>,
-    /// Folder with the built code that `deploy` uploads (main.js and other modules)
+    /// Folder with the built code that scenarios and benchmarks upload (main.js and other modules)
     #[arg(long)]
     code_dir: Option<PathBuf>,
-    /// Command run before each deploy, in the code folder's repository root
+    /// Command run before the code is uploaded, in the code folder's repository root
     #[arg(long)]
     build_command: Option<String>,
 }
@@ -345,33 +316,6 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Setup { force, steam_key_stdin } => setup_cmd(force, steam_key_stdin),
         Cmd::Server { action, profile } => server_cmd(action, profile.as_deref()),
         Cmd::Profile { action } => profile_cmd(action).await,
-        Cmd::Deploy { profile } => {
-            let profiles = Profiles::load()?;
-            let (name, p) = profiles.resolve(profile.as_deref())?;
-            let session = Session::open(&name, p, &Keyring).await?;
-            let r = deploy::deploy(&name, p, &session, |step| println!("{step}")).await?;
-            let commit = r.git.as_ref().map(|g| format!(" at {}{}", g.commit, if g.dirty { " (dirty)" } else { "" })).unwrap_or_default();
-            println!("deployed to {name}{commit}: {}", r.modules.join(", "));
-            Ok(ExitCode::SUCCESS)
-        }
-        Cmd::Deploys => {
-            let profiles = Profiles::load()?;
-            let records = deploy::load_records()?;
-            for name in profiles.profiles.keys() {
-                match records.get(name) {
-                    Some(r) => {
-                        let git = r
-                            .git
-                            .as_ref()
-                            .map(|g| format!("{}{}  {}", g.commit, if g.dirty { "+" } else { "" }, g.subject))
-                            .unwrap_or_else(|| "(no git)".into());
-                        println!("{name:16} {git}  [{} , {} bytes, {}]", r.branch, r.bytes, ago(r.at));
-                    }
-                    None => println!("{name:16} not deployed by stillsuit"),
-                }
-            }
-            Ok(ExitCode::SUCCESS)
-        }
         Cmd::Console { expression, profile, seconds } => {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
@@ -465,30 +409,6 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Scenario { action } => scenario_cmd(action).await,
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
-        Cmd::McpServe { profile } => {
-            let code = tokio::task::spawn_blocking(move || mcp::serve(&profile, &Keyring)).await??;
-            Ok(ExitCode::from(code.clamp(0, 255) as u8))
-        }
-        Cmd::Mcp { action } => {
-            let profiles = Profiles::load()?;
-            let (McpCmd::Status { profile } | McpCmd::Connect { profile }) = &action;
-            let (name, p) = profiles.resolve(profile.as_deref())?;
-            mcp::config_for(&name, p)?; // needs a login
-            let exe = mcp::current_exe();
-            match action {
-                McpCmd::Status { .. } => {
-                    let st = mcp::status(&exe, &name);
-                    println!("Node.js:         {}", st.node.as_deref().map(|v| if st.node_ok { v.to_string() } else { format!("{v} (needs 20+)") }).unwrap_or_else(|| "not found (needs 20+)".into()));
-                    println!("Claude Code CLI: {}", if st.claude_cli { "found" } else { "not found" });
-                    println!("registered:      {}", if st.registered { mcp::server_name(&name) } else { "no".into() });
-                    if !st.registered {
-                        println!("\nregister with:\n  {}", st.command);
-                    }
-                }
-                McpCmd::Connect { .. } => println!("{}", mcp::register(&exe, &name)?),
-            }
-            Ok(ExitCode::SUCCESS)
-        }
         Cmd::Room { room, profile, seconds } => {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;

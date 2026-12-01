@@ -2,7 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
-  import { api, ago, type UpdateInfo, type BotEventPayload, type DeployRecord, type ProfileView, type Status } from './api';
+  import { api, type UpdateInfo, type BotEventPayload, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
   import Voice from './Voice.svelte';
@@ -10,7 +10,6 @@
   let profiles = $state<ProfileView[]>([]);
   let selected = $state('');
   let status = $state<Status | null>(null);
-  let deploys = $state<Record<string, DeployRecord>>({});
   let cpu = $state<{ used: number; memory: number } | null>(null);
   /** From the bot's structured `stats` events, if it sends them. */
   let bucket = $state<number | null>(null);
@@ -18,7 +17,6 @@
   let updating = $state<string | null>(null);
   let busy = $state('');
   let message = $state<{ text: string; error: boolean } | null>(null);
-  let deployStep = $state('');
   let loadError = $state('');
 
   const current = $derived(profiles.find((p) => p.name === selected));
@@ -29,7 +27,6 @@
       if (!profiles.some((p) => p.name === selected)) {
         selected = (profiles.find((p) => p.is_default) ?? profiles[0])?.name ?? '';
       }
-      deploys = await api.deploys();
       loadError = '';
     } catch (e) {
       loadError = String(e);
@@ -61,7 +58,6 @@
     refresh();
     load();
   });
-  const unlistenStep = listen<{ profile: string; step: string }>('deploy-step', (e) => (deployStep = e.payload.step));
   const unlistenBot = listen<BotEventPayload>('bot-event', (e) => {
     const { profile, event } = e.payload;
     if (profile === selected && event.kind === 'stats' && event.fields.bucket != null) bucket = Number(event.fields.bucket);
@@ -119,7 +115,6 @@
     unlistenProgress.then((u) => u());
     clearInterval(timer);
     unlistenRefresh.then((u) => u());
-    unlistenStep.then((u) => u());
     unlistenBot.then((u) => u());
   });
 
@@ -132,20 +127,12 @@
       message = { text: String(e), error: true };
     } finally {
       busy = '';
-      deployStep = '';
       refresh();
-      deploys = await api.deploys().catch(() => deploys);
     }
   }
 
   const serverUp = () => act('up', () => api.serverUp(selected));
   const serverDown = () => act('down', () => api.serverDown(selected));
-  const deploy = () =>
-    act('deploy', async () => {
-      const r = await api.deploy(selected);
-      const commit = r.git ? ` at ${r.git.commit}${r.git.dirty ? ' (uncommitted changes)' : ''}` : '';
-      return `Deployed ${r.modules.length} modules${commit}.`;
-    });
 
   const fmtTick = (ms: number | null | undefined) => (ms == null ? '—' : ms >= 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
 </script>
@@ -209,17 +196,6 @@
         <div class="bar" title="{Math.round(bucket / 100)} %"><div style="width: {Math.min(100, bucket / 100)}%"></div></div>
       {:else}<div class="sub" title={'Bots report it with: console.log(\'@stillsuit \' + JSON.stringify({type: \'stats\', bucket: Game.cpu.bucket}))'}>sent by the bot (stats event)</div>{/if}
     </div>
-    <div class="tile">
-      <div class="label">Deployed</div>
-      {#if deploys[selected]}
-        {@const d = deploys[selected]}
-        <div class="value mono">{d.git ? d.git.commit : 'no git'}{d.git?.dirty ? '+' : ''}</div>
-        <div class="sub">{d.git?.subject ?? ''} · {ago(d.at)}</div>
-      {:else}
-        <div class="value">—</div>
-        <div class="sub">not deployed by STILLSUIT</div>
-      {/if}
-    </div>
   </div>
 
   <main>
@@ -248,33 +224,6 @@
           </div>
         </section>
       {/if}
-
-      <section>
-        <h2>Deploy</h2>
-        <div class="row">
-          <button class="primary" onclick={deploy} disabled={!!busy || !current?.can_deploy}>
-            {busy === 'deploy' ? 'Deploying…' : `Deploy to ${selected}`}
-          </button>
-        </div>
-        {#if busy === 'deploy' && deployStep}<p class="muted small">{deployStep}</p>{/if}
-        {#if current && !current.can_deploy}<p class="muted small">Needs a login and a code folder (Profiles tab).</p>{/if}
-        <table>
-          <tbody>
-            {#each profiles as p (p.name)}
-              <tr class:current={p.name === selected}>
-                <td>{p.name}</td>
-                {#if deploys[p.name]}
-                  {@const d = deploys[p.name]}
-                  <td class="mono">{d.git?.commit ?? '—'}{d.git?.dirty ? '+' : ''}</td>
-                  <td class="muted">{d.branch} · {ago(d.at)}</td>
-                {:else}
-                  <td class="muted" colspan="2">—</td>
-                {/if}
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </section>
 
       {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
 
@@ -316,11 +265,6 @@
   h2 { font-size: 14px; margin: 0 0 8px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .message { margin: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; word-break: break-word; white-space: pre-wrap; }
-  .small { font-size: 12px; margin: 6px 0 0; }
-  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
-  td { padding: 3px 4px; border-top: 1px solid var(--line); }
-  tr.current td:first-child { color: var(--accent); }
-  .mono { font-family: var(--mono); }
   @media (max-width: 860px) {
     main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 1fr) auto; }
   }

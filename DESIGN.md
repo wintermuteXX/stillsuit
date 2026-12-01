@@ -15,14 +15,13 @@ A standalone desktop tool for Screeps players, not tied to one bot or one person
 single place to:
 
 - set up and run a local private server (Docker), and check that everything works;
-- connect to servers (local, other private servers, the MMO) and deploy code;
+- connect to servers (local, other private servers, the MMO);
 - watch the game: status, console, alerts, a **room view** to look at any room and move between rooms, and the
   **fishbowl**, an autopilot on top of that view that picks rooms by itself;
 - hear what matters: **voice output** for selected log and game events;
 - run repeatable test **scenarios** against foreign bots, download well-known open-source bots for them with
   one click, and keep **highscores** of benchmark runs;
 - have the community's **links** and an offline **API reference** at hand;
-- optionally hook up Claude Code through an MCP server.
 
 **Universal, not for one bot.** Everything must work for any bot, with nothing from the user's own bot built
 into STILLSUIT. Where a feature gets better with knowledge of the bot (operations, remote rooms, the bucket),
@@ -52,7 +51,7 @@ the official client.
 ```
 stillsuit/
   crates/core       profiles, API + websocket client, event bus, rules, Docker, scenarios
-  crates/cli        `stillsuit doctor | setup | server up|down | deploy | scenario run …`
+  crates/cli        `stillsuit doctor | setup | server up|down | scenario run …`
   src-tauri/        Tauri app: tray, windows, commands exposed to the UI
   ui/               TypeScript UI: control window with tabs, fishbowl window, settings
   templates/        docker-compose and server config templates
@@ -74,7 +73,6 @@ The core does not depend on the UI: it is tested without a window, and the CLI w
   - the server answers, and its tick rate
   - tokens valid
   - Steam client found (optional)
-  - MCP registered (optional)
 - **Docker cannot be installed silently on every OS.** The tool detects what is missing, explains it and
   offers to install:
   - Linux: the official script or package repository
@@ -82,21 +80,18 @@ The core does not depend on the UI: it is tested without a window, and the CLI w
   - macOS: a download link
 - **Private server:** a bundled compose template (screeps-launcher, MongoDB, Redis), filled in by a setup
   wizard with the user's Steam key; mods are selectable.
-- **MCP (optional):** a "connect Claude Code" step that registers the Screeps MCP server
-  (`claude mcp add …`). Built on the community server `screeps-mcp`: STILLSUIT is the launcher
-  (`stillsuit-app mcp-serve <profile>`) and hands it the login from the keychain as an environment variable.
 - **Secrets** (tokens, Steam key, server password) live in the OS keychain, never in config files.
 
 ### 2. Profiles and control
 
 - **Profiles:** local server, other private servers, MMO shards. Each holds the URL, auth and the code branch.
-- **Control window:** status tiles (server, tick, bucket, GCL, CPU), the live console, start and stop for
-  the server, and deploy, which shows the commit running on each target.
+- **Control window:** status tiles (server, tick, bucket, GCL, CPU), the room view with the live console below
+  it, start and stop for the server.
 - **Tabs in the control window** (planned): **Control** (today's view), **Rooms** (room view and fishbowl,
   part 3), **Scenarios** (part 5), **Highscores** (part 6), **Links** and **API** (part 7). The fishbowl window
   stays separate so it can sit on a second screen.
 - **Setup in the app** (planned): a first-start wizard and a profile panel, so nobody needs the terminal:
-  add a server, log in, pick the code folder and build command, Steam key and local server, connect Claude Code.
+  add a server, log in, pick the code folder and build command (for scenarios and benchmarks), Steam key and local server.
 - **Tray:** status and quick actions, plus notifications for alerts.
 
 ### 3. Room view and fishbowl
@@ -256,7 +251,8 @@ control window or its own window (second screen, fullscreen).
    uses screeps-launcher with its built-in database for now; MongoDB and Redis come when a scenario needs
    them. A profile can also point at an existing compose file instead of the managed one.
 2. **Tauri shell:** tray, control window, deploy. *Built.* Deploy uploads a profile's code folder (optional build
-   command first) and records the git commit per profile. The bucket tile waits for the structured events of
+   command first) and records the git commit per profile. *Removed on 2026-12-01* from the app, tray and CLI;
+   scenarios and benchmarks still upload the profile's code to the test server. The bucket tile waits for the structured events of
    part 4, since the API has no bucket.
 3. **Voice output** on the event bus. *Built,* with two changes to the sketch: rules are TOML (like the profiles),
    and speech runs through the system's speech tools as processes rather than the `tts` crate (no build
@@ -269,8 +265,8 @@ control window or its own window (second screen, fullscreen).
    installers for all three systems on a version tag, the updater checks signed releases on GitHub. Not
    code-signed for Windows and macOS yet.
 6. **Setup in the app:** tabs in the control window, a first-start wizard and a profile panel (servers, login,
-   code folder, Steam key, local server), the "connect Claude Code" step. *Built.* Claude Code connects through
-   the community server `screeps-mcp`, started by STILLSUIT with the login from the keychain.
+   code folder, Steam key, local server). *Built.* The "connect Claude Code" step (the community MCP server
+   `screeps-mcp`, started by STILLSUIT with the login from the keychain) was built and *removed on 2026-12-01*.
 7. **Room view and fishbowl settings:** move between rooms on any profile, world map, bookmarks; the fishbowl as
    an autopilot on that view with presets, weights, pinned and excluded rooms, console rules with a `room`
    group, and the `rooms` protocol event. Test on the MMO. *Built* (room view with autopilot, Rooms tab) and tested

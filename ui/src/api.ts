@@ -11,7 +11,6 @@ export interface ProfileView {
   branch: string;
   login: boolean;
   local: boolean;
-  can_deploy: boolean;
   is_default: boolean;
 }
 
@@ -42,14 +41,6 @@ export interface Check {
   level: Level;
   detail: string;
   fix?: string;
-}
-
-export interface DeployRecord {
-  branch: string;
-  at: number;
-  bytes: number;
-  modules: string[];
-  git?: { commit: string; subject: string; dirty: boolean };
 }
 
 export type SocketEvent =
@@ -166,14 +157,6 @@ export interface LocalSetup {
   steam_key: boolean;
 }
 
-export interface McpStatus {
-  node: string | null;
-  node_ok: boolean;
-  claude_cli: boolean;
-  registered: boolean;
-  command: string;
-}
-
 export interface BuildResult {
   modules: string[];
   bytes: number;
@@ -195,8 +178,6 @@ export const setup = {
   buildTest: (name: string) => invoke<BuildResult>('build_test', { name }),
   pickFolder: (title: string) => invoke<string | null>('pick_folder', { title }),
   pickFile: (title: string) => invoke<string | null>('pick_file', { title }),
-  mcpStatus: (name: string) => invoke<McpStatus>('mcp_status', { name }),
-  mcpConnect: (name: string) => invoke<string>('mcp_connect', { name }),
 };
 
 /** Opens an https URL in the system browser. */
@@ -295,8 +276,6 @@ export const api = {
   doctor: (name: string) => invoke<Check[]>('run_doctor', { name }),
   serverUp: (name: string) => invoke<string>('server_up', { name }),
   serverDown: (name: string) => invoke<string>('server_down', { name }),
-  deploy: (name: string) => invoke<DeployRecord>('run_deploy', { name }),
-  deploys: () => invoke<Record<string, DeployRecord>>('deploys'),
   consoleStart: (name: string) => invoke<string>('console_start', { name }),
   consoleStop: () => invoke<void>('console_stop'),
   consoleExec: (name: string, expression: string) => invoke<void>('console_exec', { name, expression }),

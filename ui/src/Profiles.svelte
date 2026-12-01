@@ -1,7 +1,6 @@
 <script lang="ts">
   import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type ProfileDetail } from './api';
   import Doctor from './Doctor.svelte';
-  import McpPanel from './McpPanel.svelte';
 
   let { onchange }: { onchange: () => void } = $props();
 
@@ -211,7 +210,7 @@
             {#if current.has_login}<button onclick={() => act('logout', async () => { await setup.logout(original!); await reload(); onchange(); }, 'Logged out')}>Log out</button>{/if}
           </div>
           {#if current.profile.kind === 'mmo'}
-            <p class="small muted">Create a token on screeps.com under Account → Auth tokens (full access for deploy and console).
+            <p class="small muted">Create a token on screeps.com under Account → Auth tokens (full access, needed for the console).
               <button class="link" onclick={() => openExternal('https://screeps.com/a/#!/account/auth-tokens')}>Open the page</button></p>
           {:else}
             <button class="link small" onclick={() => (account.open = !account.open)}>No account on this server yet? Create one</button>
@@ -228,7 +227,7 @@
       {/if}
 
       <section>
-        <h3>Code to deploy</h3>
+        <h3>Your code (for scenarios and benchmarks)</h3>
         <div class="grid">
           <label class="wide">Code folder (built code with main.js)
             <span class="row"><input bind:value={form.code_dir} placeholder="/path/to/bot/dist" /><button onclick={() => pick('code_dir')}>Choose…</button></span>
@@ -268,11 +267,6 @@
           </div>
         </section>
       {/if}
-
-      <section>
-        <h3>Claude Code</h3>
-        <McpPanel profile={current.name} hasLogin={current.has_login} />
-      </section>
 
       <Doctor profile={current.name} />
     {/if}

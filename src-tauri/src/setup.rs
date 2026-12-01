@@ -1,5 +1,5 @@
 //! Setup from the app: profiles (create, edit, rename, delete, default), logins, the local server's files and
-//! Steam key, player accounts on private servers, a test build, and connecting Claude Code.
+//! Steam key, player accounts on private servers, and a test build of the profile's code.
 
 use std::path::PathBuf;
 
@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use stillsuit_core::{
     deploy::{self, GitInfo},
     doctor::{self, Check, RealSystem},
-    mcp::{self, McpStatus},
     paths,
     profile::{valid_name, Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
@@ -241,19 +240,6 @@ pub async fn pick_file(app: AppHandle, title: String) -> R<Option<String>> {
     .await
     .map_err(err)
     .map(|f| f.map(|f| f.to_string()))
-}
-
-#[tauri::command]
-pub fn mcp_status(name: String) -> R<McpStatus> {
-    Ok(mcp::status(&mcp::current_exe(), &name))
-}
-
-#[tauri::command]
-pub fn mcp_connect(name: String) -> R<String> {
-    let all = load()?;
-    let (name, p) = all.resolve(Some(&name)).map_err(err)?;
-    mcp::config_for(&name, p).map_err(err)?;
-    mcp::register(&mcp::current_exe(), &name).map_err(err)
 }
 
 /// Opens an https link in the system browser (help pages such as the Steam key or token page).

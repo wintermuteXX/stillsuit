@@ -269,14 +269,6 @@ pub async fn run(name: &str, profile: &Profile, secrets: &dyn SecretStore, sys: 
         None => Check::new("steam-client", "Steam client", Level::Skip, "not found (optional, for the steamless client)"),
     });
 
-    checks.push(match sys.command("claude", &["mcp", "list"]) {
-        None => Check::new("mcp", "Claude Code MCP", Level::Skip, "Claude Code not found (optional)"),
-        Some(o) if o.stdout.to_lowercase().contains("screeps") || o.stdout.contains("stillsuit-") => {
-            Check::new("mcp", "Claude Code MCP", Level::Ok, "a Screeps MCP server is registered")
-        }
-        Some(_) => Check::new("mcp", "Claude Code MCP", Level::Skip, "no Screeps MCP server registered (optional)"),
-    });
-
     checks
 }
 
@@ -408,7 +400,6 @@ mod tests {
         assert_eq!(by_id(&checks, "server").fix.as_deref(), Some("stillsuit server up"));
         assert_eq!(by_id(&checks, "tick").level, Level::Skip);
         assert_eq!(by_id(&checks, "auth").level, Level::Skip);
-        assert_eq!(by_id(&checks, "mcp").level, Level::Skip);
         assert_eq!(worst(&checks), Level::Fail);
     }
 
@@ -430,13 +421,11 @@ mod tests {
         p.username = Some("me".into());
         let secrets = MemoryStore::default();
         secrets.set(&secrets::profile_key("local", "password"), "x").unwrap();
-        let sys = Fake { files: vec!["/srv/screeps/docker-compose.yml".into()], ..Fake::default().docker_ok() }
-            .with("claude mcp list", true, "screeps: npx screeps-mcp", "");
+        let sys = Fake { files: vec!["/srv/screeps/docker-compose.yml".into()], ..Fake::default().docker_ok() };
         let checks = run("local", &p, &secrets, &sys).await;
         assert_eq!(by_id(&checks, "compose-file").level, Level::Ok);
         assert!(checks.iter().all(|c| c.id != "steam-key"), "no Steam key check for an external server");
         assert_eq!(by_id(&checks, "auth").level, Level::Skip, "stored, but server down");
-        assert_eq!(by_id(&checks, "mcp").level, Level::Ok);
     }
 
     #[tokio::test]

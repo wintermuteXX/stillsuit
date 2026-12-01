@@ -11,7 +11,6 @@ pub mod doctor;
 pub mod events;
 pub mod fishbowl;
 pub mod links;
-pub mod mcp;
 pub mod monitor;
 pub mod error;
 pub mod paths;

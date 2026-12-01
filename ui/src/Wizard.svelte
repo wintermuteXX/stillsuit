@@ -1,13 +1,12 @@
 <script lang="ts">
   import { api, setup, openExternal, type BuildResult, type Check, type Kind } from './api';
-  import McpPanel from './McpPanel.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
-  type Step = 'kind' | 'server' | 'login' | 'code' | 'claude' | 'done';
-  const STEPS: Step[] = ['kind', 'server', 'login', 'code', 'claude', 'done'];
+  type Step = 'kind' | 'server' | 'login' | 'code' | 'done';
+  const STEPS: Step[] = ['kind', 'server', 'login', 'code', 'done'];
   const TITLES: Record<Step, string> = {
-    kind: 'What do you want to connect?', server: 'Server', login: 'Login', code: 'Your code', claude: 'Claude Code (optional)', done: 'Ready',
+    kind: 'What do you want to connect?', server: 'Server', login: 'Login', code: 'Your code', done: 'Ready',
   };
 
   let step = $state<Step>('kind');
@@ -132,10 +131,6 @@
 
   const codeNext = () => run('code', async () => {
     if (codeDir || buildCommand) await saveProfile(loggedIn ? (kind === 'mmo' ? 'token' : 'password') : 'none');
-    step = 'claude';
-  });
-
-  const finish = () => run('done', async () => {
     step = 'done';
     checks = await api.doctor(name);
   });
@@ -205,7 +200,7 @@
       </footer>
     {:else if step === 'code'}
       {#if loggedIn}<p class="small ok">Logged in as {loggedIn}.</p>{/if}
-      <p class="small muted">Where is the code you deploy? Point to the built folder with <code>main.js</code>. A build command runs before each deploy. You can skip this.</p>
+      <p class="small muted">Where is your bot's code? Point to the built folder with <code>main.js</code>; scenarios and benchmarks upload it to the test server. A build command runs first. You can skip this.</p>
       <div class="row"><input bind:value={codeDir} placeholder="/path/to/bot/dist" /><button onclick={pickCode}>Choose…</button></div>
       <input bind:value={buildCommand} placeholder="Build command, e.g. npm run build (optional)" />
       {#if codeDir}<div class="row"><button onclick={testBuild} disabled={!!busy}>{busy === 'build' ? 'Building…' : 'Test build'}</button></div>{/if}
@@ -213,12 +208,6 @@
       <footer>
         <button onclick={() => (step = 'login')}>Back</button>
         <button class="primary" onclick={codeNext} disabled={!!busy}>{codeDir ? 'Next' : 'Skip'}</button>
-      </footer>
-    {:else if step === 'claude'}
-      <McpPanel profile={name} hasLogin={!!loggedIn} />
-      <footer>
-        <button onclick={() => (step = 'code')}>Back</button>
-        <button class="primary" onclick={finish} disabled={!!busy}>Next</button>
       </footer>
     {:else}
       <p>Profile <b>{name}</b> is set up{auth === 'token' && loggedIn ? ' with a token' : loggedIn ? ` as ${loggedIn}` : ''}.</p>

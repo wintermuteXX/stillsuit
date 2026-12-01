@@ -26,7 +26,6 @@ export async function maybeSelftest() {
   const events: ConsoleEvent[] = [];
   const unlisten = await listen<ConsoleEvent>('console', (e) => events.push(e.payload));
   const steps: string[] = [];
-  listen<{ step: string }>('deploy-step', (e) => steps.push(e.payload.step));
 
   if (await invoke<boolean>('dev_bench_only').catch(() => false)) {
     const { bench } = await import('./api');
@@ -59,12 +58,10 @@ export async function maybeSelftest() {
     await invoke('dev_quit');
     return;
   }
-  const profiles = await step('profiles', api.profiles, (p) => p.map((x) => `${x.name}:${x.kind}:${x.can_deploy}`));
-  const name = profiles?.find((p) => p.can_deploy)?.name ?? profiles?.[0]?.name ?? 'local';
+  const profiles = await step('profiles', api.profiles, (p) => p.map((x) => `${x.name}:${x.kind}:${x.login}`));
+  const name = profiles?.find((p) => p.login)?.name ?? profiles?.[0]?.name ?? 'local';
   await step('status', () => api.status(name), (s) => ({ reachable: s.reachable, tick: s.tick_ms, user: s.user, login_error: s.login_error }));
   await step('doctor', () => api.doctor(name), (c) => c.map((x) => `${x.id}=${x.level}`).join(' '));
-  await step('deploy', () => api.deploy(name), (r) => ({ commit: r.git?.commit, modules: r.modules, steps }));
-  await step('deploys', api.deploys, (d) => Object.keys(d));
   // The console component of the UI already subscribes; run an expression and wait for its result.
   await sleep(3000);
   await step('console_exec', () => api.consoleExec(name, '"selftest " + Game.time'));
@@ -131,7 +128,6 @@ async function setupTest(step: <T>(name: string, fn: () => Promise<T>, summarise
   await step('build_test', () => setup.buildTest('test'), (b) => b);
   await step('local_status', setup.localStatus);
   await step('docker_checks', setup.dockerChecks, (c) => c.map((x) => `${x.id}=${x.level}`));
-  await step('mcp_status', () => setup.mcpStatus('test'), (m) => ({ node: m.node, ok: m.node_ok, cli: m.claude_cli, registered: m.registered, command: m.command }));
 }
 
 // STILLSUIT_ROOMS_TEST=1: fishbowl settings applied live, console rules and focus events boosting rooms.

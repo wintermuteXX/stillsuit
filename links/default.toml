@@ -314,7 +314,7 @@ about = "A stand-alone console for the terminal."
 [[group.link]]
 title = "Screeps MCP server"
 url = "https://www.npmjs.com/package/screeps-mcp"
-about = "Lets Claude Code read and play Screeps (STILLSUIT's Claude Code connection uses it)."
+about = "A community server that lets Claude Code read and play Screeps."
 
 [[group]]
 name = "Private servers and mods"

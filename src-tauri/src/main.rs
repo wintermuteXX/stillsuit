@@ -15,7 +15,6 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use serde::Serialize;
 use stillsuit_core::{
     api::Api,
-    deploy::{self, DeployRecord},
     doctor::{self, Check, RealSystem},
     events::{from_console_line, Event, Source},
     profile::{Auth, Kind, Profile, Profiles},
@@ -83,7 +82,6 @@ struct ProfileView {
     branch: String,
     login: bool,
     local: bool,
-    can_deploy: bool,
     is_default: bool,
 }
 
@@ -101,7 +99,6 @@ fn profiles() -> CmdResult<Vec<ProfileView>> {
             branch: p.branch.clone(),
             login: p.auth != Auth::None,
             local: p.kind == Kind::Local,
-            can_deploy: p.auth != Auth::None && p.code_dir.is_some(),
             is_default: all.default.as_deref() == Some(name),
         })
         .collect())
@@ -202,37 +199,6 @@ async fn server_up(name: String) -> CmdResult<String> {
 #[tauri::command]
 async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
-}
-
-// ---- deploy ----
-
-#[derive(Clone, Serialize)]
-struct DeployStep {
-    profile: String,
-    step: String,
-}
-
-async fn do_deploy(app: &AppHandle, name: &str) -> CmdResult<DeployRecord> {
-    let state = app.state::<AppState>();
-    let (name, p) = profile(Some(name))?;
-    let sess = session(&state, &name, &p, true).await?;
-    let emitter = app.clone();
-    let profile_name = name.clone();
-    deploy::deploy(&name, &p, &sess, move |step| {
-        let _ = emitter.emit("deploy-step", DeployStep { profile: profile_name.clone(), step: step.to_string() });
-    })
-    .await
-    .map_err(err)
-}
-
-#[tauri::command]
-async fn run_deploy(app: AppHandle, name: String) -> CmdResult<DeployRecord> {
-    do_deploy(&app, &name).await
-}
-
-#[tauri::command]
-fn deploys() -> CmdResult<std::collections::BTreeMap<String, DeployRecord>> {
-    deploy::load_records().map_err(err)
 }
 
 // ---- console ----
@@ -524,10 +490,6 @@ fn tray_action(app: &AppHandle, id: &str) {
         let result = match id.as_str() {
             "up" => server_action(&default, true).await,
             "down" => server_action(&default, false).await,
-            "deploy" => do_deploy(&app, &default).await.map(|r| {
-                let commit = r.git.map(|g| format!(" ({})", g.commit)).unwrap_or_default();
-                format!("Deployed to {default}{commit}.")
-            }),
             _ => return,
         };
         notify(&app, &result.unwrap_or_else(|e| format!("Failed: {e}")));
@@ -574,7 +536,6 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "up", "Start server", true, None::<&str>)?,
             &MenuItem::with_id(app, "down", "Stop server", true, None::<&str>)?,
-            &MenuItem::with_id(app, "deploy", "Deploy", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &mute,
             &PredefinedMenuItem::separator(app)?,
@@ -623,22 +584,6 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
-    // `stillsuit-app mcp-serve <profile>`: what Claude Code starts after "Connect Claude Code". Runs the Screeps
-    // MCP server on stdin/stdout and exits; no window.
-    let args: Vec<String> = std::env::args().collect();
-    if args.get(1).map(String::as_str) == Some("mcp-serve") {
-        let code = match args.get(2) {
-            Some(profile) => stillsuit_core::mcp::serve(profile, &Keyring).unwrap_or_else(|e| {
-                eprintln!("stillsuit: {e}");
-                1
-            }),
-            None => {
-                eprintln!("usage: stillsuit-app mcp-serve <profile>");
-                2
-            }
-        };
-        std::process::exit(code);
-    }
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -713,8 +658,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         run_doctor,
         server_up,
         server_down,
-        run_deploy,
-        deploys,
         console_start,
         console_stop,
         console_exec,
@@ -755,8 +698,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::build_test,
         setup::pick_folder,
         setup::pick_file,
-        setup::mcp_status,
-        setup::mcp_connect,
         setup::open_url,
         setup::links_list,
         setup::api_examples,
@@ -793,8 +734,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         run_doctor,
         server_up,
         server_down,
-        run_deploy,
-        deploys,
         console_start,
         console_stop,
         console_exec,
@@ -835,8 +774,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::build_test,
         setup::pick_folder,
         setup::pick_file,
-        setup::mcp_status,
-        setup::mcp_connect,
         setup::open_url,
         setup::links_list,
         setup::api_examples,
