@@ -978,3 +978,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - The start printed "no Svelte config found"; `ui/svelte.config.js` (defaults) silences it. The other notice,
   "libayatana-appindicator is deprecated", comes from the system's tray library that Tauri's tray links to; it is
   harmless and cannot be switched off from STILLSUIT.
+- The taskbar showed a gear instead of the icon: GNOME links a window to its shortcut by the window's id, which
+  for STILLSUIT is the binary name `stillsuit-app` (it does not register `dev.stillsuit.app`), while the
+  shortcut is `stillsuit-dev.desktop`. `StartupWMClass=stillsuit-app` in the shortcut fixed it (confirmed by the
+  user after a restart).
