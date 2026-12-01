@@ -98,3 +98,9 @@
   content: attr(data-name); position: absolute; left: 0; bottom: calc(100% + 3px); z-index: 5; white-space: nowrap;
   background: #1d2026; color: #e3e5e8; border: 1px solid #343941; border-radius: 4px; padding: 1px 6px; font-size: 11px; pointer-events: none;
 }
+/* Separators inside a card: under the title, and between the data and the resources or body. */
+.roomview .info h4 { padding-bottom: 4px; margin-bottom: 5px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.roomview .info dl + .store-list, .roomview .info dl + .store-group, .roomview .info dl + .body {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.roomview .info dd.id { font: 11px ui-monospace, monospace; color: var(--rv-muted); user-select: all; }

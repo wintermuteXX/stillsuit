@@ -172,7 +172,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const more: Row[] = Object.entries(o)
     .filter(([k, v]) => !HANDLED.has(k) && v != null && (typeof v !== 'object' || Array.isArray(v)) && String(v).length < 80)
     .map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]);
-  more.push(['id', o._id]);
+  rows.push(['ID', o._id]);
 
   const label = o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
   return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, store, more };

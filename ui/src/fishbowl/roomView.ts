@@ -318,7 +318,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
           .map((b) => `<span class="part" style="border-color:${PART_COLORS[b.part] ?? '#888'}" title="${esc(b.part)}${b.boosted ? `, ${b.boosted} boosted` : ''}">${esc(b.part.replace('_attack', ''))} ${b.count}${b.boosted ? '★' : ''}</span>`)
           .join('')}</div>`
       : '';
-    const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === 'ID' ? ' class="id"' : ''}>${esc(v)}</dd>`).join('');
     // The game's resource icons (as in the client); the full name shows on hover, the code if an icon is missing.
     // A few resources: a small table with names. Many: groups in the game's order, three aligned columns each.
     const icon = (h: Held) => `<img src="${ICONS}${encodeURIComponent(h.res)}.png" alt="${esc(h.res)}" />`;

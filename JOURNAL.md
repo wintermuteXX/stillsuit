@@ -907,3 +907,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   contain only deploy and MCP lines.
 - Tests: 88 unit tests (two fewer with the MCP module), clippy, type check; the CLI's command list; the running
   app rebuilt and started; the Control tab in the browser (five tiles, sidebar with local server, voice, doctor).
+
+## 2026-12-01: tile panel, ID and separators
+
+- The object's ID was the only thing behind "More" for most objects. It is now the last row of the data (after
+  owner, hits, store), small and monospaced, and selects as a whole on click; "More" only appears when there is
+  something else to show.
+- Each card has two separator lines: under its title, and between the data and what follows (the resources or a
+  creep's body).
+- Checked in the browser with W5N8's terminal (stand-in canvas as before).
