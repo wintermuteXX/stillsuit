@@ -97,6 +97,11 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'ui_prefs_get':
+          return { file: '/home/me/.config/stillsuit/ui.toml', problem: null, prefs: { hidden: [], tabs: [{ name: 'Wiki', url: 'https://wiki.screepspl.us/' }] } };
+        case 'ui_prefs_save':
+        case 'open_web_window':
+          return null;
         case 'links_list':
           return { user_file: '/home/me/.config/stillsuit/links.toml', problem: null, groups: [
             { name: 'Official', links: [{ title: 'Screeps', url: 'https://screeps.com/', about: 'Start page for World and Arena.', tags: ['tip'] }, { title: 'API reference', url: 'https://docs.screeps.com/api/', about: 'Every game object, method and constant.' }] },

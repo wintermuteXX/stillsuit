@@ -243,6 +243,16 @@ export interface Score {
 export interface BenchView { spec: BenchmarkSpec; best: Score | null; results: number }
 export interface BenchServer { url: string; up: boolean; running: string | null }
 
+export interface CustomTab { name: string; url: string }
+export interface UiPrefs { hidden: string[]; tabs: CustomTab[] }
+export interface UiPrefsView { prefs: UiPrefs; file: string; problem: string | null }
+
+export const ui = {
+  prefs: () => invoke<UiPrefsView>('ui_prefs_get'),
+  save: (prefs: UiPrefs) => invoke<void>('ui_prefs_save', { prefs }),
+  openWindow: (name: string, url: string) => invoke<void>('open_web_window', { name, url }),
+};
+
 export const bench = {
   bots: () => invoke<BotView[]>('bots_list'),
   get: (id: string) => invoke<Installed>('bot_get', { id }),

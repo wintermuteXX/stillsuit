@@ -1,0 +1,96 @@
+//! Settings of the app's tab bar, in `<config>/ui.toml`: which optional tabs are hidden (Links, API) and the
+//! user's own tabs (a web page by name and https address).
+
+use serde::{Deserialize, Serialize};
+
+use crate::{paths, Error, Result};
+
+/// Tabs that may be hidden.
+pub const HIDEABLE: &[&str] = &["links", "api"];
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomTab {
+    pub name: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UiPrefs {
+    #[serde(default)]
+    pub hidden: Vec<String>,
+    #[serde(default)]
+    pub tabs: Vec<CustomTab>,
+}
+
+pub fn path() -> std::path::PathBuf {
+    paths::config_dir().join("ui.toml")
+}
+
+impl UiPrefs {
+    pub fn validate(&self) -> std::result::Result<(), String> {
+        if let Some(h) = self.hidden.iter().find(|h| !HIDEABLE.contains(&h.as_str())) {
+            return Err(format!("{h:?} cannot be hidden (only {})", HIDEABLE.join(", ")));
+        }
+        if self.tabs.len() > 12 {
+            return Err("at most 12 own tabs".into());
+        }
+        for t in &self.tabs {
+            let name = t.name.trim();
+            if name.is_empty() || name.chars().count() > 24 {
+                return Err("a tab name needs 1 to 24 characters".into());
+            }
+            if !t.url.starts_with("https://") || t.url.contains(char::is_whitespace) {
+                return Err(format!("{name}: only https addresses"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The saved settings; missing file or a broken one give the defaults (and the problem for the latter).
+    pub fn load() -> (UiPrefs, Option<String>) {
+        let Ok(text) = std::fs::read_to_string(path()) else { return (UiPrefs::default(), None) };
+        match toml::from_str::<UiPrefs>(&text).map_err(|e| e.to_string()).and_then(|p| p.validate().map(|_| p)) {
+            Ok(p) => (p, None),
+            Err(e) => (UiPrefs::default(), Some(format!("{}: {e}", path().display()))),
+        }
+    }
+
+    pub fn save(&self) -> Result<()> {
+        let mut clean = self.clone();
+        for t in &mut clean.tabs {
+            t.name = t.name.trim().to_string();
+            t.url = t.url.trim().to_string();
+        }
+        clean.hidden.sort();
+        clean.hidden.dedup();
+        clean.validate().map_err(Error::Profile)?;
+        let p = path();
+        if let Some(dir) = p.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        }
+        let text = format!("# STILLSUIT's tab bar (Settings → Tabs).\n{}", toml::to_string_pretty(&clean).expect("toml"));
+        std::fs::write(&p, text).map_err(|e| Error::io(&p, e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks() {
+        let ok = UiPrefs { hidden: vec!["api".into()], tabs: vec![CustomTab { name: "Wiki".into(), url: "https://wiki.screepspl.us/".into() }] };
+        ok.validate().unwrap();
+        let text = toml::to_string_pretty(&ok).unwrap();
+        assert_eq!(toml::from_str::<UiPrefs>(&text).unwrap(), ok);
+        assert!(UiPrefs { hidden: vec!["control".into()], ..Default::default() }.validate().is_err());
+        let http = UiPrefs { tabs: vec![CustomTab { name: "x".into(), url: "http://example.org".into() }], ..Default::default() };
+        assert!(http.validate().unwrap_err().contains("https"));
+        let js = UiPrefs { tabs: vec![CustomTab { name: "x".into(), url: "javascript:alert(1)".into() }], ..Default::default() };
+        assert!(js.validate().is_err());
+        let unnamed = UiPrefs { tabs: vec![CustomTab { name: " ".into(), url: "https://a.b".into() }], ..Default::default() };
+        assert!(unnamed.validate().is_err());
+    }
+}

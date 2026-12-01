@@ -22,6 +22,7 @@ pub mod secrets;
 pub mod server;
 pub mod session;
 pub mod setup;
+pub mod ui_prefs;
 pub mod socket;
 pub mod voice;
 pub mod watch;

@@ -271,3 +271,45 @@ pub fn links_list() -> LinksView {
 pub async fn api_examples(refresh: bool) -> stillsuit_core::docs::Examples {
     stillsuit_core::docs::examples(refresh).await
 }
+
+#[derive(Serialize)]
+pub struct UiPrefsView {
+    pub prefs: stillsuit_core::ui_prefs::UiPrefs,
+    pub file: String,
+    pub problem: Option<String>,
+}
+
+/// The tab bar's settings: hidden tabs and own tabs.
+#[tauri::command]
+pub fn ui_prefs_get() -> UiPrefsView {
+    let (prefs, problem) = stillsuit_core::ui_prefs::UiPrefs::load();
+    UiPrefsView { prefs, file: stillsuit_core::ui_prefs::path().display().to_string(), problem }
+}
+
+#[tauri::command]
+pub fn ui_prefs_save(prefs: stillsuit_core::ui_prefs::UiPrefs) -> R<()> {
+    prefs.save().map_err(err)
+}
+
+/// Opens a web page (an own tab that does not allow embedding) in a window of its own. The window is in no
+/// capability, so the page gets no access to the app's commands.
+#[tauri::command]
+pub fn open_web_window(app: AppHandle, name: String, url: String) -> R<()> {
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+    if !url.starts_with("https://") {
+        return Err("only https addresses".into());
+    }
+    let parsed: tauri::Url = url.parse().map_err(err)?;
+    let label = format!("web-{}", name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect::<String>());
+    if let Some(w) = app.get_webview_window(&label) {
+        w.navigate(parsed).map_err(err)?;
+        w.show().map_err(err)?;
+        return w.set_focus().map_err(err);
+    }
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed))
+        .title(format!("{name} · STILLSUIT"))
+        .inner_size(1100.0, 800.0)
+        .build()
+        .map_err(err)?;
+    Ok(())
+}

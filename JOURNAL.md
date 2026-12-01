@@ -948,3 +948,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   which the user's bot does not. At the user's request the tile is gone (and the Control tab's listener for those
   events). STILLSUIT still hides such lines from the console if a bot sends them. README and DESIGN updated.
 - Checked: type check; the Control tab in the browser shows four tiles (server, tick, GCL, CPU).
+
+## 2026-12-01: Settings tab, hideable tabs, own tabs
+
+- **Settings** is a new tab at the end of the bar with three sections: Profiles and Rooms (the former tabs, moved
+  there) and Tabs. The scenario tab's hint now links to Settings → Profiles.
+- **Tabs:** Links and API can be hidden; own tabs (name and https address, up to 12, reorderable) appear before
+  Settings. Ctrl+number follows the visible order; a tab that disappears while open falls back to Control. Stored
+  in `<config>/ui.toml` (`crates/core/src/ui_prefs.rs`: only `links`/`api` hideable, names 1–24 characters,
+  https only; a broken file gives the defaults and a message).
+- **Own tabs** show the page in a frame with Reload, "Open in window" and "Open in browser". Many sites forbid being
+  framed, and the app cannot tell when that happens, so the hint and "Open in window" are always there. The frame is
+  sandboxed without top navigation (the page cannot move the app away); the CSP gained `frame-src https:`. "Open
+  in window" opens a Tauri window with the external address (`open_web_window`, https only); that window is in no
+  capability, so the page cannot call the app's commands.
+- The work was interrupted once by the system running out of memory (the session ended mid-command); everything
+  written before was on disk and was checked before going on.
+- Tests: unit test for the settings (round trip, only links/api hideable, https only, no `javascript:`, empty
+  name); type check; clippy. In the browser with mock data: the bar without Rooms/Profiles and with an own tab
+  before Settings, Settings → Tabs hiding API and adding a tab updated the bar at once, Profiles and Rooms show
+  under Settings, the wiki page embedded in its tab. Not yet tried in the real app (it was not rebuilt here, to
+  spare memory): the frame there depends on the CSP change and WebKitGTK, and "Open in window" only exists there.

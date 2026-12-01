@@ -37,9 +37,9 @@ npx tauri dev
 
 On the first start a setup wizard asks what to connect (local test server, another private server, or the
 MMO), checks the login and optionally the code folder (for scenarios and benchmarks); everything can be changed later in the
-Profiles tab. Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The room view opens from the tray, the Control tab or the Rooms tab: arrow keys or the edge buttons move to the
+Settings tab (Profiles). Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The room view opens from the tray, the Control tab or Settings → Rooms: arrow keys or the edge buttons move to the
 neighbour rooms, `G` types a room name, `M` shows a map, `B` bookmarks, `A` switches the autopilot (the fishbowl,
-which picks rooms by itself; set it up in the Rooms tab), `L` locks the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
+which picks rooms by itself; set it up in Settings → Rooms), `L` locks the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
 `npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
 ## Command line

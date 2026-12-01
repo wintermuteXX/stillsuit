@@ -1,34 +1,45 @@
 <script lang="ts">
   import { emit } from '@tauri-apps/api/event';
   import { getVersion } from '@tauri-apps/api/app';
-  import { api, setup, type ProfileView } from './api';
+  import { api, setup, ui, type ProfileView, type UiPrefs } from './api';
   import Control from './Control.svelte';
   import Scenarios from './Scenarios.svelte';
-  import Profiles from './Profiles.svelte';
   import Wizard from './Wizard.svelte';
-  import Rooms from './Rooms.svelte';
+  import Settings from './Settings.svelte';
+  import WebTab from './WebTab.svelte';
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
 
-  type Tab = 'control' | 'rooms' | 'scenarios' | 'highscores' | 'bots' | 'links' | 'api' | 'profiles';
-  const TABS: { id: Tab; label: string }[] = [
+  // Fixed tabs; Links and API can be hidden, own tabs (web pages) come before Settings.
+  const FIXED: { id: string; label: string }[] = [
     { id: 'control', label: 'Control' },
-    { id: 'rooms', label: 'Rooms' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },
     { id: 'links', label: 'Links' },
     { id: 'api', label: 'API' },
-    { id: 'profiles', label: 'Profiles' },
   ];
+  let prefs = $state<UiPrefs>({ hidden: [], tabs: [] });
+  ui.prefs().then((v) => (prefs = v.prefs)).catch(() => {});
+  const TABS = $derived([
+    ...FIXED.filter((t) => !prefs.hidden.includes(t.id)),
+    ...prefs.tabs.map((t, i) => ({ id: `web:${i}`, label: t.name })),
+    { id: 'settings', label: 'Settings' },
+  ]);
+  const webTab = (id: string) => (id.startsWith('web:') ? prefs.tabs[Number(id.slice(4))] : undefined);
 
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
   let version = $state('');
   getVersion().then((v) => (version = v)).catch(() => (version = 'dev'));
 
-  let tab = $state<Tab>('control');
+  let tab = $state('control');
+  let settingsSection = $state<'profiles' | 'rooms' | 'tabs'>('profiles');
+  // A tab that was hidden or removed: back to Control.
+  $effect(() => {
+    if (!TABS.some((t) => t.id === tab)) tab = 'control';
+  });
   let wizard = $state(false);
   let profiles = $state<ProfileView[]>([]);
   let scenarioProfile = $state('');
@@ -79,9 +90,7 @@
   <div class="content">
     <!-- Control stays mounted so its console and status keep running while another tab is open. -->
     <div class="pane" hidden={tab !== 'control'}><Control /></div>
-    {#if tab === 'rooms'}
-      <div class="pane"><Rooms {profiles} /></div>
-    {:else if tab === 'scenarios'}
+    {#if tab === 'scenarios'}
       <div class="pane narrow">
         {#if locals.length}
           <label class="pick">Run on
@@ -92,7 +101,7 @@
           <Scenarios profile={scenarioProfile} local={true} />
         {:else}
           <p class="muted">Scenarios change the world, so they run only on local test servers. Add a local profile in
-            <button class="link" onclick={() => (tab = 'profiles')}>Profiles</button> or with the setup wizard.</p>
+            <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
         {/if}
       </div>
     {:else if tab === 'highscores'}
@@ -103,8 +112,10 @@
       <div class="pane"><Links /></div>
     {:else if tab === 'api'}
       <div class="pane fill"><ApiRef /></div>
-    {:else if tab === 'profiles'}
-      <div class="pane"><Profiles onchange={changed} /></div>
+    {:else if tab === 'settings'}
+      <div class="pane"><Settings bind:section={settingsSection} {profiles} onprofiles={changed} {prefs} onprefs={(p) => (prefs = p)} /></div>
+    {:else if webTab(tab)}
+      <div class="pane fill"><WebTab tab={webTab(tab)!} /></div>
     {/if}
   </div>
 
