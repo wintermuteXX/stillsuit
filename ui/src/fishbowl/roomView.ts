@@ -102,10 +102,6 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   // The panel and its notice are kept as elements: when docked they live outside `root`.
   const infoEl = root.querySelector<HTMLElement>('[data-rv="info"]')!;
   const toastEl = root.querySelector<HTMLElement>('[data-rv="toast"]')!;
-  if (opts.infoHost) {
-    infoEl.classList.add('docked');
-    opts.infoHost.append(infoEl, toastEl);
-  }
   if (embedded) {
     root.tabIndex = 0;
     root.querySelector('[data-rv="full"]')!.setAttribute('title', 'Open the room view window');
@@ -640,6 +636,11 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
 
   // ---- start ----
   await createRenderer();
+  // Docked only once the view runs: a failed start (e.g. no WebGL) must not leave a panel behind.
+  if (opts.infoHost) {
+    infoEl.classList.add('docked');
+    opts.infoHost.append(infoEl, toastEl);
+  }
   if (import.meta.env.DEV && !embedded) (window as any).__renderer = renderer;
   unlisteners.push(
     await listen<RoomChange>('fishbowl-room', (e) => switchTo(e.payload.room, e.payload.reason).catch(showError)),

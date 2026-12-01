@@ -935,3 +935,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tested in the browser (stand-in canvas): the panel opens in the sidebar under Doctor, nothing of it is left in
   the room view, the east arrow is the topmost element at its spot, and unmounting the room view removes the
   docked panel too.
+- Correction to the test above: after unmounting, two elements were still in the sidebar. They came from the
+  Control tab's own first start of the room view, which fails in the browser (no WebGL) but had already moved the
+  panel into the sidebar; in the app a failed start and a retry would have left a second panel. The panel is now
+  docked only after the renderer started. Checked: nothing left after the failed start, panel and notice there
+  while the view runs, nothing left after unmounting.
