@@ -78,8 +78,8 @@ const MARKUP = `
     <div class="error" data-rv="error"></div>
   </div>
   <div class="tile-mark" data-rv="mark" hidden></div>
-  <aside class="info" data-rv="info" hidden aria-live="polite"></aside>
-  <div class="toast" data-rv="toast" role="status" hidden></div>`;
+  <aside class="info rv-info" data-rv="info" hidden aria-live="polite"></aside>
+  <div class="toast rv-toast" data-rv="toast" role="status" hidden></div>`;
 
 export type RoomViewOptions = {
   /** In the Control tab: sized by its box, keys only while it has focus, ⛶ opens the room view window. */
@@ -88,6 +88,8 @@ export type RoomViewOptions = {
   profile?: string;
   /** Embedded: what ⛶ does. */
   onPopOut?: () => void;
+  /** Embedded: where the panel for a clicked tile goes (e.g. the Control tab's sidebar) instead of over the room. */
+  infoHost?: HTMLElement;
 };
 
 export type RoomView = { setProfile: (name: string) => Promise<void>; destroy: () => void };
@@ -97,6 +99,13 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   const embedded = !!opts.embedded;
   root.classList.add('roomview', embedded ? 'embedded' : 'standalone');
   root.innerHTML = MARKUP;
+  // The panel and its notice are kept as elements: when docked they live outside `root`.
+  const infoEl = root.querySelector<HTMLElement>('[data-rv="info"]')!;
+  const toastEl = root.querySelector<HTMLElement>('[data-rv="toast"]')!;
+  if (opts.infoHost) {
+    infoEl.classList.add('docked');
+    opts.infoHost.append(infoEl, toastEl);
+  }
   if (embedded) {
     root.tabIndex = 0;
     root.querySelector('[data-rv="full"]')!.setAttribute('title', 'Open the room view window');
@@ -344,7 +353,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   }
 
   function showInfo() {
-    const info = $('info');
+    const info = infoEl;
     if (!selected) {
       info.hidden = true;
       $('mark').hidden = true;
@@ -370,7 +379,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       }
       lastInfoHtml = html;
     }
+    const opening = info.hidden;
     info.hidden = false;
+    // Docked in the sidebar it may be below the fold: bring it into view when it opens.
+    if (opening && opts.infoHost) requestAnimationFrame(() => info.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
     placeMark();
   }
 
@@ -419,7 +431,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (x < 0 || y < 0 || x > 49 || y > 49) return;
     select(selected && selected.x === x && selected.y === y ? null : { x, y });
   });
-  on($('info'), 'click', (e: MouseEvent) => {
+  on(infoEl, 'click', (e: MouseEvent) => {
     const target = e.target as Element;
     if (target.closest('.close')) select(null);
     const id = target.closest('dd.id');
@@ -430,7 +442,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   // selection is the fallback. The notice sits outside the panel, so the per-tick update does not remove it.
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   function toast(text: string) {
-    const t = $('toast');
+    const t = toastEl;
     t.textContent = text;
     t.hidden = false;
     clearTimeout(toastTimer);
@@ -734,6 +746,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         renderer?.app?.destroy(true);
       } catch {}
       root.replaceChildren();
+      infoEl.remove();
+      toastEl.remove();
     },
   };
   }

@@ -79,6 +79,7 @@
   // The room view sits where the console was; it is loaded on first use (the renderer is large) and follows the
   // selected profile. ⛶ in it opens the separate room view window, which shows the same room.
   let viewBox = $state<HTMLDivElement>();
+  let infoBox = $state<HTMLDivElement>();
   let view: RoomView | null = null;
   let viewLoading = false;
   let viewError = $state('');
@@ -97,6 +98,7 @@
         view = await mountRoomView(box, {
           embedded: true,
           profile: name,
+          infoHost: infoBox,
           onPopOut: () => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true })),
         });
         if (selected !== name) view.setProfile(selected);
@@ -228,6 +230,9 @@
       {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
 
       <Doctor profile={selected} />
+
+      <!-- What the room view shows about a clicked tile (filled by the room view). -->
+      <div class="tile-info" bind:this={infoBox}></div>
     </aside>
   </main>
 </div>
@@ -258,6 +263,7 @@
     resize: vertical; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #0d0e10; }
   .view-root { position: absolute; inset: 0; }
   .view-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 13px; }
+  .tile-info:not(:has(.rv-info:not([hidden]))) { display: none; }
   .console-box { flex: 1; min-height: 160px; display: flex; flex-direction: column; }
   .console-box > :global(*) { flex: 1; }
   aside { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }

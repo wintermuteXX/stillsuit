@@ -922,3 +922,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   panel, so the per-tick update of the panel cannot remove it; the ID shows a copy cursor and turns yellow on hover.
 - Tested in the browser: the click shows the notice, which then disappears; reading the clipboard back is not
   allowed there, so the copied text itself is checked in the app.
+
+## 2026-12-01: tile panel in the Control tab's sidebar
+
+- The panel for a clicked tile lay over the right side of the room view and covered the arrow to the room in the
+  east. In the Control tab it is now docked in the sidebar under Voice and Doctor (the room view takes an
+  `infoHost` element and moves the panel and its "ID copied" notice there; the sidebar scrolls to it when it
+  opens). There it uses the app's colours like the other sections. In the room view window, which has no
+  sidebar, the panel stays over the room but keeps 50 px to the right edge, so the east arrow stays free.
+- For that the panel's styles no longer depend on sitting inside the room view (`.rv-info` instead of
+  `.roomview .info`; its own `hidden` rule, colours and line colour as variables).
+- Tested in the browser (stand-in canvas): the panel opens in the sidebar under Doctor, nothing of it is left in
+  the room view, the east arrow is the topmost element at its spot, and unmounting the room view removes the
+  docked panel too.

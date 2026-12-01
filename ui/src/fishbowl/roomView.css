@@ -14,7 +14,7 @@
 .roomview .rv-veil.open { opacity: 0; }
 .roomview .hud {
   position: absolute; z-index: 3; top: 10px; left: 10px; max-width: min(420px, calc(100% - 20px));
-  background: rgba(13, 14, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
+  background: rgba(13, 14, 16, 0.72); border: 1px solid var(--rv-line); border-radius: 8px;
   padding: 8px 10px; transition: opacity 300ms ease;
 }
 .roomview.idle .hud { opacity: 0; }
@@ -63,51 +63,61 @@
 .roomview.embedded .hud { padding: 6px 8px; font-size: 12px; }
 /* Clicked tile: a frame on the room and a panel on the right, like the client's side panel. */
 .roomview .tile-mark { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--rv-accent); border-radius: 2px; pointer-events: none; box-shadow: 0 0 6px rgba(240, 180, 60, 0.6); }
-.roomview .info {
-  position: absolute; z-index: 4; top: 10px; right: 10px; bottom: 10px; width: min(280px, calc(100% - 20px)); overflow: auto;
-  background: rgba(13, 14, 16, 0.88); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+/* The panel works on its own (it can be docked outside the room view, in the Control tab's sidebar). */
+.rv-info { --rv-accent: #f0b43c; --rv-muted: #9aa1ab; --rv-line: rgba(255, 255, 255, 0.12); color: #e3e5e8; font-size: 12px; }
+.rv-info[hidden], .rv-toast[hidden] { display: none !important; }
+/* Over the room (the room view window): on the right, leaving the east arrow free. */
+.roomview > .rv-info {
+  position: absolute; z-index: 4; top: 10px; right: 50px; bottom: 10px; width: min(280px, calc(100% - 60px)); overflow: auto;
+  background: rgba(13, 14, 16, 0.88); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 8px 10px;
 }
-.roomview .info header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.roomview .info header b { color: var(--rv-accent); }
-.roomview .info .close { margin-left: auto; padding: 0 6px; line-height: 1.2; }
-.roomview .info .card { border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 6px 0; }
-.roomview .info h4 { margin: 0 0 4px; font-size: 13px; }
-.roomview .info h4 small { color: var(--rv-muted); font-weight: 400; }
-.roomview .info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
-.roomview .info dt { color: var(--rv-muted); white-space: nowrap; }
-.roomview .info dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.roomview .info .body { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
-.roomview .info .part { border: 1px solid; border-radius: 3px; padding: 0 4px; font: 11px ui-monospace, monospace; }
-.roomview .info details { margin-top: 4px; }
-.roomview .info summary { cursor: pointer; color: var(--rv-muted); }
+/* Docked in the Control tab's sidebar, in the app's colours like the other sections there. */
+.rv-info.docked {
+  --rv-accent: var(--accent); --rv-muted: var(--muted); --rv-line: var(--line); color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+}
+.rv-info header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.rv-info header b { color: var(--rv-accent); }
+.rv-info .close { margin-left: auto; padding: 0 6px; line-height: 1.2; }
+.rv-info .card { border-top: 1px solid var(--rv-line); padding: 6px 0; }
+.rv-info h4 { margin: 0 0 4px; font-size: 13px; }
+.rv-info h4 small { color: var(--rv-muted); font-weight: 400; }
+.rv-info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
+.rv-info dt { color: var(--rv-muted); white-space: nowrap; }
+.rv-info dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rv-info .body { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.rv-info .part { border: 1px solid; border-radius: 3px; padding: 0 4px; font: 11px ui-monospace, monospace; }
+.rv-info details { margin-top: 4px; }
+.rv-info summary { cursor: pointer; color: var(--rv-muted); }
 .roomview.embedded .info { width: min(250px, calc(100% - 20px)); }
-.roomview .info .num { font-variant-numeric: tabular-nums; text-align: right; }
-.roomview .info img { height: 16px; width: auto; vertical-align: middle; }
+.rv-info .num { font-variant-numeric: tabular-nums; text-align: right; }
+.rv-info img { height: 16px; width: auto; vertical-align: middle; }
 /* Few resources: icon, name, amount. */
-.roomview .info .store-list { border-collapse: collapse; margin-top: 5px; width: 100%; }
-.roomview .info .store-list td { padding: 1px 4px 1px 0; }
-.roomview .info .store-list td:first-child { width: 20px; }
+.rv-info .store-list { border-collapse: collapse; margin-top: 5px; width: 100%; }
+.rv-info .store-list td { padding: 1px 4px 1px 0; }
+.rv-info .store-list td:first-child { width: 20px; }
 /* Many: groups, each a grid of equal cells with the amount right-aligned. */
-.roomview .info .store-group { margin-top: 6px; }
-.roomview .info .store-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rv-muted); margin-bottom: 2px; }
-.roomview .info .store-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 6px; }
-.roomview .info .res { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px;
-  padding: 1px 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.04); cursor: default; }
+.rv-info .store-group { margin-top: 6px; }
+.rv-info .store-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rv-muted); margin-bottom: 2px; }
+.rv-info .store-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 6px; }
+.rv-info .res { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 1px 4px; border-radius: 3px; background: color-mix(in srgb, var(--rv-muted) 12%, transparent); cursor: default; }
 /* Own tooltip: a native title would vanish whenever the panel updates. */
-.roomview .info .res:hover::after {
+.rv-info .res:hover::after {
   content: attr(data-name); position: absolute; left: 0; bottom: calc(100% + 3px); z-index: 5; white-space: nowrap;
   background: #1d2026; color: #e3e5e8; border: 1px solid #343941; border-radius: 4px; padding: 1px 6px; font-size: 11px; pointer-events: none;
 }
 /* Separators inside a card: under the title, and between the data and the resources or body. */
-.roomview .info h4 { padding-bottom: 4px; margin-bottom: 5px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
-.roomview .info dl + .store-list, .roomview .info dl + .store-group, .roomview .info dl + .body {
-  margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+.rv-info h4 { padding-bottom: 4px; margin-bottom: 5px; border-bottom: 1px solid var(--rv-line); }
+.rv-info dl + .store-list, .rv-info dl + .store-group, .rv-info dl + .body {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rv-line);
 }
-.roomview .info dd.id { font: 11px ui-monospace, monospace; color: var(--rv-muted); user-select: all; cursor: copy; }
-.roomview .info dd.id:hover { color: var(--rv-accent); }
+.rv-info dd.id { font: 11px ui-monospace, monospace; color: var(--rv-muted); user-select: all; cursor: copy; }
+.rv-info dd.id:hover { color: var(--rv-accent); }
 /* Short notice, e.g. "ID copied". */
-.roomview .toast {
-  position: absolute; z-index: 6; right: 14px; bottom: 16px; max-width: min(280px, calc(100% - 28px));
+.rv-toast { margin-top: 6px; --rv-accent: #f0b43c; }
+.roomview > .rv-toast { position: absolute; z-index: 6; right: 54px; bottom: 16px; max-width: min(280px, calc(100% - 64px)); margin: 0; }
+.rv-toast {
   background: #1d2026; color: #e3e5e8; border: 1px solid var(--rv-accent); border-radius: 6px; padding: 5px 10px;
   font-size: 12px; overflow-wrap: anywhere; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
