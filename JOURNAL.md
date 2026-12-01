@@ -1007,3 +1007,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   visuals canvas is real): all five kinds drawn at the right tiles, a broken line skipped, the overlay exactly over
   the room, the toggle and the remembered setting, clicks reaching the room. Not yet seen with a bot's real drawing:
   screeps-ts draws its room plan on request (`os.plan.show('<room>')`).
+
+## 2026-12-01: step 11, Memory view and editing
+
+- The server's memory API, read in the Screeps server code (`backend/lib/game/api/user.js`): `GET /api/user/memory`
+  answers `gz:` + base64 of gzipped JSON for a path (nothing for a missing one, the text "Incorrect memory path"
+  otherwise); `POST /api/user/memory` turns `{path, value}` into `Memory['a']['b'] = value` run in the player's next
+  tick, `delete` without a value, and without a path replaces all of Memory. Segments: 0..99, up to 100 KB.
+- `crates/core/src/memory.rs` reads (decoding the gzip), writes and deletes paths, reads and writes segments; it
+  refuses an empty path (which would replace all of Memory) and paths with empty keys, values over 1 MB and
+  segments over 100 KB. App commands `memory_get`, `memory_set`, `segment_get`, `segment_set`.
+- New tab **Memory** (after Control; hideable like the others): profile (only those with a login), an optional
+  path, Load (only on request: the MMO allows few memory reads a day), a tree that expands on click (300 children
+  at a time), a search over keys and simple values (first 200 hits, a click opens the place), and an editor for
+  the clicked key as JSON with Save and Delete. Both ask first and show exactly what is written where; writes act
+  in the next tick, so the view says to load again. Keys with a dot in their name cannot be addressed by the API's
+  dotted paths and are read-only. A second section edits segments (JSON shown formatted, written compact again;
+  byte counter against the 100 KB limit; overwrite confirmed).
+- Tests: unit tests for decoding the API answer (gzip, missing path, error text) and for paths; in the browser with
+  mock data: tree, editing, invalid JSON caught, the confirmation text, search, the read-only dotted key, a segment.
+  Not tried against a real server yet (it reads and writes the user's live memory).

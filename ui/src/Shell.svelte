@@ -7,6 +7,7 @@
   import Wizard from './Wizard.svelte';
   import Settings from './Settings.svelte';
   import WebTab from './WebTab.svelte';
+  import Memory from './Memory.svelte';
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
   import Links from './Links.svelte';
@@ -15,6 +16,7 @@
   // Fixed tabs (each can be hidden in Settings → Tabs); own tabs (web pages) come before Settings.
   const FIXED: { id: string; label: string }[] = [
     { id: 'control', label: 'Control' },
+    { id: 'memory', label: 'Memory' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },
@@ -104,6 +106,8 @@
             <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
         {/if}
       </div>
+    {:else if tab === 'memory'}
+      <div class="pane fill"><Memory /></div>
     {:else if tab === 'highscores'}
       <div class="pane"><Highscores /></div>
     {:else if tab === 'bots'}

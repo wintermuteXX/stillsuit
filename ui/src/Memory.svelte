@@ -1,0 +1,339 @@
+<script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
+  import { api, type ProfileView } from './api';
+
+  // Memory and memory segments of a profile's player. Loaded on request only: the MMO allows few memory reads per
+  // day (about one a minute on average) and fewer writes. Writes act in the player's next tick and are confirmed
+  // first, showing exactly what will be written.
+  type Section = 'memory' | 'segments';
+  type Hit = { path: string; preview: string };
+  const MAX_CHILDREN = 300;
+  const MAX_HITS = 200;
+
+  let profiles = $state<ProfileView[]>([]);
+  let profile = $state('');
+  let section = $state<Section>('memory');
+  api.profiles().then((p) => {
+    profiles = p.filter((x) => x.login);
+    profile = (profiles.find((x) => x.is_default) ?? profiles[0])?.name ?? '';
+  }).catch(() => {});
+
+  // ---- memory ----
+  let base = $state('');
+  let loadedBase = $state('');
+  let data = $state<unknown>(undefined);
+  let loading = $state(false);
+  let error = $state('');
+  let open = $state<Set<string>>(new Set());
+  let more = $state<Record<string, number>>({});
+  let query = $state('');
+  let selected = $state<string | null>(null);
+  let editText = $state('');
+  let editError = $state('');
+  let confirm = $state<{ kind: 'save' | 'delete'; path: string; value?: unknown } | null>(null);
+  let notice = $state<{ text: string; error: boolean } | null>(null);
+
+  const join = (parent: string, key: string) => (parent ? `${parent}.${key}` : key);
+  const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
+  const short = (v: unknown) => {
+    if (Array.isArray(v)) return `[${v.length}]`;
+    if (isObj(v)) return `{${Object.keys(v).length}}`;
+    const t = JSON.stringify(v);
+    return t === undefined ? 'undefined' : t.length > 80 ? `${t.slice(0, 80)}…` : t;
+  };
+  /** The value at a path relative to the loaded part. */
+  function at(rel: string): unknown {
+    if (!rel) return data;
+    let v: unknown = data;
+    for (const k of rel.split('\u0000')) v = isObj(v) ? (v as Record<string, unknown>)[k] : undefined;
+    return v;
+  }
+  // Inside the tree, keys are joined with \0 (keys may contain dots); the API path joins them with dots.
+  const relKey = (parent: string, key: string) => (parent ? `${parent}\u0000${key}` : key);
+  const apiPath = (rel: string) => join(loadedBase, rel.split('\u0000').filter(Boolean).join('.'));
+  const writable = (rel: string) => !!apiPath(rel) && rel.split('\u0000').filter(Boolean).every((k) => !k.includes('.'));
+
+  async function load() {
+    if (!profile) return;
+    loading = true;
+    error = '';
+    notice = null;
+    try {
+      const path = base.trim();
+      data = await invoke('memory_get', { name: profile, path });
+      loadedBase = path;
+      open = new Set(['']);
+      more = {};
+      selected = null;
+      confirm = null;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function toggle(rel: string) {
+    const s = new Set(open);
+    if (s.has(rel)) s.delete(rel);
+    else s.add(rel);
+    open = s;
+  }
+
+  function select(rel: string) {
+    selected = rel;
+    editText = JSON.stringify(at(rel), null, 2) ?? '';
+    editError = '';
+    confirm = null;
+  }
+
+  // Search over keys and simple values of the loaded part.
+  const hits = $derived.by((): Hit[] => {
+    const q = query.trim().toLowerCase();
+    if (!q || data === undefined) return [];
+    const out: Hit[] = [];
+    const walk = (v: unknown, rel: string, key: string) => {
+      if (out.length >= MAX_HITS) return;
+      const simple = !isObj(v);
+      if (key.toLowerCase().includes(q) || (simple && String(v).toLowerCase().includes(q))) out.push({ path: rel, preview: short(v) });
+      if (isObj(v)) for (const [k, c] of Object.entries(v)) walk(c, relKey(rel, k), k);
+    };
+    if (isObj(data)) for (const [k, c] of Object.entries(data)) walk(c, k, k);
+    return out;
+  });
+
+  function reveal(rel: string) {
+    const parts = rel.split('\u0000');
+    const s = new Set(open);
+    for (let i = 0; i <= parts.length; i++) s.add(parts.slice(0, i).join('\u0000'));
+    open = s;
+    select(rel);
+  }
+
+  function askSave() {
+    if (selected === null) return;
+    try {
+      const value = JSON.parse(editText);
+      editError = '';
+      confirm = { kind: 'save', path: apiPath(selected), value };
+    } catch (e) {
+      editError = `Not valid JSON: ${(e as Error).message}`;
+    }
+  }
+
+  async function doConfirm() {
+    if (!confirm) return;
+    const c = confirm;
+    confirm = null;
+    try {
+      await invoke('memory_set', { name: profile, path: c.path, value: c.kind === 'save' ? c.value : null });
+      notice = { text: `${c.kind === 'save' ? 'Written' : 'Deleted'}: ${c.path}. The game applies it in the next tick; load again to see it.`, error: false };
+    } catch (e) {
+      notice = { text: String(e), error: true };
+    }
+  }
+
+  // ---- segments ----
+  let segment = $state(0);
+  let segText = $state<string | null>(null);
+  let segEdit = $state('');
+  let segLoading = $state(false);
+  let segMsg = $state<{ text: string; error: boolean } | null>(null);
+  let segConfirm = $state(false);
+  const segBytes = $derived(new TextEncoder().encode(segEdit).length);
+
+  async function loadSegment() {
+    segLoading = true;
+    segMsg = null;
+    segConfirm = false;
+    try {
+      segText = (await invoke<string | null>('segment_get', { name: profile, segment })) ?? '';
+      try {
+        segEdit = JSON.stringify(JSON.parse(segText), null, 2);
+      } catch {
+        segEdit = segText;
+      }
+    } catch (e) {
+      segMsg = { text: String(e), error: true };
+    } finally {
+      segLoading = false;
+    }
+  }
+
+  async function saveSegment() {
+    segConfirm = false;
+    // JSON is written compact again, as bots usually parse it; other text as it is.
+    let out = segEdit;
+    try {
+      out = JSON.stringify(JSON.parse(segEdit));
+    } catch {}
+    try {
+      await invoke('segment_set', { name: profile, segment, data: out });
+      segText = out;
+      segMsg = { text: `Segment ${segment} written.`, error: false };
+    } catch (e) {
+      segMsg = { text: String(e), error: true };
+    }
+  }
+</script>
+
+<div class="memory">
+  <div class="head">
+    <label>Profile
+      <select bind:value={profile}>
+        {#each profiles as p (p.name)}<option value={p.name}>{p.name} · {p.kind}</option>{/each}
+      </select>
+    </label>
+    <div class="sections" role="tablist">
+      <button role="tab" aria-selected={section === 'memory'} class:active={section === 'memory'} onclick={() => (section = 'memory')}>Memory</button>
+      <button role="tab" aria-selected={section === 'segments'} class:active={section === 'segments'} onclick={() => (section = 'segments')}>Segments</button>
+    </div>
+  </div>
+  {#if !profiles.length}<p class="muted">Memory needs a profile with a login (Settings → Profiles).</p>{/if}
+
+  {#if section === 'memory' && profiles.length}
+    <div class="row">
+      <input class="path" bind:value={base} placeholder="Path, e.g. creeps or rooms.W1N1 (empty: all of Memory)" aria-label="Memory path"
+        onkeydown={(e) => e.key === 'Enter' && load()} />
+      <button class="primary" onclick={load} disabled={loading || !profile}>{loading ? 'Loading…' : 'Load'}</button>
+    </div>
+    <p class="small muted">Loaded only when you ask: the MMO allows few memory reads per day. Load a smaller path to keep it quick.</p>
+    {#if error}<p class="fail small">{error}</p>{/if}
+
+    {#if data !== undefined}
+      <div class="panes">
+        <div class="tree-pane">
+          <input type="search" bind:value={query} placeholder="Search keys and values" aria-label="Search memory" />
+          {#if query.trim()}
+            <ul class="hits">
+              {#each hits as h (h.path)}
+                <li><button class="link" onclick={() => reveal(h.path)}>{h.path.replaceAll('\u0000', '.')}</button> <span class="muted">{h.preview}</span></li>
+              {:else}<li class="muted">No match.</li>{/each}
+              {#if hits.length === MAX_HITS}<li class="muted">First {MAX_HITS} shown.</li>{/if}
+            </ul>
+          {/if}
+          <div class="tree">
+            {#if isObj(data)}
+              {@render node('', loadedBase || 'Memory', data)}
+            {:else}
+              <p class="mono">{loadedBase || 'Memory'} = {short(data)}</p>
+            {/if}
+          </div>
+        </div>
+
+        <div class="edit-pane">
+          {#if selected !== null}
+            <h3 class="mono">{apiPath(selected) || 'Memory'}</h3>
+            <textarea bind:value={editText} spellcheck="false" aria-label="Value as JSON"></textarea>
+            {#if editError}<p class="fail small">{editError}</p>{/if}
+            {#if writable(selected)}
+              <div class="row">
+                <button class="primary" onclick={askSave}>Save…</button>
+                <button class="danger" onclick={() => (confirm = { kind: 'delete', path: apiPath(selected!) })}>Delete…</button>
+                <button onclick={() => select(selected!)}>Revert</button>
+              </div>
+            {:else}
+              <p class="small muted">{apiPath(selected) ? 'A key with a dot in its name cannot be written through the API.' : 'All of Memory cannot be replaced from here; pick a key.'}</p>
+            {/if}
+            {#if confirm}
+              <div class="confirm">
+                <p class="small">
+                  {confirm.kind === 'save' ? 'Write' : 'Delete'} <b class="mono">Memory.{confirm.path}</b> on <b>{profile}</b>? It acts on your
+                  running bot in its next tick and cannot be undone from here.
+                </p>
+                {#if confirm.kind === 'save'}<pre class="preview">{short(confirm.value)}</pre>{/if}
+                <div class="row">
+                  <button class={confirm.kind === 'save' ? 'primary' : 'danger'} onclick={doConfirm}>{confirm.kind === 'save' ? 'Write' : 'Delete'}</button>
+                  <button onclick={() => (confirm = null)}>Cancel</button>
+                </div>
+              </div>
+            {/if}
+          {:else}
+            <p class="muted small">Click a key to see and edit its value.</p>
+          {/if}
+          {#if notice}<p class="small {notice.error ? 'fail' : 'ok'}">{notice.text}</p>{/if}
+        </div>
+      </div>
+    {/if}
+  {/if}
+
+  {#if section === 'segments' && profiles.length}
+    <div class="row">
+      <label>Segment <input type="number" min="0" max="99" bind:value={segment} class="num" /></label>
+      <button class="primary" onclick={loadSegment} disabled={segLoading || !profile}>{segLoading ? 'Loading…' : 'Load'}</button>
+      {#if segText !== null}<span class="small muted">{segBytes.toLocaleString()} of 102,400 bytes</span>{/if}
+    </div>
+    {#if segText !== null}
+      <textarea class="segment" bind:value={segEdit} spellcheck="false" aria-label="Segment content"></textarea>
+      <div class="row">
+        <button class="primary" onclick={() => (segConfirm = true)} disabled={segBytes > 102400}>Save…</button>
+        <button onclick={loadSegment}>Reload</button>
+      </div>
+      {#if segConfirm}
+        <div class="confirm">
+          <p class="small">Overwrite segment <b>{segment}</b> on <b>{profile}</b>? Your bot reads it as it is; this cannot be undone from here.</p>
+          <div class="row"><button class="primary" onclick={saveSegment}>Overwrite</button><button onclick={() => (segConfirm = false)}>Cancel</button></div>
+        </div>
+      {/if}
+    {/if}
+    {#if segMsg}<p class="small {segMsg.error ? 'fail' : 'ok'}">{segMsg.text}</p>{/if}
+  {/if}
+</div>
+
+{#snippet node(rel: string, label: string, value: unknown)}
+  {@const container = isObj(value)}
+  {@const isOpen = open.has(rel)}
+  <div class="node">
+    <div class="line" class:sel={selected === rel}>
+      {#if container}
+        <button class="twist" onclick={() => toggle(rel)} aria-label={isOpen ? 'Collapse' : 'Expand'}>{isOpen ? '▾' : '▸'}</button>
+      {:else}<span class="twist"></span>{/if}
+      <button class="key" onclick={() => select(rel)}>{label}</button>
+      <span class="val" class:muted={container}>{short(value)}</span>
+    </div>
+    {#if container && isOpen}
+      {@const entries = Object.entries(value as Record<string, unknown>)}
+      {@const shown = more[rel] ?? MAX_CHILDREN}
+      <div class="children">
+        {#each entries.slice(0, shown) as [k, v] (k)}
+          {@render node(relKey(rel, k), k, v)}
+        {/each}
+        {#if entries.length > shown}
+          <button class="link small" onclick={() => (more = { ...more, [rel]: shown + MAX_CHILDREN })}>{entries.length - shown} more…</button>
+        {/if}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+<style>
+  .memory { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+  .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .sections { display: flex; gap: 4px; }
+  .sections button { background: none; border: 1px solid transparent; padding: 3px 10px; }
+  .sections button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .path { flex: 1; min-width: 260px; font-family: var(--mono); }
+  .num { width: 70px; }
+  .small { font-size: 12.5px; margin: 0; }
+  .mono { font-family: var(--mono); }
+  .panes { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; flex: 1; min-height: 300px; }
+  .tree-pane, .edit-pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .tree { font: 12.5px/1.5 var(--mono); }
+  .node .children { padding-left: 16px; border-left: 1px solid var(--line); margin-left: 6px; }
+  .line { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+  .line.sel .key { color: var(--accent); }
+  .twist { width: 14px; display: inline-block; background: none; border: none; padding: 0; color: var(--muted); cursor: pointer; }
+  .key { background: none; border: none; padding: 0; color: var(--text); cursor: pointer; font: inherit; }
+  .key:hover { text-decoration: underline; }
+  .val { overflow: hidden; text-overflow: ellipsis; color: #9ccc65; }
+  .hits { list-style: none; margin: 0; padding: 0; font: 12px var(--mono); max-height: 180px; overflow: auto; border-bottom: 1px solid var(--line); }
+  .hits li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+  h3 { font-size: 13px; margin: 0; word-break: break-all; }
+  textarea { flex: 1; min-height: 180px; font: 12.5px/1.45 var(--mono); resize: vertical; }
+  textarea.segment { min-height: 320px; }
+  .confirm { padding: 8px 10px; border: 1px solid var(--warn); border-radius: 6px; display: grid; gap: 6px; }
+  .preview { font: 12px var(--mono); background: var(--panel-2); padding: 4px 6px; border-radius: 4px; margin: 0; white-space: pre-wrap; word-break: break-all; }
+  @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } }
+</style>

@@ -97,6 +97,15 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'memory_get':
+          // Demo memory, made up for the mock.
+          return { creeps: { Harvester1: { role: 'harvester', home: 'W1N4', working: true }, Upgrader1: { role: 'upgrader', home: 'W1N4' } },
+            rooms: { W1N4: { plan: { rcl: 5, spawns: [[25, 25]] }, 'dotted.key': 1 } }, stats: { cpu: [12.1, 11.8, 13.0], tick: 624500 } };
+        case 'memory_set':
+        case 'segment_set':
+          return null;
+        case 'segment_get':
+          return '{"version":3,"rooms":["W1N4","W2N4"]}';
         case 'ui_prefs_get':
           return { file: '/home/me/.config/stillsuit/ui.toml', problem: null, prefs: { hidden: [], tabs: [{ name: 'Wiki', url: 'https://wiki.screepspl.us/' }] } };
         case 'ui_prefs_save':

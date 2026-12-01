@@ -201,6 +201,38 @@ async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
 }
 
+// ---- memory ----
+
+/// Memory at `path` of the profile's player (all of it for an empty path).
+#[tauri::command]
+async fn memory_get(state: State<'_, AppState>, name: String, path: String) -> CmdResult<serde_json::Value> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::memory::read(&s, path.trim()).await.map_err(err)
+}
+
+/// Sets a memory path, or deletes it when `value` is absent. Acts in the player's next tick.
+#[tauri::command]
+async fn memory_set(state: State<'_, AppState>, name: String, path: String, value: Option<serde_json::Value>) -> CmdResult<()> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::memory::write(&s, path.trim(), value.as_ref()).await.map_err(err)
+}
+
+#[tauri::command]
+async fn segment_get(state: State<'_, AppState>, name: String, segment: u8) -> CmdResult<Option<String>> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::memory::segment_read(&s, segment).await.map_err(err)
+}
+
+#[tauri::command]
+async fn segment_set(state: State<'_, AppState>, name: String, segment: u8, data: String) -> CmdResult<()> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::memory::segment_write(&s, segment, &data).await.map_err(err)
+}
+
 // ---- console ----
 
 #[derive(Clone, Serialize)]
@@ -700,6 +732,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::pick_file,
         setup::open_url,
         setup::links_list,
+        memory_get,
+        memory_set,
+        segment_get,
+        segment_set,
         setup::ui_prefs_get,
         setup::ui_prefs_save,
         setup::open_web_window,
@@ -779,6 +815,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::pick_file,
         setup::open_url,
         setup::links_list,
+        memory_get,
+        memory_set,
+        segment_get,
+        segment_set,
         setup::ui_prefs_get,
         setup::ui_prefs_save,
         setup::open_web_window,

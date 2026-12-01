@@ -20,6 +20,7 @@
   // Every tab can be hidden except Settings, which is the way back.
   const HIDEABLE = [
     { id: 'control', label: 'Control' },
+    { id: 'memory', label: 'Memory' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },
