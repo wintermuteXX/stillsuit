@@ -98,7 +98,9 @@ export function installMock() {
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
         case 'memory_get':
-          // Demo memory, made up for the mock.
+          // Demo memory, made up for the mock. A read of creeps.Harvester1.working answers as if the bot changed it.
+          if ((args as { path?: string })?.path === 'creeps.Harvester1.working') return false;
+          if ((args as { path?: string })?.path === 'creeps.Harvester1.role') return 'harvester';
           return { creeps: { Harvester1: { role: 'harvester', home: 'W1N4', working: true }, Upgrader1: { role: 'upgrader', home: 'W1N4' } },
             rooms: { W1N4: { plan: { rcl: 5, spawns: [[25, 25]] }, 'dotted.key': 1 } }, stats: { cpu: [12.1, 11.8, 13.0], tick: 624500 } };
         case 'memory_set':

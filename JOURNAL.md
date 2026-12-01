@@ -1032,3 +1032,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   without a read, and switching to another profile reads that one once. Load reads again. The automatic read runs
   untracked, otherwise typing in the path field would have started a read per key. Counted in the browser: one read
   on opening, none while typing or after returning to the tab, one for a second profile, none going back.
+- **Only the chosen path is written, and old copies are caught.** A write sends just its path (the server runs
+  `Memory['a']['b'] = value`); nothing else in Memory changes, unlike the client, which saves whole Memory. Saving a
+  larger node still replaces that node with the loaded copy, so before every save or delete the tab now reads the
+  path again (one extra read) and compares it with what was loaded (key order ignored). The confirmation then says
+  "Unchanged since you loaded it", or warns "Changed since you loaded it" with the value now and a button to take
+  that value into the editor instead. Checked in the browser with mock answers for both cases.

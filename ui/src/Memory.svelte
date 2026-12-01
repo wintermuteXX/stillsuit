@@ -40,7 +40,9 @@
   let selected = $state<string | null>(null);
   let editText = $state('');
   let editError = $state('');
-  let confirm = $state<{ kind: 'save' | 'delete'; path: string; value?: unknown } | null>(null);
+  // `changed`: the value on the server now, if it differs from what was loaded (read again just before asking).
+  let confirm = $state<{ kind: 'save' | 'delete'; path: string; value?: unknown; changed?: { now: unknown } } | null>(null);
+  let checking = $state(false);
   let notice = $state<{ text: string; error: boolean } | null>(null);
 
   const join = (parent: string, key: string) => (parent ? `${parent}.${key}` : key);
@@ -147,15 +149,58 @@
     select(rel);
   }
 
+  /** JSON with sorted keys, so the same data compares equal whatever order the server sends it in. */
+  function stable(v: unknown): string {
+    if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+    if (isObj(v)) return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
+    return JSON.stringify(v) ?? 'undefined';
+  }
+
+  // Before writing or deleting, read the path again: if the bot changed it since it was loaded, the confirmation
+  // says so and shows the value now, so an old copy does not overwrite newer data unnoticed.
+  async function ask(kind: 'save' | 'delete', value?: unknown) {
+    if (selected === null) return;
+    const rel = selected;
+    const path = apiPath(rel);
+    checking = true;
+    notice = null;
+    try {
+      const now = await invoke('memory_get', { name: profile, path });
+      const changed = stable(now) !== stable(at(rel)) ? { now } : undefined;
+      confirm = { kind, path, value, changed };
+    } catch (e) {
+      notice = { text: `Could not check the current value: ${e}`, error: true };
+    } finally {
+      checking = false;
+    }
+  }
+
   function askSave() {
     if (selected === null) return;
     try {
       const value = JSON.parse(editText);
       editError = '';
-      confirm = { kind: 'save', path: apiPath(selected), value };
+      ask('save', value);
     } catch (e) {
       editError = `Not valid JSON: ${(e as Error).message}`;
     }
+  }
+
+  /** Takes the server's current value into the editor (and into the loaded tree). */
+  function useCurrent() {
+    if (!confirm?.changed || selected === null) return;
+    const now = confirm.changed.now;
+    const parts = selected.split('\u0000').filter(Boolean);
+    if (!parts.length) data = now;
+    else {
+      let parent: unknown = data;
+      for (const k of parts.slice(0, -1)) parent = isObj(parent) ? (parent as Record<string, unknown>)[k] : undefined;
+      if (isObj(parent)) (parent as Record<string, unknown>)[parts[parts.length - 1]] = now;
+      data = data;
+    }
+    editText = JSON.stringify(now, null, 2) ?? '';
+    confirm = null;
+    notice = { text: 'Took the current value from the server; edit it and save again.', error: false };
   }
 
   async function doConfirm() {
@@ -265,8 +310,8 @@
             {#if editError}<p class="fail small">{editError}</p>{/if}
             {#if writable(selected)}
               <div class="row">
-                <button class="primary" onclick={askSave}>Save…</button>
-                <button class="danger" onclick={() => (confirm = { kind: 'delete', path: apiPath(selected!) })}>Delete…</button>
+                <button class="primary" onclick={askSave} disabled={checking}>{checking ? 'Checking…' : 'Save…'}</button>
+                <button class="danger" onclick={() => ask('delete')} disabled={checking}>Delete…</button>
                 <button onclick={() => select(selected!)}>Revert</button>
               </div>
             {:else}
@@ -279,6 +324,16 @@
                   running bot in its next tick and cannot be undone from here.
                 </p>
                 {#if confirm.kind === 'save'}<pre class="preview">{short(confirm.value)}</pre>{/if}
+                {#if confirm.changed}
+                  <div class="changed">
+                    <p class="small"><b>Changed since you loaded it.</b> Your bot wrote to this path meanwhile; {confirm.kind === 'save' ? 'writing' : 'deleting'}
+                      now replaces what it has now:</p>
+                    <pre class="preview">{short(confirm.changed.now)}</pre>
+                    <button onclick={useCurrent}>Use the current value instead</button>
+                  </div>
+                {:else}
+                  <p class="small ok">Unchanged since you loaded it.</p>
+                {/if}
                 <div class="row">
                   <button class={confirm.kind === 'save' ? 'primary' : 'danger'} onclick={doConfirm}>{confirm.kind === 'save' ? 'Write' : 'Delete'}</button>
                   <button onclick={() => (confirm = null)}>Cancel</button>
@@ -371,6 +426,7 @@
   textarea { flex: 1; min-height: 180px; font: 12.5px/1.45 var(--mono); resize: vertical; }
   textarea.segment { min-height: 320px; }
   .confirm { padding: 8px 10px; border: 1px solid var(--warn); border-radius: 6px; display: grid; gap: 6px; }
+  .changed { border-left: 3px solid var(--warn); padding-left: 8px; display: grid; gap: 4px; justify-items: start; }
   .preview { font: 12px var(--mono); background: var(--panel-2); padding: 4px 6px; border-radius: 4px; margin: 0; white-space: pre-wrap; word-break: break-all; }
   @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } }
 </style>
