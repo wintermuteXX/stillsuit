@@ -61,3 +61,23 @@
 /* Embedded: smaller HUD so the room keeps most of the space. */
 .roomview.embedded .room, .roomview.embedded [data-rv='room'] { font-size: 16px; }
 .roomview.embedded .hud { padding: 6px 8px; font-size: 12px; }
+/* Clicked tile: a frame on the room and a panel on the right, like the client's side panel. */
+.roomview .tile-mark { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--rv-accent); border-radius: 2px; pointer-events: none; box-shadow: 0 0 6px rgba(240, 180, 60, 0.6); }
+.roomview .info {
+  position: absolute; z-index: 4; top: 10px; right: 10px; bottom: 10px; width: min(280px, calc(100% - 20px)); overflow: auto;
+  background: rgba(13, 14, 16, 0.88); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+}
+.roomview .info header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.roomview .info header b { color: var(--rv-accent); }
+.roomview .info .close { margin-left: auto; padding: 0 6px; line-height: 1.2; }
+.roomview .info .card { border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 6px 0; }
+.roomview .info h4 { margin: 0 0 4px; font-size: 13px; }
+.roomview .info h4 small { color: var(--rv-muted); font-weight: 400; }
+.roomview .info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
+.roomview .info dt { color: var(--rv-muted); white-space: nowrap; }
+.roomview .info dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.roomview .info .body { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.roomview .info .part { border: 1px solid; border-radius: 3px; padding: 0 4px; font: 11px ui-monospace, monospace; }
+.roomview .info details { margin-top: 4px; }
+.roomview .info summary { cursor: pointer; color: var(--rv-muted); }
+.roomview.embedded .info { width: min(250px, calc(100% - 20px)); }

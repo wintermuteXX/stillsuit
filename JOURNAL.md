@@ -844,3 +844,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Version 0.2.0 in `Cargo.toml` (workspace), the CLI's pinned core dependency, `package.json`/`package-lock.json`
   and `tauri.conf.json`; tag `v0.2.0` starts the release workflow, which builds a draft with `latest.json`. The
   old v0.1.0 draft (built before this day's changes) was left untouched; it was never published.
+
+## 2026-12-01: info for a clicked tile in the room view
+
+- Clicking a tile in the room view (embedded and window) frames it and opens a panel on the right, like the
+  client's side panel: the room, the tile and its ground (plain/swamp/wall), then one card per object, creeps
+  first. Cards show the owner (Invader and Source Keeper by their ids "2"/"3"), hits with percentage, the store
+  (biggest first, at most 8 resources), timers counted from the room's game time (time to live, downgrade, safe
+  mode, regeneration, decay, cooldown), controller level, reservation and sign, source energy, mineral type and
+  amount, construction progress, rampart public/not, a spawn's creep in production, and a creep's body (parts
+  with counts, boosted ones starred). Other simple fields of the object are under "More" with its id. The panel
+  is redrawn with every room update (open "More" sections stay open); a second click on the tile, × or Esc
+  closes it; a room change clears it; the frame follows when the view is resized.
+- The tile comes from the click: the renderer puts tile x at `100·x` with the stage pivoted by half a tile, so the
+  canvas is exactly 50 tiles wide and `floor(offset / width · 50)` is the tile.
+- The descriptions live in `fishbowl/objectInfo.ts` (pure functions); values are escaped before they go into the
+  panel.
+- Tests: `objectInfo.ts` run with Node against real W5N8 data (public `room-objects`): creep, spawn, controller,
+  source, mineral with extractor, tower, rampart (2.1M / 300M), storage (431k / 1M, 8 of 37 resources), extension.
+  In the browser the renderer's drawing was replaced by a stand-in canvas (no WebGL there); real clicks on it
+  with the room's data selected storage, tower, controller, a creep and a rampart on the right tiles, a second
+  click and Esc closed the panel. Not yet tried in the real app.

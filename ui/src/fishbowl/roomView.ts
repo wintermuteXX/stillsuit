@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
+import { cardsAt, type Card } from './objectInfo';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
@@ -75,7 +76,9 @@ const MARKUP = `
     <div class="map" data-rv="map" hidden></div>
     <div class="debug" data-rv="debug" hidden></div>
     <div class="error" data-rv="error"></div>
-  </div>`;
+  </div>
+  <div class="tile-mark" data-rv="mark" hidden></div>
+  <aside class="info" data-rv="info" hidden aria-live="polite"></aside>`;
 
 export type RoomViewOptions = {
   /** In the Control tab: sized by its box, keys only while it has focus, ⛶ opens the room view window. */
@@ -212,6 +215,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       size = next;
       renderer.resize({ width: size, height: size });
       renderer.zoomLevel = size / VIEW_BOX;
+      requestAnimationFrame(placeMark);
     }, 150);
   });
   resized.observe(root);
@@ -274,6 +278,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     waitingFirst = true;
     const [terrain] = await Promise.all([invoke<string>('fishbowl_terrain', { room }), new Promise((r) => setTimeout(r, 220))]);
     if (shown !== room) return;
+    roomTerrain = terrain;
+    lastState = null;
+    select(null);
     renderer.erase();
     clearRampartOverlays();
     renderer.setTerrain(terrainObjects(room, terrain));
@@ -290,7 +297,84 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     lastStateAt = now;
     renderer.applyState({ objects: s.objects, users: colourUsers(s.users), gameTime: s.game_time ?? undefined }, tick);
     if (waitingFirst) requestAnimationFrame(() => requestAnimationFrame(reveal));
+    lastState = s;
+    if (selected) showInfo();
   }
+
+  // ---- clicked tile: what is there (like the client's side panel) ----
+  let lastState: RoomUpdate | null = null;
+  let roomTerrain = '';
+  let selected: { x: number; y: number } | null = null;
+  const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const PART_COLORS: Record<string, string> = { move: '#a9b7c6', work: '#ffe56d', carry: '#777', attack: '#f93842',
+    ranged_attack: '#5d80b2', heal: '#65fd62', tough: '#fff', claim: '#b99cfb' };
+
+  function cardHtml(c: Card) {
+    const body = c.body?.length
+      ? `<div class="body">${c.body
+          .map((b) => `<span class="part" style="border-color:${PART_COLORS[b.part] ?? '#888'}" title="${esc(b.part)}${b.boosted ? `, ${b.boosted} boosted` : ''}">${esc(b.part.replace('_attack', ''))} ${b.count}${b.boosted ? '★' : ''}</span>`)
+          .join('')}</div>`
+      : '';
+    const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    return `<section class="card"><h4>${esc(c.title)}${c.kind ? ` <small>${esc(c.kind)}</small>` : ''}</h4>
+      <dl>${rows(c.rows)}</dl>${body}
+      ${c.more.length ? `<details><summary>More</summary><dl>${rows(c.more)}</dl></details>` : ''}</section>`;
+  }
+
+  function showInfo() {
+    const info = $('info');
+    if (!selected) {
+      info.hidden = true;
+      $('mark').hidden = true;
+      return;
+    }
+    const { x, y } = selected;
+    const v = roomTerrain ? roomTerrain.charCodeAt(y * 50 + x) - 48 : 0;
+    const ground = v & 1 ? 'wall' : v & 2 ? 'swamp' : 'plain';
+    const cards = lastState ? cardsAt(lastState.objects as any, lastState.users as any, lastState.game_time, x, y) : [];
+    // Keep open <details> open across the per-tick refresh.
+    const open = [...info.querySelectorAll('details')].map((d) => d.open);
+    info.innerHTML = `<header><b>${esc(shown)} · ${x}, ${y}</b><span class="muted">${ground}</span><button class="close" title="Close (Esc)" aria-label="Close">×</button></header>
+      ${cards.length ? cards.map(cardHtml).join('') : '<p class="muted">Nothing here.</p>'}`;
+    info.querySelectorAll('details').forEach((d, i) => (d.open = open[i] ?? false));
+    info.hidden = false;
+    placeMark();
+  }
+
+  // The frame around the selected tile, over the canvas (which is square and centred in the stage).
+  function placeMark() {
+    const canvas = $('stage').querySelector('canvas');
+    if (!selected || !canvas) return;
+    const c = canvas.getBoundingClientRect();
+    const r = root.getBoundingClientRect();
+    const cell = c.width / 50;
+    const m = $('mark');
+    Object.assign(m.style, { left: `${c.left - r.left + selected.x * cell}px`, top: `${c.top - r.top + selected.y * cell}px`, width: `${cell}px`, height: `${cell}px` });
+    m.hidden = false;
+  }
+
+  function select(tile: { x: number; y: number } | null) {
+    selected = tile;
+    showInfo();
+  }
+
+  on($('stage'), 'click', (e: MouseEvent) => {
+    const canvas = $('stage').querySelector('canvas');
+    if (!canvas) return;
+    const c = canvas.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - c.left) / c.width) * 50);
+    const y = Math.floor(((e.clientY - c.top) / c.height) * 50);
+    if (x < 0 || y < 0 || x > 49 || y > 49) return;
+    select(selected && selected.x === x && selected.y === y ? null : { x, y });
+  });
+  on($('info'), 'click', (e: MouseEvent) => {
+    if ((e.target as Element).closest('.close')) select(null);
+  });
+  if (import.meta.env.DEV) (root as any).__select = (x: number, y: number, state?: RoomUpdate, terrain?: string) => {
+    if (state) lastState = state;
+    if (terrain) roomTerrain = terrain;
+    select({ x, y });
+  };
 
   // ---- HUD ----
   let st: Status | null = null;
@@ -423,6 +507,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   // Standalone the window takes every key; embedded only while the view has focus (click into it).
   on(embedded ? root : window, 'keydown', (e: KeyboardEvent) => {
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+    if (e.key === 'Escape' && selected) {
+      select(null);
+      return;
+    }
     const k = e.key.toLowerCase();
     if (ARROWS[e.key]) {
       step(ARROWS[e.key]);

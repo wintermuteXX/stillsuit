@@ -1,0 +1,128 @@
+// What the room view shows about a clicked tile, like the Screeps client's side panel: one card per object with its
+// owner, hits, store, timers and, for creeps, the body. Values come from the room state the server sends; times
+// are counted in ticks from the room's game time.
+
+export type Obj = { _id: string; type: string; x: number; y: number; [k: string]: any };
+export type Users = Record<string, { username?: string; [k: string]: unknown }>;
+export type Row = [label: string, value: string];
+export type Card = { title: string; kind: string; rows: Row[]; body?: { part: string; count: number; boosted: number }[]; more: Row[] };
+
+const NAMES: Record<string, string> = {
+  constructedWall: 'Wall', constructionSite: 'Construction site', powerSpawn: 'Power spawn', powerBank: 'Power bank',
+  powerCreep: 'Power creep', invaderCore: 'Invader core', keeperLair: 'Keeper lair', resource: 'Dropped resource',
+};
+const NPC: Record<string, string> = { '2': 'Invader', '3': 'Source Keeper' };
+// Fields shown in their own rows (or not at all); everything else simple goes into "more".
+const HANDLED = new Set(['_id', 'type', 'x', 'y', 'room', 'user', 'name', 'hits', 'hitsMax', 'store', 'storeCapacity',
+  'storeCapacityResource', 'body', 'ageTime', 'fatigue', 'spawning', 'level', 'progress', 'progressTotal', 'downgradeTime',
+  'reservation', 'safeMode', 'safeModeAvailable', 'safeModeCooldown', 'sign', 'energy', 'energyCapacity',
+  'nextRegenerationTime', 'mineralType', 'mineralAmount', 'density', 'decayTime', 'nextDecayTime', 'cooldownTime',
+  'cooldown', 'isPublic', 'structureType', 'resourceType', 'amount', 'actionLog', 'meta', 'notifyWhenAttacked',
+  'invaderHarvested', 'deathTime', 'destroyTime', 'creepName', 'creepBody', 'creepTicksToLive', 'creepSaying',
+  'memory_move', 'memory_sourceId', 'spawnTime', 'depositType', 'harvested', 'lastCooldown', 'upgradeBlocked',
+  'isPowerEnabled', 'effects', 'ticksToLive', 'saying', 'interRoom', 'powers', 'className', 'shard', 'ops',
+  'ticksToRegeneration', 'off']);
+
+const title = (s: string) => NAMES[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
+const short = (v: number, unit: number, suffix: string) => `${+(v / unit).toFixed(Math.abs(v) >= unit * 100 ? 0 : 1)}${suffix}`;
+const n = (v: number) => (Math.abs(v) >= 1e6 ? short(v, 1e6, 'M') : Math.abs(v) >= 1e4 ? short(v, 1e3, 'k') : String(Math.round(v)));
+const ticks = (t: number) => (t > 1 ? `${n(t)} ticks` : t === 1 ? '1 tick' : 'now');
+
+function storeRows(o: Obj): Row[] {
+  const store: Record<string, number> = o.store ?? {};
+  const held = Object.entries(store).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const cap = o.storeCapacity ?? (o.storeCapacityResource ? Object.values(o.storeCapacityResource as Record<string, number>).reduce((a, b) => a + b, 0) : null);
+  if (!held.length && !cap) return [];
+  const total = held.reduce((a, [, v]) => a + v, 0);
+  const rows: Row[] = [['Store', cap ? `${n(total)} / ${n(cap)}` : n(total)]];
+  for (const [res, v] of held.slice(0, 8)) rows.push([`· ${res}`, n(v)]);
+  if (held.length > 8) rows.push(['·', `${held.length - 8} more`]);
+  return rows;
+}
+
+export function describe(o: Obj, users: Users, gameTime: number | null): Card {
+  const t = gameTime ?? 0;
+  const rows: Row[] = [];
+  const owner = o.user ? NPC[o.user] ?? users[o.user]?.username ?? o.user : null;
+  if (owner) rows.push(['Owner', owner]);
+  if (o.hitsMax) rows.push(['Hits', `${n(o.hits ?? 0)} / ${n(o.hitsMax)} (${Math.round((100 * (o.hits ?? 0)) / o.hitsMax)}%)`]);
+  else if (o.hits != null) rows.push(['Hits', n(o.hits)]);
+
+  let body: Card['body'];
+  switch (o.type) {
+    case 'creep':
+    case 'powerCreep': {
+      if (o.ageTime && gameTime) rows.push(['Time to live', ticks(o.ageTime - t)]);
+      if (o.fatigue) rows.push(['Fatigue', String(o.fatigue)]);
+      if (o.spawning) rows.push(['State', 'spawning']);
+      if (o.saying ?? o.actionLog?.say?.message) rows.push(['Says', String(o.saying ?? o.actionLog.say.message)]);
+      if (o.level) rows.push(['Level', String(o.level)]);
+      const counts = new Map<string, { part: string; count: number; boosted: number }>();
+      for (const p of (o.body ?? []) as { type: string; hits: number; boost?: string }[]) {
+        const c = counts.get(p.type) ?? { part: p.type, count: 0, boosted: 0 };
+        c.count++;
+        if (p.boost) c.boosted++;
+        counts.set(p.type, c);
+      }
+      if (counts.size) body = [...counts.values()];
+      break;
+    }
+    case 'controller':
+      if (o.level) rows.push(['Level', String(o.level)]);
+      if (o.progress != null && o.level && o.level < 8) rows.push(['Progress', n(o.progress)]);
+      if (o.downgradeTime && gameTime) rows.push(['Downgrade in', ticks(o.downgradeTime - t)]);
+      if (o.safeMode && gameTime && o.safeMode > t) rows.push(['Safe mode', `${ticks(o.safeMode - t)} left`]);
+      if (o.safeModeAvailable != null) rows.push(['Safe modes available', String(o.safeModeAvailable)]);
+      if (o.reservation) rows.push(['Reserved by', `${users[o.reservation.user]?.username ?? o.reservation.user}${gameTime ? ` · ${ticks(o.reservation.endTime - t)}` : ''}`]);
+      if (o.sign?.text) rows.push(['Sign', String(o.sign.text)]);
+      if (o.upgradeBlocked && gameTime && o.upgradeBlocked > t) rows.push(['Upgrade blocked', ticks(o.upgradeBlocked - t)]);
+      break;
+    case 'source':
+      rows.push(['Energy', `${n(o.energy ?? 0)} / ${n(o.energyCapacity ?? 0)}`]);
+      if (o.nextRegenerationTime && gameTime) rows.push(['Regenerates in', ticks(o.nextRegenerationTime - t)]);
+      break;
+    case 'mineral':
+      rows.push(['Mineral', `${o.mineralType} · ${n(o.mineralAmount ?? 0)}`]);
+      if (o.density) rows.push(['Density', String(o.density)]);
+      if (o.nextRegenerationTime && gameTime) rows.push(['Regenerates in', ticks(o.nextRegenerationTime - t)]);
+      break;
+    case 'constructionSite':
+      rows.push(['Builds', title(o.structureType ?? '?')]);
+      if (o.progressTotal) rows.push(['Progress', `${n(o.progress ?? 0)} / ${n(o.progressTotal)}`]);
+      break;
+    case 'resource':
+      rows.push([o.resourceType ?? 'amount', n(o.amount ?? 0)]);
+      break;
+    case 'rampart':
+      rows.push(['Public', o.isPublic ? 'yes' : 'no']);
+      break;
+    case 'deposit':
+      if (o.depositType) rows.push(['Deposit', String(o.depositType)]);
+      break;
+  }
+  if (o.type === 'spawn' && o.spawning) {
+    rows.push(['Spawning', `${o.spawning.name ?? '?'}${o.spawning.spawnTime && gameTime ? ` · ${ticks(o.spawning.spawnTime - t)}` : ''}`]);
+  }
+  if (o.energyCapacity != null && o.type !== 'source' && o.store == null) rows.push(['Energy', `${n(o.energy ?? 0)} / ${n(o.energyCapacity)}`]);
+  rows.push(...storeRows(o));
+  if (o.cooldownTime && gameTime && o.cooldownTime > t) rows.push(['Cooldown', ticks(o.cooldownTime - t)]);
+  else if (o.cooldown) rows.push(['Cooldown', ticks(o.cooldown)]);
+  const decay = o.decayTime ?? o.nextDecayTime;
+  if (decay && gameTime) rows.push([o.type === 'tombstone' || o.type === 'ruin' ? 'Disappears in' : 'Decays in', ticks(decay - t)]);
+  if (o.off) rows.push(['Disabled', 'yes (not enough room level)']);
+  if (o.type === 'tombstone' && o.creepName) rows.push(['Creep', String(o.creepName)]);
+
+  const more: Row[] = Object.entries(o)
+    .filter(([k, v]) => !HANDLED.has(k) && v != null && (typeof v !== 'object' || Array.isArray(v)) && String(v).length < 80)
+    .map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]);
+  more.push(['id', o._id]);
+
+  const label = o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
+  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, more };
+}
+
+/** Topmost first, as the client lists them: creeps, then structures, then the rest. */
+export function cardsAt(objects: Obj[], users: Users, gameTime: number | null, x: number, y: number): Card[] {
+  const rank = (o: Obj) => (o.type === 'creep' || o.type === 'powerCreep' ? 0 : o.type === 'rampart' ? 1 : o.type === 'resource' || o.type === 'tombstone' ? 2 : o.type === 'road' ? 4 : 3);
+  return objects.filter((o) => o.x === x && o.y === y).sort((a, b) => rank(a) - rank(b)).map((o) => describe(o, users, gameTime));
+}
