@@ -12,7 +12,7 @@
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
 
-  // Fixed tabs; Links and API can be hidden, own tabs (web pages) come before Settings.
+  // Fixed tabs (each can be hidden in Settings → Tabs); own tabs (web pages) come before Settings.
   const FIXED: { id: string; label: string }[] = [
     { id: 'control', label: 'Control' },
     { id: 'scenarios', label: 'Scenarios' },
@@ -36,9 +36,9 @@
 
   let tab = $state('control');
   let settingsSection = $state<'profiles' | 'rooms' | 'tabs'>('profiles');
-  // A tab that was hidden or removed: back to Control.
+  // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
   $effect(() => {
-    if (!TABS.some((t) => t.id === tab)) tab = 'control';
+    if (!TABS.some((t) => t.id === tab)) tab = TABS[0].id;
   });
   let wizard = $state(false);
   let profiles = $state<ProfileView[]>([]);

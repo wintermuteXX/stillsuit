@@ -17,7 +17,12 @@
     { id: 'rooms', label: 'Rooms' },
     { id: 'tabs', label: 'Tabs' },
   ];
+  // Every tab can be hidden except Settings, which is the way back.
   const HIDEABLE = [
+    { id: 'control', label: 'Control' },
+    { id: 'scenarios', label: 'Scenarios' },
+    { id: 'highscores', label: 'Highscores' },
+    { id: 'bots', label: 'Bots' },
     { id: 'links', label: 'Links' },
     { id: 'api', label: 'API' },
   ];
@@ -83,6 +88,7 @@
     <div class="tabs">
       <section>
         <h3>Shown tabs</h3>
+        <p class="small muted">Settings always stays. A hidden Control tab keeps its console and status running.</p>
         {#each HIDEABLE as h (h.id)}
           <label class="check"><input type="checkbox" checked={!draft.hidden.includes(h.id)} onchange={() => toggle(h.id)} /> {h.label}</label>
         {/each}

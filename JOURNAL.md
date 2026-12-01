@@ -982,3 +982,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   for STILLSUIT is the binary name `stillsuit-app` (it does not register `dev.stillsuit.app`), while the
   shortcut is `stillsuit-dev.desktop`. `StartupWMClass=stillsuit-app` in the shortcut fixed it (confirmed by the
   user after a restart).
+
+- **Every tab can be hidden** (Settings → Tabs): Control, Scenarios, Highscores, Bots, Links and API; only Settings
+  stays, as the way back. A hidden Control tab keeps its console and status running in the background. If the open
+  tab is hidden, the app moves to the first tab still shown. Checked in the browser: all six listed, hiding Control
+  and Bots removed them from the bar while Control stayed mounted.

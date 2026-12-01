@@ -1,12 +1,12 @@
-//! Settings of the app's tab bar, in `<config>/ui.toml`: which optional tabs are hidden (Links, API) and the
+//! Settings of the app's tab bar, in `<config>/ui.toml`: which tabs are hidden (any but Settings) and the
 //! user's own tabs (a web page by name and https address).
 
 use serde::{Deserialize, Serialize};
 
 use crate::{paths, Error, Result};
 
-/// Tabs that may be hidden.
-pub const HIDEABLE: &[&str] = &["links", "api"];
+/// Tabs that may be hidden: all but Settings (the way back to showing them).
+pub const HIDEABLE: &[&str] = &["control", "scenarios", "highscores", "bots", "links", "api"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,7 +85,8 @@ mod tests {
         ok.validate().unwrap();
         let text = toml::to_string_pretty(&ok).unwrap();
         assert_eq!(toml::from_str::<UiPrefs>(&text).unwrap(), ok);
-        assert!(UiPrefs { hidden: vec!["control".into()], ..Default::default() }.validate().is_err());
+        UiPrefs { hidden: vec!["control".into(), "bots".into()], ..Default::default() }.validate().unwrap();
+        assert!(UiPrefs { hidden: vec!["settings".into()], ..Default::default() }.validate().is_err(), "Settings stays");
         let http = UiPrefs { tabs: vec![CustomTab { name: "x".into(), url: "http://example.org".into() }], ..Default::default() };
         assert!(http.validate().unwrap_err().contains("https"));
         let js = UiPrefs { tabs: vec![CustomTab { name: "x".into(), url: "javascript:alert(1)".into() }], ..Default::default() };
