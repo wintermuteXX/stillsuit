@@ -940,3 +940,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   panel into the sidebar; in the app a failed start and a retry would have left a second panel. The panel is now
   docked only after the renderer started. Checked: nothing left after the failed start, panel and notice there
   while the view runs, nothing left after unmounting.
+
+## 2026-12-01: bucket tile removed
+
+- The bucket tile stayed empty on the MMO and on the local server. No server API sends the bucket (the live
+  `cpu` channel carries only CPU and memory), so the tile depended on the bot sending `@stillsuit` `stats` events,
+  which the user's bot does not. At the user's request the tile is gone (and the Control tab's listener for those
+  events). STILLSUIT still hides such lines from the console if a bot sends them. README and DESIGN updated.
+- Checked: type check; the Control tab in the browser shows four tiles (server, tick, GCL, CPU).

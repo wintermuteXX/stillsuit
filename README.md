@@ -88,7 +88,6 @@ down/up, console errors, regex matches on console lines, and events a bot sends 
 
 ```js
 console.log('@stillsuit ' + JSON.stringify({ type: 'say', text: 'Claimed a new room' }));
-console.log('@stillsuit ' + JSON.stringify({ type: 'stats', bucket: Game.cpu.bucket }));
 console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 })); // pulls the autopilot there
 console.log('@stillsuit ' + JSON.stringify({ type: 'rooms', remote: ['W1N2'], operations: ['W5N5'] })); // rooms it works in
 ```

@@ -85,7 +85,7 @@ The core does not depend on the UI: it is tested without a window, and the CLI w
 ### 2. Profiles and control
 
 - **Profiles:** local server, other private servers, MMO shards. Each holds the URL, auth and the code branch.
-- **Control window:** status tiles (server, tick, bucket, GCL, CPU), the room view with the live console below
+- **Control window:** status tiles (server, tick, GCL, CPU), the room view with the live console below
   it, start and stop for the server.
 - **Tabs in the control window** (planned): **Control** (today's view), **Rooms** (room view and fishbowl,
   part 3), **Scenarios** (part 5), **Highscores** (part 6), **Links** and **API** (part 7). The fishbowl window
@@ -165,7 +165,7 @@ control window or its own window (second screen, fullscreen).
   - repeats are merged ("3 attacks in W7N7");
   - quiet hours.
 - **Optional structured events:** bots that opt in print `@stillsuit {"type": "...", ...}`, so nobody has to
-  parse log text. `say` speaks a text, `stats` with `bucket` fills the bucket tile, `focus` pulls the fishbowl
+  parse log text. `say` speaks a text, `stats` with `bucket` filled the bucket tile (tile removed on 2026-12-01: no server API has the bucket, and few bots send it), `focus` pulls the fishbowl
   to a room; `rooms` (planned, part 3) declares remote and operation rooms. screeps-ts would be the first.
 - **Voices:**
   - system voices through the system's tools (speech-dispatcher or espeak-ng, SAPI, `say`);

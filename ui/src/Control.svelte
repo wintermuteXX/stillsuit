@@ -2,7 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
-  import { api, type UpdateInfo, type BotEventPayload, type ProfileView, type Status } from './api';
+  import { api, type UpdateInfo, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
   import Voice from './Voice.svelte';
@@ -11,8 +11,6 @@
   let selected = $state('');
   let status = $state<Status | null>(null);
   let cpu = $state<{ used: number; memory: number } | null>(null);
-  /** From the bot's structured `stats` events, if it sends them. */
-  let bucket = $state<number | null>(null);
   let update = $state<UpdateInfo | null>(null);
   let updating = $state<string | null>(null);
   let busy = $state('');
@@ -48,7 +46,6 @@
     selected;
     status = null;
     cpu = null;
-    bucket = null;
     refresh();
   });
 
@@ -57,10 +54,6 @@
   const unlistenRefresh = listen('refresh', () => {
     refresh();
     load();
-  });
-  const unlistenBot = listen<BotEventPayload>('bot-event', (e) => {
-    const { profile, event } = e.payload;
-    if (profile === selected && event.kind === 'stats' && event.fields.bucket != null) bucket = Number(event.fields.bucket);
   });
   const unlistenUpdate = listen<UpdateInfo>('update-available', (e) => (update = e.payload));
   const unlistenProgress = listen<[number, number | null]>('update-progress', (e) => {
@@ -117,7 +110,6 @@
     unlistenProgress.then((u) => u());
     clearInterval(timer);
     unlistenRefresh.then((u) => u());
-    unlistenBot.then((u) => u());
   });
 
   async function act(label: string, fn: () => Promise<string>) {
@@ -190,13 +182,6 @@
       <div class="label">CPU</div>
       <div class="value">{cpu ? cpu.used.toFixed(1) : '—'}<span class="muted"> / {status?.user?.cpu ?? '—'}</span></div>
       <div class="sub">{cpu ? `memory ${(cpu.memory / 1024).toFixed(1)} KB` : 'from the live console'}</div>
-    </div>
-    <div class="tile">
-      <div class="label">Bucket</div>
-      <div class="value">{bucket ?? '—'}</div>
-      {#if bucket != null}
-        <div class="bar" title="{Math.round(bucket / 100)} %"><div style="width: {Math.min(100, bucket / 100)}%"></div></div>
-      {:else}<div class="sub" title={'Bots report it with: console.log(\'@stillsuit \' + JSON.stringify({type: \'stats\', bucket: Game.cpu.bucket}))'}>sent by the bot (stats event)</div>{/if}
     </div>
   </div>
 
