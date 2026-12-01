@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{paths, Error, Result};
 
 /// Tabs that may be hidden: all but Settings (the way back to showing them).
-pub const HIDEABLE: &[&str] = &["control", "empire", "memory", "scenarios", "highscores", "bots", "links", "api"];
+pub const HIDEABLE: &[&str] = &["control", "empire", "history", "memory", "scenarios", "highscores", "bots", "links", "api"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

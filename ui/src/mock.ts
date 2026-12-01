@@ -97,6 +97,24 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'history_get': {
+          // Made-up curves over 30 days with a gap (the app was closed for a while).
+          const a = args as { metrics: string[]; since: number };
+          const end = Math.floor(Date.now() / 1000);
+          const out: Record<string, [number, number][]> = {};
+          for (const m of a.metrics) {
+            const pts: [number, number][] = [];
+            for (let t = Math.max(a.since, end - 30 * 86400); t <= end; t += end - t > 48 * 3600 ? 3600 : 300) {
+              if (t > end - 20 * 3600 && t < end - 14 * 3600) continue;
+              const day = Math.sin(t / 86400 * 2 * Math.PI);
+              const v = m === 'cpu' ? 14 + 3 * day + Math.random() : m === 'memory' ? 820 + 40 * day : m === 'gcl' ? 12 + (t - (end - 30 * 86400)) / (30 * 86400) * 0.9
+                : m === 'storage_energy' ? 600000 + 150000 * day : m === 'storage_used' ? 1700000 + 100000 * day : m === 'creeps' ? 120 + Math.round(10 * day) : 8;
+              pts.push([t, v]);
+            }
+            out[m] = pts;
+          }
+          return out;
+        }
         case 'empire_get': {
           // Made-up rooms: a ring of walls with exits, a swamp, and a few buildings.
           let terrain = '';

@@ -9,6 +9,7 @@
   import WebTab from './WebTab.svelte';
   import Memory from './Memory.svelte';
   import Empire from './Empire.svelte';
+  import History from './History.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
@@ -20,6 +21,7 @@
   const FIXED: { id: string; label: string }[] = [
     { id: 'control', label: 'Control' },
     { id: 'empire', label: 'Empire' },
+    { id: 'history', label: 'History' },
     { id: 'memory', label: 'Memory' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
@@ -120,6 +122,8 @@
       </div>
     {:else if tab === 'empire'}
       <div class="pane"><Empire onshow={showRoom} /></div>
+    {:else if tab === 'history'}
+      <div class="pane"><History /></div>
     {:else if tab === 'memory'}
       <div class="pane fill"><Memory /></div>
     {:else if tab === 'highscores'}

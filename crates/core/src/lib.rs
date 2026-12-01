@@ -10,6 +10,7 @@ pub mod docs;
 pub mod doctor;
 pub mod events;
 pub mod fishbowl;
+pub mod history;
 pub mod links;
 pub mod memory;
 pub mod monitor;

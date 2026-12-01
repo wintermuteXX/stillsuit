@@ -1063,3 +1063,21 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   tab loads anyway; the terrain is fetched once per room and kept on disk (`<data>/cache/terrain/`), since it never
   changes and the MMO allows few terrain requests. Drawn again on each refresh, but it only changes with the
   buildings. Checked in the browser with W5N8's real terrain and 134 structures fed into the demo view.
+
+## 2026-12-01: step 13, History
+
+- **Recording** (`src-tauri/src/history.rs`): while the Control tab's console is connected to a profile, the
+  console task also records CPU and memory from the live connection (about one message a tick, averaged per minute)
+  and every 5 minutes GCL (level plus progress, from `auth/me`) and, from one empire summary, the energy in
+  storages, everything in storages, own creeps and the number of rooms. Nothing is recorded while the app is closed;
+  the charts leave such gaps open.
+- **Storage** (`crates/core/src/history.rs`): per profile a JSON file in `<data>/history/`, written every 2 minutes
+  and on quit (through a temporary file and a rename, so a crash cannot leave half a file). Values of the last
+  48 hours stay as they came; older ones become hourly averages (with their count, so later values merge
+  correctly); anything older than 30 days is dropped.
+- **History tab** (after Empire, hideable): profile, ranges 6 h / 24 h / 7 days / 30 days, a chart per value with
+  its current value, its lowest and highest value, time or date marks, and the value and time under the mouse.
+  The charts are small SVGs of our own (`LineChart.svelte`), no chart library. Refreshed every minute while open.
+- Tests: unit tests for condensing to hourly averages, merging, forgetting after 30 days, dropping invalid values
+  and the file round trip; in the browser with made-up curves: seven charts, the gap left open, the 30-day range
+  with dates, the value under the mouse. The recording itself runs only in the real app.

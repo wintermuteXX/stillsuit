@@ -5,6 +5,7 @@
 
 mod bench;
 mod fishbowl;
+mod history;
 mod scenarios;
 mod setup;
 mod update;
@@ -201,6 +202,14 @@ async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
 }
 
+// ---- history ----
+
+/// Recorded values of a profile since `since` (unix seconds), per metric.
+#[tauri::command]
+fn history_get(recorder: State<'_, history::Recorder>, name: String, metrics: Vec<String>, since: i64) -> std::collections::BTreeMap<String, Vec<(i64, f64)>> {
+    recorder.since(&name, &metrics, since)
+}
+
 // ---- empire ----
 
 /// A summary of every own room of the profile's player.
@@ -263,14 +272,27 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
     let mut stream = socket::connect(&p.url, &sess.token, &me.id).await.map_err(err)?;
     let profile_name = name.clone();
     let handle = async_runtime::spawn(async move {
-        while let Some(event) = stream.events.recv().await {
-            // Structured bot events (e.g. stats with the bucket) also go out on their own.
-            if let SocketEvent::Log { lines, .. } = &event {
-                for e in lines.iter().map(|l| from_console_line("log", l)).filter(|e| e.source == Source::Bot) {
-                    let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
+        // While connected, the History tab's values are recorded too (see history.rs).
+        let mut slow = tokio::time::interval(history::SLOW_EVERY);
+        loop {
+            tokio::select! {
+                event = stream.events.recv() => {
+                    let Some(event) = event else { break };
+                    // Structured bot events (e.g. stats with the bucket) also go out on their own.
+                    if let SocketEvent::Log { lines, .. } = &event {
+                        for e in lines.iter().map(|l| from_console_line("log", l)).filter(|e| e.source == Source::Bot) {
+                            let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
+                        }
+                    }
+                    if let SocketEvent::Cpu { cpu, memory } = &event {
+                        app.state::<history::Recorder>().cpu(&profile_name, *cpu, *memory);
+                    }
+                    let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
+                }
+                _ = slow.tick() => {
+                    history::sample_slow(&app.state::<history::Recorder>(), &profile_name, &sess).await;
                 }
             }
-            let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
         }
     });
     *state.console.lock().await = Some(handle);
@@ -606,7 +628,10 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
                     let _ = fishbowl::open_window(&app);
                 });
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                app.state::<history::Recorder>().flush();
+                app.exit(0);
+            }
             "mute" => {
                 let muted = !app.state::<VoiceRuntime>().speaker.muted();
                 set_muted(app, muted);
@@ -632,6 +657,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Fishbowl::default())
+        .manage(history::Recorder::default())
         .manage(bench::BenchState::default())
         .manage(scenarios::ScenarioRunner::default())
         .register_asynchronous_uri_scheme_protocol("srv", |ctx, request, responder| {
@@ -743,6 +769,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_url,
         setup::links_list,
         empire_get,
+        history_get,
         memory_get,
         memory_set,
         segment_get,
@@ -827,6 +854,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_url,
         setup::links_list,
         empire_get,
+        history_get,
         memory_get,
         memory_set,
         segment_get,
