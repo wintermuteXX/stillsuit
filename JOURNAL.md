@@ -1114,3 +1114,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - **Credit changes with icons:** a market deal reads "sold 12.0k [icon] at 22.175 · W5N8 → E14S33" with the
   resource's icon (its full name on hover) instead of the code; other changes (fees and the like) keep their kind
   in words. Checked in the browser.
+- **Market table headers out of line:** the numbers are right-aligned, their headers were left-aligned. Headers of
+  number columns (price, amount, remaining) are right-aligned now; measured in the browser, every header shares its
+  column's edge.

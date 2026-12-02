@@ -141,7 +141,7 @@
               <section>
                 <h4 class={book.cls}>{book.title} <span class="muted small">{book.list.length}</span></h4>
                 <table>
-                  <thead><tr><th>Price</th><th>Amount</th><th>Room</th></tr></thead>
+                  <thead><tr><th class="num">Price</th><th class="num">Amount</th><th>Room</th></tr></thead>
                   <tbody>
                     {#each book.list.slice(0, 50) as o (o._id)}
                       <tr class:mine={myIds.has(o._id)}><td class="num">{price(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td></tr>
@@ -160,7 +160,7 @@
           <h4>Your orders</h4>
           {#if overview.my_orders?.length}
             <table>
-              <thead><tr><th></th><th>Resource</th><th>Price</th><th>Remaining</th><th>Room</th></tr></thead>
+              <thead><tr><th></th><th>Resource</th><th class="num">Price</th><th class="num">Remaining</th><th>Room</th></tr></thead>
               <tbody>
                 {#each overview.my_orders as o (o._id)}
                   <tr class:inactive={o.active === false}>
@@ -231,6 +231,8 @@
   h4 { margin: 0 0 6px; font-size: 13px; }
   .charts, .books { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  /* Numbers are right-aligned, and so are their headers. */
+  th.num { text-align: right; }
   th { text-align: left; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); padding: 2px 6px; }
   td { padding: 2px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
   .num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
