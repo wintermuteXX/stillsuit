@@ -1224,3 +1224,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   weights: which rooms are read, the points table (combat, hostiles in own rooms, creep count, own room, new
   structures, with the slider names as weights), events, pinned and excluded rooms, the third taken off recently
   shown rooms, the Tour preset, and an example. A comment ties it to `score_room()` and `Chooser::effective()`.
+- **Room lists redone** (Settings → Rooms): the three lists (pinned, excluded, bookmarks), each with a tiny field that
+  only took Enter and a placeholder that looked like an entry, and changes only kept with "Save settings" at the
+  bottom, are now one table: a row per room with its hint (your room, current points), checkboxes Pin, Bookmark,
+  Exclude, "Show" (in the room view) and ✕. Pin and Exclude exclude each other (also for the buttons in the ranking
+  list below, which use the same logic now); unticking the last mark keeps the room as a bookmark instead of losing
+  it. One field with an Add button and suggestions (own rooms, rooms with the most going on) adds a room as a
+  bookmark; own rooms not yet in the table are one click away. Every change is saved at once with a short note.
+  Checked in the browser: lower case turned into W9N9, a non-room name refused with a hint, pinning an excluded room
+  cleared Exclude, removing a row, three changes three saves.

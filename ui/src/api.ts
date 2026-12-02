@@ -207,6 +207,7 @@ export interface FishbowlStatus {
   autopilot: boolean;
   preset: Preset;
   ranking: { room: string; score: number; reasons: string[] }[];
+  own_rooms?: string[];
 }
 
 export const fishbowl = {

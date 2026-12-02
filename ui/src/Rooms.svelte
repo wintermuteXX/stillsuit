@@ -29,7 +29,6 @@
   let presetWeights = $state<Record<string, Weights | null>>({});
   let status = $state<FishbowlStatus | null>(null);
   let msg = $state<{ text: string; error: boolean } | null>(null);
-  let adding = $state<Record<'pinned' | 'excluded' | 'bookmarks', string>>({ pinned: '', excluded: '', bookmarks: '' });
 
   const shown = $derived(cfg ? (cfg.preset === 'custom' ? cfg.custom : (presetWeights[cfg.preset] ?? cfg.custom)) : null);
   const live = $derived(status?.profile === profile ? status : null);
@@ -65,21 +64,73 @@
     }
   }
 
-  function addRoom(list: 'pinned' | 'excluded' | 'bookmarks') {
+  // ---- the room lists: one table, a row per room with Pin / Bookmark / Exclude; every change is saved at once ----
+  type Mark = 'pinned' | 'bookmarks' | 'excluded';
+  let addText = $state('');
+  let roomMsg = $state<{ text: string; error: boolean } | null>(null);
+  let roomMsgTimer: ReturnType<typeof setTimeout> | undefined;
+  const rows = $derived.by(() => {
+    if (!cfg) return [] as { room: string; pinned: boolean; bookmarks: boolean; excluded: boolean }[];
+    const all = new Set([...cfg.pinned, ...cfg.bookmarks, ...cfg.excluded]);
+    return [...all].sort().map((room) => ({ room, pinned: cfg!.pinned.includes(room), bookmarks: cfg!.bookmarks.includes(room), excluded: cfg!.excluded.includes(room) }));
+  });
+  const ownRooms = $derived(live?.own_rooms ?? []);
+  const scoreOf = (room: string) => live?.ranking.find((r) => r.room === room);
+  // Suggestions for the add field: own rooms and those with the most going on, not yet in the table.
+  const suggestions = $derived([...new Set([...ownRooms, ...(live?.ranking ?? []).map((r) => r.room)])].filter((r) => !rows.some((x) => x.room === r)));
+
+  async function saveRooms(text: string) {
+    await save();
+    clearTimeout(roomMsgTimer);
+    roomMsg = { text, error: false };
+    roomMsgTimer = setTimeout(() => (roomMsg = null), 2500);
+  }
+  function addRoomRow(room = addText) {
     if (!cfg) return;
-    const r = adding[list].trim().toUpperCase();
+    const r = room.trim().toUpperCase();
     if (!ROOM.test(r)) {
-      msg = { text: `not a room name: ${r}`, error: true };
+      roomMsg = { text: `"${room.trim()}" is not a room name (like W7N7).`, error: true };
       return;
     }
-    if (!cfg[list].includes(r)) cfg[list] = [...cfg[list], r];
-    adding[list] = '';
+    addText = '';
+    if (rows.some((x) => x.room === r)) {
+      roomMsg = { text: `${r} is already in the list.`, error: false };
+      return;
+    }
+    // A new room starts as a bookmark; Pin or Exclude are one click away.
+    cfg.bookmarks = [...cfg.bookmarks, r];
+    saveRooms(`${r} added as a bookmark.`);
+  }
+  function setMark(room: string, mark: Mark, on: boolean) {
+    if (!cfg) return;
+    const without = (l: string[]) => l.filter((x) => x !== room);
+    cfg[mark] = on ? [...without(cfg[mark]), room] : without(cfg[mark]);
+    // Pinned and excluded contradict each other.
+    if (on && mark === 'pinned') cfg.excluded = without(cfg.excluded);
+    if (on && mark === 'excluded') cfg.pinned = without(cfg.pinned);
+    // A room with no mark left leaves the table; keep it as a bookmark instead of losing it by surprise.
+    if (!on && !cfg.pinned.includes(room) && !cfg.excluded.includes(room) && !cfg.bookmarks.includes(room)) cfg.bookmarks = [...cfg.bookmarks, room];
+    saveRooms(`${room}: ${on ? '' : 'no longer '}${mark === 'bookmarks' ? 'bookmarked' : mark}.`);
+  }
+  function removeRoom(room: string) {
+    if (!cfg) return;
+    cfg.pinned = cfg.pinned.filter((x) => x !== room);
+    cfg.bookmarks = cfg.bookmarks.filter((x) => x !== room);
+    cfg.excluded = cfg.excluded.filter((x) => x !== room);
+    saveRooms(`${room} removed.`);
+  }
+  async function showRoom(room: string) {
+    try {
+      await api.fishbowlOpen(profile);
+      await fishbowl.pick(room);
+    } catch (e) {
+      roomMsg = { text: String(e), error: true };
+    }
   }
 
   function toggleIn(list: 'pinned' | 'excluded', room: string) {
     if (!cfg) return;
-    cfg[list] = cfg[list].includes(room) ? cfg[list].filter((r) => r !== room) : [...cfg[list], room];
-    save();
+    setMark(room, list, !cfg[list].includes(room));
   }
 </script>
 
@@ -158,18 +209,45 @@
 
     <section>
       <h3>Rooms</h3>
-      {#each [{ key: 'pinned', label: 'Pinned (always in the rotation)' }, { key: 'excluded', label: 'Excluded (never shown)' }, { key: 'bookmarks', label: 'Bookmarks (quick jumps)' }] as l (l.key)}
-        {@const key = l.key as 'pinned' | 'excluded' | 'bookmarks'}
-        <div class="list">
-          <span class="small">{l.label}</span>
-          <div class="chips">
-            {#each cfg[key] as r (r)}<span class="chip">{r}<button aria-label="Remove {r}" onclick={() => cfg && (cfg[key] = cfg[key].filter((x) => x !== r))}>✕</button></span>{/each}
-            <form onsubmit={(e) => { e.preventDefault(); addRoom(key); }}>
-              <input bind:value={adding[key]} placeholder="W7N7" aria-label="Add a room to {l.label}" />
-            </form>
-          </div>
+      <p class="small muted">
+        <b>Pin</b>: always in the rotation. <b>Bookmark</b>: in the room view's Jump-to list and starred. <b>Exclude</b>: never shown.
+        Changes are saved at once.
+      </p>
+      <form class="add" onsubmit={(e) => { e.preventDefault(); addRoomRow(); }}>
+        <input bind:value={addText} list="room-suggestions" placeholder="Room name, e.g. W7N7" aria-label="Add a room" spellcheck="false" autocomplete="off" />
+        <datalist id="room-suggestions">{#each suggestions as r (r)}<option value={r}>{ownRooms.includes(r) ? 'your room' : (scoreOf(r)?.reasons[0] ?? '')}</option>{/each}</datalist>
+        <button type="submit" disabled={!addText.trim()}>Add</button>
+        {#if roomMsg}<span class="small {roomMsg.error ? 'fail' : 'ok'}" role="status">{roomMsg.text}</span>{/if}
+      </form>
+      {#if ownRooms.some((r) => !rows.some((x) => x.room === r))}
+        <div class="quick">
+          <span class="small muted">Your rooms:</span>
+          {#each ownRooms.filter((r) => !rows.some((x) => x.room === r)) as r (r)}<button class="pill" onclick={() => addRoomRow(r)} title="Add {r}">+ {r}</button>{/each}
         </div>
-      {/each}
+      {/if}
+      {#if rows.length}
+        <table class="rooms-table">
+          <thead><tr><th>Room</th><th></th><th class="c">Pin</th><th class="c">Bookmark</th><th class="c">Exclude</th><th></th></tr></thead>
+          <tbody>
+            {#each rows as r (r.room)}
+              {@const sc = scoreOf(r.room)}
+              <tr class:excluded={r.excluded}>
+                <td class="name">{r.room}</td>
+                <td class="hint muted small">{ownRooms.includes(r.room) ? 'your room' : ''}{sc ? `${ownRooms.includes(r.room) ? ' · ' : ''}${sc.score} pts` : ''}</td>
+                <td class="c"><input type="checkbox" checked={r.pinned} onchange={(e) => setMark(r.room, 'pinned', e.currentTarget.checked)} aria-label="Pin {r.room}" /></td>
+                <td class="c"><input type="checkbox" checked={r.bookmarks} onchange={(e) => setMark(r.room, 'bookmarks', e.currentTarget.checked)} aria-label="Bookmark {r.room}" /></td>
+                <td class="c"><input type="checkbox" checked={r.excluded} onchange={(e) => setMark(r.room, 'excluded', e.currentTarget.checked)} aria-label="Exclude {r.room}" /></td>
+                <td class="actions">
+                  <button class="link" onclick={() => showRoom(r.room)} title="Show in the room view">Show</button>
+                  <button class="link" onclick={() => removeRoom(r.room)} aria-label="Remove {r.room}" title="Remove from the list">✕</button>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else}
+        <p class="small muted">No rooms marked yet. Add one above, or bookmark a room in the room view (B).</p>
+      {/if}
     </section>
 
     <section>
@@ -223,7 +301,7 @@
               <td class="muted">{r.reasons.join(', ')}</td>
               <td class="actions">
                 <button class="small" onclick={() => toggleIn('pinned', r.room)}>{cfg?.pinned.includes(r.room) ? 'Unpin' : 'Pin'}</button>
-                <button class="small" onclick={() => toggleIn('excluded', r.room)}>Exclude</button>
+                <button class="small" onclick={() => toggleIn('excluded', r.room)}>{cfg?.excluded.includes(r.room) ? 'Include' : 'Exclude'}</button>
               </td>
             </tr>
           {/each}
@@ -258,11 +336,18 @@
   .weights label span:first-child { width: 210px; }
   .weights input { flex: 1; }
   .num { font-variant-numeric: tabular-nums; width: 3ch; text-align: right; }
-  .list { margin-bottom: 8px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
-  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 8px; font: 12px var(--mono); }
-  .chip button { background: none; border: none; padding: 0 2px; font-size: 11px; }
-  .chips form input { width: 8ch; font-family: var(--mono); }
+  .add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .add input { width: 22ch; font-family: var(--mono); }
+  .quick { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .pill { font: 12px var(--mono); padding: 1px 8px; border-radius: 12px; }
+  .rooms-table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 13px; }
+  .rooms-table th { text-align: left; color: var(--muted); font-weight: 400; font-size: 12px; border-bottom: 1px solid var(--line); padding: 3px 6px; }
+  .rooms-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); }
+  .rooms-table .c { text-align: center; width: 72px; }
+  .rooms-table .name { font-family: var(--mono); color: var(--accent); width: 80px; }
+  .rooms-table tr.excluded .name { color: var(--muted); text-decoration: line-through; }
+  .rooms-table .actions { text-align: right; white-space: nowrap; }
+  .rooms-table .actions .link { margin-left: 8px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
   .rule { display: flex; gap: 6px; margin-bottom: 6px; }
   .rule input { width: 9rem; }
