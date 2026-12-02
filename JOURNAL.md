@@ -1209,3 +1209,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - **Settings → About:** version, the MIT licence, "not an official Screeps product", the source link, and the
   third-party list with a search and each package's licence text (all 654 map to a text, checked). README has a
   licence section with the same disclaimer.
+- **History rewritten** (with the user's go-ahead): author and committer address of all 62 commits set to the
+  GitHub noreply address with `git filter-branch` (no `git filter-repo` installed); the annotated tags v0.1.0 and
+  v0.2.0 recreated with the same message and date and the new tagger. Checked before pushing: every commit's tree
+  unchanged, the old address nowhere in commits, tags or messages; a bundle of the old state was kept. Force-pushed
+  `main` (guarded by the expected old remote commit) and both tags; GitHub shows only the noreply address. The draft
+  releases still point at their tags.
