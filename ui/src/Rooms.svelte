@@ -73,7 +73,7 @@
   const scoreOf = (room: string) => live?.ranking.find((r) => r.room === room);
 
   // One table for every room that matters here: marked ones, your own, and those the autopilot scores now.
-  type Row = { room: string; pinned: boolean; bookmarks: boolean; excluded: boolean; own: boolean; marked: boolean; score: number | null; reasons: string[]; current: boolean };
+  type Row = { room: string; pinned: boolean; bookmarks: boolean; excluded: boolean; own: boolean; score: number | null; reasons: string[]; current: boolean };
   type SortKey = 'room' | 'score' | 'pinned' | 'bookmarks' | 'excluded';
   let sort = $state<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
   const rows = $derived.by((): Row[] => {
@@ -82,7 +82,7 @@
     const list = [...all].map((room) => {
       const sc = scoreOf(room);
       const pinned = cfg!.pinned.includes(room), bookmarks = cfg!.bookmarks.includes(room), excluded = cfg!.excluded.includes(room);
-      return { room, pinned, bookmarks, excluded, own: ownRooms.includes(room), marked: pinned || bookmarks || excluded, score: sc?.score ?? null, reasons: sc?.reasons ?? [], current: live?.current === room };
+      return { room, pinned, bookmarks, excluded, own: ownRooms.includes(room), score: sc?.score ?? null, reasons: sc?.reasons ?? [], current: live?.current === room };
     });
     const dir = sort.desc ? -1 : 1;
     return list.sort((a, b) => {
@@ -130,16 +130,7 @@
     // Pinned and excluded contradict each other.
     if (on && mark === 'pinned') cfg.excluded = without(cfg.excluded);
     if (on && mark === 'excluded') cfg.pinned = without(cfg.pinned);
-    // A room with no mark left leaves the table; keep it as a bookmark instead of losing it by surprise.
-    if (!on && !cfg.pinned.includes(room) && !cfg.excluded.includes(room) && !cfg.bookmarks.includes(room)) cfg.bookmarks = [...cfg.bookmarks, room];
     saveRooms(`${room}: ${on ? '' : 'no longer '}${mark === 'bookmarks' ? 'bookmarked' : mark}.`);
-  }
-  function removeRoom(room: string) {
-    if (!cfg) return;
-    cfg.pinned = cfg.pinned.filter((x) => x !== room);
-    cfg.bookmarks = cfg.bookmarks.filter((x) => x !== room);
-    cfg.excluded = cfg.excluded.filter((x) => x !== room);
-    saveRooms(`${room} removed.`);
   }
   async function showRoom(room: string) {
     try {
@@ -230,7 +221,7 @@
       <p class="small muted">
         Your rooms, the rooms the autopilot scores now and the ones you marked. <b>Pin</b>: always in the rotation.
         <b>Bookmark</b>: in the room view's Jump-to list and starred. <b>Exclude</b>: never shown. Click a column to sort;
-        changes are saved at once.
+        changes are saved at once. A room without marks stays listed while it is yours or has a score.
       </p>
       <form class="add" onsubmit={(e) => { e.preventDefault(); addRoomRow(); }}>
         <input bind:value={addText} list="room-suggestions" placeholder="Room name, e.g. W7N7" aria-label="Add a room" spellcheck="false" autocomplete="off" />
@@ -268,7 +259,6 @@
                 <td class="c"><input type="checkbox" checked={r.excluded} onchange={(e) => setMark(r.room, 'excluded', e.currentTarget.checked)} aria-label="Exclude {r.room}" /></td>
                 <td class="actions">
                   <button class="link" onclick={() => showRoom(r.room)} title="Show in the room view">Show</button>
-                  {#if r.marked}<button class="link" onclick={() => removeRoom(r.room)} aria-label="Remove the marks of {r.room}" title="Remove all marks">✕</button>{:else}<span class="spacer"></span>{/if}
                 </td>
               </tr>
             {/each}
@@ -368,7 +358,6 @@
   .tag.now { color: var(--accent); border-color: var(--accent); }
   .sort { background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
   .sort:hover { color: var(--text); }
-  .spacer { display: inline-block; width: 22px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
   .rule { display: flex; gap: 6px; margin-bottom: 6px; }
   .rule input { width: 9rem; }

@@ -1239,3 +1239,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   column header sorts by it (names A→Z first, score and marks highest first, again for the other direction); the
   default is score, highest first; rooms without a score sort last. Without the room view running there are no scores
   and the table says so. Checked in the browser: every sort order, tags, the old section gone.
+- **No ✕ in the room table:** it removed all marks, which the checkboxes do already; it existed because unticking a
+  room's last mark kept it as a bookmark. That rule is gone too: a room without marks stays listed while it is the
+  player's or has a score, and otherwise leaves the table. Checked: unbookmarking a scored room keeps its row without
+  marks, unbookmarking a room without a score removes the row, no ✕ left.
