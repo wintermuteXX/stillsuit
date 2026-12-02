@@ -1,0 +1,118 @@
+<script lang="ts">
+  // Help: the keyboard shortcuts and, per tab, what it is for. The open tab's entry comes first. Opens with "?" or
+  // the "?" button; Esc or a click beside it closes it.
+  let { current, onclose }: { current: string; onclose: () => void } = $props();
+
+  type Keys = { keys: string[]; what: string };
+  const SHORTCUTS: { title: string; keys: Keys[] }[] = [
+    {
+      title: 'Everywhere',
+      keys: [
+        { keys: ['?'], what: 'this help' },
+        { keys: ['Ctrl', '1…9'], what: 'switch tab (in the order of the bar; hidden tabs are skipped)' },
+        { keys: ['Esc'], what: 'close this help' },
+      ],
+    },
+    {
+      title: 'Room view (click into it first in the Control tab)',
+      keys: [
+        { keys: ['←', '↑', '→', '↓'], what: 'move to the neighbour room' },
+        { keys: ['G'], what: 'type a room name' },
+        { keys: ['M'], what: 'map of the rooms around' },
+        { keys: ['A'], what: 'autopilot on or off (the fishbowl picks rooms by itself)' },
+        { keys: ['L'], what: 'lock: stay in this room' },
+        { keys: ['B'], what: 'bookmark this room' },
+        { keys: ['V'], what: "your bot's RoomVisuals on or off" },
+        { keys: ['F'], what: 'fullscreen (room view window) or open the room view window (Control tab)' },
+        { keys: ['D'], what: 'frame rate' },
+        { keys: ['Click'], what: 'what is on a tile; Esc or a second click closes it; a click on an ID copies it' },
+      ],
+    },
+    {
+      title: 'Console',
+      keys: [
+        { keys: ['Enter'], what: 'run the expression' },
+        { keys: ['Click'], what: 'links in bot output: run or fill in a command, show a room' },
+      ],
+    },
+    {
+      title: 'API',
+      keys: [
+        { keys: ['/'], what: 'search' },
+        { keys: ['Enter'], what: 'open the first hit' },
+      ],
+    },
+  ];
+
+  const TABS: { id: string; label: string; text: string }[] = [
+    { id: 'control', label: 'Control', text: 'Status of the chosen profile, the room view with the live console below, starting and stopping the local server, voice output and Doctor. A click on a tile in the room view shows what is there in the sidebar.' },
+    { id: 'empire', label: 'Empire', text: 'All your rooms at a glance with a sketch, level, energy, storage and warnings; rooms with warnings come first. A click shows the room in the room view.' },
+    { id: 'history', label: 'History', text: 'CPU, memory, GCL and storage over time, recorded while STILLSUIT runs with the console connected; 48 hours in detail, 30 days in all.' },
+    { id: 'memory', label: 'Memory', text: "Your bot's Memory as a tree with search, and memory segments. Values can be edited; every write is confirmed and checked against what the bot has now." },
+    { id: 'market', label: 'Market', text: 'Prices, order books, your orders, credits and their history, to look at. Answers are kept for 5 minutes, since the MMO allows few market requests.' },
+    { id: 'scenarios', label: 'Scenarios', text: 'Repeatable tests on a local server: set up a situation, upload your code, watch checks, keep reports.' },
+    { id: 'highscores', label: 'Highscores', text: 'Benchmark results: how fast your code and open-source bots reach a goal on the benchmark server.' },
+    { id: 'bots', label: 'Bots', text: 'Open-source bots to fetch for scenarios and benchmarks; add your own from a folder or a web address.' },
+    { id: 'links', label: 'Links', text: 'Checked links around Screeps: official pages, wikis, bots, tools, servers.' },
+    { id: 'api', label: 'API', text: "The game's API offline, with search; examples come from docs.screeps.com." },
+    { id: 'settings', label: 'Settings', text: 'Profiles (servers and logins), Rooms (what the autopilot looks for) and Tabs (hide tabs, add web pages as tabs).' },
+  ];
+  const ordered = $derived([...TABS.filter((t) => t.id === current), ...TABS.filter((t) => t.id !== current)]);
+</script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="backdrop" onclick={onclose}>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <div class="help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" onclick={(e) => e.stopPropagation()}>
+    <header>
+      <h2>Help</h2>
+      <button class="close" onclick={onclose} aria-label="Close">×</button>
+    </header>
+    <div class="cols">
+      <section>
+        <h3>Keys</h3>
+        {#each SHORTCUTS as g (g.title)}
+          <h4>{g.title}</h4>
+          <dl>
+            {#each g.keys as k (k.what)}
+              <dt>{#each k.keys as key, i (i)}{#if i}{' '}{/if}<kbd>{key}</kbd>{/each}</dt>
+              <dd>{k.what}</dd>
+            {/each}
+          </dl>
+        {/each}
+      </section>
+      <section>
+        <h3>Tabs</h3>
+        {#each ordered as t (t.id)}
+          <div class="tab" class:current={t.id === current}>
+            <b>{t.label}</b>{#if t.id === current}{' '}<span class="muted small">(open now)</span>{/if}
+            <p>{t.text}</p>
+          </div>
+        {/each}
+        <p class="muted small">Own tabs show a web page; use "Open in window" for pages that do not show inside the app.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<style>
+  .backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.5); display: grid; place-items: center; padding: 20px; }
+  .help { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(980px, 100%); max-height: 100%; overflow: auto; padding: 14px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  h2 { margin: 0; font-size: 17px; color: var(--accent); }
+  h3 { margin: 10px 0 6px; font-size: 14px; }
+  h4 { margin: 10px 0 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .close { background: none; border: none; font-size: 20px; color: var(--muted); cursor: pointer; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; align-items: baseline; }
+  dt { white-space: nowrap; }
+  dd { margin: 0; }
+  kbd { font: 11.5px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel-2); }
+  .tab { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .tab.current b { color: var(--accent); }
+  .tab p { margin: 2px 0 0; color: var(--text); }
+  .small { font-size: 12px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+</style>

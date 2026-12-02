@@ -1117,3 +1117,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - **Market table headers out of line:** the numbers are right-aligned, their headers were left-aligned. Headers of
   number columns (price, amount, remaining) are right-aligned now; measured in the browser, every header shares its
   column's edge.
+
+## 2026-12-02: step 15, help
+
+- `?` (not while typing in a field, not over the setup wizard) or the new round "?" button in the header opens a
+  help window: the keys (everywhere, the room view, the console, the API tab) and a short text per tab on what it is
+  for, the open tab first. Esc or a click beside it closes it. Checked in the browser: opening with ? and the button,
+  the open tab first, Esc, no reaction while typing in a search field.

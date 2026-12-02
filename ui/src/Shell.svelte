@@ -11,6 +11,7 @@
   import Empire from './Empire.svelte';
   import History from './History.svelte';
   import Market from './Market.svelte';
+  import Help from './Help.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
@@ -78,7 +79,17 @@
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   }
 
+  let help = $state(false);
+  /** Typing somewhere: keys belong to the field. */
+  const typing = (t: EventTarget | null) =>
+    t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+
   function onKey(e: KeyboardEvent) {
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !wizard) {
+      help = !help;
+      e.preventDefault();
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey)) return;
     const i = Number(e.key) - 1;
     if (i >= 0 && i < TABS.length) {
@@ -106,6 +117,7 @@
     </div>
     <span class="grow"></span>
     {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
+    <button class="ghost help-btn" onclick={() => (help = true)} title="Help and keys (?)" aria-label="Help">?</button>
     <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
   </nav>
 
@@ -149,6 +161,8 @@
     {/if}
   </div>
 
+  {#if help}<Help current={tab.startsWith('web:') ? '' : tab} onclose={() => (help = false)} />{/if}
+
   {#if wizard}
     <Wizard
       onclose={async () => {
@@ -173,6 +187,7 @@
   [role='tab'].active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
   .grow { flex: 1; }
   .ghost { background: none; white-space: nowrap; flex: none; }
+  .help-btn { width: 30px; padding: 4px 0; font-weight: 700; border-radius: 50%; }
   .brand, .version { flex: none; }
   .content { flex: 1; min-height: 0; }
   .pane { height: 100%; padding: 12px; overflow: auto; }
