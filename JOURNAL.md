@@ -24,12 +24,12 @@ The design itself lives in [DESIGN.md](DESIGN.md).
     exports itself only as `window.RENDERER_METADATA`. Import order therefore matters.
   - Every texture name used by the metadata (126) exists as SVG/PNG in `@screeps/renderer-metadata/images`.
     No files from the official client are needed.
-- Found an existing private server setup in the sibling project screeps-ts (docker-compose with
+- Found an existing private server setup in the author's own bot project (docker-compose with
   screeps-launcher, `screepsmod-auth`, `screepsmod-admin-utils`). Started it for the tests.
 - Probed the server API: `room-terrain` and `room-objects` answer without login, `map-stats` does not.
   The map uses only the W/N quadrant (W0–W11, N0–N11). W7N7 (about 300 objects, almost every structure type)
   became the main test room.
-- Using the server credentials from screeps-ts' `.env` for a login test was blocked by the permission
+- Using the server credentials from the bot project's `.env` for a login test was blocked by the permission
   system, rightly so: they belong to another project. The prototype works without login instead.
 
 ### Build
@@ -98,9 +98,9 @@ The design itself lives in [DESIGN.md](DESIGN.md).
 ### Decisions
 
 - The server template uses screeps-launcher with its built-in database, the setup already proven in
-  screeps-ts; MongoDB and Redis wait until scenarios need them.
+  the author's bot project; MongoDB and Redis wait until scenarios need them.
 - A local profile can point at an existing compose file, so people with a server already running (like
-  screeps-ts) need not set up a second one on the same port.
+  the author's bot project) need not set up a second one on the same port.
 - Dependencies: `keyring` 3 instead of 4 (4 changed its API completely) and `reqwest` 0.12 as in the prototype
   (0.13 renamed the TLS features).
 
@@ -114,8 +114,8 @@ The design itself lives in [DESIGN.md](DESIGN.md).
 ### Tests
 
 - 19 unit tests (profiles, API parsing, templates, compose output, doctor with a fake system), Clippy clean.
-- Against the real screeps-ts server, with config and data folders in a scratch directory: `doctor` for the
-  managed profile (files and Steam key missing, server found) and for a profile with the screeps-ts compose file
+- Against the real server of the author's bot, with config and data folders in a scratch directory: `doctor` for the
+  managed profile (files and Steam key missing, server found) and for a profile with that server's compose file
   (all good, 512 ms per tick); `server down`, `doctor` while down, `server up`; `setup` with skipped and with an
   invalid key; `docker compose config` accepts the template.
 - Not tested: `profile login` with real credentials and starting the managed server (both need secrets only
@@ -301,7 +301,7 @@ Installers and auto-update need decisions about signing keys and where releases 
 
 ### Research
 
-- The sibling project screeps-ts already had hand-written scenarios in JavaScript (raid on a tower target,
+- The the author's own bot project already had hand-written scenarios in JavaScript (raid on a tower target,
   keeper gap, fresh start). They control the server through its own CLI (port 21026 inside the container,
   reached with `docker compose exec … curl`), using `bots.spawn`, `auth.setPassword`, `storage.db`,
   `system.pauseSimulation` and `system.get/setTickDuration`. STILLSUIT takes over that technique but makes
@@ -325,7 +325,7 @@ Installers and auto-update need decisions about signing keys and where releases 
 ### Build
 
 - Core: `ServerCli` (server CLI through `docker compose exec`), `scenario.rs` (format, validation,
-  expectations, runner, player setup ported from screeps-ts, reports, example files built in).
+  expectations, runner, player setup ported from the author's bot, reports, example files built in).
 - CLI: `scenario list | init | run | report | compare`.
 - Example scenarios in `scenarios/`: `smoke` (deploy, 60 ticks, no code errors), `tower-target` (a target
   player with RCL 5 and two towers), `fresh-start` (your code as a new player in a free room).
@@ -397,7 +397,7 @@ Two wishes went into DESIGN.md, plus the order of the next steps:
 - **Room view with the fishbowl on top.** On any profile, MMO or test server, one room is shown and the user can
   move to other rooms (room name, neighbours, a small world map, own rooms, bookmarks). The fishbowl becomes an
   autopilot on that view and gets settings: presets (combat, empire, growth, tour), weights, pinned and excluded
-  rooms, times, event boosts. The open question was how to do this for any bot rather than for screeps-ts. The
+  rooms, times, event boosts. The open question was how to do this for any bot rather than for the author's own. The
   proposal has three layers: what the game shows for every bot; user rules on the bot's console output (the
   voice rule form, with a named regex group `room`), which needs no change to the bot; and the open
   `@stillsuit` protocol, extended by a `rooms` event that declares remote and operation rooms (important on the
@@ -744,7 +744,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 ## 2026-11-30: console like the Screeps client, pause
 
 - **Rendering:** the console used to strip formatting tags, so coloured logs lost their colours and tables fell
-  apart. Bots (screeps-ts among them) write HTML for the official client: coloured spans, tables, `<b>`, `<br>`,
+  apart. Bots (the author's own among them) write HTML for the official client: coloured spans, tables, `<b>`, `<br>`,
   resource icons, room links and clickable links with `onclick`. Logs and results are now shown as HTML through
   DOMPurify (3.4.17; 3.2.6 was tried first and `npm audit` listed known bypasses) with a short list of formatting
   tags. Bot output is untrusted and the app has more rights than a browser tab, so:
@@ -1006,7 +1006,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: Rust unit test for the field (set, kept, cleared). In the browser (stand-in for the WebGL canvas, the
   visuals canvas is real): all five kinds drawn at the right tiles, a broken line skipped, the overlay exactly over
   the room, the toggle and the remembered setting, clicks reaching the room. Not yet seen with a bot's real drawing:
-  screeps-ts draws its room plan on request (`os.plan.show('<room>')`).
+  the author's bot draws its room plan on request (`os.plan.show('<room>')`).
 
 ## 2026-12-01: step 11, Memory view and editing
 
@@ -1184,3 +1184,28 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - CI for step 16 passed on GitHub: the check job with the UI tests and the new app start test under xvfb.
 - Tests: unit tests for the brake (a used-up endpoint refused until its reset, 429, the overall count, hosts and
   endpoints) and for the memory reading; 103 Rust tests and 17 UI tests pass; the diagnostics in the browser.
+
+## 2026-12-02: ready for the public: licence, traces, notices
+
+- **Audit.** Licences of everything shipped: 46 npm packages and 608 Rust crates linked into the app and CLI, all
+  permissive (MIT, ISC, BSD, Apache, Zlib, CDLA-Permissive; MPL-2.0 for a few unchanged crates and as an option of
+  DOMPurify); nothing under GPL is shipped. Bots, resource icons and API examples are fetched at the user's request
+  and not shipped. Secrets in files and the whole history: no private keys, no updater signing key (only its public
+  key, which is meant to be public), no tokens, passwords, Steam keys or `.env` files. Traces of the author: the
+  name of his own bot project and four of his MMO room names (public game data that leads to his account) in the
+  journal, DESIGN, a code comment and tests; his e-mail address as the author of every commit; nothing else
+  (no player name or id, no paths of his machine).
+- **Licence:** MIT (`LICENSE`, `license = "MIT"` in Cargo and package.json), holder the GitHub name.
+- **Traces:** room names replaced by neutral ones, the bot project named "the author's bot" in the current files
+  (one test expected the old alphabetical order and was adjusted). New commits use the GitHub noreply address
+  (set for this repository); the history's author address is rewritten separately.
+- **Third-party notices:** `scripts/gen-licenses.mjs` (`npm run licenses`, also part of `npm run build`) writes
+  `ui/public/THIRD_PARTY_LICENSES.txt` from `cargo metadata` (normal dependencies of the app and the CLI only) and
+  the shipped npm packages: every package with its licence and source, then each distinct licence text once with
+  its packages. 43 packages carry no licence file (among them the Screeps renderer); their texts were taken once from
+  their repositories into `scripts/license-texts/` (the renderer: ISC, its upstream copyright line), r-efi under its
+  Apache-2.0 option and selectors with the MPL-2.0 text. The generator fails if a new dependency has no text; CI
+  checks that the file is complete and up to date. The file is part of the UI bundle, so every installer ships it.
+- **Settings → About:** version, the MIT licence, "not an official Screeps product", the source link, and the
+  third-party list with a search and each package's licence text (all 654 map to a text, checked). README has a
+  licence section with the same disclaimer.

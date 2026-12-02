@@ -27,7 +27,7 @@ single place to:
 into STILLSUIT. Where a feature gets better with knowledge of the bot (operations, remote rooms, the bucket),
 STILLSUIT offers three layers, in this order: (1) what the game itself shows for every bot, (2) rules the user
 writes against their bot's console output, (3) a small open protocol a bot can adopt (`@stillsuit` lines, see
-part 4). screeps-ts is the first adopter, never a special case.
+part 4). The author's own bot is the first adopter, never a special case.
 
 Non-goals: a code editor or IDE, a replacement for the bot's own stats dashboard, and shipping any part of
 the official client.
@@ -166,7 +166,7 @@ control window or its own window (second screen, fullscreen).
   - quiet hours.
 - **Optional structured events:** bots that opt in print `@stillsuit {"type": "...", ...}`, so nobody has to
   parse log text. `say` speaks a text, `stats` with `bucket` filled the bucket tile (tile removed on 2026-12-01: no server API has the bucket, and few bots send it), `focus` pulls the fishbowl
-  to a room; `rooms` (planned, part 3) declares remote and operation rooms. screeps-ts would be the first.
+  to a room; `rooms` (planned, part 3) declares remote and operation rooms. The author's own bot would be the first.
 - **Voices:**
   - system voices through the system's tools (speech-dispatcher or espeak-ng, SAPI, `say`);
   - better offline voices with Piper as a sidecar (German and English);
@@ -299,7 +299,7 @@ control window or its own window (second screen, fullscreen).
 19. **Release:** a published release for all systems and a real auto-update run. Without code signing for now (the
     user first wants to look into the certificates).
 
-Later: Piper voices, the steamless client, code signing, the CLI in the installers, screeps-ts adopting the
+Later: Piper voices, the steamless client, code signing, the CLI in the installers, the author's bot adopting the
 protocol, a language switch (German/English), editing voice rules in the app.
 
 ## Prototype results (2026-11-29)

@@ -5,7 +5,7 @@ cycles through them every 8 seconds. Results: [DESIGN.md](../DESIGN.md#prototype
 
 Needs Rust, Node and the Tauri system libraries (on Ubuntu: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
 `librsvg2-dev`, `libayatana-appindicator3-dev`), plus a private server on `127.0.0.1:21025` (for example
-`npm run server:up` in screeps-ts).
+`npm run server:up` in the bot project).
 
 ```bash
 npm install --ignore-scripts

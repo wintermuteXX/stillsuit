@@ -39,6 +39,9 @@ jobs:
       - name: UI tests
         run: npm test
 
+      - name: Third-party licences up to date and complete
+        run: node scripts/gen-licenses.mjs && git diff --exit-code ui/public/THIRD_PARTY_LICENSES.txt
+
       - name: Build the UI (the app embeds it)
         run: npx vite build
 

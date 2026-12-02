@@ -3,8 +3,9 @@
   import Profiles from './Profiles.svelte';
   import Rooms from './Rooms.svelte';
   import Diagnostics from './Diagnostics.svelte';
+  import About from './About.svelte';
 
-  type Section = 'profiles' | 'rooms' | 'tabs' | 'diagnostics';
+  type Section = 'profiles' | 'rooms' | 'tabs' | 'diagnostics' | 'about';
   let {
     section = $bindable<Section>('profiles'),
     profiles,
@@ -18,6 +19,7 @@
     { id: 'rooms', label: 'Rooms' },
     { id: 'tabs', label: 'Tabs' },
     { id: 'diagnostics', label: 'Diagnostics' },
+    { id: 'about', label: 'About' },
   ];
   // Every tab can be hidden except Settings, which is the way back.
   const HIDEABLE = [
@@ -92,6 +94,8 @@
     <Rooms {profiles} />
   {:else if section === 'diagnostics'}
     <Diagnostics />
+  {:else if section === 'about'}
+    <About />
   {:else}
     <div class="tabs">
       <section>

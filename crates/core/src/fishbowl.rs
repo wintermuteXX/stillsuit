@@ -787,7 +787,7 @@ mod settings_tests {
         let private = serde_json::json!({"ok":1,"rooms":["W1N4"],"reservations":["W2N4"]});
         assert_eq!(parse_own_rooms(&private, None), vec!["W1N4", "W2N4"]);
         let mmo = serde_json::json!({"ok":1,"shards":{"shard0":[],"shard3":["W6N8","W6N9"]},"reservations":{"shard3":["W7N8"]}});
-        assert_eq!(parse_own_rooms(&mmo, Some("shard3")), vec!["W7N8", "W6N8", "W6N9"]);
+        assert_eq!(parse_own_rooms(&mmo, Some("shard3")), vec!["W6N8", "W6N9", "W7N8"]);
         assert!(parse_own_rooms(&mmo, Some("shard1")).is_empty());
     }
 

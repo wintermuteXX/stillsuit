@@ -2,11 +2,13 @@
   "name": "stillsuit",
   "private": true,
   "version": "0.2.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "gen": "node scripts/gen-api.mjs",
     "dev": "node scripts/gen-api.mjs && vite",
-    "build": "node scripts/gen-api.mjs && svelte-check --tsconfig ./ui/tsconfig.json && vite build",
+    "licenses": "node scripts/gen-licenses.mjs",
+    "build": "node scripts/gen-api.mjs && node scripts/gen-licenses.mjs && svelte-check --tsconfig ./ui/tsconfig.json && vite build",
     "check": "node scripts/gen-api.mjs && svelte-check --tsconfig ./ui/tsconfig.json",
     "test": "vitest run",
     "tauri": "tauri"
