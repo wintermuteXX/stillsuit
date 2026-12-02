@@ -1,6 +1,14 @@
 import { mount } from 'svelte';
 import App from './Shell.svelte';
 import './app.css';
+import { invoke } from '@tauri-apps/api/core';
+
+// Errors nothing else caught go to the app's log file (Settings → Diagnostics), so a bug report can show them.
+function report(message: string) {
+  invoke('diag_log', { level: 'error', message }).catch(() => {});
+}
+window.addEventListener('error', (e) => report(`${e.message} (${e.filename}:${e.lineno})`));
+window.addEventListener('unhandledrejection', (e) => report(`unhandled: ${e.reason instanceof Error ? e.reason.stack ?? e.reason.message : String(e.reason)}`));
 
 async function boot() {
   // Dev only: `?mock` in a plain browser shows the UI with canned data (no Tauri).

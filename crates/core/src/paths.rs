@@ -18,3 +18,8 @@ pub fn data_dir() -> PathBuf {
 pub fn managed_server_dir() -> PathBuf {
     data_dir().join("server")
 }
+
+/// Tests that point `STILLSUIT_DATA_DIR` somewhere hold this, so they do not run at the same time (the variable is
+/// global to the test process).
+#[cfg(test)]
+pub(crate) static TEST_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());

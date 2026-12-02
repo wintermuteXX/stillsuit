@@ -2,8 +2,9 @@
   import { ui, type ProfileView, type UiPrefs } from './api';
   import Profiles from './Profiles.svelte';
   import Rooms from './Rooms.svelte';
+  import Diagnostics from './Diagnostics.svelte';
 
-  type Section = 'profiles' | 'rooms' | 'tabs';
+  type Section = 'profiles' | 'rooms' | 'tabs' | 'diagnostics';
   let {
     section = $bindable<Section>('profiles'),
     profiles,
@@ -16,6 +17,7 @@
     { id: 'profiles', label: 'Profiles' },
     { id: 'rooms', label: 'Rooms' },
     { id: 'tabs', label: 'Tabs' },
+    { id: 'diagnostics', label: 'Diagnostics' },
   ];
   // Every tab can be hidden except Settings, which is the way back.
   const HIDEABLE = [
@@ -88,6 +90,8 @@
     <Profiles onchange={onprofiles} />
   {:else if section === 'rooms'}
     <Rooms {profiles} />
+  {:else if section === 'diagnostics'}
+    <Diagnostics />
   {:else}
     <div class="tabs">
       <section>

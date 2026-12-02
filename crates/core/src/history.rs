@@ -122,6 +122,7 @@ mod tests {
     #[test]
     fn file_round_trip() {
         let d = tempfile::tempdir().unwrap();
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("STILLSUIT_DATA_DIR", d.path());
         let mut h = History::default();
         h.add("cpu", 100, 12.5);

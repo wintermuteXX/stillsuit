@@ -97,6 +97,15 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'diag_get': {
+          const info = { version: '0.2.0', os: 'Demo Linux 26.04', arch: 'x86_64', config_dir: '/home/me/.config/stillsuit', data_dir: '/home/me/.local/share/stillsuit',
+            log_file: '/home/me/.local/share/stillsuit/logs/stillsuit.log',
+            profiles: [{ name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, auth: 'password', has_login: true }, { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', auth: 'token', has_login: true }],
+            log: ['2026-12-02 19:00:01 UTC info  STILLSUIT 0.2.0 started on Demo Linux 26.04 (x86_64)', '2026-12-02 19:05:12 UTC error not a folder: /tmp/x'] };
+          return { info, text: `STILLSUIT 0.2.0\nSystem: Demo Linux 26.04 (x86_64)\n...` };
+        }
+        case 'diag_log':
+          return null;
         case 'market_overview':
           // Made-up market.
           // As the MMO sends it: amounts and average prices (a private server sends buying/selling counts instead).

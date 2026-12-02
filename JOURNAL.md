@@ -1143,3 +1143,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the app's self-test commands exist only in debug builds. Run locally on the desktop: passed, with all tabs and the
   "?" button in the header.
 - The CI's check job runs `npm test` too.
+
+## 2026-12-02: step 17, diagnostics
+
+- **Log file** (`crates/core/src/diag.rs`): `<data>/logs/stillsuit.log`, moved to `stillsuit.1.log` at 1 MB (at most
+  2 MB in all), one line per entry with time and level. Written: the app's start (version, system), every error a
+  command returns (the `err` helpers of the app's command modules log what they hand to the UI), and errors the UI
+  did not catch (`error` and `unhandledrejection` → `diag_log`).
+- **Settings → Diagnostics**: version, system (from `/etc/os-release` on Linux), the config, data and log paths,
+  the profiles (kind, address, shard, whether a login is stored; never the login itself, which stays in the
+  keychain) and the last 200 log lines; "Copy diagnostics" puts the same as text on the clipboard for a bug report,
+  with a hint to look it over first (it holds profile names and server addresses).
+- The new logging caught a real bug at once: when the room view cannot start (no WebGL in the browser here; a
+  graphics problem in the app would do the same), its frame-rate timer, resize and visibility observers were left
+  running against the removed view and threw every half second. A failed start now takes down what it set up.
+- Tests that point the data folder elsewhere (history, diagnostics, the online docs test) share a lock now: the
+  environment variable is global to the test process, and running them side by side could have mixed them up.
+- Tests: unit test for logging, rotation, the tail and the text; 100 Rust tests and 17 UI tests pass; in the browser
+  with mock data: the Diagnostics section, uncaught errors and rejections reaching `diag_log`, no errors after a
+  failed room view start.

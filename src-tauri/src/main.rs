@@ -50,8 +50,11 @@ struct AppState {
 
 type CmdResult<T> = Result<T, String>;
 
+/// An error for the UI, also written to the log file (Settings → Diagnostics).
 fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
+    let m = e.to_string();
+    stillsuit_core::diag::log("error", &m);
+    m
 }
 
 fn profile(name: Option<&str>) -> CmdResult<(String, Profile)> {
@@ -240,6 +243,32 @@ async fn market_resource(state: State<'_, AppState>, name: String, resource: Str
     let orders = market::orders(&s, &resource, fresh).await.map_err(err)?;
     let stats = market::stats(&s, &resource, fresh).await.unwrap_or(serde_json::Value::Null);
     Ok(MarketResource { orders, stats })
+}
+
+// ---- diagnostics ----
+
+#[derive(Serialize)]
+struct DiagView {
+    info: stillsuit_core::diag::Diagnostics,
+    text: String,
+}
+
+/// Version, system, folders, profiles (no secrets) and the last log lines, also as text for a bug report.
+#[tauri::command]
+fn diag_get(app: AppHandle) -> DiagView {
+    let info = stillsuit_core::diag::collect(&app.package_info().version.to_string(), |name| {
+        use stillsuit_core::secrets::SecretStore;
+        ["password", "token"].iter().any(|w| Keyring.get(&stillsuit_core::secrets::profile_key(name, w)).ok().flatten().is_some())
+    });
+    let text = stillsuit_core::diag::as_text(&info);
+    DiagView { info, text }
+}
+
+/// A problem the UI noticed (an uncaught error), for the log file.
+#[tauri::command]
+fn diag_log(level: String, message: String) {
+    let level = if level == "error" || level == "warn" { level } else { "info".into() };
+    stillsuit_core::diag::log(&level, &format!("ui: {}", message.chars().take(2000).collect::<String>()));
 }
 
 // ---- history ----
@@ -705,6 +734,10 @@ fn main() {
         })
         .manage(AppState::default())
         .setup(|app| {
+            stillsuit_core::diag::log(
+                "info",
+                &format!("STILLSUIT {} started on {} ({})", app.package_info().version, stillsuit_core::diag::os_name(), std::env::consts::ARCH),
+            );
             app.manage(VoiceRuntime::new(app.handle().clone()));
             build_tray(app)?;
             // Release builds look for a new version once at start, quietly.
@@ -810,6 +843,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::links_list,
         empire_get,
         history_get,
+        diag_get,
+        diag_log,
         market_overview,
         market_resource,
         memory_get,
@@ -897,6 +932,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::links_list,
         empire_get,
         history_get,
+        diag_get,
+        diag_log,
         market_overview,
         market_resource,
         memory_get,

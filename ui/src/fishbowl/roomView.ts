@@ -694,7 +694,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   cleanups.push(() => clearInterval(debugTimer));
 
   // ---- start ----
-  await createRenderer();
+  try {
+    await createRenderer();
+  } catch (e) {
+    // A failed start (e.g. no WebGL) must not leave timers and observers running against a view that is gone.
+    alive = false;
+    cleanups.forEach((c) => c());
+    throw e;
+  }
   // Docked only once the view runs: a failed start (e.g. no WebGL) must not leave a panel behind.
   if (opts.infoHost) {
     infoEl.classList.add('docked');

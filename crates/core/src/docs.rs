@@ -164,6 +164,7 @@ mod online {
     #[ignore]
     async fn site_and_cache() {
         let d = tempfile::tempdir().unwrap();
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("STILLSUIT_DATA_DIR", d.path());
         let e = super::examples(false).await;
         assert!(e.problem.is_none(), "{:?}", e.problem);

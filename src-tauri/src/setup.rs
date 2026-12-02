@@ -18,8 +18,11 @@ use tauri_plugin_dialog::DialogExt;
 
 type R<T> = Result<T, String>;
 
+/// An error for the UI, also written to the log file (Settings → Diagnostics).
 fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
+    let m = e.to_string();
+    stillsuit_core::diag::log("error", &m);
+    m
 }
 
 fn load() -> R<Profiles> {
