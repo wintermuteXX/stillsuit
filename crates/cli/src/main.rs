@@ -449,6 +449,11 @@ async fn run(cli: Cli) -> Result<ExitCode> {
                 None => session.get(&path).await?,
             };
             println!("{}", serde_json::to_string_pretty(&answer)?);
+            // What the server said about this endpoint's limit, if anything (stderr, so the JSON stays clean).
+            let endpoint = stillsuit_core::ratelimit::endpoint_of(&path);
+            for l in stillsuit_core::ratelimit::snapshot().0.into_iter().filter(|l| l.endpoint == endpoint) {
+                eprintln!("limit {}: {:?} of {:?} left, resets {:?}", l.endpoint, l.remaining, l.limit, l.reset);
+            }
             Ok(ExitCode::SUCCESS)
         }
     }

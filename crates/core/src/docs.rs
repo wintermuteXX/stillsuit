@@ -162,6 +162,9 @@ mod online {
     /// Reads the real site: `cargo test -p stillsuit-core docs::online -- --ignored`
     #[tokio::test]
     #[ignore]
+    // The lock keeps other tests from moving the data folder while this one waits for the site; holding it across
+    // the await is the point.
+    #[allow(clippy::await_holding_lock)]
     async fn site_and_cache() {
         let d = tempfile::tempdir().unwrap();
         let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());

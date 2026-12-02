@@ -7,6 +7,9 @@
     version: string; os: string; arch: string; config_dir: string; data_dir: string; log_file: string;
     profiles: { name: string; kind: string; url: string; shard: string | null; auth: string; has_login: boolean }[];
     log: string[];
+    memory_mb: [number, number] | null;
+    limits: { host: string; endpoint: string; limit: number | null; remaining: number | null; reset: number | null }[];
+    requests_last_minute: [string, number][];
   };
   let view = $state<{ info: Info; text: string } | null>(null);
   let msg = $state<{ text: string; error: boolean } | null>(null);
@@ -41,7 +44,28 @@
         <dt>Settings</dt><dd class="mono">{i.config_dir}</dd>
         <dt>Data</dt><dd class="mono">{i.data_dir}</dd>
         <dt>Log file</dt><dd class="mono">{i.log_file}</dd>
+        {#if i.memory_mb}<dt>Memory</dt><dd>{i.memory_mb[0].toFixed(0)} MB, {i.memory_mb[1].toFixed(0)} MB with the web views</dd>{/if}
       </dl>
+    </section>
+    <section>
+      <h3>Server limits</h3>
+      <p class="small muted">STILLSUIT asks the official server at most 100 times a minute (it allows 120) and stops asking an endpoint
+        whose limit the server says is used up, until it is free again.</p>
+      {#each i.requests_last_minute as [host, count] (host)}<p class="small">{host}: {count} requests in the last minute</p>{/each}
+      {#if i.limits.length}
+        <table>
+          <thead><tr><th>Endpoint</th><th class="num">Left</th><th>Free again</th></tr></thead>
+          <tbody>
+            {#each i.limits as l (l.host + l.endpoint)}
+              <tr class:used={l.remaining === 0}>
+                <td class="mono">{l.endpoint} <span class="muted">{l.host}</span></td>
+                <td class="num">{l.remaining ?? '?'} / {l.limit ?? '?'}</td>
+                <td>{l.reset ? new Date(l.reset * 1000).toLocaleTimeString() : '—'}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else}<p class="small muted">No server has reported a limit yet in this run.</p>{/if}
     </section>
     <section>
       <h3>Profiles</h3>
@@ -77,7 +101,10 @@
   dd { margin: 0; overflow-wrap: anywhere; }
   .mono { font-family: var(--mono); font-size: 12px; }
   table { border-collapse: collapse; font-size: 13px; width: 100%; }
-  td { padding: 2px 8px 2px 0; border-bottom: 1px solid var(--line); }
+  td, th { padding: 2px 8px 2px 0; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 400; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.used td { color: var(--warn); }
   .log { max-height: 320px; overflow: auto; margin: 0; font: 11.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; background: var(--panel-2); padding: 6px 8px; border-radius: 6px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .small { font-size: 12.5px; margin: 0; }

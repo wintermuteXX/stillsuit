@@ -62,6 +62,51 @@ pub struct ProfileInfo {
     pub has_login: bool,
 }
 
+/// Memory of the app in MB: the app itself and with its child processes (the web views run in their own processes).
+/// Linux only (from /proc); elsewhere unknown.
+pub fn memory_mb() -> Option<(f64, f64)> {
+    #[cfg(target_os = "linux")]
+    {
+        let rss = |pid: &str| -> Option<f64> {
+            let t = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+            let kb: f64 = t.lines().find_map(|l| l.strip_prefix("VmRSS:"))?.split_whitespace().next()?.parse().ok()?;
+            Some(kb / 1024.0)
+        };
+        let me = std::process::id().to_string();
+        let own = rss(&me)?;
+        // Children and their children (the web view processes), found by parent id.
+        let mut parents = vec![me.clone()];
+        let mut total = own;
+        let procs: Vec<(String, String)> = std::fs::read_dir("/proc")
+            .ok()?
+            .filter_map(|e| e.ok())
+            .filter_map(|e| {
+                let pid = e.file_name().to_string_lossy().to_string();
+                if !pid.chars().all(|c| c.is_ascii_digit()) {
+                    return None;
+                }
+                let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+                // The parent id is the 2nd field after the name, which is in parentheses and may contain spaces.
+                let ppid = stat.rsplit(')').next()?.split_whitespace().nth(1)?.to_string();
+                Some((pid, ppid))
+            })
+            .collect();
+        while let Some(parent) = parents.pop() {
+            for (pid, ppid) in &procs {
+                if *ppid == parent {
+                    total += rss(pid).unwrap_or(0.0);
+                    parents.push(pid.clone());
+                }
+            }
+        }
+        Some((own, total))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Diagnostics {
     pub version: String,
@@ -72,6 +117,11 @@ pub struct Diagnostics {
     pub log_file: String,
     pub profiles: Vec<ProfileInfo>,
     pub log: Vec<String>,
+    /// The app's memory in MB, alone and with its web view processes.
+    pub memory_mb: Option<(f64, f64)>,
+    /// What servers said about their limits, and requests per official host in the last minute.
+    pub limits: Vec<crate::ratelimit::EndpointLimit>,
+    pub requests_last_minute: Vec<(String, usize)>,
 }
 
 /// The system's name and version where it says so (Linux: /etc/os-release).
@@ -110,6 +160,9 @@ pub fn collect(version: &str, has_login: impl Fn(&str) -> bool) -> Diagnostics {
         log_file: log_file().display().to_string(),
         profiles,
         log: tail(200),
+        memory_mb: memory_mb(),
+        limits: crate::ratelimit::snapshot().0,
+        requests_last_minute: crate::ratelimit::snapshot().1,
     }
 }
 
@@ -132,6 +185,15 @@ pub fn as_text(d: &Diagnostics) -> String {
             p.auth,
             if p.has_login { "yes" } else { "no" }
         ));
+    }
+    if let Some((own, total)) = d.memory_mb {
+        s.push_str(&format!("\nMemory: {own:.0} MB, {total:.0} MB with the web views\n"));
+    }
+    if !d.limits.is_empty() {
+        s.push_str("\nServer limits:\n");
+        for l in &d.limits {
+            s.push_str(&format!("  {}{}: {:?} of {:?} left\n", l.host, l.endpoint, l.remaining, l.limit));
+        }
     }
     s.push_str(&format!("\nLast log lines ({}):\n", d.log_file));
     for l in &d.log {
@@ -162,5 +224,10 @@ mod tests {
         assert!(tail(1)[0].contains("after rotation"));
         let text = as_text(&collect("0.0.0", |_| false));
         assert!(text.contains("STILLSUIT 0.0.0") && text.contains("after rotation"));
+        #[cfg(target_os = "linux")]
+        {
+            let (own, total) = memory_mb().unwrap();
+            assert!(own > 1.0 && total >= own, "{own} {total}");
+        }
     }
 }

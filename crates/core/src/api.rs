@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::{Error, Result};
+use crate::{ratelimit, Error, Result};
 
 pub struct Api {
     base: String,
@@ -39,8 +39,27 @@ impl Api {
 
     async fn send(&self, req: reqwest::RequestBuilder, url: &str) -> Result<Value> {
         let http_err = |e: reqwest::Error| Error::Http { url: url.into(), message: short_error(&e) };
+        // The shared brake (ratelimit.rs): endpoints the server said are used up, and the overall pace to the MMO.
+        let (host, endpoint) = match reqwest::Url::parse(url) {
+            Ok(u) => (u.host_str().unwrap_or_default().to_string(), ratelimit::endpoint_of(u.path())),
+            Err(_) => (String::new(), String::new()),
+        };
+        ratelimit::before(&host, &endpoint).await.map_err(Error::Api)?;
         let res = req.send().await.map_err(http_err)?;
         let status = res.status();
+        let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(|v| v.trim().to_string());
+        let too_many = status == reqwest::StatusCode::TOO_MANY_REQUESTS;
+        ratelimit::after(
+            &host,
+            &endpoint,
+            header("x-ratelimit-limit").and_then(|v| v.parse().ok()),
+            header("x-ratelimit-remaining").and_then(|v| v.parse().ok()),
+            header("x-ratelimit-reset").and_then(|v| v.parse::<f64>().ok()).map(|v| if v > 1e11 { (v / 1000.0) as i64 } else { v as i64 }),
+            too_many,
+        );
+        if too_many {
+            return Err(Error::Api(format!("{endpoint}: too many requests; the server asks to wait")));
+        }
         let text = res.text().await.map_err(http_err)?;
         if status == reqwest::StatusCode::UNAUTHORIZED {
             return Err(Error::Api("unauthorized".into()));

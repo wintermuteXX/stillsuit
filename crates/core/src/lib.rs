@@ -23,6 +23,7 @@ pub mod rooms;
 pub mod rules;
 pub mod scenario;
 pub mod profile;
+pub mod ratelimit;
 pub mod secrets;
 pub mod server;
 pub mod session;

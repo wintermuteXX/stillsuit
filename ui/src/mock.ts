@@ -101,7 +101,11 @@ export function installMock() {
           const info = { version: '0.2.0', os: 'Demo Linux 26.04', arch: 'x86_64', config_dir: '/home/me/.config/stillsuit', data_dir: '/home/me/.local/share/stillsuit',
             log_file: '/home/me/.local/share/stillsuit/logs/stillsuit.log',
             profiles: [{ name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, auth: 'password', has_login: true }, { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', auth: 'token', has_login: true }],
-            log: ['2026-12-02 19:00:01 UTC info  STILLSUIT 0.2.0 started on Demo Linux 26.04 (x86_64)', '2026-12-02 19:05:12 UTC error not a folder: /tmp/x'] };
+            log: ['2026-12-02 19:00:01 UTC info  STILLSUIT 0.2.0 started on Demo Linux 26.04 (x86_64)', '2026-12-02 19:05:12 UTC error not a folder: /tmp/x'],
+            memory_mb: [142, 611], requests_last_minute: [['screeps.com', 12]],
+            limits: [{ host: 'screeps.com', endpoint: '/api/game/market/orders-index', limit: 60, remaining: 53, reset: Math.floor(Date.now() / 1000) + 1100 },
+              { host: 'screeps.com', endpoint: '/api/user/memory', limit: 1440, remaining: 1433, reset: Math.floor(Date.now() / 1000) + 4300 },
+              { host: 'screeps.com', endpoint: '/api/game/market/stats', limit: 60, remaining: 0, reset: Math.floor(Date.now() / 1000) + 900 }] };
           return { info, text: `STILLSUIT 0.2.0\nSystem: Demo Linux 26.04 (x86_64)\n...` };
         }
         case 'diag_log':

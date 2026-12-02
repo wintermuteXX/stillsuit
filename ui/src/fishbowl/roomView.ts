@@ -212,6 +212,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       },
     });
     await renderer.init($('stage'));
+    // The room changes once a tick; 30 frames a second are plenty beside the console and save CPU. The room view
+    // window, often on a screen of its own, keeps 60.
+    if (renderer.app?.ticker) renderer.app.ticker.maxFPS = embedded ? 30 : 60;
     renderer.zoomLevel = size / VIEW_BOX;
   }
 

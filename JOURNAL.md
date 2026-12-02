@@ -1162,3 +1162,25 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: unit test for logging, rotation, the tail and the text; 100 Rust tests and 17 UI tests pass; in the browser
   with mock data: the Diagnostics section, uncaught errors and rejections reaching `diag_log`, no errors after a
   failed room view start.
+
+## 2026-12-02: step 18, resources and one brake for the MMO
+
+- **One brake for all requests** (`crates/core/src/ratelimit.rs`), in the API client every request goes through,
+  shared by all `Api` instances and kept per host:
+  - per endpoint, what the server reports in `X-RateLimit-Limit`, `-Remaining` and `-Reset`. Seen on the MMO with
+    the CLI (`stillsuit api` now prints them): the market index "53 of 60", memory "1433 of 1440", the reset as
+    unix seconds. An endpoint that is used up is not asked again before its reset; the request fails at once with
+    the time it is free again. A 429 counts the same (a minute when the server gives no time).
+  - overall at most 100 requests a minute to the official server (it allows 120); more wait for a free slot (up to
+    20 s, then fail). Private servers have no overall pace.
+- **Resources:** Settings → Diagnostics shows the app's memory (Linux, from /proc: the app alone and with its web
+  view processes, which are its children), the requests to the official server in the last minute and every limit
+  a server reported (used-up ones in yellow); the copied text includes them. The room view in the Control tab draws
+  at most 30 frames a second (PixiJS `maxFPS`); the room changes once a tick, and it saves CPU beside the console.
+  The room view window keeps 60. (Earlier steps already keep the room view from drawing while the Control tab is
+  hidden, and cache terrain, market answers and map stats.)
+- A clippy warning from the previous step (a test holding a lock across an await, on purpose) would have failed CI
+  with `-D warnings`; it is allowed for that test now. Clippy runs locally with `-D warnings` from now on, as in CI.
+- CI for step 16 passed on GitHub: the check job with the UI tests and the new app start test under xvfb.
+- Tests: unit tests for the brake (a used-up endpoint refused until its reset, 429, the overall count, hosts and
+  endpoints) and for the memory reading; 106 Rust tests and 17 UI tests pass; the diagnostics in the browser.
