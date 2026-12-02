@@ -125,6 +125,35 @@
           </label>
         {/each}
       </div>
+      <!-- Keep in step with score_room() and Chooser::effective() in crates/core/src/fishbowl.rs. -->
+      <details class="how">
+        <summary>How rooms are scored</summary>
+        <p>
+          Every 30 seconds the autopilot reads the rooms it knows and gives each points. On the MMO these are your own rooms,
+          the rooms your bot declares with the <code>rooms</code> event, and pinned rooms; on a private server all rooms of
+          the map. "Jump to → Most going on" lists the 15 rooms with the most points, with their two main reasons.
+        </p>
+        <table>
+          <thead><tr><th>What</th><th>Points</th><th>Weight</th></tr></thead>
+          <tbody>
+            <tr><td>Combat: creeps of two or more players in the room (Source Keepers do not count)</td><td>30 + 2 per creep (up to 30 creeps)</td><td>Combat (two players fighting)</td></tr>
+            <tr><td>Otherwise, hostile creeps in one of your rooms</td><td>25</td><td>Hostiles in own rooms</td></tr>
+            <tr><td>Creeps in the room, anyone's</td><td>1 per creep (up to 40)</td><td>Creep count</td></tr>
+            <tr><td>Your own room</td><td>10</td><td>Own room</td></tr>
+            <tr><td>New structures since the last look</td><td>5 each (up to 5)</td><td>New structures</td></tr>
+          </tbody>
+        </table>
+        <p>Each line is multiplied by the weight of the preset above (or your own sliders with Custom). Then:</p>
+        <ul>
+          <li><b>Events</b> (attack, nuke, RCL up, room lost or gained, your console rules, the bot's <code>focus</code> event) add a bonus
+            that fades out evenly over "An event boost lasts" below; it is multiplied by the Event boosts weight.</li>
+          <li><b>Pinned</b> rooms have at least 10 points; <b>excluded</b> rooms always 0 and never show.</li>
+          <li>A room shown in the last 2 minutes loses a third of its points, so the autopilot moves on (not the one on screen).</li>
+          <li><b>Tour</b> gives every known room the same points and only follows events.</li>
+        </ul>
+        <p class="muted">Example with Balanced: two players fighting with 20 creeps in a room of someone else: 30 + 2 × 20 for the
+          combat plus 20 for the creeps, 90 points.</p>
+      </details>
     </section>
 
     <section>
@@ -217,6 +246,14 @@
   .preset input { position: absolute; opacity: 0; pointer-events: none; }
   .preset:has(input:focus-visible) { outline: 2px solid var(--accent); }
   .weights { display: grid; gap: 4px; margin-top: 10px; }
+  .how { margin-top: 12px; font-size: 12.5px; }
+  .how summary { cursor: pointer; color: var(--accent); }
+  .how p, .how ul { margin: 6px 0; line-height: 1.5; }
+  .how ul { padding-left: 18px; }
+  .how table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+  .how th, .how td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .how th { color: var(--muted); font-weight: 400; }
+  .how code { font-family: var(--mono); font-size: 11.5px; }
   .weights label { flex-direction: row; align-items: center; gap: 10px; }
   .weights label span:first-child { width: 210px; }
   .weights input { flex: 1; }

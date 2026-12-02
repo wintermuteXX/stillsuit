@@ -1220,3 +1220,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 
 - Version 0.3.0 in `Cargo.toml` (workspace), the CLI's pinned core dependency, `package.json`/`package-lock.json` and
   `tauri.conf.json`. No tag yet: the user wants to make a few more changes before the release.
+- **How rooms are scored, in the app:** Settings → Rooms has a folded section "How rooms are scored" under the
+  weights: which rooms are read, the points table (combat, hostiles in own rooms, creep count, own room, new
+  structures, with the slider names as weights), events, pinned and excluded rooms, the third taken off recently
+  shown rooms, the Tour preset, and an example. A comment ties it to `score_room()` and `Chooser::effective()`.
