@@ -1111,3 +1111,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Rust now normalises both shapes: one index entry per resource (duplicates merged, average weighted by amount),
   buying/selling only where the server sends them, own orders from the profile's shard. The list shows the counts on
   private servers and the average price on the MMO. Unit tests with the MMO's answers; checked in the browser.
+- **Credit changes with icons:** a market deal reads "sold 12.0k [icon] at 22.175 · W5N8 → E14S33" with the
+  resource's icon (its full name on hover) instead of the code; other changes (fees and the like) keep their kind
+  in words. Checked in the browser.

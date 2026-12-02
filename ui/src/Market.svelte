@@ -85,10 +85,10 @@
     [...(detail?.stats ?? [])].map((s) => ({ ...s, t: Math.floor(Date.parse(`${s.date}T12:00:00Z`) / 1000) })).filter((s) => !isNaN(s.t)).sort((a, b) => a.t - b.t),
   );
   const span = $derived(days.length ? { from: days[0].t - 43200, to: days[days.length - 1].t + 43200 } : null);
-  const describe = (m: Money) => {
-    const mk = m.market ?? {};
-    if (mk.resourceType) return `${mk.amount ?? ''} ${mk.resourceType}${mk.price != null ? ` at ${price(mk.price)}` : ''}${mk.roomName ? ` · ${mk.roomName}` : ''}`;
-    return m.type.replace(/\./g, ' ');
+  /** What a credit change was: a market deal (amount, resource, price, rooms) or the kind of change in words. */
+  const kind = (m: Money) => {
+    const t = m.type.replace(/^market\./, '');
+    return t === 'sell' ? 'sold' : t === 'buy' ? 'bought' : t.replace(/[._]/g, ' ');
   };
 </script>
 
@@ -185,7 +185,18 @@
                   <tr>
                     <td class="muted">{new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                     <td class="num" class:plus={m.change > 0} class:minus={m.change < 0}>{m.change > 0 ? '+' : ''}{n(m.change, 3)}</td>
-                    <td>{describe(m)}</td>
+                    <td>
+                      {#if m.market?.resourceType}
+                        {@const mk = m.market}
+                        <span class="deal">
+                          <span class="muted">{kind(m)}</span>
+                          {#if mk.amount != null}{n(mk.amount)}{/if}
+                          <img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />
+                          {#if mk.price != null}<span class="muted">at</span> {price(mk.price)}{/if}
+                          {#if mk.roomName}<span class="muted mono">· {mk.roomName}{mk.targetRoomName ? ` → ${mk.targetRoomName}` : ''}</span>{/if}
+                        </span>
+                      {:else}{kind(m)}{/if}
+                    </td>
                     <td class="num muted">{n(m.balance, 0)}</td>
                   </tr>
                 {/each}
@@ -229,6 +240,8 @@
   .buy { color: #7fd4a0; }
   .plus { color: var(--ok); }
   .minus { color: var(--fail); }
+  .deal { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .deal img { cursor: help; }
   .link { background: none; border: none; padding: 0; color: var(--text); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
   .link:hover { color: var(--accent); }
   @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } }

@@ -106,7 +106,7 @@ export function installMock() {
               { resource: 'pixel', count: 1464060, buying: null, selling: null, avg_price: 42391.1 }, { resource: 'battery', count: 12745218, buying: null, selling: null, avg_price: 374.7 } ],
             my_orders: [{ _id: 'm1', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
               { _id: 'm2', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false }],
-            money: [{ date: new Date(Date.now() - 3600e3).toISOString(), type: 'market.sell', change: 5040.0, balance: 1234567.891, market: { resourceType: 'O', amount: 12000, price: 0.42, roomName: 'W1N4' } },
+            money: [{ date: new Date(Date.now() - 3600e3).toISOString(), type: 'market.sell', change: 5040.0, balance: 1234567.891, market: { resourceType: 'O', amount: 12000, price: 0.42, roomName: 'W1N4', targetRoomName: 'W9N9' } },
               { date: new Date(Date.now() - 7200e3).toISOString(), type: 'market.fee', change: -126.0, balance: 1229527.891, market: {} }] };
         case 'market_resource': {
           const r = (args as { resource: string }).resource;
