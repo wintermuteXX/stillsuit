@@ -10,6 +10,7 @@
   import Memory from './Memory.svelte';
   import Empire from './Empire.svelte';
   import History from './History.svelte';
+  import Market from './Market.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
@@ -23,6 +24,7 @@
     { id: 'empire', label: 'Empire' },
     { id: 'history', label: 'History' },
     { id: 'memory', label: 'Memory' },
+    { id: 'market', label: 'Market' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },
@@ -91,12 +93,16 @@
 <div class="shell">
   <nav aria-label="Sections">
     <abbr class="brand" title={ACRONYM}>STILLSUIT</abbr>
-    <div role="tablist">
-      {#each TABS as t, i (t.id)}
+    <div role="tablist" class="tabs">
+      {#each TABS.filter((t) => t.id !== 'settings') as t, i (t.id)}
         <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title="Ctrl+{i + 1}">
           {t.label}
         </button>
       {/each}
+    </div>
+    <!-- Settings stays in sight even when the other tabs scroll: it is the way back to hidden ones. -->
+    <div role="tablist" class="pinned">
+      <button role="tab" aria-selected={tab === 'settings'} class:active={tab === 'settings'} onclick={() => (tab = 'settings')} title="Ctrl+{TABS.length}">Settings</button>
     </div>
     <span class="grow"></span>
     {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
@@ -124,6 +130,8 @@
       <div class="pane"><Empire onshow={showRoom} /></div>
     {:else if tab === 'history'}
       <div class="pane"><History /></div>
+    {:else if tab === 'market'}
+      <div class="pane fill"><Market /></div>
     {:else if tab === 'memory'}
       <div class="pane fill"><Memory /></div>
     {:else if tab === 'highscores'}
@@ -156,11 +164,16 @@
   nav { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
   .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-decoration: none; cursor: help; }
   .version { font: 12px var(--mono); color: var(--muted); }
+  /* Many tabs: the bar scrolls sideways instead of pushing the buttons on the right out of line. */
   [role='tablist'] { display: flex; gap: 4px; }
+  .tabs { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: thin; }
+  .pinned { flex: none; margin-left: -12px; }
+  [role='tab'] { white-space: nowrap; flex: none; }
   [role='tab'] { background: none; border: 1px solid transparent; padding: 4px 10px; }
   [role='tab'].active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
   .grow { flex: 1; }
-  .ghost { background: none; }
+  .ghost { background: none; white-space: nowrap; flex: none; }
+  .brand, .version { flex: none; }
   .content { flex: 1; min-height: 0; }
   .pane { height: 100%; padding: 12px; overflow: auto; }
   .pane[hidden] { display: none; }

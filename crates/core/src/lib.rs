@@ -12,6 +12,7 @@ pub mod events;
 pub mod fishbowl;
 pub mod history;
 pub mod links;
+pub mod market;
 pub mod memory;
 pub mod monitor;
 pub mod empire;

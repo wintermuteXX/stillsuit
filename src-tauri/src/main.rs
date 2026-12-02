@@ -202,6 +202,46 @@ async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
 }
 
+// ---- market ----
+
+#[derive(Serialize)]
+struct MarketView {
+    index: serde_json::Value,
+    my_orders: serde_json::Value,
+    credits: Option<f64>,
+    money: serde_json::Value,
+}
+
+/// The market overview: traded resources, own orders, credits and their history. Answers are reused for a few
+/// minutes (the MMO allows 60 market requests an hour each); `fresh` asks again.
+#[tauri::command]
+async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool) -> CmdResult<MarketView> {
+    use stillsuit_core::market;
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    let index = market::index(&s, fresh).await.map_err(err)?;
+    let my_orders = market::my_orders(&s, fresh).await.unwrap_or(serde_json::Value::Null);
+    let (credits, money) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null));
+    Ok(MarketView { index, my_orders, credits, money })
+}
+
+#[derive(Serialize)]
+struct MarketResource {
+    orders: serde_json::Value,
+    stats: serde_json::Value,
+}
+
+/// One resource: its open orders and daily statistics.
+#[tauri::command]
+async fn market_resource(state: State<'_, AppState>, name: String, resource: String, fresh: bool) -> CmdResult<MarketResource> {
+    use stillsuit_core::market;
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    let orders = market::orders(&s, &resource, fresh).await.map_err(err)?;
+    let stats = market::stats(&s, &resource, fresh).await.unwrap_or(serde_json::Value::Null);
+    Ok(MarketResource { orders, stats })
+}
+
 // ---- history ----
 
 /// Recorded values of a profile since `since` (unix seconds), per metric.
@@ -770,6 +810,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::links_list,
         empire_get,
         history_get,
+        market_overview,
+        market_resource,
         memory_get,
         memory_set,
         segment_get,
@@ -855,6 +897,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::links_list,
         empire_get,
         history_get,
+        market_overview,
+        market_resource,
         memory_get,
         memory_set,
         segment_get,

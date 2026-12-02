@@ -97,6 +97,24 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'market_overview':
+          // Made-up market.
+          return { credits: 1234567.891, index: [
+              { _id: 'energy', count: 812, buying: 301, selling: 511 }, { _id: 'O', count: 120, buying: 40, selling: 80 },
+              { _id: 'XGHO2', count: 33, buying: 21, selling: 12 }, { _id: 'utrium_bar', count: 9, buying: 2, selling: 7 },
+              { _id: 'pixel', count: 210, buying: 120, selling: 90 }, { _id: 'battery', count: 15, buying: 5, selling: 10 } ],
+            my_orders: [{ _id: 'm1', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
+              { _id: 'm2', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false }],
+            money: [{ date: new Date(Date.now() - 3600e3).toISOString(), type: 'market.sell', change: 5040.0, balance: 1234567.891, market: { resourceType: 'O', amount: 12000, price: 0.42, roomName: 'W1N4' } },
+              { date: new Date(Date.now() - 7200e3).toISOString(), type: 'market.fee', change: -126.0, balance: 1229527.891, market: {} }] };
+        case 'market_resource': {
+          const r = (args as { resource: string }).resource;
+          const base = r === 'energy' ? 1.1 : r === 'pixel' ? 4500 : 0.5;
+          const orders = Array.from({ length: 30 }, (_, i) => ({ _id: `o${i}`, type: i % 2 ? 'buy' : 'sell', resourceType: r, price: +(base * (i % 2 ? 0.9 - i / 200 : 1.05 + i / 150)).toFixed(3), remainingAmount: 1000 * (i + 3), roomName: `W${i}N${i % 7}` }));
+          if (r === 'O') orders[0]._id = 'm1';
+          const stats = Array.from({ length: 14 }, (_, i) => ({ date: new Date(Date.now() - (13 - i) * 86400e3).toISOString().slice(0, 10), transactions: 50 + i * 3, volume: 200000 + 20000 * Math.sin(i), avgPrice: +(base * (1 + 0.1 * Math.sin(i / 2))).toFixed(3) }));
+          return { orders, stats };
+        }
         case 'history_get': {
           // Made-up curves over 30 days with a gap (the app was closed for a while).
           const a = args as { metrics: string[]; since: number };

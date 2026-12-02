@@ -1081,3 +1081,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: unit tests for condensing to hourly averages, merging, forgetting after 30 days, dropping invalid values
   and the file round trip; in the browser with made-up curves: seven charts, the gap left open, the 30-day range
   with dates, the value under the mouse. The recording itself runs only in the real app.
+
+## 2026-12-02: step 14, Market
+
+- The server's market API (read in `backend/lib/game/api/market.js` and `user.js`): `orders-index` (per resource the
+  number of orders, buying and selling), `orders?resourceType=` (prices already in credits), `my-orders`,
+  `stats?resourceType=` (daily transactions, volume, average price), `user/money-history` (20 changes a page) and the
+  credits in `auth/me` as `money`. The MMO allows each of the market requests 60 times an hour.
+- `crates/core/src/market.rs` asks for them with the profile's shard and keeps every answer for 5 minutes; Refresh
+  asks again, but not twice within a minute. App commands `market_overview` (index, own orders, credits and their
+  history) and `market_resource` (one resource's orders and statistics).
+- New tab **Market** (hideable; picks the MMO profile first): credits; the traded resources with the game's icons, in
+  the game's groups, with the number of sell and buy orders and a search by code or name; for the chosen resource
+  charts of the average price and the volume per day, and the sell orders (cheapest first) and buy orders (highest
+  first), own orders marked; the player's orders (inactive ones dimmed, a click opens their resource); the latest
+  credit changes. Only to look at: orders are made and dealt by the bot's code.
+- With 13 tabs the bar was too wide and "Setup wizard" broke into two lines. The tabs now scroll sideways when
+  space runs out, and Settings stands apart from them so it is always in sight (it is the way back to hidden tabs).
+- Tests: unit test for resource names (no injected query parts); in the browser with a made-up market: two requests
+  (overview, then Oxygen), the charts, both order lists with the own order marked, the tab bar at 1024 px with
+  Settings visible. Not tried against the MMO yet.

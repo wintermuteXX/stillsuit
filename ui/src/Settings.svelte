@@ -23,6 +23,7 @@
     { id: 'empire', label: 'Empire' },
     { id: 'history', label: 'History' },
     { id: 'memory', label: 'Memory' },
+    { id: 'market', label: 'Market' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },

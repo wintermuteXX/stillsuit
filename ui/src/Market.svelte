@@ -1,0 +1,230 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { invoke } from '@tauri-apps/api/core';
+  import { api, type ProfileView } from './api';
+  import { groupStore, resourceName } from './fishbowl/objectInfo';
+  import LineChart from './LineChart.svelte';
+
+  // The market to look at: what is traded, one resource's prices and orders, your orders and credits. Trading stays
+  // with the bot's code. The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
+  // only asked for when needed; Refresh asks again (at most once a minute).
+  type IndexEntry = { _id: string; count: number; buying: number; selling: number; avgPrice?: number };
+  type Order = { _id: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
+  type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
+  type Money = { date: string; tick?: number; type: string; change: number; balance: number; market?: Record<string, any> };
+  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null };
+
+  const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
+
+  let profiles = $state<ProfileView[]>([]);
+  let profile = $state('');
+  let overview = $state<Overview | null>(null);
+  let resource = $state<string | null>(null);
+  let detail = $state<{ orders: Order[] | null; stats: Stat[] | null } | null>(null);
+  let filter = $state('');
+  let error = $state('');
+  let loading = $state('');
+
+  api.profiles().then((p) => {
+    profiles = p.filter((x) => x.login);
+    profile = (profiles.find((x) => x.kind === 'mmo') ?? profiles.find((x) => x.is_default) ?? profiles[0])?.name ?? '';
+  }).catch(() => {});
+
+  async function loadOverview(fresh: boolean) {
+    if (!profile) return;
+    loading = 'overview';
+    error = '';
+    try {
+      overview = await invoke<Overview>('market_overview', { name: profile, fresh });
+    } catch (e) {
+      error = String(e);
+      overview = null;
+    } finally {
+      loading = '';
+    }
+  }
+  async function loadResource(r: string, fresh: boolean) {
+    resource = r;
+    loading = 'resource';
+    error = '';
+    try {
+      detail = await invoke('market_resource', { name: profile, resource: r, fresh });
+    } catch (e) {
+      error = String(e);
+      detail = null;
+    } finally {
+      loading = '';
+    }
+  }
+  $effect(() => {
+    if (!profile) return;
+    untrack(() => {
+      resource = null;
+      detail = null;
+      loadOverview(false);
+    });
+  });
+
+  const n = (v: number | undefined | null, digits = 0) =>
+    v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
+  const price = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+  // The index in the game's order of resources, filtered by code or name.
+  const groups = $derived.by(() => {
+    const list = overview?.index ?? [];
+    const q = filter.trim().toLowerCase();
+    const held = list.filter((e) => !q || e._id.toLowerCase().includes(q) || resourceName(e._id).toLowerCase().includes(q)).map((e) => ({ res: e._id, amount: e.count }));
+    const byRes = new Map(list.map((e) => [e._id, e]));
+    return groupStore(held).map((g) => ({ label: g.label, items: g.items.map((h) => byRes.get(h.res)!) }));
+  });
+  const myIds = $derived(new Set((overview?.my_orders ?? []).map((o) => o._id)));
+  const sells = $derived((detail?.orders ?? []).filter((o) => o.type === 'sell' && o.remainingAmount > 0).sort((a, b) => a.price - b.price));
+  const buys = $derived((detail?.orders ?? []).filter((o) => o.type === 'buy' && o.remainingAmount > 0).sort((a, b) => b.price - a.price));
+  const days = $derived(
+    [...(detail?.stats ?? [])].map((s) => ({ ...s, t: Math.floor(Date.parse(`${s.date}T12:00:00Z`) / 1000) })).filter((s) => !isNaN(s.t)).sort((a, b) => a.t - b.t),
+  );
+  const span = $derived(days.length ? { from: days[0].t - 43200, to: days[days.length - 1].t + 43200 } : null);
+  const describe = (m: Money) => {
+    const mk = m.market ?? {};
+    if (mk.resourceType) return `${mk.amount ?? ''} ${mk.resourceType}${mk.price != null ? ` at ${price(mk.price)}` : ''}${mk.roomName ? ` · ${mk.roomName}` : ''}`;
+    return m.type.replace(/\./g, ' ');
+  };
+</script>
+
+<div class="market">
+  <div class="head">
+    <label>Profile
+      <select bind:value={profile}>{#each profiles as p (p.name)}<option value={p.name}>{p.name} · {p.kind}</option>{/each}</select>
+    </label>
+    <button onclick={() => { loadOverview(true); if (resource) loadResource(resource, true); }} disabled={!!loading || !profile}>{loading ? 'Loading…' : 'Refresh'}</button>
+    {#if overview?.credits != null}<span class="credits">Credits <b>{overview.credits.toLocaleString(undefined, { maximumFractionDigits: 3 })}</b></span>{/if}
+  </div>
+  <p class="small muted">To look at; trading stays with your bot. The MMO allows few market requests an hour, so answers are kept for 5 minutes.</p>
+  {#if !profiles.length}<p class="muted">The market needs a profile with a login (Settings → Profiles).</p>{/if}
+  {#if error}<p class="fail small">{error}</p>{/if}
+
+  {#if overview}
+    <div class="panes">
+      <div class="list">
+        <input type="search" bind:value={filter} placeholder="Find a resource" aria-label="Find a resource" />
+        {#each groups as g (g.label)}
+          <div class="group">{g.label}</div>
+          {#each g.items as e (e._id)}
+            <button class="res" class:sel={resource === e._id} onclick={() => loadResource(e._id, false)} title={resourceName(e._id)}>
+              <img src="{ICONS}{encodeURIComponent(e._id)}.png" alt="" />
+              <span class="name">{resourceName(e._id)}</span>
+              <span class="counts"><span class="sell" title="Sell orders">{e.selling}</span> / <span class="buy" title="Buy orders">{e.buying}</span></span>
+            </button>
+          {/each}
+        {:else}<p class="muted small">{overview.index ? 'No orders on this server.' : 'This server has no market.'}</p>{/each}
+      </div>
+
+      <div class="detail">
+        {#if resource}
+          <h3><img src="{ICONS}{encodeURIComponent(resource)}.png" alt="" /> {resourceName(resource)} <span class="muted small">{resource}</span></h3>
+          {#if loading === 'resource'}<p class="muted small">Loading…</p>{/if}
+          {#if span && days.length > 1}
+            <div class="charts">
+              <section><h4>Average price per day</h4>
+                <LineChart points={days.map((d) => [d.t, d.avgPrice] as [number, number])} from={span.from} to={span.to} format={(v) => price(v)} gap={2 * 86400 + 60} /></section>
+              <section><h4>Volume per day</h4>
+                <LineChart points={days.map((d) => [d.t, d.volume] as [number, number])} from={span.from} to={span.to} format={(v) => n(v)} gap={2 * 86400 + 60} color="#64b5f6" /></section>
+            </div>
+          {:else if detail}<p class="muted small">No daily statistics for this resource.</p>{/if}
+          <div class="books">
+            {#each [{ title: 'Sell orders', list: sells, cls: 'sell' }, { title: 'Buy orders', list: buys, cls: 'buy' }] as book (book.title)}
+              <section>
+                <h4 class={book.cls}>{book.title} <span class="muted small">{book.list.length}</span></h4>
+                <table>
+                  <thead><tr><th>Price</th><th>Amount</th><th>Room</th></tr></thead>
+                  <tbody>
+                    {#each book.list.slice(0, 50) as o (o._id)}
+                      <tr class:mine={myIds.has(o._id)}><td class="num">{price(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td></tr>
+                    {:else}<tr><td colspan="3" class="muted">none</td></tr>{/each}
+                  </tbody>
+                </table>
+                {#if book.list.length > 50}<p class="muted small">First 50 of {book.list.length}.</p>{/if}
+              </section>
+            {/each}
+          </div>
+        {:else}
+          <p class="muted">Pick a resource to see its prices and orders.</p>
+        {/if}
+
+        <section class="mine-box">
+          <h4>Your orders</h4>
+          {#if overview.my_orders?.length}
+            <table>
+              <thead><tr><th></th><th>Resource</th><th>Price</th><th>Remaining</th><th>Room</th></tr></thead>
+              <tbody>
+                {#each overview.my_orders as o (o._id)}
+                  <tr class:inactive={o.active === false}>
+                    <td class={o.type}>{o.type}</td>
+                    <td><button class="link" onclick={() => loadResource(o.resourceType, false)}><img src="{ICONS}{encodeURIComponent(o.resourceType)}.png" alt="" /> {resourceName(o.resourceType)}</button></td>
+                    <td class="num">{price(o.price)}</td>
+                    <td class="num">{n(o.remainingAmount)}{o.totalAmount ? ` / ${n(o.totalAmount)}` : ''}</td>
+                    <td class="mono">{o.roomName ?? '—'}{o.active === false ? ' · inactive' : ''}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {:else}<p class="muted small">{overview.my_orders ? 'None.' : 'Could not be read.'}</p>{/if}
+        </section>
+
+        {#if overview.money?.length}
+          <section>
+            <h4>Credits, latest changes</h4>
+            <table>
+              <tbody>
+                {#each overview.money as m, i (i)}
+                  <tr>
+                    <td class="muted">{new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td class="num" class:plus={m.change > 0} class:minus={m.change < 0}>{m.change > 0 ? '+' : ''}{n(m.change, 3)}</td>
+                    <td>{describe(m)}</td>
+                    <td class="num muted">{n(m.balance, 0)}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </section>
+        {/if}
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .market { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+  .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .credits { margin-left: auto; }
+  .small { font-size: 12.5px; margin: 0; }
+  .mono { font-family: var(--mono); }
+  .panes { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; }
+  .list, .detail { overflow: auto; min-height: 0; }
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .list input { margin-bottom: 6px; }
+  .group { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 6px 0 2px; }
+  .res { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 1px solid transparent; padding: 2px 6px; text-align: left; color: var(--text); }
+  .res.sel { border-color: var(--accent); background: var(--panel-2); }
+  .res .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .counts { font: 11.5px var(--mono); color: var(--muted); }
+  img { height: 16px; width: auto; vertical-align: middle; }
+  .detail { display: flex; flex-direction: column; gap: 10px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  h4 { margin: 0 0 6px; font-size: 13px; }
+  .charts, .books { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); padding: 2px 6px; }
+  td { padding: 2px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+  tr.mine td { color: var(--accent); }
+  tr.inactive td { opacity: 0.55; }
+  .sell { color: #ef8a80; }
+  .buy { color: #7fd4a0; }
+  .plus { color: var(--ok); }
+  .minus { color: var(--fail); }
+  .link { background: none; border: none; padding: 0; color: var(--text); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
+  .link:hover { color: var(--accent); }
+  @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } }
+</style>
