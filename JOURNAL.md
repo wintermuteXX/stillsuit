@@ -1215,3 +1215,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   unchanged, the old address nowhere in commits, tags or messages; a bundle of the old state was kept. Force-pushed
   `main` (guarded by the expected old remote commit) and both tags; GitHub shows only the noreply address. The draft
   releases still point at their tags.
+
+## 2026-12-02: version 0.3.0
+
+- Version 0.3.0 in `Cargo.toml` (workspace), the CLI's pinned core dependency, `package.json`/`package-lock.json` and
+  `tauri.conf.json`. No tag yet: the user wants to make a few more changes before the release.
