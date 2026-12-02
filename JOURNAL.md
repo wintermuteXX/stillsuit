@@ -1101,3 +1101,13 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: unit test for resource names (no injected query parts); in the browser with a made-up market: two requests
   (overview, then Oxygen), the charts, both order lists with the own order marked, the tab bar at 1024 px with
   Settings visible. Not tried against the MMO yet.
+- **The Market tab stayed at "Loading…" on the MMO** although the credits showed. Asked the MMO directly with the
+  CLI (`stillsuit api`, read-only): its answers differ from the private-server code the tab was built from.
+  `orders-index` has no buying/selling counts but the amount on offer (`count`, over a billion for energy), an
+  average price and its spread, and it listed `pixel` twice. The resource list is keyed by resource name, and a
+  duplicate key makes Svelte stop rendering, so the view stayed as it was. `my-orders` comes as
+  `{shards: {shard3: [...]}}` instead of a list, so the own orders were not found. Orders, statistics and the
+  credit history matched (each under half a second).
+- Rust now normalises both shapes: one index entry per resource (duplicates merged, average weighted by amount),
+  buying/selling only where the server sends them, own orders from the profile's shard. The list shows the counts on
+  private servers and the average price on the MMO. Unit tests with the MMO's answers; checked in the browser.

@@ -8,7 +8,8 @@
   // The market to look at: what is traded, one resource's prices and orders, your orders and credits. Trading stays
   // with the bot's code. The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
   // only asked for when needed; Refresh asks again (at most once a minute).
-  type IndexEntry = { _id: string; count: number; buying: number; selling: number; avgPrice?: number };
+  // Private servers count orders (and buying/selling); the MMO sends the amount on offer and an average price.
+  type IndexEntry = { resource: string; count: number; buying: number | null; selling: number | null; avg_price: number | null };
   type Order = { _id: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
   type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
   type Money = { date: string; tick?: number; type: string; change: number; balance: number; market?: Record<string, any> };
@@ -73,8 +74,8 @@
   const groups = $derived.by(() => {
     const list = overview?.index ?? [];
     const q = filter.trim().toLowerCase();
-    const held = list.filter((e) => !q || e._id.toLowerCase().includes(q) || resourceName(e._id).toLowerCase().includes(q)).map((e) => ({ res: e._id, amount: e.count }));
-    const byRes = new Map(list.map((e) => [e._id, e]));
+    const held = list.filter((e) => !q || e.resource.toLowerCase().includes(q) || resourceName(e.resource).toLowerCase().includes(q)).map((e) => ({ res: e.resource, amount: e.count }));
+    const byRes = new Map(list.map((e) => [e.resource, e]));
     return groupStore(held).map((g) => ({ label: g.label, items: g.items.map((h) => byRes.get(h.res)!) }));
   });
   const myIds = $derived(new Set((overview?.my_orders ?? []).map((o) => o._id)));
@@ -109,11 +110,15 @@
         <input type="search" bind:value={filter} placeholder="Find a resource" aria-label="Find a resource" />
         {#each groups as g (g.label)}
           <div class="group">{g.label}</div>
-          {#each g.items as e (e._id)}
-            <button class="res" class:sel={resource === e._id} onclick={() => loadResource(e._id, false)} title={resourceName(e._id)}>
-              <img src="{ICONS}{encodeURIComponent(e._id)}.png" alt="" />
-              <span class="name">{resourceName(e._id)}</span>
-              <span class="counts"><span class="sell" title="Sell orders">{e.selling}</span> / <span class="buy" title="Buy orders">{e.buying}</span></span>
+          {#each g.items as e (e.resource)}
+            <button class="res" class:sel={resource === e.resource} onclick={() => loadResource(e.resource, false)} title={resourceName(e.resource)}>
+              <img src="{ICONS}{encodeURIComponent(e.resource)}.png" alt="" />
+              <span class="name">{resourceName(e.resource)}</span>
+              {#if e.selling != null && e.buying != null}
+                <span class="counts"><span class="sell" title="Sell orders">{e.selling}</span> / <span class="buy" title="Buy orders">{e.buying}</span></span>
+              {:else if e.avg_price != null}
+                <span class="counts" title="Average price">⌀ {e.avg_price >= 1000 ? n(e.avg_price) : e.avg_price.toFixed(2)}</span>
+              {/if}
             </button>
           {/each}
         {:else}<p class="muted small">{overview.index ? 'No orders on this server.' : 'This server has no market.'}</p>{/each}

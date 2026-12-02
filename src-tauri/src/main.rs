@@ -206,7 +206,7 @@ async fn server_down(name: String) -> CmdResult<String> {
 
 #[derive(Serialize)]
 struct MarketView {
-    index: serde_json::Value,
+    index: Vec<stillsuit_core::market::IndexEntry>,
     my_orders: serde_json::Value,
     credits: Option<f64>,
     money: serde_json::Value,

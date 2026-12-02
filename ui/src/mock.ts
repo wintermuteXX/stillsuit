@@ -99,10 +99,11 @@ export function installMock() {
           } };
         case 'market_overview':
           // Made-up market.
+          // As the MMO sends it: amounts and average prices (a private server sends buying/selling counts instead).
           return { credits: 1234567.891, index: [
-              { _id: 'energy', count: 812, buying: 301, selling: 511 }, { _id: 'O', count: 120, buying: 40, selling: 80 },
-              { _id: 'XGHO2', count: 33, buying: 21, selling: 12 }, { _id: 'utrium_bar', count: 9, buying: 2, selling: 7 },
-              { _id: 'pixel', count: 210, buying: 120, selling: 90 }, { _id: 'battery', count: 15, buying: 5, selling: 10 } ],
+              { resource: 'energy', count: 1065131723, buying: null, selling: null, avg_price: 36.81 }, { resource: 'O', count: 43372904, buying: null, selling: null, avg_price: 39.11 },
+              { resource: 'XGHO2', count: 424275, buying: null, selling: null, avg_price: 10924.4 }, { resource: 'utrium_bar', count: 900, buying: 2, selling: 7, avg_price: null },
+              { resource: 'pixel', count: 1464060, buying: null, selling: null, avg_price: 42391.1 }, { resource: 'battery', count: 12745218, buying: null, selling: null, avg_price: 374.7 } ],
             my_orders: [{ _id: 'm1', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
               { _id: 'm2', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false }],
             money: [{ date: new Date(Date.now() - 3600e3).toISOString(), type: 'market.sell', change: 5040.0, balance: 1234567.891, market: { resourceType: 'O', amount: 12000, price: 0.42, roomName: 'W1N4' } },

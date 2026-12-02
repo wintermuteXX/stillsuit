@@ -13,6 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::{session::Session, Error, Result};
@@ -48,8 +49,54 @@ async fn get(s: &Session, path: &str, fresh: bool) -> Result<Value> {
     Ok(v)
 }
 
-pub async fn index(s: &Session, fresh: bool) -> Result<Value> {
-    Ok(get(s, "/api/game/market/orders-index", fresh).await?["list"].take())
+/// One traded resource. Private servers send the number of orders (and how many buy or sell); the MMO sends the
+/// amount on offer and the average price instead, sometimes twice for one resource (merged here).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct IndexEntry {
+    pub resource: String,
+    pub count: f64,
+    pub buying: Option<u64>,
+    pub selling: Option<u64>,
+    pub avg_price: Option<f64>,
+}
+
+pub fn parse_index(list: &Value) -> Vec<IndexEntry> {
+    let mut out: Vec<IndexEntry> = Vec::new();
+    for e in list.as_array().into_iter().flatten() {
+        let Some(resource) = e["_id"].as_str() else { continue };
+        let count = e["count"].as_f64().unwrap_or(0.0);
+        let (buying, selling, avg) = (e["buying"].as_u64(), e["selling"].as_u64(), e["avgPrice"].as_f64());
+        match out.iter_mut().find(|x| x.resource == resource) {
+            Some(x) => {
+                // Weighted by count, so the merged average stays an average.
+                x.avg_price = match (x.avg_price, avg) {
+                    (Some(a), Some(b)) if x.count + count > 0.0 => Some((a * x.count + b * count) / (x.count + count)),
+                    (a, b) => a.or(b),
+                };
+                x.count += count;
+                x.buying = x.buying.zip(buying).map(|(a, b)| a + b).or(x.buying).or(buying);
+                x.selling = x.selling.zip(selling).map(|(a, b)| a + b).or(x.selling).or(selling);
+            }
+            None => out.push(IndexEntry { resource: resource.to_string(), count, buying, selling, avg_price: avg }),
+        }
+    }
+    out
+}
+
+/// Own orders: a list on private servers, `{shards: {shard3: [...]}}` on the MMO.
+pub fn parse_my_orders(v: &Value, shard: Option<&str>) -> Value {
+    if v["list"].is_array() {
+        return v["list"].clone();
+    }
+    match (v["shards"].as_object(), shard) {
+        (Some(shards), Some(sh)) => shards.get(sh).cloned().unwrap_or_else(|| Value::Array(vec![])),
+        (Some(shards), None) => Value::Array(shards.values().filter_map(Value::as_array).flatten().cloned().collect()),
+        _ => Value::Null,
+    }
+}
+
+pub async fn index(s: &Session, fresh: bool) -> Result<Vec<IndexEntry>> {
+    Ok(parse_index(&get(s, "/api/game/market/orders-index", fresh).await?["list"]))
 }
 
 pub async fn orders(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
@@ -60,7 +107,7 @@ pub async fn orders(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
 }
 
 pub async fn my_orders(s: &Session, fresh: bool) -> Result<Value> {
-    Ok(get(s, "/api/game/market/my-orders", fresh).await?["list"].take())
+    Ok(parse_my_orders(&get(s, "/api/game/market/my-orders", fresh).await?, s.shard.as_deref()))
 }
 
 pub async fn stats(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
@@ -88,5 +135,33 @@ mod tests {
         assert!(valid_resource("utrium_bar"));
         assert!(!valid_resource("energy&shard=x"));
         assert!(!valid_resource(""));
+    }
+
+    #[test]
+    fn both_index_shapes() {
+        use serde_json::json;
+        // Private server: numbers of orders.
+        let private = parse_index(&json!([{"_id":"energy","count":3,"buying":1,"selling":2}]));
+        assert_eq!(private, vec![IndexEntry { resource: "energy".into(), count: 3.0, buying: Some(1), selling: Some(2), avg_price: None }]);
+        // MMO (as answered on 2026-12-02): amounts and average prices, pixel twice.
+        let mmo = parse_index(&json!([
+            {"_id":"energy","avgPrice":36.813,"count":1065131723,"stddevPrice":182.267},
+            {"_id":"pixel","avgPrice":10000.0,"count":100,"stddevPrice":1.0},
+            {"_id":"pixel","avgPrice":20000.0,"count":300,"stddevPrice":1.0}
+        ]));
+        assert_eq!(mmo.len(), 2, "one entry per resource");
+        let pixel = mmo.iter().find(|e| e.resource == "pixel").unwrap();
+        assert_eq!((pixel.count, pixel.avg_price), (400.0, Some(17500.0)));
+        assert_eq!(pixel.buying, None);
+    }
+
+    #[test]
+    fn both_my_orders_shapes() {
+        use serde_json::json;
+        assert_eq!(parse_my_orders(&json!({"list":[{"_id":"a"}]}), None), json!([{"_id":"a"}]));
+        let mmo = json!({"ok":1,"shards":{"shard0":[],"shard3":[{"_id":"b"}]}});
+        assert_eq!(parse_my_orders(&mmo, Some("shard3")), json!([{"_id":"b"}]));
+        assert_eq!(parse_my_orders(&mmo, None), json!([{"_id":"b"}]));
+        assert_eq!(parse_my_orders(&json!({"ok":1}), None), serde_json::Value::Null);
     }
 }
