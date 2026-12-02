@@ -296,7 +296,11 @@ control window or its own window (second screen, fullscreen).
 17. **Diagnostics:** a log file and "Copy diagnostics" for bug reports.
 18. **Resources and limits:** what the running app uses (memory, drawing), and one shared brake so the MMO never gets
     too many requests.
-19. **Release:** a published release for all systems and a real auto-update run. Without code signing for now (the
+19. **Release:** a published release for all systems and a real auto-update run.
+    **Must be settled first: several MMO shards.** Today a profile has exactly one shard: room view, Empire, Memory,
+    Market and History show only that shard, and the console mixes the output of all shards without saying which.
+    Options noted on 2026-12-02: mark console lines with their shard (and filter), Empire across all shards grouped by
+    shard, switching the shard within a profile instead of one profile per shard. Without code signing for now (the
     user first wants to look into the certificates).
 
 Later: Piper voices, the steamless client, code signing, the CLI in the installers, the author's bot adopting the
