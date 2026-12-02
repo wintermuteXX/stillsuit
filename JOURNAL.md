@@ -1233,3 +1233,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   bookmark; own rooms not yet in the table are one click away. Every change is saved at once with a short note.
   Checked in the browser: lower case turned into W9N9, a non-room name refused with a hint, pinning an excluded room
   cleared Exclude, removing a row, three changes three saves.
+- **Rooms and "Ranking now" merged:** both listed rooms with pin and exclude. One sortable table now holds the
+  marked rooms, your own rooms and the rooms the autopilot scores: room (with "yours" and "on screen" tags), score
+  with its two main reasons (all on hover), Pin, Bookmark, Exclude, Show, and ✕ only for rooms with a mark. Clicking a
+  column header sorts by it (names A→Z first, score and marks highest first, again for the other direction); the
+  default is score, highest first; rooms without a score sort last. Without the room view running there are no scores
+  and the table says so. Checked in the browser: every sort order, tags, the old section gone.

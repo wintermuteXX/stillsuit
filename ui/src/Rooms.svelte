@@ -69,13 +69,35 @@
   let addText = $state('');
   let roomMsg = $state<{ text: string; error: boolean } | null>(null);
   let roomMsgTimer: ReturnType<typeof setTimeout> | undefined;
-  const rows = $derived.by(() => {
-    if (!cfg) return [] as { room: string; pinned: boolean; bookmarks: boolean; excluded: boolean }[];
-    const all = new Set([...cfg.pinned, ...cfg.bookmarks, ...cfg.excluded]);
-    return [...all].sort().map((room) => ({ room, pinned: cfg!.pinned.includes(room), bookmarks: cfg!.bookmarks.includes(room), excluded: cfg!.excluded.includes(room) }));
-  });
   const ownRooms = $derived(live?.own_rooms ?? []);
   const scoreOf = (room: string) => live?.ranking.find((r) => r.room === room);
+
+  // One table for every room that matters here: marked ones, your own, and those the autopilot scores now.
+  type Row = { room: string; pinned: boolean; bookmarks: boolean; excluded: boolean; own: boolean; marked: boolean; score: number | null; reasons: string[]; current: boolean };
+  type SortKey = 'room' | 'score' | 'pinned' | 'bookmarks' | 'excluded';
+  let sort = $state<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
+  const rows = $derived.by((): Row[] => {
+    if (!cfg) return [];
+    const all = new Set([...cfg.pinned, ...cfg.bookmarks, ...cfg.excluded, ...ownRooms, ...(live?.ranking ?? []).map((r) => r.room)]);
+    const list = [...all].map((room) => {
+      const sc = scoreOf(room);
+      const pinned = cfg!.pinned.includes(room), bookmarks = cfg!.bookmarks.includes(room), excluded = cfg!.excluded.includes(room);
+      return { room, pinned, bookmarks, excluded, own: ownRooms.includes(room), marked: pinned || bookmarks || excluded, score: sc?.score ?? null, reasons: sc?.reasons ?? [], current: live?.current === room };
+    });
+    const dir = sort.desc ? -1 : 1;
+    return list.sort((a, b) => {
+      let c = 0;
+      if (sort.key === 'room') c = a.room.localeCompare(b.room);
+      else if (sort.key === 'score') c = (a.score ?? -1) - (b.score ?? -1);
+      else c = Number(a[sort.key]) - Number(b[sort.key]);
+      return c * dir || a.room.localeCompare(b.room);
+    });
+  });
+  function sortBy(key: SortKey) {
+    // A new column starts with what is most useful first: names A→Z, scores and marks highest/ticked first.
+    sort = sort.key === key ? { key, desc: !sort.desc } : { key, desc: key !== 'room' };
+  }
+  const arrow = (key: SortKey) => (sort.key === key ? (sort.desc ? ' ▾' : ' ▴') : '');
   // Suggestions for the add field: own rooms and those with the most going on, not yet in the table.
   const suggestions = $derived([...new Set([...ownRooms, ...(live?.ranking ?? []).map((r) => r.room)])].filter((r) => !rows.some((x) => x.room === r)));
 
@@ -128,10 +150,6 @@
     }
   }
 
-  function toggleIn(list: 'pinned' | 'excluded', room: string) {
-    if (!cfg) return;
-    setMark(room, list, !cfg[list].includes(room));
-  }
 </script>
 
 <div class="rooms">
@@ -210,8 +228,9 @@
     <section>
       <h3>Rooms</h3>
       <p class="small muted">
-        <b>Pin</b>: always in the rotation. <b>Bookmark</b>: in the room view's Jump-to list and starred. <b>Exclude</b>: never shown.
-        Changes are saved at once.
+        Your rooms, the rooms the autopilot scores now and the ones you marked. <b>Pin</b>: always in the rotation.
+        <b>Bookmark</b>: in the room view's Jump-to list and starred. <b>Exclude</b>: never shown. Click a column to sort;
+        changes are saved at once.
       </p>
       <form class="add" onsubmit={(e) => { e.preventDefault(); addRoomRow(); }}>
         <input bind:value={addText} list="room-suggestions" placeholder="Room name, e.g. W7N7" aria-label="Add a room" spellcheck="false" autocomplete="off" />
@@ -227,26 +246,38 @@
       {/if}
       {#if rows.length}
         <table class="rooms-table">
-          <thead><tr><th>Room</th><th></th><th class="c">Pin</th><th class="c">Bookmark</th><th class="c">Exclude</th><th></th></tr></thead>
+          <thead>
+            <tr>
+              <th><button class="sort" onclick={() => sortBy('room')}>Room{arrow('room')}</button></th>
+              <th><button class="sort" onclick={() => sortBy('score')} title="Points the autopilot gives now">Score{arrow('score')}</button></th>
+              <th class="c"><button class="sort" onclick={() => sortBy('pinned')}>Pin{arrow('pinned')}</button></th>
+              <th class="c"><button class="sort" onclick={() => sortBy('bookmarks')}>Bookmark{arrow('bookmarks')}</button></th>
+              <th class="c"><button class="sort" onclick={() => sortBy('excluded')}>Exclude{arrow('excluded')}</button></th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
             {#each rows as r (r.room)}
-              {@const sc = scoreOf(r.room)}
-              <tr class:excluded={r.excluded}>
-                <td class="name">{r.room}</td>
-                <td class="hint muted small">{ownRooms.includes(r.room) ? 'your room' : ''}{sc ? `${ownRooms.includes(r.room) ? ' · ' : ''}${sc.score} pts` : ''}</td>
+              <tr class:excluded={r.excluded} class:current={r.current}>
+                <td class="name">{r.room}{#if r.own}{' '}<span class="tag">yours</span>{/if}{#if r.current}{' '}<span class="tag now">on screen</span>{/if}</td>
+                <td class="score">
+                  {#if r.score != null}<span class="num">{r.score}</span> <span class="muted small reasons" title={r.reasons.join(', ')}>{r.reasons.slice(0, 2).join(', ')}</span>{:else}<span class="muted">—</span>{/if}
+                </td>
                 <td class="c"><input type="checkbox" checked={r.pinned} onchange={(e) => setMark(r.room, 'pinned', e.currentTarget.checked)} aria-label="Pin {r.room}" /></td>
                 <td class="c"><input type="checkbox" checked={r.bookmarks} onchange={(e) => setMark(r.room, 'bookmarks', e.currentTarget.checked)} aria-label="Bookmark {r.room}" /></td>
                 <td class="c"><input type="checkbox" checked={r.excluded} onchange={(e) => setMark(r.room, 'excluded', e.currentTarget.checked)} aria-label="Exclude {r.room}" /></td>
                 <td class="actions">
                   <button class="link" onclick={() => showRoom(r.room)} title="Show in the room view">Show</button>
-                  <button class="link" onclick={() => removeRoom(r.room)} aria-label="Remove {r.room}" title="Remove from the list">✕</button>
+                  {#if r.marked}<button class="link" onclick={() => removeRoom(r.room)} aria-label="Remove the marks of {r.room}" title="Remove all marks">✕</button>{:else}<span class="spacer"></span>{/if}
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
+        {#if !live}<p class="small muted">Scores appear while the room view runs for this profile (Open room view above).</p>{/if}
       {:else}
-        <p class="small muted">No rooms marked yet. Add one above, or bookmark a room in the room view (B).</p>
+        <p class="small muted">No rooms yet. Add one above, or bookmark a room in the room view (B); with the room view running,
+          your rooms and those the autopilot scores show here too.</p>
       {/if}
     </section>
 
@@ -289,26 +320,6 @@
     <p class="fail small">{msg.text}</p>
   {/if}
 
-  {#if live}
-    <section>
-      <h3>Ranking now</h3>
-      <table>
-        <tbody>
-          {#each live.ranking as r (r.room)}
-            <tr class:current={r.room === live.current}>
-              <td class="mono">{r.room}</td>
-              <td class="num">{r.score}</td>
-              <td class="muted">{r.reasons.join(', ')}</td>
-              <td class="actions">
-                <button class="small" onclick={() => toggleIn('pinned', r.room)}>{cfg?.pinned.includes(r.room) ? 'Unpin' : 'Pin'}</button>
-                <button class="small" onclick={() => toggleIn('excluded', r.room)}>{cfg?.excluded.includes(r.room) ? 'Include' : 'Exclude'}</button>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </section>
-  {/if}
 </div>
 
 <style>
@@ -348,6 +359,16 @@
   .rooms-table tr.excluded .name { color: var(--muted); text-decoration: line-through; }
   .rooms-table .actions { text-align: right; white-space: nowrap; }
   .rooms-table .actions .link { margin-left: 8px; }
+  .rooms-table { max-width: none; }
+  .rooms-table .name { width: 150px; white-space: nowrap; }
+  .rooms-table tr.current td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .rooms-table .score { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rooms-table .score .num { font-variant-numeric: tabular-nums; }
+  .tag { font: 10.5px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; }
+  .tag.now { color: var(--accent); border-color: var(--accent); }
+  .sort { background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+  .sort:hover { color: var(--text); }
+  .spacer { display: inline-block; width: 22px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
   .rule { display: flex; gap: 6px; margin-bottom: 6px; }
   .rule input { width: 9rem; }
@@ -358,7 +379,6 @@
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   td { padding: 3px 4px; border-top: 1px solid var(--line); }
   tr.current td:first-child { color: var(--accent); }
-  .mono { font-family: var(--mono); }
   .actions { white-space: nowrap; text-align: right; }
   .actions button { padding: 1px 6px; }
 </style>
