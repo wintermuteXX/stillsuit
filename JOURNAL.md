@@ -1183,4 +1183,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   with `-D warnings`; it is allowed for that test now. Clippy runs locally with `-D warnings` from now on, as in CI.
 - CI for step 16 passed on GitHub: the check job with the UI tests and the new app start test under xvfb.
 - Tests: unit tests for the brake (a used-up endpoint refused until its reset, 429, the overall count, hosts and
-  endpoints) and for the memory reading; 106 Rust tests and 17 UI tests pass; the diagnostics in the browser.
+  endpoints) and for the memory reading; 103 Rust tests and 17 UI tests pass; the diagnostics in the browser.
