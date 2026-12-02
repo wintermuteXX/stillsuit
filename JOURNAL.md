@@ -1124,3 +1124,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   help window: the keys (everywhere, the room view, the console, the API tab) and a short text per tab on what it is
   for, the open tab first. Esc or a click beside it closes it. Checked in the browser: opening with ? and the button,
   the open tab first, Esc, no reaction while typing in a search field.
+
+## 2026-12-02: step 16, UI tests and an app start test
+
+- **UI tests** with Vitest 5.1.0 (jsdom 31.0.1 for the one module that needs a browser), `npm test`, 17 tests:
+  the console's sanitiser against hostile bot output (scripts, `on…` handlers, `javascript:` links, SVG, `url()` and
+  fixed positioning in styles, images from other hosts, a stray `<` staying text, room links and the client's
+  `sendCommand`/`setValue` idioms becoming app actions); the tile panel (number shortening, resource names, the
+  game's resource order, a creep's card with time to live, body and store, NPC owners, creeps first); RoomVisuals
+  (broken lines skipped, fonts, a circle drawn at the tile centre with the defaults, checked with a recording
+  stand-in for the canvas); the API descriptions (continued table rows as in `Source`, code fences, escaping).
+- A test found a real bug: Markdown table delimiter rows were only recognised with three or more dashes; one is
+  enough (`| - |`). Each cell of the row is now checked for dashes with optional colons.
+- **App start test** (`scripts/app-smoke.sh`, new CI job `app-start`): the debug app with the UI built in starts under
+  `xvfb-run` against an empty config, runs the self-test (catalogue, benchmarks, links, API examples, header,
+  three refusals) and quits; the script checks every step. The UI includes the self-test only in development or
+  when built with `VITE_SELFTEST=1` (first try: a plain build left it out, and `--mode development` did not help);
+  the app's self-test commands exist only in debug builds. Run locally on the desktop: passed, with all tabs and the
+  "?" button in the header.
+- The CI's check job runs `npm test` too.

@@ -42,6 +42,10 @@ neighbour rooms, `G` types a room name, `M` shows a map, `B` bookmarks, `A` swit
 which picks rooms by itself; set it up in Settings → Rooms), `L` locks the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
 `npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
+Tests: `cargo test` (core, CLI, app), `npm test` (the UI's logic, with Vitest), and a start test of the real app,
+`scripts/app-smoke.sh`, which CI runs under a virtual display (build the UI with `VITE_SELFTEST=1 npx vite build`
+and the app with `cargo build -p stillsuit-app --features tauri/custom-protocol` first).
+
 ## Command line
 
 ```bash

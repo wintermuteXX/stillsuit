@@ -15,7 +15,9 @@ async function boot() {
     document.body.append(note);
   }
   mount(App, { target: document.getElementById('app')! });
-  if (import.meta.env.DEV) (await import('./selftest')).maybeSelftest();
+  // In development, and in builds made for the CI's start test (VITE_SELFTEST=1); the app's self-test commands
+  // exist only in debug builds anyway.
+  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST === '1') (await import('./selftest')).maybeSelftest();
 }
 
 boot();

@@ -23,8 +23,9 @@ function table(lines: string[]): Block {
   const rows: string[][] = [];
   let head: string[] | null = null;
   lines.forEach((line, i) => {
-    if (/^\|?\s*:?-{3,}/.test(line.trim())) return;
     const c = cells(line);
+    // The delimiter row: every cell only dashes (one is enough in Markdown), with optional colons for alignment.
+    if (c.every((x) => /^:?-+:?$/.test(x))) return;
     if (i === 0) {
       head = c.some((x) => x) ? c : null;
       return;
