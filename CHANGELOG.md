@@ -55,8 +55,7 @@ The first public release.
 - `stillsuit console` without an expression stopped at once.
 - Tile cards showed other objects' ids (a tombstone looked like it had two IDs), raw fields and absolute game times.
 - Room view: creeps that harvest or fight without moving vanished; ramparts of the previous room stayed after a
-  room change; beams and animations ran far too long; the
-  map did not close.
+  room change; beams and animations ran far too long; the map did not close.
 
 ### Security
 
