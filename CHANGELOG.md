@@ -25,8 +25,8 @@ The first public release.
   on demand. Fee rows say what they were for. Answers are kept for 5 minutes, since the MMO allows few market
   requests.
 - **Empire tab**: all your rooms with a sketch, level, energy, storage, threats and warnings; a click shows the room.
-- **Memory tab**: view, search and edit Memory and memory segments. Every write is confirmed, and checked against what
-  your bot has now.
+- **Memory tab**: view, search and edit Memory and memory segments, and create new keys (missing levels on the way
+  too). Every write is confirmed, and checked against what your bot has now.
 - **History tab**: CPU, memory, GCL and storage over time, per shard, recorded while STILLSUIT runs.
 - **Room view**:
   - your bot's RoomVisuals (toggle with V);

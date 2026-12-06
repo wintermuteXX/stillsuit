@@ -1483,3 +1483,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     local server: limit headers with 0 left (reset in seconds and in milliseconds) and a 429 without headers; the
     second request to such an endpoint never reaches the server, other endpoints go on.
   - `stillsuit room --dump` (frames as JSON) from the creep fix is in the README table now.
+- **Memory tab: creating keys** (user asked how to add a key; there was no way except editing the parent's JSON).
+  Two ways now: load a path that is not set ("… is not set", "Create it…"), or pick an object in the tree (also the
+  top of Memory) and type a name under "New key in here" → "Add key…". Both open an empty editor for the new path;
+  "Create…" reads the path first and the confirmation says "Not set yet" or, if the bot wrote it meanwhile, "It
+  exists by now" with its value. Missing levels on the way are created by the core's new write path, nothing
+  existing changes. Refused: names with a dot, a name that exists (click it instead). The mock now answers a
+  memory path from its demo memory (null when missing). Checked in the browser with the mock: both ways, the
+  duplicate name, the confirmation and the notice.

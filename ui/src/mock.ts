@@ -270,8 +270,13 @@ export function installMock() {
           // Demo memory, made up for the mock. A read of creeps.Harvester1.working answers as if the bot changed it.
           if ((args as { path?: string })?.path === 'creeps.Harvester1.working') return false;
           if ((args as { path?: string })?.path === 'creeps.Harvester1.role') return 'harvester';
-          return { creeps: { Harvester1: { role: 'harvester', home: 'W1N4', working: true }, Upgrader1: { role: 'upgrader', home: 'W1N4' } },
-            rooms: { W1N4: { plan: { rcl: 5, spawns: [[25, 25]] }, 'dotted.key': 1 } }, stats: { cpu: [12.1, 11.8, 13.0], tick: 624500 } };
+          {
+            const mem: unknown = { creeps: { Harvester1: { role: 'harvester', home: 'W1N4', working: true }, Upgrader1: { role: 'upgrader', home: 'W1N4' } },
+              rooms: { W1N4: { plan: { rcl: 5, spawns: [[25, 25]] }, 'dotted.key': 1 } }, stats: { cpu: [12.1, 11.8, 13.0], tick: 624500 } };
+            // A path is looked up in the demo memory; a missing one answers null, as the server does.
+            const path = String((args as { path?: string })?.path ?? '');
+            return path ? path.split('.').reduce<unknown>((v, k) => (v && typeof v === 'object' ? ((v as Record<string, unknown>)[k] ?? null) : null), mem) : mem;
+          }
         case 'memory_set':
         case 'segment_set':
           return null;

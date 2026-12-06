@@ -40,7 +40,11 @@
   let editText = $state('');
   let editError = $state('');
   // `changed`: the value on the server now, if it differs from what was loaded (read again just before asking).
-  let confirm = $state<{ kind: 'save' | 'delete'; path: string; value?: unknown; changed?: { now: unknown } } | null>(null);
+  // `create`: a new key, not one picked in the tree (`changed` then means it exists by now).
+  let confirm = $state<{ kind: 'save' | 'delete'; path: string; value?: unknown; changed?: { now: unknown }; create?: boolean } | null>(null);
+  // The API path of a key being created (it is not in the loaded tree), and the name typed for a new child key.
+  let newPath = $state<string | null>(null);
+  let newKey = $state('');
   let checking = $state(false);
   let notice = $state<{ text: string; error: boolean } | null>(null);
 
@@ -77,6 +81,7 @@
       loadedFor.set(key, { base: path, data, open });
       more = {};
       selected = null;
+      newPath = null;
       confirm = null;
     } catch (e) {
       error = String(e);
@@ -114,6 +119,7 @@
       data = l.data;
       open = l.open;
       selected = null;
+      newPath = null;
       confirm = null;
     } else {
       data = undefined;
@@ -124,6 +130,9 @@
 
   function select(rel: string) {
     selected = rel;
+    newPath = null;
+    newKey = '';
+    notice = null;
     editText = JSON.stringify(at(rel), null, 2) ?? '';
     editError = '';
     confirm = null;
@@ -189,6 +198,53 @@
     }
   }
 
+  /** Starts a new key at `path` (an API path): the editor is empty, the tree stays as it is. */
+  function startNew(path: string) {
+    selected = null;
+    newPath = path;
+    editText = '';
+    editError = '';
+    confirm = null;
+    notice = null;
+  }
+
+  /** A new key inside the selected object (or at the top of what is loaded). */
+  function addChild() {
+    const name = newKey.trim();
+    if (!name || name.includes('.')) {
+      editError = name ? 'A key name cannot have a dot: the API reads dots as levels.' : 'Type a key name.';
+      return;
+    }
+    const parent = selected === null ? loadedBase : apiPath(selected);
+    if (isObj(at(selected ?? '')) && name in (at(selected ?? '') as Record<string, unknown>)) {
+      editError = `${name} exists already; click it in the tree to edit it.`;
+      return;
+    }
+    startNew(parent ? `${parent}.${name}` : name);
+  }
+
+  // Before creating, read the path: if it exists by now (the bot wrote it), the confirmation says so.
+  async function askCreate() {
+    if (newPath === null) return;
+    let value: unknown;
+    try {
+      value = JSON.parse(editText);
+    } catch (e) {
+      editError = `Not valid JSON: ${(e as Error).message}`;
+      return;
+    }
+    editError = '';
+    checking = true;
+    try {
+      const now = await invoke('memory_get', { name: profile, path: newPath, shard });
+      confirm = { kind: 'save', path: newPath, value, create: true, changed: now === null || now === undefined ? undefined : { now } };
+    } catch (e) {
+      notice = { text: `Could not check the current value: ${e}`, error: true };
+    } finally {
+      checking = false;
+    }
+  }
+
   /** Takes the server's current value into the editor (and into the loaded tree). */
   function useCurrent() {
     if (!confirm?.changed || selected === null) return;
@@ -212,7 +268,8 @@
     confirm = null;
     try {
       await invoke('memory_set', { name: profile, path: c.path, value: c.kind === 'save' ? c.value : null, shard });
-      notice = { text: `${c.kind === 'save' ? 'Written' : 'Deleted'}: ${c.path}. The game applies it in the next tick; load again to see it.`, error: false };
+      notice = { text: `${c.create ? 'Created' : c.kind === 'save' ? 'Written' : 'Deleted'}: ${c.path}. The game applies it in your bot's next tick; load again to see it.`, error: false };
+      if (c.create) newPath = null;
     } catch (e) {
       notice = { text: String(e), error: true };
     }
@@ -297,6 +354,9 @@
           <div class="tree">
             {#if isObj(data)}
               {@render node('', loadedBase || 'Memory', data)}
+            {:else if data === null && loadedBase}
+              <p><span class="mono">{loadedBase}</span> <span class="muted">is not set.</span></p>
+              <button onclick={() => startNew(loadedBase)}>Create it…</button>
             {:else}
               <p class="mono">{loadedBase || 'Memory'} = {short(data)}</p>
             {/if}
@@ -304,7 +364,16 @@
         </div>
 
         <div class="edit-pane">
-          {#if selected !== null}
+          {#if newPath !== null}
+            <h3 class="mono">{newPath} <span class="muted small">new</span></h3>
+            <textarea bind:value={editText} spellcheck="false" aria-label="Value as JSON" placeholder={'The value as JSON, e.g. 5, "text", [1, 2] or {"role": "scout"}'}></textarea>
+            {#if editError}<p class="fail small">{editError}</p>{/if}
+            <p class="small muted">Missing levels on the way are created too; nothing that exists is changed.</p>
+            <div class="row">
+              <button class="primary" onclick={askCreate} disabled={checking || !editText.trim()}>{checking ? 'Checking…' : 'Create…'}</button>
+              <button onclick={() => { newPath = null; editError = ''; confirm = null; }}>Cancel</button>
+            </div>
+          {:else if selected !== null}
             <h3 class="mono">{apiPath(selected) || 'Memory'}</h3>
             <textarea bind:value={editText} spellcheck="false" aria-label="Value as JSON"></textarea>
             {#if editError}<p class="fail small">{editError}</p>{/if}
@@ -317,32 +386,46 @@
             {:else}
               <p class="small muted">{apiPath(selected) ? 'A key with a dot in its name cannot be written through the API.' : 'All of Memory cannot be replaced from here; pick a key.'}</p>
             {/if}
-            {#if confirm}
-              <div class="confirm">
-                <p class="small">
-                  {confirm.kind === 'save' ? 'Write' : 'Delete'} <b class="mono">Memory.{confirm.path}</b> on <b>{where}</b>? It acts on your
-                  running bot in its next tick and cannot be undone from here.
-                </p>
-                {#if confirm.kind === 'save'}<pre class="preview">{short(confirm.value)}</pre>{/if}
-                {#if confirm.changed}
-                  <div class="changed">
-                    <p class="small"><b>Changed since you loaded it.</b> Your bot wrote to this path meanwhile; {confirm.kind === 'save' ? 'writing' : 'deleting'}
-                      now replaces what it has now:</p>
-                    <pre class="preview">{short(confirm.changed.now)}</pre>
-                    <button onclick={useCurrent}>Use the current value instead</button>
-                  </div>
-                {:else}
-                  <p class="small ok">Unchanged since you loaded it.</p>
-                {/if}
-                <div class="row">
-                  <button class={confirm.kind === 'save' ? 'primary' : 'danger'} onclick={doConfirm}>{confirm.kind === 'save' ? 'Write' : 'Delete'}</button>
-                  <button onclick={() => (confirm = null)}>Cancel</button>
-                </div>
+            {#if !Array.isArray(at(selected)) && isObj(at(selected)) && (writable(selected) || !apiPath(selected))}
+              <div class="row newkey">
+                <input bind:value={newKey} placeholder="New key in here" aria-label="Name of a new key" onkeydown={(e) => e.key === 'Enter' && addChild()} />
+                <button onclick={addChild}>Add key…</button>
               </div>
             {/if}
           {:else}
-            <p class="muted small">Click a key to see and edit its value.</p>
+            <p class="muted small">Click a key to see and edit its value, or to add a key in it.</p>
           {/if}
+          {#if confirm}
+            <div class="confirm">
+              <p class="small">
+                {confirm.create ? 'Create' : confirm.kind === 'save' ? 'Write' : 'Delete'} <b class="mono">Memory.{confirm.path}</b> on <b>{where}</b>? It acts on your
+                running bot in its next tick and cannot be undone from here.
+              </p>
+              {#if confirm.kind === 'save'}<pre class="preview">{short(confirm.value)}</pre>{/if}
+              {#if confirm.changed && confirm.create}
+                <div class="changed">
+                  <p class="small"><b>It exists by now.</b> Your bot wrote this path meanwhile; creating replaces what it has now:</p>
+                  <pre class="preview">{short(confirm.changed.now)}</pre>
+                </div>
+              {:else if confirm.create}
+                <p class="small ok">Not set yet.</p>
+              {:else if confirm.changed}
+                <div class="changed">
+                  <p class="small"><b>Changed since you loaded it.</b> Your bot wrote to this path meanwhile; {confirm.kind === 'save' ? 'writing' : 'deleting'}
+                    now replaces what it has now:</p>
+                  <pre class="preview">{short(confirm.changed.now)}</pre>
+                  <button onclick={useCurrent}>Use the current value instead</button>
+                </div>
+              {:else}
+                <p class="small ok">Unchanged since you loaded it.</p>
+              {/if}
+              <div class="row">
+                <button class={confirm.kind === 'save' ? 'primary' : 'danger'} onclick={doConfirm}>{confirm.create ? 'Create' : confirm.kind === 'save' ? 'Write' : 'Delete'}</button>
+                <button onclick={() => (confirm = null)}>Cancel</button>
+              </div>
+            </div>
+          {/if}
+
           {#if notice}<p class="small {notice.error ? 'fail' : 'ok'}">{notice.text}</p>{/if}
         </div>
       </div>
@@ -428,6 +511,8 @@
   h3 { font-size: 13px; margin: 0; word-break: break-all; }
   textarea { flex: 1; min-height: 180px; font: 12.5px/1.45 var(--mono); resize: vertical; }
   textarea.segment { min-height: 320px; }
+  .newkey { margin-top: 10px; }
+  .newkey input { flex: 1; min-width: 140px; font-family: var(--mono); }
   .confirm { padding: 8px 10px; border: 1px solid var(--warn); border-radius: 6px; display: grid; gap: 6px; }
   .changed { border-left: 3px solid var(--warn); padding-left: 8px; display: grid; gap: 4px; justify-items: start; }
   .preview { font: 12px var(--mono); background: var(--panel-2); padding: 4px 6px; border-radius: 4px; margin: 0; white-space: pre-wrap; word-break: break-all; }
