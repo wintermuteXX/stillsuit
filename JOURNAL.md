@@ -1436,3 +1436,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   only `resource` with `amount`. Now both read: the title says what lies there ("Dropped energy", "Dropped
   hydrogen", "Dropped catalyzed ghodium alkalide"), the amount shows with the game's icon, More stays empty, and
   dropped resources sort with tombstones on a tile. Tested for energy, a mineral, a compound, power and ops.
+- **Room view zoom, menu and creep following checked in the real app** by the user; issues #19, #20 and #21 closed.
