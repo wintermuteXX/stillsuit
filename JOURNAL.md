@@ -1403,3 +1403,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   that before building and uses the section, plus the note about unsigned installers, as the release text instead of
   "See JOURNAL.md"; CI checks the app's version has a section. README (release steps) and CONTRIBUTING (a line in
   the changelog for changes players notice) say so.
+- **Issue #10 split:** #10 is now "Languages: English and German, ready for more" (with the size estimate: about
+  1,000 texts in 32 views plus tray, notifications and Doctor; German voice rules belong here). Editing voice rules
+  in the app moved to the new #18. The roadmap (#13) lists both.
