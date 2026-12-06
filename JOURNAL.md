@@ -1378,3 +1378,19 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     and force push, the user's call.
   - `SECURITY.md`: how to report privately (GitHub advisories) and what the app does to protect logins and the
     computer; the issue template config points security reports there.
+- **Room view tile cards (issue #17):** a tombstone showed its ID and, under More, `creepId` (the dead creep's id),
+  which read as a doubled ID. Fetched real objects of every kind the MMO's public `room-objects` gives (owned rooms,
+  keeper rooms, a stronghold, highway portals) and ran them through the cards. Besides the tombstone: stronghold
+  ramparts showed `strongholdId`; the controller showed "Hits 0" and progress without its goal; an invader core
+  listed raw fields with absolute game times (`deployTime 84707528`); keeper lairs and portals said nothing but
+  their ID. Now:
+  - other objects' ids (`…Id`) never show; the card's own ID is the only one;
+  - controller: no empty hits, progress "x / goal", safe mode cooldown, "Power: enabled";
+  - keeper lair "spawns in N ticks" / "out"; invader core level, stronghold, deposit, "Deploys in", "Expands in";
+    portal "Leads to" (shard and room, or room and position) and when it closes; ruin "Was <structure>"; nuke
+    "From" and "Lands in"; observer "Observing"; power bank its power as an icon; power creep its class; deposit its
+    name and amount harvested;
+  - what is still unknown under More gets words for a name, `…Time` fields read as ticks from now or ago, booleans
+    as yes/no.
+  Tests cover each kind with the server's shapes (made-up ids and rooms). The fetched room data stayed in the
+  scratch folder and was deleted.

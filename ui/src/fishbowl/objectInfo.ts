@@ -78,7 +78,15 @@ const HANDLED = new Set(['_id', 'type', 'x', 'y', 'room', 'user', 'name', 'hits'
   'invaderHarvested', 'deathTime', 'destroyTime', 'creepName', 'creepBody', 'creepTicksToLive', 'creepSaying',
   'memory_move', 'memory_sourceId', 'spawnTime', 'depositType', 'harvested', 'lastCooldown', 'upgradeBlocked',
   'isPowerEnabled', 'effects', 'ticksToLive', 'saying', 'interRoom', 'powers', 'className', 'shard', 'ops',
-  'ticksToRegeneration', 'off']);
+  'ticksToRegeneration', 'off', 'creepId', 'strongholdId', 'strongholdBehavior', 'templateName', 'deployTime',
+  'nextExpandTime', 'nextSpawnTime', 'destination', 'unstableDate', 'observeRoom', 'launchRoomName', 'landTime',
+  'structure', 'power', 'isPowerEnabled', 'spawnCooldownTime', 'deleteTime', 'send', 'datetime']);
+// Other objects' ids (`…Id`) are noise next to the card's own ID; other fields get words for names, and absolute
+// game times (`…Time`) become ticks from now.
+const words = (k: string) => {
+  const w = k.replace(/^memory_/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 
 const title = (s: string) => NAMES[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 const short = (v: number, unit: number, suffix: string) => `${+(v / unit).toFixed(Math.abs(v) >= unit * 100 ? 0 : 1)}${suffix}`;
@@ -100,7 +108,8 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const owner = o.user ? NPC[o.user] ?? users[o.user]?.username ?? o.user : null;
   if (owner) rows.push(['Owner', owner]);
   if (o.hitsMax) rows.push(['Hits', `${n(o.hits ?? 0)} / ${n(o.hitsMax)} (${Math.round((100 * (o.hits ?? 0)) / o.hitsMax)}%)`]);
-  else if (o.hits != null) rows.push(['Hits', n(o.hits)]);
+  else if (o.hits) rows.push(['Hits', n(o.hits)]); // controllers send hits 0 of 0
+  const until = (time: unknown) => (typeof time === 'number' && gameTime ? time - t : null);
 
   let body: Card['body'];
   let store: Held[] | undefined;
@@ -112,6 +121,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       if (o.spawning) rows.push(['State', 'spawning']);
       if (o.saying ?? o.actionLog?.say?.message) rows.push(['Says', String(o.saying ?? o.actionLog.say.message)]);
       if (o.level) rows.push(['Level', String(o.level)]);
+      if (o.className) rows.push(['Class', title(String(o.className))]);
       const counts = new Map<string, { part: string; count: number; boosted: number }>();
       for (const p of (o.body ?? []) as { type: string; hits: number; boost?: string }[]) {
         const c = counts.get(p.type) ?? { part: p.type, count: 0, boosted: 0 };
@@ -124,10 +134,12 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
     }
     case 'controller':
       if (o.level) rows.push(['Level', String(o.level)]);
-      if (o.progress != null && o.level && o.level < 8) rows.push(['Progress', n(o.progress)]);
+      if (o.progress != null && o.level && o.level < 8) rows.push(['Progress', o.progressTotal ? `${n(o.progress)} / ${n(o.progressTotal)}` : n(o.progress)]);
       if (o.downgradeTime && gameTime) rows.push(['Downgrade in', ticks(o.downgradeTime - t)]);
       if (o.safeMode && gameTime && o.safeMode > t) rows.push(['Safe mode', `${ticks(o.safeMode - t)} left`]);
       if (o.safeModeAvailable != null) rows.push(['Safe modes available', String(o.safeModeAvailable)]);
+      if ((until(o.safeModeCooldown) ?? 0) > 0) rows.push(['Safe mode cooldown', ticks(until(o.safeModeCooldown)!)]);
+      if (o.isPowerEnabled) rows.push(['Power', 'enabled']);
       if (o.reservation) rows.push(['Reserved by', `${users[o.reservation.user]?.username ?? o.reservation.user}${gameTime ? ` · ${ticks(o.reservation.endTime - t)}` : ''}`]);
       if (o.sign?.text) rows.push(['Sign', String(o.sign.text)]);
       if (o.upgradeBlocked && gameTime && o.upgradeBlocked > t) rows.push(['Upgrade blocked', ticks(o.upgradeBlocked - t)]);
@@ -152,7 +164,45 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       rows.push(['Public', o.isPublic ? 'yes' : 'no']);
       break;
     case 'deposit':
-      if (o.depositType) rows.push(['Deposit', String(o.depositType)]);
+      if (o.depositType) rows.push(['Deposit', resourceName(String(o.depositType))]);
+      if (o.harvested) rows.push(['Harvested', n(o.harvested)]);
+      break;
+    case 'keeperLair': {
+      const s = until(o.nextSpawnTime);
+      rows.push(['Keeper', s != null && s > 0 ? `spawns in ${ticks(s)}` : 'out']);
+      break;
+    }
+    case 'invaderCore': {
+      if (o.level != null) rows.push(['Level', String(o.level)]);
+      if (o.templateName) rows.push(['Stronghold', String(o.templateName)]);
+      if (o.depositType) rows.push(['Deposit', resourceName(String(o.depositType))]);
+      const d = until(o.deployTime);
+      if (d != null && d > 0) rows.push(['Deploys in', ticks(d)]);
+      const e = until(o.nextExpandTime);
+      if (e != null && e > 0) rows.push(['Expands in', ticks(e)]);
+      break;
+    }
+    case 'portal': {
+      const d = o.destination ?? {};
+      const to = d.shard ? `${d.shard}${d.room ? ' · ' + d.room : ''}` : d.room ? `${d.room}${d.x != null ? ` (${d.x}, ${d.y})` : ''}` : null;
+      if (to) rows.push(['Leads to', to]);
+      if (typeof o.unstableDate === 'number') rows.push(['Closes', new Date(o.unstableDate).toLocaleString()]);
+      break;
+    }
+    case 'ruin':
+      if (o.structure?.type) rows.push(['Was', title(String(o.structure.type))]);
+      break;
+    case 'nuke': {
+      if (o.launchRoomName) rows.push(['From', String(o.launchRoomName)]);
+      const l = until(o.landTime);
+      if (l != null) rows.push(['Lands in', ticks(l)]);
+      break;
+    }
+    case 'observer':
+      if (o.observeRoom) rows.push(['Observing', String(o.observeRoom)]);
+      break;
+    case 'powerBank':
+      if (o.power && !o.store) store = [{ res: 'power', amount: o.power }];
       break;
   }
   if (o.type === 'spawn' && o.spawning) {
@@ -170,8 +220,12 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   if (o.type === 'tombstone' && o.creepName) rows.push(['Creep', String(o.creepName)]);
 
   const more: Row[] = Object.entries(o)
-    .filter(([k, v]) => !HANDLED.has(k) && v != null && (typeof v !== 'object' || Array.isArray(v)) && String(v).length < 80)
-    .map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]);
+    .filter(([k, v]) => !HANDLED.has(k) && !/Id$/.test(k) && v != null && v !== '' && (typeof v !== 'object' || Array.isArray(v)) && String(v).length < 80)
+    .map(([k, v]): Row => {
+      const left = /Time$/.test(k) ? until(v) : null;
+      if (left != null) return [words(k.replace(/Time$/, '')), left >= 0 ? `in ${ticks(left)}` : `${ticks(-left)} ago`];
+      return [words(k), Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v)];
+    });
   rows.push(['ID', o._id]);
 
   const label = o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);

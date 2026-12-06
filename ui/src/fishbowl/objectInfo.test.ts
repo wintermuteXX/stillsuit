@@ -41,4 +41,46 @@ describe('tile cards', () => {
     expect(cards.map((c) => c.kind || c.title)).toEqual(['Creep', 'Road']);
     expect(cards[0].rows).toContainEqual(['Owner', 'Source Keeper']);
   });
+  // Shapes as the MMO sends them (room-objects), with made-up ids and rooms.
+  const T = 1000;
+  const more = (o: Record<string, unknown>) => card({ _id: 'self', x: 1, y: 1, type: 'x', ...o } as any, users, T);
+  it('shows one ID only: other objects\' ids stay out', () => {
+    const tomb = more({ type: 'tombstone', user: 'u1', deathTime: 990, decayTime: 1039, creepId: 'other', creepName: 'Harvester_1', creepTicksToLive: 1, creepSaying: null, store: {} });
+    expect(tomb.rows.filter((r) => r[0] === 'ID')).toEqual([['ID', 'self']]);
+    expect(tomb.rows).toContainEqual(['Creep', 'Harvester_1']);
+    expect(tomb.rows).toContainEqual(['Disappears in', '39 ticks']);
+    expect(tomb.more).toEqual([]);
+    const rampart = more({ type: 'rampart', user: '2', hits: 1, hitsMax: 2, isPublic: false, strongholdId: 'W1N1_123' });
+    expect(rampart.more).toEqual([]);
+  });
+  it('describes the controller without empty hits', () => {
+    const c = more({ type: 'controller', level: 5, progress: 100, progressTotal: 1000, hits: 0, hitsMax: 0, safeModeCooldown: 1500, isPowerEnabled: true });
+    expect(c.rows.find((r) => r[0] === 'Hits')).toBeUndefined();
+    expect(c.rows).toContainEqual(['Progress', '100 / 1000']);
+    expect(c.rows).toContainEqual(['Safe mode cooldown', '500 ticks']);
+    expect(c.rows).toContainEqual(['Power', 'enabled']);
+  });
+  it('turns game times into ticks from now', () => {
+    expect(more({ type: 'keeperLair', nextSpawnTime: 1120 }).rows).toContainEqual(['Keeper', 'spawns in 120 ticks']);
+    expect(more({ type: 'keeperLair', nextSpawnTime: null }).rows).toContainEqual(['Keeper', 'out']);
+    const core = more({ type: 'invaderCore', user: '2', level: 2, templateName: 'bunker2', depositType: 'biomass', deployTime: 1428, nextExpandTime: 4928, strongholdId: 'W1N1_1', strongholdBehavior: 'bunker2', effects: [] });
+    expect(core.rows).toEqual(expect.arrayContaining([['Level', '2'], ['Stronghold', 'bunker2'], ['Deposit', 'Biomass'], ['Deploys in', '428 ticks'], ['Expands in', '3928 ticks']]));
+    expect(core.more).toEqual([]);
+    const nuke = more({ type: 'nuke', launchRoomName: 'W2N2', landTime: 1500 });
+    expect(nuke.rows).toEqual(expect.arrayContaining([['From', 'W2N2'], ['Lands in', '500 ticks']]));
+    // An unknown time field still reads as ticks, under a readable name.
+    expect(more({ type: 'road', someNewTime: 1010 }).more).toEqual([['Some new', 'in 10 ticks']]);
+  });
+  it('says where portals lead, what ruins were, and what others hold', () => {
+    expect(more({ type: 'portal', destination: { room: 'W10N10', shard: 'shard2' } }).rows).toContainEqual(['Leads to', 'shard2 · W10N10']);
+    expect(more({ type: 'portal', destination: { room: 'W20N20', x: 5, y: 6 } }).rows).toContainEqual(['Leads to', 'W20N20 (5, 6)']);
+    const ruin = more({ type: 'ruin', user: 'u1', structure: { id: 'gone', type: 'storage', hits: 0, hitsMax: 10000, user: 'u1' }, destroyTime: 900, decayTime: 1200, store: { energy: 5000 } });
+    expect(ruin.rows).toContainEqual(['Was', 'Storage']);
+    expect(ruin.rows).toContainEqual(['Disappears in', '200 ticks']);
+    expect(ruin.more).toEqual([]);
+    expect(more({ type: 'powerBank', hits: 1, hitsMax: 2, power: 3000, decayTime: 2000 }).store).toEqual([{ res: 'power', amount: 3000 }]);
+    expect(more({ type: 'observer', observeRoom: 'W3N3' }).rows).toContainEqual(['Observing', 'W3N3']);
+    const pc = more({ type: 'powerCreep', name: 'Op', className: 'operator', level: 3, user: 'u1', powers: {}, spawnCooldownTime: null });
+    expect(pc.rows).toContainEqual(['Class', 'Operator']);
+  });
 });
