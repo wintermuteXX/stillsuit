@@ -171,7 +171,7 @@ compare each player with the leader, on a log scale (default) or a linear one. S
 
 Repeatable tests on a local server: a scenario sets up a situation, uploads your code, runs a number of ticks,
 watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
-again and compare the two runs. How to write scenarios is in the [README](../README.md#scenarios).
+again and compare the two runs. How to write scenarios is in [SCENARIOS.md](SCENARIOS.md).
 
 ### Highscores
 
@@ -232,7 +232,7 @@ menu at the top left.
 
 Your bot can steer the autopilot and speak through STILLSUIT with console lines like
 `console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 }))`; see the
-[README](../README.md#voice-rules).
+[VOICE.md](VOICE.md).
 
 ## Voice
 

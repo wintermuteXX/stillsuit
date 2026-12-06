@@ -1616,3 +1616,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Version 0.4.0 (user) in `Cargo.toml` (workspace, and so `Cargo.lock`), the CLI's pinned core dependency,
   `package.json`/`package-lock.json` and `tauri.conf.json`. 0.3.0 was never tagged or released, so its changelog
   section "0.3.0 — unreleased" became "0.4.0 — unreleased". No tag, no release.
+
+## 2026-12-06: README for users, developer notes apart
+
+- The README (user) is now for players: what STILLSUIT is, what each part does, a few pictures, how to install
+  (installers on the releases page once one is published; until then from source), and a table pointing to every
+  further document.
+- Developer information moved out: `DEVELOPMENT.md` (layout, building, the mock UI, tests, live tests, licences,
+  the guide's pictures, releases; the release steps now list every file with the version). The rest went into
+  `docs/CLI.md` (commands, profiles), `docs/VOICE.md` (voice rules, `@stillsuit` messages: say, focus, rooms) and
+  `docs/SCENARIOS.md`.
+- `CONTRIBUTING.md` no longer repeats building and testing; it points to `DEVELOPMENT.md`. Its ground rule now says
+  STILLSUIT never plays on its own and that actions by hand are confirmed first. The user guide links the new files
+  instead of README anchors. All relative links checked.

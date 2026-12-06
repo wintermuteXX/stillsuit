@@ -1,0 +1,53 @@
+# The `stillsuit` command line
+
+Everything the command line does also works in the desktop app; the command line is handy on a server without a
+display, in scripts, and for debugging. Build it from source ([DEVELOPMENT.md](../DEVELOPMENT.md#building-and-running)):
+
+```bash
+cargo build --release
+```
+
+```bash
+target/release/stillsuit doctor
+```
+
+`stillsuit --help` and `stillsuit <command> --help` list every option.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `stillsuit doctor [-p NAME] [--json]` | checks Docker, server files, Steam key, port, server, tick rate, login, Steam client; a fix for each problem |
+| `stillsuit status [-p NAME]` | protocol, users, tick rate per shard, mods |
+| `stillsuit setup` | writes the local server's compose file and config, stores the Steam key in the keychain |
+| `stillsuit server up\|down\|ps [-p NAME]` | starts, stops or lists the local server |
+| `stillsuit profile list\|show\|add\|remove\|default\|login\|logout` | manages profiles; `login` checks the password or token with the server and stores it in the keychain |
+| `stillsuit console [EXPR] [-p NAME]` | follows the live console, or runs one expression and prints the result |
+| `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
+| `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
+| `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them ([VOICE.md](VOICE.md)) |
+| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one, see its report, compare the last two runs ([SCENARIOS.md](SCENARIOS.md)) |
+| `stillsuit room ROOM [-p NAME] [--dump]` | follows one room over the websocket and prints the changes (`--dump`: every frame as JSON), for debugging |
+| `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
+| `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
+| `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel @profile:local` |
+| `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
+
+## Profiles
+
+A profile is one server and how to log in there: the local test server, another private server, or the official
+MMO. The app and the command line share them. Profiles live in `~/.config/stillsuit/profiles.toml` (no secrets:
+passwords and tokens go into the system keychain); without that file there is one profile, `local` on
+`http://127.0.0.1:21025`.
+
+To use an existing server setup instead of the managed one:
+
+```bash
+stillsuit profile add mine --kind local --url http://127.0.0.1:21025 --compose-file ~/screeps/docker-compose.yml --auth password --username me --code-dir ~/screeps-bot/dist --build-command "npm run build"
+```
+
+```bash
+stillsuit profile login mine
+```
+
+`-p NAME` picks the profile for one command; `stillsuit profile default NAME` sets the one used without it.
