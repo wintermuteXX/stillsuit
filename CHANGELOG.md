@@ -1,0 +1,77 @@
+# Changelog
+
+What changed in each version of STILLSUIT, for people who use it. The day-by-day working log is
+[JOURNAL.md](JOURNAL.md).
+
+The section of a version becomes the text of its release and of the update notice in the app, so write it for
+players, not for developers. Before tagging, replace "unreleased" with the date.
+
+## 0.3.0 — unreleased
+
+The first public release.
+
+### Added
+
+- **Several MMO shards.** STILLSUIT finds the shards you have rooms or CPU on. The sidebar has a shard picker and
+  gives each shard a colour (change them in Settings → Profiles). The console labels and filters lines by shard and
+  runs commands on the shard you pick. Empire, Market, Memory, History and the room view follow the shard. A profile's
+  start shard is optional: without one, the shard with the most rooms is used.
+- **New sidebar** grouped into Live, Bot data, Lab (local servers) and Reference, with the profile and shard on top.
+- **Rankings tab**: the MMO's World and Power leaderboards. It opens with your bot in the middle and loads more places
+  while you scroll. Your row stays pinned at the edge when it scrolls out. Beside the list: your place, the change
+  since last season, the top ten and your place by season. Bars against the leader on a log or linear scale.
+- **Market tab**: traded resources, prices and order books, your orders (active shown, inactive folded) and credits.
+  Credits have a balance chart, tiles for earned, spent, fees and net, a table per resource, filters, and older changes
+  on demand. Fee rows say what they were for. Answers are kept for 5 minutes, since the MMO allows few market
+  requests.
+- **Empire tab**: all your rooms with a sketch, level, energy, storage, threats and warnings; a click shows the room.
+- **Memory tab**: view, search and edit Memory and memory segments. Every write is confirmed, and checked against what
+  your bot has now.
+- **History tab**: CPU, memory, GCL and storage over time, per shard, recorded while STILLSUIT runs.
+- **Room view**:
+  - your bot's RoomVisuals (toggle with V);
+  - click a tile to see what is there: owner, hits, store with the game's icons, timers, the creep's body, where a
+    portal leads and what a ruin was;
+  - in the Control tab, the tile panel sits in the sidebar.
+- **Settings**: profiles, rooms (one table to pin, bookmark or exclude rooms, with how the autopilot scores them),
+  tabs (hide any tab, add web pages as tabs), diagnostics (log file, copy for bug reports) and About.
+- **Help**: the keys and what each tab is for; press `?`.
+- **Request brake**: STILLSUIT keeps under the MMO's request limits by itself and stops asking an endpoint the
+  server says is used up.
+
+### Changed
+
+- The Control tab shows the room view with the live console below.
+- Numbers in tables are written in full so their length shows their size.
+
+### Removed
+
+- Deploying code from STILLSUIT (button, tray menu and CLI command): your own tools do that better.
+- The Claude Code / MCP connection.
+- The bucket tile: no server sends the bucket.
+
+### Fixed
+
+- `stillsuit console` without an expression stopped at once.
+- Tile cards showed other objects' ids (a tombstone looked like it had two IDs), raw fields and absolute game times.
+- Room view: ramparts of the previous room stayed after a room change; beams and animations ran far too long; the
+  map did not close.
+
+### Security
+
+- Links in bot output can no longer run a console command unless they use one of the official client's own idioms,
+  and then they show what they run on hover. Before, a bot that logged another player's text could pass on such a
+  link. See [SECURITY.md](SECURITY.md) for how to report problems.
+
+## 0.2.0 — 2026-11-30 (not published)
+
+- Console shows bot HTML the way the Screeps client does, sanitised; pause button.
+- Bots without npm or git: add them from a folder or a web address.
+- Links tab with 63 checked links in 7 groups; API tab with tables and the official examples.
+- Room view with owner colours as in the client; the header explains the name and shows the version.
+
+## 0.1.0 — 2026-11-30 (not published)
+
+The first build: tray app with the live console, voice output for important events, a room view with a
+fishbowl autopilot, test scenarios with reports, a bot catalogue with benchmarks and highscores, a setup wizard,
+installers and signed auto-updates, and the `stillsuit` command line with `doctor`.

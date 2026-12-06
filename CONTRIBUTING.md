@@ -68,6 +68,7 @@ npm test
 - **Bot code is the player's.** STILLSUIT shows, records and tests; it does not trade or play.
 - Plain English in the UI and docs; short sentences.
 - New behaviour gets a test where it can: Rust logic in `crates/core`, UI logic in `ui/src/**/*.test.ts`.
-- One topic per pull request; say in the description how you checked it.
+- One topic per pull request; say in the description how you checked it. A change players notice gets a line in
+  the unreleased section of [CHANGELOG.md](CHANGELOG.md).
 
 By contributing you agree that your work is published under the project's [MIT licence](LICENSE).

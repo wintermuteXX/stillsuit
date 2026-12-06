@@ -126,7 +126,9 @@ stillsuit scenario compare smoke
 1. Once: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (content of `~/.tauri/stillsuit.key`; set it with
    `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/stillsuit.key`, never print the file) and
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty).
-2. Set the new version in `src-tauri/tauri.conf.json`, commit, tag and push:
+2. Set the new version in `src-tauri/tauri.conf.json` and give its section in [CHANGELOG.md](CHANGELOG.md) the
+   date (the section becomes the release text and the update notice; a tag without one stops the release). Check it
+   with `node scripts/release-notes.mjs`. Commit, tag and push:
 
 ```bash
 git tag v0.1.0 && git push origin main v0.1.0

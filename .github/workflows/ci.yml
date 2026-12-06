@@ -42,6 +42,9 @@ jobs:
       - name: Third-party licences up to date and complete
         run: node scripts/gen-licenses.mjs && git diff --exit-code ui/public/THIRD_PARTY_LICENSES.txt
 
+      - name: CHANGELOG.md has a section for the app's version
+        run: node scripts/release-notes.mjs > /dev/null
+
       - name: Build the UI (the app embeds it)
         run: npx vite build
 

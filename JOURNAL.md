@@ -1394,3 +1394,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     as yes/no.
   Tests cover each kind with the server's shapes (made-up ids and rooms). The fetched room data stayed in the
   scratch folder and was deleted.
+- **Changelog and release notes (issue #6):** `CHANGELOG.md`, written for players: 0.3.0 (unreleased; the first
+  public release) with Added / Changed / Removed / Fixed / Security, and short sections for the unpublished 0.2.0
+  and 0.1.0, gathered from the commits and this journal. `scripts/release-notes.mjs [version] [--release]` prints a
+  version's section (without a version: the app's), joins wrapped lines into paragraphs (GitHub shows every line
+  break of a release text) and makes links to repository files absolute (the text is also the update notice). It
+  fails when the section is missing, and with `--release` when it is still "unreleased". The release workflow checks
+  that before building and uses the section, plus the note about unsigned installers, as the release text instead of
+  "See JOURNAL.md"; CI checks the app's version has a section. README (release steps) and CONTRIBUTING (a line in
+  the changelog for changes players notice) say so.

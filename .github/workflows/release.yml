@@ -1,6 +1,7 @@
 # Builds installers for Linux, Windows and macOS when a tag like v0.2.0 is pushed, signs the update files and
 # uploads everything, including latest.json for the auto-updater, to a draft release. Publish the draft to
-# make the update visible to installed apps.
+# make the update visible to installed apps. The release text is the version's section of CHANGELOG.md
+# (scripts/release-notes.mjs); a tag whose section is missing or still "unreleased" stops here.
 #
 # Needs the repository secrets TAURI_SIGNING_PRIVATE_KEY (content of the private key file) and
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty if the key has no password).
@@ -28,6 +29,9 @@ jobs:
             echo "::error::tag v$tag but src-tauri/tauri.conf.json says $app"
             exit 1
           fi
+      - name: CHANGELOG.md has a dated section for the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" --release > /dev/null
 
   build:
     needs: version
@@ -67,6 +71,20 @@ jobs:
       - name: Install UI dependencies
         run: npm ci --ignore-scripts
 
+      # The release text, and the update notice in installed apps: the version's section of CHANGELOG.md.
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args=("$GITHUB_REF_NAME" --release); else args=(); fi
+          {
+            echo 'body<<NOTES_EOF'
+            node scripts/release-notes.mjs "${args[@]}"
+            echo
+            echo '_Installers are not code-signed yet: Windows SmartScreen and macOS Gatekeeper will ask before the first start._'
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,7 +93,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'STILLSUIT ${{ github.ref_name }}'
-          releaseBody: 'See JOURNAL.md for what changed. Installers are not code-signed yet: Windows SmartScreen and macOS Gatekeeper will ask before the first start.'
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
