@@ -1342,3 +1342,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   picks the scale (log: the order of magnitude, the default; linear: the true share, so past the first hundred
   places a sliver). The choice is kept in the UI's local storage; the bar's tooltip names the scale. Checked in the
   browser.
+- **Rankings checked in the real app** by the user; issue #16 closed.
