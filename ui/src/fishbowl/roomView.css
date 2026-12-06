@@ -85,6 +85,9 @@
 .rv-info header b { color: var(--rv-accent); }
 .rv-info .close { margin-left: auto; padding: 0 6px; line-height: 1.2; }
 .rv-info .card { border-top: 1px solid var(--rv-line); padding: 6px 0; }
+/* Docked, the sidebar draws a frame around each card: keep the text off it. */
+.rv-info.docked .card { padding: 6px 10px 8px; }
+.rv-info.docked .card + .card { margin-top: 8px; }
 .rv-info h4 { margin: 0 0 4px; font-size: 13px; }
 .rv-info h4 small { color: var(--rv-muted); font-weight: 400; }
 .rv-info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }

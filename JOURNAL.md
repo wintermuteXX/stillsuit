@@ -1310,3 +1310,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   extension the order is looked up among your open orders to fill in resource, amount and room, with "(order no
   longer open)" when it is gone. Demo fees use the real shapes. Checked in the browser with the fee filter; tests and
   build pass.
+- **Tile info in the Control sidebar:** the cards (Terminal and the others) had their text right against the thin
+  frame on the left and right. The sidebar draws a frame around each card, but the room view's own card rule set the
+  side padding to 0. Docked cards now get 10 px on the sides and a gap between cards; the floating info over the room
+  view window is unchanged. Checked in the browser with a stand-in card (the pane has no WebGL).
