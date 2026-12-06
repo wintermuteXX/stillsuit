@@ -66,6 +66,9 @@
   const n = (v: number | undefined | null, digits = 0) =>
     v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
   const signed = (v: number) => `${v > 0 ? '+' : ''}${n(v, 1)}`;
+  /** Numbers in full (no k or M), for the tables. */
+  const full = (v: number, digits = 0) => v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const signedFull = (v: number) => `${v > 0 ? '+' : ''}${full(v, 1)}`;
   const price = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const exact = (m: Money) => `${new Date(m.date).toLocaleString()}${m.tick ? ` · tick ${m.tick.toLocaleString()}` : ''}`;
 
@@ -164,10 +167,10 @@
         {#each perResource as r (r.res)}
           <tr>
             <td><button class="link" onclick={() => (resFilter = resFilter === r.res ? '' : r.res)} title="Show only {resourceName(r.res)}"><img src="{ICONS}{encodeURIComponent(r.res)}.png" alt="" /> {resourceName(r.res)}</button></td>
-            <td class="num">{r.sold ? n(r.sold) : '—'}</td>
-            <td class="num">{r.bought ? n(r.bought) : '—'}</td>
+            <td class="num">{r.sold ? full(r.sold) : '—'}</td>
+            <td class="num">{r.bought ? full(r.bought) : '—'}</td>
             <td class="num">{r.amount ? price(r.worth / r.amount) : '—'}</td>
-            <td class="num" class:plus={r.credits > 0} class:minus={r.credits < 0}>{signed(r.credits)}</td>
+            <td class="num" class:plus={r.credits > 0} class:minus={r.credits < 0}>{signedFull(r.credits)}</td>
           </tr>
         {/each}
       </tbody>
@@ -186,7 +189,15 @@
     </select>
   </div>
 
+  <!-- One column per part, so amounts, icons and prices stand under each other; numbers in full, right-aligned,
+       so their length shows their size. -->
   <table class="rows">
+    <thead>
+      <tr>
+        <th>When</th>{#if multi()}<th>Shard</th>{/if}<th class="num">Credits</th><th>What</th><th class="num">Amount</th><th></th>
+        <th class="num">Price</th><th>Room</th><th></th><th>Other room</th><th></th><th class="num">Balance</th>
+      </tr>
+    </thead>
     <tbody>
       {#each rows as m, i (m._id ?? i)}
         {@const mk = m.market}
@@ -194,34 +205,16 @@
         <tr>
           <td class="muted nowrap" title={exact(m)}>{ago(t(m))}</td>
           {#if multi()}<td class="nowrap muted">{#if m.shard}<i class="sdot" style:background={colorOf(m.shard)}></i>{m.shard}{/if}</td>{/if}
-          <td class="num nowrap" class:plus={m.change > 0} class:minus={m.change < 0}>{signed(m.change)}</td>
-          <td>
-            {#if mk?.resourceType && (k === 'sale' || k === 'purchase')}
-              <span class="deal">
-                <span class="muted">{k === 'sale' ? 'sold' : 'bought'}</span>
-                {n(mk.amount)}
-                <img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />
-                {#if mk.price != null}<span class="muted">at</span> {price(mk.price)}{/if}
-                {#if mk.roomName}
-                  <span class="muted">·</span>
-                  <button class="link mono" onclick={() => showRoom(mk.roomName!, m.shard)} title="Show {mk.roomName} in the room view">{mk.roomName}</button>
-                  {#if mk.targetRoomName}<span class="muted">→</span>
-                    <button class="link mono" onclick={() => showRoom(mk.targetRoomName!, m.shard)} title="Show {mk.targetRoomName} in the room view">{mk.targetRoomName}</button>{/if}
-                {/if}
-                {#if mk.npc}<span class="muted">(NPC)</span>{/if}
-              </span>
-            {:else if k === 'fee' && mk?.resourceType}
-              <span class="deal">
-                <span class="muted">fee for the order</span>
-                {#if mk.amount != null}{n(mk.amount)}{/if}
-                <img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />
-                {#if mk.price != null}<span class="muted">at</span> {price(mk.price)}{/if}
-                {#if mk.changeOrderPrice != null}<span class="muted">, price changed to</span> {price(mk.changeOrderPrice)}{/if}
-                {#if mk.roomName}<span class="muted mono">· {mk.roomName}</span>{/if}
-              </span>
-            {:else}<span class="muted">{m.type.replace(/^market\./, '').replace(/[._]/g, ' ')}</span>{/if}
-          </td>
-          <td class="num muted nowrap">{n(m.balance, 0)}</td>
+          <td class="num nowrap" class:plus={m.change > 0} class:minus={m.change < 0}>{signedFull(m.change)}</td>
+          <td class="muted nowrap">{k === 'sale' ? 'sold' : k === 'purchase' ? 'bought' : k === 'fee' ? 'fee' : m.type.replace(/^market\./, '').replace(/[._]/g, ' ')}</td>
+          <td class="num">{mk?.amount != null ? full(mk.amount) : ''}</td>
+          <td class="icon">{#if mk?.resourceType}<img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />{/if}</td>
+          <td class="num">{mk?.price != null ? price(mk.price) : ''}</td>
+          <td>{#if mk?.roomName}<button class="link mono" onclick={() => showRoom(mk.roomName!, m.shard)} title="Show {mk.roomName} in the room view">{mk.roomName}</button>{/if}</td>
+          <td class="muted">{mk?.targetRoomName ? '→' : ''}</td>
+          <td>{#if mk?.targetRoomName}<button class="link mono" onclick={() => showRoom(mk.targetRoomName!, m.shard)} title="Show {mk.targetRoomName} in the room view">{mk.targetRoomName}</button>{/if}</td>
+          <td class="muted small-cell">{mk?.npc ? 'NPC' : ''}{mk?.changeOrderPrice != null ? `price changed to ${price(mk.changeOrderPrice)}` : ''}</td>
+          <td class="num muted nowrap">{full(m.balance)}</td>
         </tr>
       {/each}
     </tbody>
@@ -250,12 +243,15 @@
   table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
   th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11.5px; }
   th, td { padding: 3px 6px 3px 0; }
-  .rows td { border-top: 1px solid var(--line); vertical-align: baseline; }
+  .rows td { vertical-align: middle; padding-right: 10px; }
+  .rows th { padding-right: 10px; white-space: nowrap; }
+  .rows tbody tr:hover { background: var(--panel-2); }
+  .icon { width: 18px; padding-right: 4px !important; }
+  .small-cell { font-size: 11.5px; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .nowrap { white-space: nowrap; }
   .plus { color: var(--ok); }
   .minus { color: var(--fail); }
-  .deal { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   img { width: 16px; height: 16px; vertical-align: middle; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
   .link.mono { font-family: var(--mono); }

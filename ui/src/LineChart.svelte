@@ -15,9 +15,10 @@
   }: { points: [number, number][]; from: number; to: number; format?: (v: number) => string; gap?: number; color?: string; name?: string; extra?: Series[] } = $props();
   const all = $derived<Series[]>([{ name, color, points }, ...extra].filter((s) => s.points.length));
 
-  const W = 600;
+  // Drawn at the width it is shown at (one unit a pixel), so labels keep their size in wide boxes.
+  let width = $state(600);
+  const W = $derived(Math.max(200, width));
   const H = 140;
-  const PAD = { l: 52, r: 8, t: 8, b: 20 };
   /** Under the mouse: the time and, per line, its nearest value. */
   let hover = $state<{ t: number; at: { s: Series; p: [number, number] }[] } | null>(null);
 
@@ -32,6 +33,8 @@
     }
     return { lo, hi };
   });
+  // Room on the left for the longest value label.
+  const PAD = $derived({ l: Math.max(44, 7 * Math.max(format(range.hi).length, format(range.lo).length) + 12), r: 8, t: 8, b: 20 });
   const x = (t: number) => PAD.l + ((t - from) / Math.max(1, to - from)) * (W - PAD.l - PAD.r);
   const y = (v: number) => PAD.t + (1 - (v - range.lo) / (range.hi - range.lo)) * (H - PAD.t - PAD.b);
   const pathOf = (pts: [number, number][]) => {
@@ -63,7 +66,8 @@
   }
 </script>
 
-<svg viewBox="0 0 {W} {H}" role="img" onmousemove={onMove} onmouseleave={() => (hover = null)}>
+<div class="box" bind:clientWidth={width}>
+<svg viewBox="0 0 {W} {H}" width={W} height={H} role="img" onmousemove={onMove} onmouseleave={() => (hover = null)}>
   <line class="axis" x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} />
   <text class="lbl" x={PAD.l - 6} y={PAD.t + 8} text-anchor="end">{format(range.hi)}</text>
   <text class="lbl" x={PAD.l - 6} y={H - PAD.b} text-anchor="end">{format(range.lo)}</text>
@@ -84,9 +88,11 @@
     {/each}
   {/if}
 </svg>
+</div>
 
 <style>
-  svg { width: 100%; height: auto; display: block; }
+  .box { width: 100%; min-width: 0; }
+  svg { display: block; }
   .axis { stroke: var(--line); }
   .cursor { stroke: var(--muted); stroke-dasharray: 3 3; }
   .lbl { fill: var(--muted); font-size: 10.5px; font-family: var(--mono); }

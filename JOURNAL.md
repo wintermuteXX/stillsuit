@@ -1296,3 +1296,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the summary says when the loaded changes do not cover the whole period. The real MMO answer was checked first: each
   change has date, tick, shard, type, change, balance and the deal. `ago()` says "1 day ago". Checked in the
   browser with demo credit history (three pages loaded, fee filter); tests, clippy and the build pass.
+- **Credits view, from the user's screenshot:** the chart's axis labels grew with the box (the SVG was scaled to the
+  width): charts are now drawn at the width they are shown at, so labels keep 10.5 px everywhere (History too), and
+  the left margin grows with the longest value label (a balance like 8090.73M was cut off). The credit changes are a
+  real table now (no lines): when, shard, credits, what, amount, icon, price, room, →, other room, note (NPC, new
+  order price), balance, so amounts, icons and prices stand under each other. Numbers in both tables are written in
+  full (no k/M), right-aligned, so their length shows their size; the tiles above keep the short form. Checked in the
+  browser with demo data.
