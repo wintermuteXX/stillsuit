@@ -73,10 +73,8 @@
   const gap = $derived(range.secs > 2 * 86400 ? 2 * 3600 + 60 : 900);
 </script>
 
-<div class="history">
+<div class="recorded">
   <div class="head">
-    <h2>History</h2>
-    <span class="muted small">{scope.profile}{multi() ? ` · ${scope.shard || 'all shards'}` : ''}</span>
     <div class="ranges" role="radiogroup" aria-label="Range">
       {#each RANGES as r (r.id)}
         <button role="radio" aria-checked={range.id === r.id} class:on={range.id === r.id} onclick={() => (range = r)}>{r.label}</button>
@@ -88,7 +86,7 @@
     GCL and storage every 5 minutes. The last 48 hours in detail, older days as hourly averages, 30 days in all.
   </p>
   {#if error}<p class="fail small">{error}</p>{/if}
-  {#if !profile}<p class="muted">History needs a profile with a login (pick one in the sidebar; Settings → Profiles).</p>
+  {#if !profile}<p class="muted">Recorded stats need a profile with a login (pick one in the sidebar; Settings → Profiles).</p>
   {:else if empty}<p class="muted">Nothing recorded for {profile} in this range yet. Open the Control tab with this profile and let it run.</p>{/if}
 
   <div class="charts">
@@ -109,7 +107,7 @@
 </div>
 
 <style>
-  .history { display: flex; flex-direction: column; gap: 10px; }
+  .recorded { display: flex; flex-direction: column; gap: 10px; }
   .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .ranges { display: flex; gap: 4px; }
   .ranges button { padding: 3px 10px; }
@@ -119,7 +117,6 @@
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   h3 { font-size: 13px; margin: 0 0 4px; display: flex; justify-content: space-between; }
   .now { font-weight: 400; font-size: 12px; font-family: var(--mono); }
-  h2 { font-size: 18px; margin: 0; }
   .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 2px; }
   .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
 </style>

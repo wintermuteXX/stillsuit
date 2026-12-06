@@ -1492,3 +1492,25 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   memory path from its demo memory (null when missing). Checked in the browser with the mock: both ways, the
   duplicate name, the confirmation and the notice.
 - **Memory writing and new keys checked in the real app** by the user; issue #4 closed.
+- **Power creeps tab** (#24) and **Stats tab** (#25), the user's pick from a comparison with the official client.
+  - API, checked against the MMO with a few read-only requests: `/api/game/power-creeps/list` (class, level, powers
+    by id, `shard` null while not spawned, `spawnCooldownTime`/`deleteTime` in unix ms) and `power` of
+    `/api/auth/me` (GPL = floor(sqrt(power / 1000))). `/api/user/overview?interval=8|180|1440&statName=…`: one value
+    per interval minutes (8 values for 8 and 180, 7 for 1440), `endTime × interval` = end in unix minutes (the last
+    value is the running one, so it ends a little in the future); `totals` has every stat, the per-room values only
+    the one asked for.
+  - Core: `power.rs` (power names, GPL and progress, levels used = each creep plus its levels, the tick of each shard
+    a power creep is on for its time to live) and `overview.rs` (the seven stats, parsing, 5-minute cache per player).
+    Commands `power_get`, `overview_get`. Unit tests; a live test `tests/live_official.rs` (ignored, prints counts
+    only) read the real answers.
+  - Power creeps get their own tab under Live (the user's wish, first planned inside Empire): the GPL card and one
+    card per power creep with its powers as level pips, where it is (the room opens the room view), ticks to live,
+    hits, spawn cooldown, a pending delete; other shards dimmed when one is picked.
+  - History became **Stats** (the tab id stays `history`, so hidden-tab settings keep working) with two parts:
+    "Screeps.com" (`Official.svelte`: 1 hour / 24 hours / 7 days, the seven totals as tiles that pick the stat, a
+    chart with all rooms and the top eight, a table with each room's share; the sidebar's shard filters the rooms) and
+    "Recorded by STILLSUIT" (the former History view, `Recorded.svelte`). The part last looked at is kept; profiles
+    other than the MMO open on the recorded part.
+  - Help, Settings → Tabs, the guide (new pictures; `guide-shots` sets an English locale now, file names with dashes)
+    and the changelog. Tab tooltips promised Ctrl+10 and more, which do not exist; they now stop at Ctrl+9.
+  - Checked in the browser with the mock: both tabs, the shard filter, the switch between the parts, a local profile.

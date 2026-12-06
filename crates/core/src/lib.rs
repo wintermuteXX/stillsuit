@@ -17,6 +17,8 @@ pub mod links;
 pub mod market;
 pub mod memory;
 pub mod monitor;
+pub mod overview;
+pub mod power;
 pub mod empire;
 pub mod error;
 pub mod paths;

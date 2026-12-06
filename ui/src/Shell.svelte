@@ -9,7 +9,8 @@
   import WebTab from './WebTab.svelte';
   import Memory from './Memory.svelte';
   import Empire from './Empire.svelte';
-  import History from './History.svelte';
+  import Stats from './Stats.svelte';
+  import PowerCreeps from './PowerCreeps.svelte';
   import Market from './Market.svelte';
   import Rankings from './Rankings.svelte';
   import Help from './Help.svelte';
@@ -27,7 +28,8 @@
   const FIXED: { id: string; label: string; group: Group }[] = [
     { id: 'control', label: 'Control', group: 'live' },
     { id: 'empire', label: 'Empire', group: 'live' },
-    { id: 'history', label: 'History', group: 'data' },
+    { id: 'power', label: 'Power creeps', group: 'live' },
+    { id: 'history', label: 'Stats', group: 'data' },
     { id: 'memory', label: 'Memory', group: 'data' },
     { id: 'market', label: 'Market', group: 'data' },
     { id: 'rankings', label: 'Rankings', group: 'data' },
@@ -145,14 +147,14 @@
           <div class="group" class:dim={g.id === 'lab' && labDimmed}>
             <div class="group-label">{g.label}</div>
             {#each items as t (t.id)}
-              <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title="Ctrl+{TABS.indexOf(t) + 1}">{t.label}</button>
+              <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title={TABS.indexOf(t) < 9 ? `Ctrl+${TABS.indexOf(t) + 1}` : undefined}>{t.label}</button>
             {/each}
           </div>
         {/if}
       {/each}
     </div>
     <div class="bottom">
-      <button role="tab" aria-selected={tab === 'settings'} class:active={tab === 'settings'} onclick={() => (tab = 'settings')} title="Ctrl+{TABS.length}">Settings</button>
+      <button role="tab" aria-selected={tab === 'settings'} class:active={tab === 'settings'} onclick={() => (tab = 'settings')} title={TABS.length <= 9 ? `Ctrl+${TABS.length}` : undefined}>Settings</button>
       <div class="row">
         <button class="ghost help-btn" onclick={() => (help = true)} title="Help and keys (?)" aria-label="Help">?</button>
         <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
@@ -182,8 +184,10 @@
       </div>
     {:else if tab === 'empire'}
       <div class="pane"><Empire onshow={showRoom} /></div>
+    {:else if tab === 'power'}
+      <div class="pane"><PowerCreeps onshow={showRoom} /></div>
     {:else if tab === 'history'}
-      <div class="pane"><History /></div>
+      <div class="pane"><Stats /></div>
     {:else if tab === 'market'}
       <div class="pane fill"><Market /></div>
     {:else if tab === 'rankings'}

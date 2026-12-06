@@ -377,6 +377,24 @@ async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<Vec<s
     stillsuit_core::empire::load_all(&s).await.map_err(err)
 }
 
+/// The player's global power level and power creeps.
+#[tauri::command]
+async fn power_get(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::power::PowerView> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::power::load(&s).await.map_err(err)
+}
+
+// ---- official stats ----
+
+/// One of the server's own statistics per room over 8, 180 or 1440 minutes a value (kept 5 minutes; `fresh` asks again).
+#[tauri::command]
+async fn overview_get(state: State<'_, AppState>, name: String, interval: u32, stat: String, fresh: bool) -> CmdResult<stillsuit_core::overview::Overview> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::overview::load(&s, interval, &stat, fresh).await.map_err(err)
+}
+
 // ---- shards ----
 
 #[derive(Serialize)]
@@ -994,6 +1012,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_url,
         setup::links_list,
         empire_get,
+        power_get,
+        overview_get,
         shards_get,
         shard_color_set,
         history_get,
@@ -1089,6 +1109,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_url,
         setup::links_list,
         empire_get,
+        power_get,
+        overview_get,
         shards_get,
         shard_color_set,
         history_get,

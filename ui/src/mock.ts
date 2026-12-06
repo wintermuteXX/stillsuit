@@ -193,6 +193,39 @@ export function installMock() {
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             money_more: true,
             money: demoMoney(0) };
+        case 'power_get': {
+          const h = 3600_000;
+          return {
+            power: 436_738, level: 20, progress: (436_738 - 400_000) / 41_000, used: 3 + 6 + 1,
+            game_times: { shard3: 58_312_100 },
+            creeps: [
+              { id: 'pc2', name: 'Basalt', class: 'operator', level: 5, shard: 'shard3', room: 'W7N7', age_time: 58_315_480, hits: 5200, hits_max: 6000,
+                spawn_cooldown: null, delete_time: null,
+                powers: [{ id: 1, name: 'Generate ops', level: 3 }, { id: 6, name: 'Operate extension', level: 2 }] },
+              { id: 'pc1', name: 'Opal', class: 'operator', level: 2, shard: null, room: null, age_time: null, hits: null, hits_max: 3000,
+                spawn_cooldown: Date.now() + 3 * h + 20 * 60_000, delete_time: null,
+                powers: [{ id: 1, name: 'Generate ops', level: 1 }, { id: 19, name: 'Operate factory', level: 1 }] },
+              { id: 'pc3', name: 'Flint', class: 'operator', level: 0, shard: null, room: null, age_time: null, hits: null, hits_max: 1000,
+                spawn_cooldown: null, delete_time: Date.now() + 20 * h, powers: [] },
+            ],
+          };
+        }
+        case 'overview_get': {
+          const { interval, stat } = args as { interval: number; stat: string };
+          const n = interval === 1440 ? 7 : 8;
+          const end = Math.floor(Date.now() / 60_000 / interval);
+          const scale = { energyHarvested: 1, energyControl: 0.55, energyCreeps: 0.3, energyConstruction: 0.08, creepsProduced: 0.002, creepsLost: 0.0001, powerProcessed: 0 }[stat] ?? 1;
+          const rooms: [string, string, number][] = [['shard3', 'W1N4', 2400], ['shard3', 'W7N7', 1700], ['shard1', 'E5S5', 600]];
+          const series = rooms.map(([shard, room, base], ri) => {
+            const points: [number, number][] = Array.from({ length: n }, (_, i) =>
+              [(end - n + 1 + i) * interval * 60, Math.round(base * (interval / 8) * scale * (0.8 + 0.4 * Math.abs(Math.sin(i * 1.3 + ri))))]);
+            return { shard, room, points, total: points.reduce((a, p) => a + p[1], 0) };
+          }).sort((a, b) => b.total - a.total);
+          const f = interval / 8;
+          return { interval, stat, series, totals: {
+            energyHarvested: Math.round(37_000 * f), energyControl: Math.round(20_000 * f), energyCreeps: Math.round(11_000 * f),
+            energyConstruction: Math.round(3_000 * f), creepsProduced: Math.round(70 * f), creepsLost: Math.round(3 * f) } };
+        }
         case 'rankings_get': {
           const { mode, season } = args as { mode: string; season: string | null };
           return demoRankings(mode, season);

@@ -91,12 +91,28 @@ All your rooms at a glance, per shard: a small sketch, level, energy, storage, c
 the controller downgrades. Rooms with warnings (hostile creeps, a near downgrade, no CPU on a shard) come first. A
 click on a room shows it in the room view.
 
-### History
+### Power creeps
 
-![History](images/history.png)
+![Power creeps](images/power-creeps.png)
 
-CPU, memory, GCL and storage over time, per shard. STILLSUIT records them while it runs with the Control tab's
-console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded while STILLSUIT is closed.
+Your global power level (GPL) with its progress, how many levels your power creeps use and how many are free, and each
+power creep: class, level, its powers with their levels, where it is (shard and room, a click shows the room) and how
+long it lives, or that it is not spawned and when it can spawn again, and a pending delete. It is for looking:
+creating, upgrading, renaming and deleting stay with the game.
+
+### Stats
+
+![Stats](images/stats.png)
+
+Two parts, switched at the top:
+
+- **Screeps.com:** the statistics the official server keeps per room, as in the game's Overview: energy harvested,
+  energy to controllers, on creeps and on construction, creeps produced and lost, power processed. Over 1 hour, 24
+  hours or 7 days. The tiles show the totals; click one to see it per room as a chart and a table. These numbers exist
+  also for the time STILLSUIT was not running. MMO only; kept 5 minutes, Refresh asks again.
+- **Recorded by STILLSUIT:** CPU, memory, GCL and storage over time, per shard. STILLSUIT records them while it runs
+  with the Control tab's console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded
+  while STILLSUIT is closed.
 
 ### Memory
 

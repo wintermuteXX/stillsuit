@@ -21,7 +21,7 @@ def step():
     name = queue.pop(0)
     js = f"""(() => {{ const t=[...document.querySelectorAll('[role=tab]')].find(e=>e.textContent.trim().startsWith({name!r})); if(t) t.click(); return !!t; }})()"""
     wv.evaluate_javascript(js, -1, None, None, None, None, None)
-    GLib.timeout_add(2500, lambda: (snap_then(name.lower(), step), False)[1])
+    GLib.timeout_add(2500, lambda: (snap_then(name.lower().replace(" ", "-"), step), False)[1])
 def loaded(w, ev):
     if ev == WebKit2.LoadEvent.FINISHED:
         def pre():

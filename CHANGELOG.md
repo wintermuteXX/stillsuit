@@ -27,7 +27,11 @@ The first public release.
 - **Empire tab**: all your rooms with a sketch, level, energy, storage, threats and warnings; a click shows the room.
 - **Memory tab**: view, search and edit Memory and memory segments, and create new keys (missing levels on the way
   too). Every write is confirmed, and checked against what your bot has now.
-- **History tab**: CPU, memory, GCL and storage over time, per shard, recorded while STILLSUIT runs.
+- **Stats tab**: the statistics screeps.com keeps per room (energy harvested, to controllers, on creeps and
+  construction, creeps produced and lost, power) over an hour, a day or a week, as in the game's Overview; and CPU,
+  memory, GCL and storage over time, per shard, recorded while STILLSUIT runs.
+- **Power creeps tab**: your global power level, levels used and free, and each power creep with its powers, where it
+  is, time to live and spawn cooldown.
 - **Room view**:
   - your bot's RoomVisuals (toggle with V);
   - click a tile to see what is there: owner, hits, store with the game's icons, timers, the creep's body, where a

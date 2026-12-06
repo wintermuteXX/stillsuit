@@ -25,7 +25,8 @@
   const HIDEABLE = [
     { id: 'control', label: 'Control' },
     { id: 'empire', label: 'Empire' },
-    { id: 'history', label: 'History' },
+    { id: 'power', label: 'Power creeps' },
+    { id: 'history', label: 'Stats' },
     { id: 'memory', label: 'Memory' },
     { id: 'market', label: 'Market' },
     { id: 'rankings', label: 'Rankings' },
