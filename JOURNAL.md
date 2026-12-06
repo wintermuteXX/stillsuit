@@ -1563,3 +1563,20 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     modulo 10); the mock had the same mistake. Highways are now tinted rooms instead of lines.
   - Guide, help, changelog, picture. Checked in the mock.
 - **#26 closed**: the world map checked in the app by the user.
+- **#24 and #25 closed**: Power creeps and Stats checked in the app by the user.
+- New issues #27 (market trading) and #28 (room actions); endpoints read in the server code.
+- **Market: trading by hand (#27)** (user).
+  - The server has no HTTP calls for trading (`backend/lib/game/api/market.js` only reads); the official client runs
+    `Game.market.*` in the console, and so does STILLSUIT. `market::Trade` (deal, create, cancel, change price,
+    extend) becomes an expression from checked values only (hex order ids, room names, resource names, amounts
+    1 … 1e9, prices rounded to 3 places; unit tests try injections), wrapped so the game's answer comes back as
+    `[STILLSUIT market] <what>: OK` or the error's name. After a trade the kept market answers are dropped.
+    Command `market_trade` runs it on the order's shard; the overview now lists the own rooms of the shard.
+  - `Trade.svelte`: one panel per trade with what it does: credits paid or got, the energy to send (estimated like
+    `calcTransactionCost`, from the own room nearest to the order, which is preselected), the 5 % fee for new orders,
+    more amount and a higher price, the credits after (not enough: no button). Sent once; the game's answer is read
+    from the console events and shown in the panel (after 15 s without one: look in the console). The market is
+    read again 4 s later.
+  - Market tab: Buy / Sell on each order of someone else, New buy / sell order above the books, Price / Add / Cancel
+    on your orders. Guide, help, changelog. Checked in the mock (the answer line arrives in the panel and the
+    console); not tried on a real server: a trade spends real credits.

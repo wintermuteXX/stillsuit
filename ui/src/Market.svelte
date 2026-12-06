@@ -5,16 +5,17 @@
   import { groupStore, resourceName } from './fishbowl/objectInfo';
   import LineChart from './LineChart.svelte';
   import Credits from './Credits.svelte';
+  import Trade, { type Action } from './Trade.svelte';
 
-  // The market to look at: what is traded, one resource's prices and orders, your orders and credits. Trading stays
-  // with the bot's code. The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
+  // The market: what is traded, one resource's prices and orders, your orders and credits; and trading by hand (a
+  // deal on an order, a new order, changing or cancelling yours: Trade.svelte). The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
   // only asked for when needed; Refresh asks again (at most once a minute).
   // Private servers count orders (and buying/selling); the MMO sends the amount on offer and an average price.
   type IndexEntry = { resource: string; count: number; buying: number | null; selling: number | null; avg_price: number | null };
   type Order = { _id: string; shard?: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
   type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
   type Money = import('./Credits.svelte').Money;
-  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null; money_more: boolean };
+  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null; money_more: boolean; rooms: string[] };
 
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
 
@@ -28,6 +29,21 @@
   let filter = $state('');
   let error = $state('');
   let loading = $state('');
+  let act = $state<Action | null>(null);
+  let actKey = $state(0);
+  function open(a: Action) {
+    act = a;
+    actKey++;
+  }
+  // After a trade the kept answers are gone; read again once the game had a tick or two to act.
+  let againTimer: ReturnType<typeof setTimeout> | undefined;
+  function traded() {
+    clearTimeout(againTimer);
+    againTimer = setTimeout(() => {
+      loadOverview(false);
+      if (resource) loadResource(resource, false);
+    }, 4000);
+  }
 
   async function loadOverview(fresh: boolean) {
     if (!profile) return;
@@ -101,7 +117,7 @@
 
 {#snippet orders(list: Order[])}
   <table>
-    <thead><tr><th></th>{#if multi()}<th>Shard</th>{/if}<th>Resource</th><th class="num">Price</th><th class="num">Remaining</th><th>Room</th></tr></thead>
+    <thead><tr><th></th>{#if multi()}<th>Shard</th>{/if}<th>Resource</th><th class="num">Price</th><th class="num">Remaining</th><th>Room</th><th></th></tr></thead>
     <tbody>
       {#each list as o (o._id)}
         <tr class:inactive={o.active === false}>
@@ -111,6 +127,13 @@
           <td class="num">{price(o.price)}</td>
           <td class="num">{n(o.remainingAmount)}{o.totalAmount ? ` / ${n(o.totalAmount)}` : ''}</td>
           <td class="mono">{o.roomName ?? '—'}</td>
+          <td class="acts">
+            {#if o.active !== false}
+              <button class="act" onclick={() => open({ kind: 'change_price', order: o })} title="Change the price">Price</button>
+              <button class="act" onclick={() => open({ kind: 'extend', order: o })} title="Add to the amount">Add</button>
+            {/if}
+            <button class="act" onclick={() => open({ kind: 'cancel', order: o })} title="Cancel the order">Cancel</button>
+          </td>
         </tr>
       {/each}
     </tbody>
@@ -124,7 +147,8 @@
     <button onclick={() => { loadOverview(true); if (resource) loadResource(resource, true); }} disabled={!!loading || !profile}>{loading ? 'Loading…' : 'Refresh'}</button>
     {#if overview?.credits != null}<span class="credits">Credits <b>{overview.credits.toLocaleString(undefined, { maximumFractionDigits: 3 })}</b></span>{/if}
   </div>
-  <p class="small muted">To look at; trading stays with your bot. The MMO allows few market requests an hour, so answers are kept for 5 minutes.</p>
+  <p class="small muted">Click Buy or Sell on an order to trade, or place your own; every trade shows what it costs first and runs in the
+    game's console. The MMO allows few market requests an hour, so answers are kept for 5 minutes.</p>
   {#if !profile}<p class="muted">The market needs a profile with a login (pick one in the sidebar; Settings → Profiles).</p>{/if}
   {#if error}<p class="fail small">{error}</p>{/if}
 
@@ -149,8 +173,18 @@
       </div>
 
       <div class="detail">
+        {#if act}
+          {#key actKey}
+            <Trade {profile} {shard} action={act} credits={overview.credits} rooms={overview.rooms ?? []} onclose={() => (act = null)} ondone={traded} />
+          {/key}
+        {/if}
         {#if resource}
-          <h3><img src="{ICONS}{encodeURIComponent(resource)}.png" alt="" /> {resourceName(resource)} <span class="muted small">{resource}</span></h3>
+          <h3><img src="{ICONS}{encodeURIComponent(resource)}.png" alt="" /> {resourceName(resource)} <span class="muted small">{resource}</span>
+            <span class="new">
+              <button onclick={() => open({ kind: 'create', buy: true, resource: resource!, price: buys[0]?.price ?? sells[0]?.price ?? null })}>New buy order</button>
+              <button onclick={() => open({ kind: 'create', buy: false, resource: resource!, price: sells[0]?.price ?? buys[0]?.price ?? null })}>New sell order</button>
+            </span>
+          </h3>
           {#if loading === 'resource'}<p class="muted small">Loading…</p>{/if}
           {#if span && days.length > 1}
             <div class="charts">
@@ -165,11 +199,12 @@
               <section>
                 <h4 class={book.cls}>{book.title} <span class="muted small">{book.list.length}</span></h4>
                 <table>
-                  <thead><tr><th class="num">Price</th><th class="num">Amount</th><th>Room</th></tr></thead>
+                  <thead><tr><th class="num">Price</th><th class="num">Amount</th><th>Room</th><th></th></tr></thead>
                   <tbody>
                     {#each book.list.slice(0, 50) as o (o._id)}
-                      <tr class:mine={myIds.has(o._id)}><td class="num">{price(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td></tr>
-                    {:else}<tr><td colspan="3" class="muted">none</td></tr>{/each}
+                      <tr class:mine={myIds.has(o._id)}><td class="num">{price(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td>
+                        <td class="acts">{#if !myIds.has(o._id)}<button class="act {book.cls}" onclick={() => open({ kind: 'deal', order: { ...o, shard: shard ?? undefined } })}>{book.cls === 'sell' ? 'Buy' : 'Sell'}</button>{/if}</td></tr>
+                    {:else}<tr><td colspan="4" class="muted">none</td></tr>{/each}
                   </tbody>
                 </table>
                 {#if book.list.length > 50}<p class="muted small">First 50 of {book.list.length}.</p>{/if}
@@ -205,6 +240,12 @@
 
 <style>
   .inactive-orders { margin-top: 6px; }
+  .acts { text-align: right; white-space: nowrap; }
+  .act { padding: 0 7px; font-size: 11.5px; margin-left: 3px; }
+  .act.sell { color: #7fd4a0; }
+  .act.buy { color: #ef8a80; }
+  .new { margin-left: auto; display: inline-flex; gap: 6px; }
+  .new button { font-size: 12px; padding: 2px 8px; }
   .inactive-orders summary { cursor: pointer; font-size: 13px; color: var(--muted); }
   h2 { font-size: 18px; margin: 0; }
   .shard { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

@@ -1,8 +1,9 @@
 # STILLSUIT user guide
 
-STILLSUIT is a desktop companion for [Screeps](https://screeps.com). It shows your bot live (room view, console,
-your rooms, memory, market, rankings), records how it does over time, and runs a private test server for scenarios
-and benchmarks. It never plays or trades for you: your bot does that.
+STILLSUIT is a desktop companion for [Screeps](https://screeps.com). It shows your bot live (room view, console, your
+rooms, memory, market, rankings), records how it does over time, and runs a private test server for scenarios and
+benchmarks. It never plays on its own: your bot does that. What you do by hand, like a trade, you see and confirm
+first.
 
 The pictures in this guide use the app's demo data; the names in them are made up.
 
@@ -147,8 +148,13 @@ you first and checked against what your bot has at that moment, so you do not ov
 
 Prices and order books of every traded resource, your orders (active ones shown, inactive ones folded) and your
 credits: a balance chart, what you earned, spent and paid in fees, a table per resource, and every credit change
-with a filter. It is for looking: trading stays with your bot. The MMO allows few market requests, so answers are
-kept for 5 minutes; Refresh asks again.
+with a filter. The MMO allows few market requests, so answers are kept for 5 minutes; Refresh asks again.
+
+To trade, click **Buy** on a sell order or **Sell** on a buy order, or **New buy order** / **New sell order** above the
+order books; your own orders have **Price**, **Add** and **Cancel**. A panel shows what the trade does before it is
+sent: the credits you pay or get, the energy your terminal spends to send (for a deal, from your room nearest to the
+order) and the fee for orders (5 %). The trade runs in the game's console, as the official client does it, and the
+game's answer (OK or why not) shows in the panel and in the console.
 
 ### Rankings
 

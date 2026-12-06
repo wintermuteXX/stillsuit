@@ -228,6 +228,8 @@ struct MarketView {
     money: serde_json::Value,
     /// Older credit changes exist (see `market_money`).
     money_more: bool,
+    /// Own rooms on this shard: the terminals a trade can use.
+    rooms: Vec<String>,
 }
 
 /// The market overview: traded resources, own orders, credits and their history. Answers are reused for a few
@@ -240,7 +242,20 @@ async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool, 
     let index = market::index(&s, fresh).await.map_err(err)?;
     let my_orders = market::my_orders(&s, fresh).await.unwrap_or(serde_json::Value::Null);
     let (credits, money, money_more) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null, false));
-    Ok(MarketView { index, my_orders, credits, money, money_more })
+    let rooms = match s.me().await {
+        Ok(me) => s.get(&format!("/api/user/rooms?id={}", me.id)).await.map(|r| stillsuit_core::empire::own_rooms(&r, s.shard.as_deref())).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
+    Ok(MarketView { index, my_orders, credits, money, money_more, rooms })
+}
+
+/// A trade by hand (deal, new order, cancel, new price, more amount), run in the console of `shard`; the game's
+/// answer comes as a console line. Forgets the kept market answers.
+#[tauri::command]
+async fn market_trade(state: State<'_, AppState>, name: String, shard: Option<String>, trade: stillsuit_core::market::Trade) -> CmdResult<()> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session_on(&state, &name, &p, shard).await?;
+    stillsuit_core::market::trade(&s, &trade).await.map_err(err)
 }
 
 #[derive(Serialize)]
@@ -1091,6 +1106,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         diag_log,
         market_overview,
         market_resource,
+        market_trade,
         market_money,
         rankings_get,
         rankings_page,
@@ -1192,6 +1208,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         diag_log,
         market_overview,
         market_resource,
+        market_trade,
         market_money,
         rankings_get,
         rankings_page,

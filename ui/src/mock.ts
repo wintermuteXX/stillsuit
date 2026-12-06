@@ -192,7 +192,14 @@ export function installMock() {
               { _id: 'm2', shard: 'shard3', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false },
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             money_more: true,
-            money: demoMoney(0) };
+            money: demoMoney(0), rooms: ['W1N4', 'W7N7'] };
+        case 'market_trade': {
+          // The game's answer, as a console result line a tick later.
+          const { name, shard, trade } = args as { name: string; shard: string | null; trade: { kind: string; order?: string; amount?: number } };
+          const what = trade.kind === 'deal' ? `deal ${trade.amount} of order ${trade.order}` : trade.kind === 'create' ? 'buy order' : `${trade.kind} ${trade.order}`;
+          setTimeout(() => emit('console', { profile: name, event: { kind: 'result', shard, lines: [`[STILLSUIT market] ${what}: OK`] } }), 900);
+          return null;
+        }
         case 'world_info':
           return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', own: ['W1N4', 'W7N7'] };
         case 'world_block': {
