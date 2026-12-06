@@ -1629,3 +1629,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - `CONTRIBUTING.md` no longer repeats building and testing; it points to `DEVELOPMENT.md`. Its ground rule now says
   STILLSUIT never plays on its own and that actions by hand are confirmed first. The user guide links the new files
   instead of README anchors. All relative links checked.
+- Pushed (user): the trading, room actions, flags, 0.4.0 and README commits.
