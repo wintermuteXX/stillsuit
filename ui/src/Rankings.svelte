@@ -182,8 +182,16 @@
     });
   });
 
-  // Bars against the leader on a log scale: linear, everyone past the first hundred places would be a dot.
-  const barWidth = (score: number) => (leader > 1 && score > 1 ? Math.max(1, (Math.log(score) / Math.log(leader)) * 100) : 0);
+  // Bars against the leader. Log (the default) shows the order of magnitude: linear, everyone past the first hundred
+  // places is a dot, but the bar is the true share. The choice is kept.
+  const SCALE = 'stillsuit.rankings.scale';
+  let scale = $state<'log' | 'linear'>(localStorage.getItem(SCALE) === 'linear' ? 'linear' : 'log');
+  $effect(() => localStorage.setItem(SCALE, scale));
+  const barWidth = (score: number) => {
+    if (leader <= 1 || score <= 0) return 0;
+    const f = scale === 'log' ? Math.log(Math.max(1, score)) / Math.log(leader) : score / leader;
+    return Math.max(scale === 'log' ? 1 : 0.3, f * 100);
+  };
   const full = (n: number) => Math.round(n).toLocaleString();
   const pct = (rank: number) => {
     const v = (rank / Math.max(1, count)) * 100;
@@ -228,7 +236,7 @@
     {@render badge(e, 24)}
     <span class="who">
       <span class="name">{e.username}{#if e.username === view?.username}<small>you</small>{/if}</span>
-      <span class="bar" title="Against the leader, on a log scale"><i style:width="{barWidth(e.score)}%"></i></span>
+      <span class="bar" title="Against the leader ({scale === 'log' ? 'log scale: the order of magnitude' : 'linear: the share of the leader\'s points'})"><i style:width="{barWidth(e.score)}%"></i></span>
     </span>
     {#if mode === 'world' && e.gcl != null}<span class="gcl" title="Global control level">GCL {e.gcl}</span>{:else}<span></span>{/if}
     <span class="score">{full(e.score)}</span>
@@ -248,6 +256,11 @@
         {#each view.seasons as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
       </select>
     {/if}
+    <div class="chips" role="radiogroup" aria-label="Bar scale" title="How the bars compare each player with the leader">
+      <span class="muted small">Bars</span>
+      <button role="radio" aria-checked={scale === 'log'} class:on={scale === 'log'} onclick={() => (scale = 'log')}>Log</button>
+      <button role="radio" aria-checked={scale === 'linear'} class:on={scale === 'linear'} onclick={() => (scale = 'linear')}>Linear</button>
+    </div>
     <button onclick={() => load(true)} disabled={loading || !profile}>{loading ? 'Loading…' : 'Refresh'}</button>
   </div>
   <p class="small muted">{board.text} The official MMO only; the boards are recounted now and then, answers are kept for 5 minutes.</p>
@@ -357,7 +370,8 @@
   h3 .muted { font-weight: 400; font-size: 13px; }
   h4 { margin: 0 0 8px; font-size: 13px; }
   .small { font-size: 12.5px; margin: 0; }
-  .chips { display: flex; gap: 4px; }
+  .chips { display: flex; gap: 4px; align-items: center; }
+  .chips .small { margin-right: 2px; }
   .chips button { padding: 3px 12px; }
   .chips button.on { border-color: var(--accent); color: var(--accent); }
   .panes { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; flex: 1; min-height: 0; }

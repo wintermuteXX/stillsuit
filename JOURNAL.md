@@ -1338,3 +1338,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   now comes before the top list, and the top list shows up to ten (the command sends the first ten): as many as the
   sidebar has room for, at least three, your name in the accent colour if you are among them. Checked in the browser
   at 900 px (ten shown) and 640 px (four shown).
+- **Rankings, bar scale:** the bars compare each player with the leader; a "Bars: Log | Linear" switch in the head
+  picks the scale (log: the order of magnitude, the default; linear: the true share, so past the first hundred
+  places a sliver). The choice is kept in the UI's local storage; the bar's tooltip names the scale. Checked in the
+  browser.
