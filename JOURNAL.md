@@ -1463,3 +1463,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   removes the demo note and the update notice, picks the profile and photographs each tab. The room view is not
   pictured: offscreen there is no WebGL, and with WebGL the demo room looks wrong. Linked from the README and
   CONTRIBUTING.
+- **User guide and the room view window's way back checked** by the user; issues #5 and #23 closed.
