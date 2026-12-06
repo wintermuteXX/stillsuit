@@ -42,6 +42,22 @@ pub struct RoomState {
     pub visual: String,
 }
 
+/// Flags as the server stores them per room and player, as objects for the renderer.
+pub fn parse_flags(data: &str) -> Vec<Value> {
+    data.split('|')
+        .filter(|f| !f.is_empty())
+        .filter_map(|f| {
+            let p: Vec<&str> = f.split('~').collect();
+            if p.len() < 5 {
+                return None;
+            }
+            let num = |s: &str| s.parse::<u64>().ok();
+            let name = p[0].replace("$VLINE$", "|").replace("$TILDE$", "~");
+            Some(serde_json::json!({ "type": "flag", "name": name, "color": num(p[1])?, "secondaryColor": num(p[2])?, "x": num(p[3])?, "y": num(p[4])? }))
+        })
+        .collect()
+}
+
 impl RoomState {
     pub fn new(room: &str) -> Self {
         RoomState { room: room.into(), ..Default::default() }
@@ -66,6 +82,14 @@ impl RoomState {
         }
         if let Some(t) = data["gameTime"].as_u64() {
             self.game_time = Some(t);
+        }
+        // The player's own flags in this room, as the server keeps them: "name~color~secondary~x~y|…" (names with
+        // `|` and `~` escaped). They become objects of type "flag", which the renderer draws.
+        if let Some(f) = data.get("flags") {
+            self.objects.retain(|_, o| o["type"] != "flag");
+            for flag in parse_flags(f.as_str().unwrap_or_default()) {
+                self.objects.insert(format!("flag:{}", flag["name"].as_str().unwrap_or_default()), flag);
+            }
         }
         // Every frame carries the whole drawing of its tick (empty when the bot drew nothing).
         if let Some(v) = data.get("visual") {
@@ -602,6 +626,21 @@ pub fn declared_rooms(ev: &crate::events::Event) -> Vec<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn flags_become_objects() {
+        let f = parse_flags("Flag1~1~2~25~30|a$VLINE$b~10~10~1~1|broken~1");
+        assert_eq!(f.len(), 2);
+        assert_eq!(f[0], serde_json::json!({"type": "flag", "name": "Flag1", "color": 1, "secondaryColor": 2, "x": 25, "y": 30}));
+        assert_eq!(f[1]["name"], "a|b");
+        let mut st = RoomState::new("W1N1");
+        st.apply(&serde_json::json!({"flags": "Flag1~1~1~2~3"}));
+        assert_eq!(st.objects_list().iter().filter(|o| o["type"] == "flag").count(), 1);
+        st.apply(&serde_json::json!({"objects": {}}));
+        assert_eq!(st.objects_list().len(), 1, "frames without flags keep them");
+        st.apply(&serde_json::json!({"flags": ""}));
+        assert!(st.objects_list().is_empty(), "an empty string removes them");
+    }
 
     #[test]
     fn diffs_merge_deeply_and_delete() {

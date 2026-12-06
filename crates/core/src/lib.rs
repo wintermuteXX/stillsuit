@@ -1,6 +1,7 @@
 //! STILLSUIT core: profiles, Screeps API client, secrets, `doctor` checks and the local Docker server.
 //! It has no UI dependency; the CLI and (later) the Tauri app sit on top of it.
 
+pub mod actions;
 pub mod announce;
 pub mod benchmark;
 pub mod api;

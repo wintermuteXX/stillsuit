@@ -102,7 +102,17 @@ function storeOf(o: Obj): { rows: Row[]; held: Held[] } {
   return { rows: [['Store', cap ? `${n(total)} / ${n(cap)}` : n(total)]], held };
 }
 
+/** The game's flag colours, 1 to 10. */
+export const FLAG_COLORS: [string, string][] = [
+  ['red', '#f44336'], ['purple', '#9c27b0'], ['blue', '#2196f3'], ['cyan', '#00bcd4'], ['green', '#4caf50'],
+  ['yellow', '#ffeb3b'], ['orange', '#ff9800'], ['brown', '#795548'], ['grey', '#9e9e9e'], ['white', '#ffffff'],
+];
+
 export function describe(o: Obj, users: Users, gameTime: number | null): Card {
+  if (o.type === 'flag') {
+    const c = (i: unknown) => FLAG_COLORS[Number(i) - 1]?.[0] ?? String(i);
+    return { title: String(o.name ?? 'Flag'), kind: 'Flag', rows: [['Colours', `${c(o.color)} / ${c(o.secondaryColor)}`]], more: [] };
+  }
   const t = gameTime ?? 0;
   const rows: Row[] = [];
   const owner = o.user ? NPC[o.user] ?? users[o.user]?.username ?? o.user : null;

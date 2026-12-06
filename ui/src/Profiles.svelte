@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
   import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type ProfileDetail, type ShardUse } from './api';
   import Doctor from './Doctor.svelte';
 
@@ -99,6 +100,14 @@
     if (k === 'mmo') {
       form.auth = 'token';
     }
+  }
+
+  // Respawn: everything of the player goes (rooms, creeps, structures, on every shard); typed to confirm.
+  let respawn = $state<string | null>(null);
+  async function doRespawn() {
+    if (respawn?.trim().toUpperCase() !== 'RESPAWN') return;
+    await act('respawn', () => invoke('room_action', { name: original!, shard: null, action: { kind: 'respawn' } }), 'Respawned: pick a room on the world map and place your first spawn from the room view');
+    respawn = null;
   }
 
   async function act(label: string, fn: () => Promise<unknown>, ok?: string) {
@@ -332,12 +341,30 @@
         </section>
       {/if}
 
+      {#if current.has_login}
+        <section>
+          <h3>Start over</h3>
+          <p class="small muted">Respawning removes all your rooms, creeps and structures{current.profile.kind === 'mmo' ? ' on every shard' : ''}; your code,
+            memory and credits stay. Afterwards you place a new first spawn from the room view (click a free spot in a room nobody owns).</p>
+          {#if respawn === null}
+            <button class="danger" onclick={() => (respawn = '')} disabled={!!busy}>Respawn…</button>
+          {:else}
+            <div class="row">
+              <input bind:value={respawn} placeholder="Type RESPAWN" aria-label="Type RESPAWN to confirm" autocomplete="off" />
+              <button class="danger" onclick={doRespawn} disabled={!!busy || respawn.trim().toUpperCase() !== 'RESPAWN'}>{busy === 'respawn' ? 'Respawning…' : 'Respawn now'}</button>
+              <button onclick={() => (respawn = null)}>Cancel</button>
+            </div>
+          {/if}
+        </section>
+      {/if}
+
       <Doctor profile={current.name} />
     {/if}
   </div>
 </div>
 
 <style>
+  .danger { color: #ef8a80; border-color: rgba(239, 138, 128, 0.5); }
   .shards { border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
   .shards th, .shards td { padding: 4px 10px 4px 0; text-align: left; }
   .shards th { font-weight: 500; color: var(--muted); font-size: 12px; }

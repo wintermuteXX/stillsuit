@@ -458,6 +458,33 @@ async fn world_ranks(state: State<'_, AppState>, name: String, username: String)
     stillsuit_core::worldmap::ranks(&s, &username).await.map_err(err)
 }
 
+// ---- acting in a room ----
+
+/// A room action by hand (flag, construction site, safe mode, unclaim, destroy, suicide, first spawn, respawn).
+/// Intents act in the next tick.
+#[tauri::command]
+async fn room_action(state: State<'_, AppState>, name: String, shard: Option<String>, action: stillsuit_core::actions::RoomAction) -> CmdResult<()> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session_on(&state, &name, &p, shard).await?;
+    stillsuit_core::actions::run(&s, &action).await.map(|_| ()).map_err(err)
+}
+
+/// "normal", "lost" or "empty" (no spawn yet).
+#[tauri::command]
+async fn world_status(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<String> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session_on(&state, &name, &p, shard).await?;
+    stillsuit_core::actions::world_status(&s).await.map_err(err)
+}
+
+/// A free flag name from the server.
+#[tauri::command]
+async fn flag_name(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<String> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session_on(&state, &name, &p, shard).await?;
+    stillsuit_core::actions::flag_name(&s).await.map_err(err)
+}
+
 // ---- official stats ----
 
 /// One of the server's own statistics per room over 8, 180 or 1440 minutes a value (kept 5 minutes; `fresh` asks again).
@@ -1098,6 +1125,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         world_block,
         world_room,
         world_ranks,
+        room_action,
+        world_status,
+        flag_name,
         overview_get,
         shards_get,
         shard_color_set,
@@ -1200,6 +1230,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         world_block,
         world_room,
         world_ranks,
+        room_action,
+        world_status,
+        flag_name,
         overview_get,
         shards_get,
         shard_color_set,

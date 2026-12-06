@@ -27,7 +27,7 @@
         { keys: ['D'], what: 'frame rate' },
         { keys: ['S'], what: 'room view window: back to the STILLSUIT window (leaves fullscreen)' },
         { keys: ['+', '−', '0'], what: 'zoom in, out, whole room; also the mouse wheel; drag to move while zoomed' },
-        { keys: ['Click'], what: 'what is on a tile (a creep is followed while it moves); Esc or a second click closes it; a click on an ID copies it' },
+        { keys: ['Click'], what: 'what is on a tile (a creep is followed while it moves); Esc or a second click closes it; a click on an ID copies it; below it, what you can do there (flag, build, kill, safe mode, unclaim, first spawn)' },
       ],
     },
     {

@@ -1580,3 +1580,25 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - Market tab: Buy / Sell on each order of someone else, New buy / sell order above the books, Price / Add / Cancel
     on your orders. Guide, help, changelog. Checked in the mock (the answer line arrives in the panel and the
     console); not tried on a real server: a trade spends real credits.
+- **Room actions by hand (#28)** (user).
+  - Read in the server code: `create-flag`, `change-flag-color`, `remove-flag`, `gen-unique-flag-name`,
+    `create-construction`, `place-spawn`, `user/respawn`, `user/world-status`, and `add-object-intent` for the manual
+    intents (`removeConstructionSite` and `destroyStructure` on `_id: "room"` with `[{roomName, id}]`; `suicide`,
+    `activateSafeMode`, `unclaim` on the object with `{}`; the field lists in `common/lib/system.js`).
+  - Core `actions.rs`: `RoomAction` → request, checked (room names, hex ids, colours 1–10, 1–48 for sites and
+    spawns, buildable types, names without control characters); the shard goes into every body on the MMO.
+    `world_status`, `flag_name`. Unit tests. Commands `room_action`, `world_status`, `flag_name`.
+  - The room view now gets the player's flags: the websocket's `flags` string ("name~color~secondary~x~y|…") becomes
+    objects of type "flag", which the renderer draws and the tile panel describes (unit test).
+  - Tile panel: below the cards, the actions that fit the tile and the player (own creeps, own controller, own room
+    for destroying, sites of the player or in the player's room, "first spawn" only when the world status is "empty"
+    and the room is free). Forms for flags (free name from the server, two colours), sites (structure, name for
+    spawns), the first spawn; dangerous ones ask, destroy and unclaim need the room name typed. The panel's body is
+    patched every tick as before; the actions sit in their own element, so a form being filled in stays.
+  - Settings → Profiles: "Start over" respawns after RESPAWN is typed.
+  - **Played through on the local server** (`tests/live_actions.rs`, ignored, refuses the MMO) with a throwaway
+    player (profile removed afterwards; the player stays in the local server's data, respawned): first spawn, flag
+    placed / recoloured / removed, road site placed and removed, a creep spawned (the console needs code: an empty
+    `main` is uploaded) and killed, safe mode refused as already active, spawn destroyed, room unclaimed, respawned.
+    The test's first runs waited wrongly for the creep (`spawning` is false afterwards, not missing).
+  - The mock has a small room of the player for the panel (and `__select` checks the forms); checked in the browser.

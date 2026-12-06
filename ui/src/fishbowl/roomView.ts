@@ -9,7 +9,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
 import { drawVisuals, parseVisuals } from './visuals';
-import { cardsAt, groupStore, n, resourceName, type Card, type Held } from './objectInfo';
+import { cardsAt, groupStore, n, resourceName, FLAG_COLORS, type Card, type Held } from './objectInfo';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
@@ -120,6 +120,12 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   // The panel and its notice are kept as elements: when docked they live outside `root`.
   const infoEl = root.querySelector<HTMLElement>('[data-rv="info"]')!;
   const toastEl = root.querySelector<HTMLElement>('[data-rv="toast"]')!;
+  // The panel: what is on the tile (rebuilt or patched every tick) and, below it, what you can do there (kept while
+  // you fill in a form).
+  const bodyEl = document.createElement('div');
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'rv-actions';
+  infoEl.append(bodyEl, actionsEl);
   if (embedded) {
     root.tabIndex = 0;
     root.querySelector('[data-rv="full"]')!.setAttribute('title', 'Open the room view window');
@@ -535,17 +541,18 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (html !== lastInfoHtml) {
       // Every tick brings new numbers. If only text changed, patch the text, so the elements (and a hover tooltip
       // or an open "More") stay; otherwise rebuild the panel.
-      const patched = !info.hidden && lastInfoHtml && shape(html) === shape(lastInfoHtml) && patchText(info, html);
+      const patched = !info.hidden && lastInfoHtml && shape(html) === shape(lastInfoHtml) && patchText(bodyEl, html);
       if (!patched) {
-        const open = [...info.querySelectorAll('details')].map((d) => d.open);
-        info.innerHTML = html;
-        info.querySelectorAll('details').forEach((d, i) => (d.open = open[i] ?? false));
-        info.querySelectorAll('img').forEach((img) =>
+        const open = [...bodyEl.querySelectorAll('details')].map((d) => d.open);
+        bodyEl.innerHTML = html;
+        bodyEl.querySelectorAll('details').forEach((d, i) => (d.open = open[i] ?? false));
+        bodyEl.querySelectorAll('img').forEach((img) =>
           img.addEventListener('error', () => img.replaceWith(document.createTextNode(`${img.alt} `)), { once: true }),
         );
       }
       lastInfoHtml = html;
     }
+    renderActions();
     const opening = info.hidden;
     info.hidden = false;
     // Docked in the sidebar it may be below the fold: bring it into view when it opens.
@@ -593,8 +600,202 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       ?.find((o) => (o.type === 'creep' || o.type === 'powerCreep') && o.x === tile.x && o.y === tile.y);
     selected = tile && { x: tile.x, y: tile.y, ...(creep?._id ? { follow: creep._id } : {}) };
     lastInfoHtml = '';
+    form = null;
+    actionsKey = '';
     showInfo();
   }
+
+  // ---- acting on the tile by hand (needs a login): flags, construction sites, safe mode, unclaim, destroy, kill,
+  // the first spawn. Each asks first; the dangerous ones need the room name typed. Intents act in the next tick.
+  type Form =
+    | { kind: 'flag'; name: string }
+    | { kind: 'recolour'; name: string; color: number; secondary: number }
+    | { kind: 'build' }
+    | { kind: 'spawn' }
+    | { kind: 'confirm'; action: Record<string, unknown>; text: string; typed?: string };
+  let form: Form | null = null;
+  let actionsKey = '';
+  let busyAct = false;
+  const worldStatus = new Map<string, string>();
+  const BUILD = ['road', 'container', 'extension', 'spawn', 'tower', 'storage', 'link', 'rampart', 'constructedWall', 'extractor', 'lab', 'terminal', 'factory', 'observer', 'powerSpawn', 'nuker'];
+  const CAN_DESTROY = new Set([...BUILD, 'spawn']);
+  const words = (t: string) => t.replace(/([A-Z])/g, ' $1').toLowerCase();
+
+  function actor() {
+    if (!st?.profile || !st.player || !shown) return null;
+    return { profile: st.profile, shard: st.shard ?? null, player: st.player, room: shown };
+  }
+  function wsKey(a: { profile: string; shard: string | null }) {
+    return `${a.profile}|${a.shard ?? ''}`;
+  }
+  // "empty": the player has no spawn yet and may place one.
+  function knowStatus(a: { profile: string; shard: string | null }) {
+    const k = wsKey(a);
+    if (worldStatus.has(k)) return;
+    worldStatus.set(k, '');
+    invoke<string>('world_status', { name: a.profile, shard: a.shard }).then((v) => {
+      worldStatus.set(k, v);
+      actionsKey = '';
+      renderActions();
+    }, () => {});
+  }
+
+  type Btn = { act: string; label: string; danger?: boolean; data?: Record<string, string> };
+  function available(): Btn[] {
+    const a = actor();
+    if (!a || !selected || !lastState) return [];
+    knowStatus(a);
+    const objs = lastState.objects as Obj[];
+    const here = objs.filter((o) => o.x === selected!.x && o.y === selected!.y);
+    const ctrl = objs.find((o) => o.type === 'controller') as Obj & { user?: string; safeMode?: number; safeModeAvailable?: number; safeModeCooldown?: number } | undefined;
+    const mine = ctrl?.user === a.player;
+    const others = !!ctrl?.user && !mine;
+    const out: Btn[] = [{ act: 'flag', label: 'Flag here' }];
+    const inner = selected.x > 0 && selected.y > 0 && selected.x < 49 && selected.y < 49;
+    if (inner && !others) out.push({ act: 'build', label: 'Build here' });
+    if (inner && ctrl && !ctrl.user && worldStatus.get(wsKey(a)) === 'empty') out.push({ act: 'spawn', label: 'Place your first spawn here' });
+    const t = lastState.game_time ?? 0;
+    for (const o of here) {
+      const id = String(o._id);
+      if (o.type === 'flag') {
+        out.push({ act: 'recolour', label: `Colours of ${o.name}`, data: { name: String(o.name), color: String(o.color), secondary: String(o.secondaryColor) } });
+        out.push({ act: 'remove_flag', label: `Remove ${o.name}`, data: { name: String(o.name) } });
+      } else if (o.type === 'constructionSite' && (o.user === a.player || mine)) {
+        out.push({ act: 'remove_site', label: `Remove the ${words(String(o.structureType ?? 'site'))} site`, data: { id } });
+      } else if (o.type === 'creep' && o.user === a.player) {
+        out.push({ act: 'suicide', label: `Kill ${o.name ?? 'creep'}`, danger: true, data: { id, name: String(o.name ?? 'the creep') } });
+      } else if (o.type === 'controller' && mine) {
+        const c = o as typeof ctrl & Obj;
+        if (!(c!.safeMode && c!.safeMode > t) && (c!.safeModeAvailable ?? 0) > 0 && !(c!.safeModeCooldown && c!.safeModeCooldown > t)) {
+          out.push({ act: 'safe_mode', label: 'Activate safe mode', danger: true, data: { id } });
+        }
+        out.push({ act: 'unclaim', label: 'Unclaim this room', danger: true, data: { id } });
+      } else if (mine && CAN_DESTROY.has(String(o.type))) {
+        out.push({ act: 'destroy', label: `Destroy the ${words(String(o.type))}`, danger: true, data: { id, what: words(String(o.type)) } });
+      }
+    }
+    return out;
+  }
+
+  const escA = (v: string) => esc(v).replace(/'/g, '&#39;');
+  const colourSelect = (field: string, value: number) =>
+    `<select data-f="${field}">${FLAG_COLORS.map(([nm], i) => `<option value="${i + 1}"${i + 1 === value ? ' selected' : ''}>${nm}</option>`).join('')}</select>`;
+  function renderActions() {
+    if (!selected) {
+      actionsEl.innerHTML = '';
+      actionsKey = '';
+      return;
+    }
+    const btns = available();
+    const key = JSON.stringify([btns, form, busyAct]);
+    if (key === actionsKey) return;
+    // A form being filled in stays as it is; only its buttons' state changes.
+    if (form && actionsEl.querySelector('form') && actionsKey) {
+      actionsEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = busyAct));
+      actionsKey = key;
+      return;
+    }
+    actionsKey = key;
+    if (!btns.length) {
+      actionsEl.innerHTML = '';
+      return;
+    }
+    const dataAttrs = (d?: Record<string, string>) => Object.entries(d ?? {}).map(([k, v]) => ` data-${k}='${escA(v)}'`).join('');
+    let html = '';
+    if (!form) {
+      html = `<div class="rv-act-list">${btns.map((b) => `<button type="button" class="rv-act${b.danger ? ' danger' : ''}" data-act="${b.act}"${dataAttrs(b.data)}>${esc(b.label)}</button>`).join('')}</div>`;
+    } else if (form.kind === 'flag') {
+      html = `<form data-form="flag"><b>New flag</b>
+        <label>Name <input data-f="name" maxlength="60" value='${escA(form.name)}' /></label>
+        <label>Colour ${colourSelect('color', 1)}</label><label>Second colour ${colourSelect('secondary', 1)}</label>
+        <div class="rv-row"><button type="submit">Place the flag</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
+    } else if (form.kind === 'recolour') {
+      html = `<form data-form="recolour"><b>Colours of ${esc(form.name)}</b>
+        <label>Colour ${colourSelect('color', form.color)}</label><label>Second colour ${colourSelect('secondary', form.secondary)}</label>
+        <div class="rv-row"><button type="submit">Change</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
+    } else if (form.kind === 'build') {
+      html = `<form data-form="build"><b>Construction site at ${selected.x}, ${selected.y}</b>
+        <label>Structure <select data-f="structure">${BUILD.map((b) => `<option value="${b}">${words(b)}</option>`).join('')}</select></label>
+        <label>Name (spawns only) <input data-f="name" maxlength="50" placeholder="Spawn2" /></label>
+        <div class="rv-row"><button type="submit">Place the site</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
+    } else if (form.kind === 'spawn') {
+      html = `<form data-form="spawn"><b>Your first spawn at ${selected.x}, ${selected.y} in ${esc(shown)}</b>
+        <label>Name <input data-f="name" maxlength="50" value="Spawn1" /></label>
+        <p class="rv-note">Starts you in this room. It needs a free spot and a room nobody owns.</p>
+        <div class="rv-row"><button type="submit">Place the spawn</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
+    } else {
+      html = `<form data-form="confirm"><p class="rv-warn">${esc(form.text)}</p>
+        ${form.typed ? `<label>Type <b>${esc(form.typed)}</b> to confirm <input data-f="typed" autocomplete="off" /></label>` : ''}
+        <div class="rv-row"><button type="submit" class="danger">Do it</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
+    }
+    actionsEl.innerHTML = html;
+    actionsEl.querySelector<HTMLInputElement>('form input')?.focus();
+  }
+
+  async function act(action: Record<string, unknown>, done: string) {
+    const a = actor();
+    if (!a) return;
+    busyAct = true;
+    renderActions();
+    try {
+      await invoke('room_action', { name: a.profile, shard: a.shard, action: { room: a.room, ...action } });
+      form = null;
+      toast(done);
+      if (action.kind === 'place_spawn') worldStatus.delete(wsKey(a));
+    } catch (e) {
+      toast(`Not done: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      busyAct = false;
+      actionsKey = '';
+      renderActions();
+    }
+  }
+
+  on(actionsEl, 'click', async (e: MouseEvent) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-act]');
+    if (!b || busyAct) return;
+    const d = b.dataset;
+    const a = actor();
+    if (!a || !selected) return;
+    switch (d.act) {
+      case 'cancel': form = null; break;
+      case 'flag': {
+        const name = await invoke<string>('flag_name', { name: a.profile, shard: a.shard }).catch(() => 'Flag1');
+        form = { kind: 'flag', name };
+        break;
+      }
+      case 'recolour': form = { kind: 'recolour', name: d.name!, color: Number(d.color), secondary: Number(d.secondary) }; break;
+      case 'build': form = { kind: 'build' }; break;
+      case 'spawn': form = { kind: 'spawn' }; break;
+      case 'remove_flag': await act({ kind: 'remove_flag', name: d.name }, `Flag ${d.name} removed`); return;
+      case 'remove_site': await act({ kind: 'remove_construction', id: d.id }, 'Construction site removed (next tick)'); return;
+      case 'suicide': form = { kind: 'confirm', action: { kind: 'suicide', id: d.id }, text: `Kill ${d.name}? It dies in the next tick and drops what it carries.` }; break;
+      case 'destroy': form = { kind: 'confirm', action: { kind: 'destroy', id: d.id }, text: `Destroy the ${d.what}? It leaves a ruin; this cannot be undone. (Not while hostile creeps are in the room.)`, typed: a.room }; break;
+      case 'safe_mode': form = { kind: 'confirm', action: { kind: 'safe_mode', id: d.id }, text: `Activate safe mode in ${a.room}? It uses one of the available safe modes, lasts 20,000 ticks, and only one room can have it at a time.` }; break;
+      case 'unclaim': form = { kind: 'confirm', action: { kind: 'unclaim', id: d.id }, text: `Unclaim ${a.room}? You lose the room and its controller level; your structures stay but stop working. This cannot be undone.`, typed: a.room }; break;
+    }
+    actionsKey = '';
+    renderActions();
+  });
+  on(actionsEl, 'submit', async (e: SubmitEvent) => {
+    e.preventDefault();
+    if (!form || !selected || busyAct) return;
+    const f = (k: string) => actionsEl.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-f="${k}"]`)?.value.trim() ?? '';
+    const { x, y } = selected;
+    if (form.kind === 'flag') await act({ kind: 'create_flag', x, y, name: f('name'), color: Number(f('color')), secondary: Number(f('secondary')) }, `Flag ${f('name')} placed`);
+    else if (form.kind === 'recolour') await act({ kind: 'change_flag_color', name: form.name, color: Number(f('color')), secondary: Number(f('secondary')) }, 'Flag colours changed');
+    else if (form.kind === 'build') {
+      const structure = f('structure');
+      await act({ kind: 'create_construction', x, y, structure, name: structure === 'spawn' ? f('name') || null : null }, `Construction site for a ${words(structure)} placed`);
+    } else if (form.kind === 'spawn') await act({ kind: 'place_spawn', x, y, name: f('name') }, 'Spawn placed: welcome to the room');
+    else if (form.kind === 'confirm') {
+      if (form.typed && f('typed').toUpperCase() !== form.typed.toUpperCase()) {
+        toast(`Type ${form.typed} to confirm`);
+        return;
+      }
+      await act(form.action, 'Sent; the game acts in the next tick');
+    }
+  });
 
   on($('stage'), 'click', (e: MouseEvent) => {
     if (dragged) {

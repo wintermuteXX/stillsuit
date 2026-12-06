@@ -198,7 +198,8 @@ reference, offline, with search (`/`) and the official examples.
 ![Settings](images/settings.png)
 
 - **Profiles:** servers and logins, your code folder and build command, the start shard on the MMO and the shard
-  colours.
+  colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
+  from the room view.
 - **Rooms:** one table to pin, bookmark or exclude rooms, and what the autopilot looks for.
 - **Tabs:** hide tabs, add web pages as tabs.
 - **Diagnostics:** the log file, and a summary to copy into a bug report (without logins).
@@ -218,6 +219,11 @@ a second screen.
 - **Zoom:** `+`, `-` and `0` (whole room), or the mouse wheel; drag to move while zoomed.
 - **Tiles:** click a tile to see what is there: owner, hits, store, timers, a creep's body, where a portal leads.
   A clicked creep is followed while it moves. `Esc` closes the panel.
+- **Acting by hand** (with a login): below what is on a clicked tile, the panel offers what you can do there, as the
+  game's client does: place a flag (and change its colours or remove it), place a construction site, remove one, kill
+  one of your creeps, destroy one of your structures, activate safe mode, unclaim the room, and, when you have no
+  spawn, place your first spawn. Each asks first; destroying and unclaiming need the room name typed. Intents act in
+  the next tick. Your flags show in the room view too.
 - **The window:** `F` fullscreen; the STILLSUIT button (or `S`) leaves fullscreen and brings the main window back.
 - `V` switches your RoomVisuals, `D` shows the frame rate.
 
