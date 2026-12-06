@@ -108,20 +108,26 @@
     {#if !rooms.length || !sum}
       <p class="muted">No {stat.label.toLowerCase()} in the last {interval.label}{scope.shard ? ` on ${scope.shard}` : ''}.</p>
     {:else}
-      <section>
-        <h3>{stat.label} per {interval.step}{scope.shard ? ` · ${scope.shard}` : ''}<span class="muted now">{k(sum)} in all</span></h3>
-        <LineChart
-          points={all}
-          name="all"
-          color="var(--text)"
-          extra={top.map((s) => ({ name: s.room, color: colorFor(s), points: s.points }))}
-          from={span.from}
-          to={span.to}
-          format={k}
-          gap={interval.id * 60 * 3}
-        />
-        <div class="legend"><span><i style:background="var(--text)"></i>all</span>{#each top as s (s.shard + s.room)}<span><i style:background={colorFor(s)}></i>{s.room}</span>{/each}</div>
-      </section>
+      <div class="charts">
+        <section>
+          <h3>{stat.label} per {interval.step}, all rooms{scope.shard ? ` · ${scope.shard}` : ''}<span class="muted now">{k(sum)} in all</span></h3>
+          <LineChart points={all} color="var(--accent)" from={span.from} to={span.to} format={k} gap={interval.id * 60 * 3} />
+        </section>
+        <section>
+          <h3>Per room{rooms.filter((s) => s.total > 0).length > top.length ? ` · the ${top.length} with the most` : ''}</h3>
+          <LineChart
+            points={top[0]?.points ?? []}
+            name={top[0]?.room ?? ''}
+            color={top[0] ? colorFor(top[0]) : 'var(--accent)'}
+            extra={top.slice(1).map((s) => ({ name: s.room, color: colorFor(s), points: s.points }))}
+            from={span.from}
+            to={span.to}
+            format={k}
+            gap={interval.id * 60 * 3}
+          />
+          <div class="legend">{#each top as s (s.shard + s.room)}<span><i style:background={colorFor(s)}></i>{s.room}</span>{/each}</div>
+        </section>
+      </div>
 
       <table>
         <thead><tr><th>Room</th>{#if multi()}<th>Shard</th>{/if}<th class="num">{stat.label}</th><th class="share">Share</th></tr></thead>
@@ -155,6 +161,7 @@
   .tl { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .tv { font: 600 19px var(--mono); }
   .tile.on .tv { color: var(--accent); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   h3 { font-size: 13px; margin: 0 0 4px; display: flex; justify-content: space-between; gap: 10px; }
   .now { font-weight: 400; font-size: 12px; font-family: var(--mono); }

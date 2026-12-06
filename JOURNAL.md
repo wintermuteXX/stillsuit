@@ -1514,3 +1514,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - Help, Settings → Tabs, the guide (new pictures; `guide-shots` sets an English locale now, file names with dashes)
     and the changelog. Tab tooltips promised Ctrl+10 and more, which do not exist; they now stop at Ctrl+9.
   - Checked in the browser with the mock: both tabs, the shard filter, the switch between the parts, a local profile.
+- **Stats → Screeps.com: two charts** (user: with the total on the same scale the rooms barely differed). One chart
+  with all rooms together, one with the rooms only (the eight with the most), each on its own scale; side by side
+  when there is room. Guide picture renewed.
