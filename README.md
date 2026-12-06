@@ -39,7 +39,8 @@ On the first start a setup wizard asks what to connect (local test server, anoth
 MMO), checks the login and optionally the code folder (for scenarios and benchmarks); everything can be changed later in the
 Settings tab (Profiles). Closing the window keeps STILLSUIT in the tray; quit from the tray menu. The room view opens from the tray, the Control tab or Settings → Rooms: arrow keys or the edge buttons move to the
 neighbour rooms, `G` types a room name, `M` shows a map, `B` bookmarks, `A` switches the autopilot (the fishbowl,
-which picks rooms by itself; set it up in Settings → Rooms), `L` locks the room, `F` fullscreen, `D` frame rate. For UI work without Tauri, run
+which picks rooms by itself; set it up in Settings → Rooms), `L` locks the room, `F` fullscreen, `D` frame rate, `+` / `-` / `0` zoom (or the mouse wheel; drag to move); each
+key also has a button in the view's menu. For UI work without Tauri, run
 `npm run dev` and open `http://localhost:1430/?mock` (canned data).
 
 Tests: `cargo test` (core, CLI, app), `npm test` (the UI's logic, with Vitest), and a start test of the real app,

@@ -66,15 +66,22 @@ const MARKUP = `
       <span class="rv-shard" data-rv="shard" hidden><i data-rv="shard-dot"></i><span data-rv="shard-name"></span></span>
       <form data-rv="goto"><input data-rv="room" aria-label="Room name" spellcheck="false" autocomplete="off" /></form>
       <span data-rv="lockmark" hidden title="Locked">🔒</span>
+      <button data-rv="gobtn" class="icon" title="Go to a room: type its name (G)" aria-label="Go to a room">✎</button>
       <button data-rv="bookmark" class="icon" title="Bookmark this room (B)" aria-pressed="false">☆</button>
     </div>
-    <div data-rv="reason" class="muted"></div>
+    <div data-rv="reason" class="muted reason"></div>
+    <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
     <div class="controls">
       <button data-rv="autopilot" title="Autopilot: pick rooms by itself (A)" aria-pressed="true">Autopilot</button>
-      <select data-rv="picker" aria-label="Jump to a room"></select>
       <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
       <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
       <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
+      <span class="zoom" role="group" aria-label="Zoom">
+        <button data-rv="zoomout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+        <button data-rv="zoomfit" title="Show the whole room (0)">1×</button>
+        <button data-rv="zoomin" title="Zoom in (+, or the mouse wheel; drag to move)" aria-label="Zoom in">+</button>
+      </span>
+      <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
       <button data-rv="full" title="Fullscreen (F)">⛶</button>
     </div>
     <div class="map" data-rv="map" hidden></div>
@@ -116,9 +123,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   }
   const unlisteners: UnlistenFn[] = [];
   const cleanups: (() => void)[] = [];
-  const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K | string, fn: (e: any) => void) => {
-    t.addEventListener(type, fn);
-    cleanups.push(() => t.removeEventListener(type, fn));
+  const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K | string, fn: (e: any) => void, opts?: AddEventListenerOptions) => {
+    t.addEventListener(type, fn, opts);
+    cleanups.push(() => t.removeEventListener(type, fn, opts));
   };
   let alive = true;
   const $ = (id: string) => root.querySelector<HTMLElement>(`[data-rv="${id}"]`)!;
@@ -220,8 +227,84 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     // The room changes once a tick; 30 frames a second are plenty beside the console and save CPU. The room view
     // window, often on a screen of its own, keeps 60.
     if (renderer.app?.ticker) renderer.app.ticker.maxFPS = embedded ? 30 : 60;
-    renderer.zoomLevel = size / VIEW_BOX;
+    applyView();
   }
+
+  // ---- zoom ----
+  // The renderer scales and moves its own stage (zoomLevel, stage position), so the room stays sharp and the canvas
+  // keeps its size. `zoom` 1 shows the whole room; `pan` is where the room's corner sits on the canvas, in CSS
+  // pixels, kept so the room always covers the canvas.
+  const ZOOM_MAX = 5;
+  let zoom = 1;
+  const pan = { x: 0, y: 0 };
+  function applyView() {
+    if (!renderer?.app?.stage) return;
+    const span = size * zoom;
+    pan.x = Math.min(0, Math.max(size - span, pan.x));
+    pan.y = Math.min(0, Math.max(size - span, pan.y));
+    renderer.zoomLevel = (size / VIEW_BOX) * zoom;
+    renderer.app.stage.position.set(pan.x, pan.y);
+    $('zoomfit').textContent = `${+zoom.toFixed(1)}×`;
+    $('zoomfit').setAttribute('aria-pressed', String(zoom > 1));
+    $('stage').classList.toggle('zoomed', zoom > 1);
+    requestAnimationFrame(() => {
+      placeMark();
+      drawRoomVisuals();
+    });
+  }
+  /** A point on the canvas (client pixels) in the renderer's CSS pixels; null off the canvas. */
+  function canvasPoint(clientX: number, clientY: number) {
+    const canvas = $('stage').querySelector('canvas');
+    if (!canvas) return null;
+    const c = canvas.getBoundingClientRect();
+    return { x: ((clientX - c.left) * size) / c.width, y: ((clientY - c.top) * size) / c.height };
+  }
+  /** Zoom to `next`, keeping the point `at` (canvas CSS pixels; default the middle) where it is. */
+  function zoomTo(next: number, at = { x: size / 2, y: size / 2 }) {
+    next = Math.min(ZOOM_MAX, Math.max(1, next));
+    if (next === zoom) return;
+    const k = next / zoom;
+    pan.x = at.x - (at.x - pan.x) * k;
+    pan.y = at.y - (at.y - pan.y) * k;
+    zoom = next;
+    applyView();
+  }
+  $('zoomin').addEventListener('click', () => zoomTo(zoom * 1.5));
+  $('zoomout').addEventListener('click', () => zoomTo(zoom / 1.5));
+  $('zoomfit').addEventListener('click', () => zoomTo(1));
+  on($('stage'), 'wheel', (e: WheelEvent) => {
+    const at = canvasPoint(e.clientX, e.clientY);
+    if (!at) return;
+    e.preventDefault();
+    zoomTo(zoom * Math.pow(1.0015, -e.deltaY), at);
+  }, { passive: false });
+  // Drag to move while zoomed; a drag is not a click on a tile.
+  let drag: { x: number; y: number; moved: boolean } | null = null;
+  let dragged = false;
+  on($('stage'), 'mousedown', (e: MouseEvent) => {
+    dragged = false; // a drag that ended off the view left no click behind
+    if (e.button === 0 && zoom > 1) drag = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  on(window, 'mousemove', (e: MouseEvent) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    const canvas = $('stage').querySelector('canvas');
+    const f = canvas ? size / canvas.getBoundingClientRect().width : 1;
+    pan.x += dx * f;
+    pan.y += dy * f;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    $('stage').classList.add('dragging');
+    applyView();
+  });
+  on(window, 'mouseup', () => {
+    if (drag?.moved) dragged = true;
+    drag = null;
+    $('stage').classList.remove('dragging');
+  });
 
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
   const resized = new ResizeObserver(() => {
@@ -229,13 +312,12 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     resizeTimer = setTimeout(() => {
       const next = boxSize();
       if (!renderer || next === size || next < 50) return;
+      // The same part of the room stays in view.
+      pan.x *= next / size;
+      pan.y *= next / size;
       size = next;
       renderer.resize({ width: size, height: size });
-      renderer.zoomLevel = size / VIEW_BOX;
-      requestAnimationFrame(() => {
-        placeMark();
-        drawRoomVisuals();
-      });
+      applyView();
     }, 150);
   });
   resized.observe(root);
@@ -287,11 +369,17 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     }
   }
 
+  /** Why a room is shown, without the bare creep count (it says little). */
+  function plainReason(reason: string) {
+    return /^\d+ creeps$/.test(reason) ? '' : reason;
+  }
+  const reasonsText = (rs: string[]) => rs.filter((x) => plainReason(x)).slice(0, 2).join(', ');
+
   async function switchTo(room: string, reason: string) {
     switchStarted = performance.now();
     if (document.activeElement !== $('room')) ($('room') as HTMLInputElement).value = room;
     if (!renderer) return;
-    $('reason').textContent = reason;
+    $('reason').textContent = plainReason(reason);
     // A short fade hides the 0.2–0.3 s hitch of building the new scene.
     $('veil').classList.remove('open');
     shown = room;
@@ -320,6 +408,15 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     renderer.applyState({ objects: s.objects, users: colourUsers(s.users), gameTime: s.game_time ?? undefined }, tick);
     if (waitingFirst) requestAnimationFrame(() => requestAnimationFrame(reveal));
     lastState = s;
+    if (selected?.follow) {
+      const o = (s.objects as { _id?: string; x?: number; y?: number }[]).find((o) => o._id === selected!.follow);
+      // Gone (died, left the room): the selection stays on its last tile.
+      if (!o || o.x == null || o.y == null) delete selected.follow;
+      else if (o.x !== selected.x || o.y !== selected.y) {
+        selected.x = o.x;
+        selected.y = o.y;
+      }
+    }
     if (selected) showInfo();
     if (s.visual !== undefined && s.visual !== lastVisual) {
       lastVisual = s.visual;
@@ -353,9 +450,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     canvas.hidden = !showVisuals;
-    if (showVisuals && lastVisual) drawVisuals(ctx, parseVisuals(lastVisual), canvas.width / 50);
+    if (!showVisuals || !lastVisual) return;
+    // Zoomed: the same scale and offset as the room.
+    const px = canvas.width / size;
+    ctx.setTransform(1, 0, 0, 1, pan.x * px, pan.y * px);
+    drawVisuals(ctx, parseVisuals(lastVisual), (canvas.width * zoom) / 50);
   }
 
   function toggleVisuals() {
@@ -370,7 +472,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   // ---- clicked tile: what is there (like the client's side panel) ----
   let lastState: RoomUpdate | null = null;
   let roomTerrain = '';
-  let selected: { x: number; y: number } | null = null;
+  // `follow`: the creep picked on that tile; the selection moves with it, as in the Screeps client.
+  let selected: { x: number; y: number; follow?: string } | null = null;
   const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
   let lastInfoHtml = '';
@@ -466,24 +569,34 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (!selected || !canvas) return;
     const c = canvas.getBoundingClientRect();
     const r = root.getBoundingClientRect();
-    const cell = c.width / 50;
+    const cell = (c.width * zoom) / 50;
+    const f = c.width / size;
+    const left = pan.x * f + selected.x * cell;
+    const top = pan.y * f + selected.y * cell;
     const m = $('mark');
-    Object.assign(m.style, { left: `${c.left - r.left + selected.x * cell}px`, top: `${c.top - r.top + selected.y * cell}px`, width: `${cell}px`, height: `${cell}px` });
-    m.hidden = false;
+    Object.assign(m.style, { left: `${c.left - r.left + left}px`, top: `${c.top - r.top + top}px`, width: `${cell}px`, height: `${cell}px` });
+    // Zoomed in, the tile may be out of view.
+    m.hidden = left + cell <= 0 || top + cell <= 0 || left >= c.width || top >= c.height;
   }
 
   function select(tile: { x: number; y: number } | null) {
-    selected = tile;
+    // A creep (or power creep) on the tile: follow it.
+    const creep = tile && (lastState?.objects as { _id?: string; type?: string; x?: number; y?: number }[] | undefined)
+      ?.find((o) => (o.type === 'creep' || o.type === 'powerCreep') && o.x === tile.x && o.y === tile.y);
+    selected = tile && { x: tile.x, y: tile.y, ...(creep?._id ? { follow: creep._id } : {}) };
     lastInfoHtml = '';
     showInfo();
   }
 
   on($('stage'), 'click', (e: MouseEvent) => {
-    const canvas = $('stage').querySelector('canvas');
-    if (!canvas) return;
-    const c = canvas.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - c.left) / c.width) * 50);
-    const y = Math.floor(((e.clientY - c.top) / c.height) * 50);
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+    const at = canvasPoint(e.clientX, e.clientY);
+    if (!at || at.x < 0 || at.y < 0 || at.x > size || at.y > size) return;
+    const x = Math.floor(((at.x - pan.x) / (size * zoom)) * 50);
+    const y = Math.floor(((at.y - pan.y) / (size * zoom)) * 50);
     if (x < 0 || y < 0 || x > 49 || y > 49) return;
     select(selected && selected.x === x && selected.y === y ? null : { x, y });
   });
@@ -574,7 +687,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (st.bookmarks.length) groups.push(group('Bookmarks', st.bookmarks.map((r) => option(r, r, false))));
     if (st.declared.length) groups.push(group('Declared by the bot', st.declared.map((r) => option(r, r, false))));
     if (st.ranking.length)
-      groups.push(group('Most going on', st.ranking.map((r) => option(r.room, `${r.room} · ${r.score} · ${r.reasons.slice(0, 2).join(', ')}`, false))));
+      groups.push(group('Most going on', st.ranking.map((r) => option(r.room, [r.room, reasonsText(r.reasons)].filter(Boolean).join(' · '), false))));
     picker.replaceChildren(...groups);
     picker.value = '';
     if (!embedded) document.title = `STILLSUIT room view · ${st.profile ?? ''}`;
@@ -660,6 +773,17 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   $('visbtn').setAttribute('aria-pressed', String(showVisuals));
   $('bookmark').addEventListener('click', toggleBookmark);
   $('full').addEventListener('click', () => toggleFull().catch(showError));
+  const toggleDebug = () => {
+    $('debug').hidden = !$('debug').hidden;
+    $('debugbtn').setAttribute('aria-pressed', String(!$('debug').hidden));
+  };
+  $('debugbtn').addEventListener('click', toggleDebug);
+  const typeRoom = () => {
+    const input = $('room') as HTMLInputElement;
+    input.focus();
+    input.select();
+  };
+  $('gobtn').addEventListener('click', typeRoom);
   const ARROWS: Record<string, string> = { ArrowUp: 'north', ArrowRight: 'east', ArrowDown: 'south', ArrowLeft: 'west' };
   // Standalone the window takes every key; embedded only while the view has focus (click into it).
   on(embedded ? root : window, 'keydown', (e: KeyboardEvent) => {
@@ -678,8 +802,11 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     else if (k === 'v') toggleVisuals();
     else if (k === 'b') toggleBookmark();
     else if (k === 'f') toggleFull().catch(showError);
-    else if (k === 'd') $('debug').hidden = !$('debug').hidden;
-    else if (k === 'g') ($('room') as HTMLInputElement).focus();
+    else if (k === 'd') toggleDebug();
+    else if (k === 'g') typeRoom();
+    else if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.5);
+    else if (e.key === '-') zoomTo(zoom / 1.5);
+    else if (e.key === '0') zoomTo(1);
   });
 
   // The HUD fades out when the mouse rests, so the room fills a second screen undisturbed.

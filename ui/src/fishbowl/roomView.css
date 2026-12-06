@@ -10,6 +10,13 @@
 .roomview.embedded:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: -2px; }
 .roomview .rv-stage { position: absolute; inset: 0; display: grid; place-items: center; }
 .roomview .rv-stage canvas { display: block; }
+.roomview .rv-stage.zoomed { cursor: grab; }
+.roomview .rv-stage.dragging { cursor: grabbing; }
+.roomview .zoom { display: inline-flex; gap: 0; }
+.roomview .zoom button { border-radius: 0; min-width: 28px; }
+.roomview .zoom button:first-child { border-radius: 6px 0 0 6px; }
+.roomview .zoom button:last-child { border-radius: 0 6px 6px 0; }
+.roomview .zoom button + button { margin-left: -1px; }
 .roomview .rv-veil { position: absolute; inset: 0; background: #0d0e10; opacity: 1; pointer-events: none; transition: opacity 220ms ease; }
 .roomview .rv-veil.open { opacity: 0; }
 .roomview .hud {
@@ -28,6 +35,8 @@
   font: inherit; color: #e3e5e8; background: #1d2026; border: 1px solid #343941; border-radius: 6px; padding: 3px 8px;
 }
 .roomview select { max-width: 240px; }
+.roomview .reason:empty { display: none; }
+.roomview select.picker { display: block; width: 100%; max-width: none; margin-top: 6px; }
 .roomview button[aria-pressed='true'] { border-color: var(--rv-accent); color: var(--rv-accent); }
 .roomview button:focus-visible, .roomview select:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 1px; }
 .roomview .debug { margin-top: 6px; font: 12px/1.4 ui-monospace, monospace; color: var(--rv-muted); }

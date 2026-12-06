@@ -1406,3 +1406,20 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - **Issue #10 split:** #10 is now "Languages: English and German, ready for more" (with the size estimate: about
   1,000 texts in 32 views plus tray, notifications and Doctor; German voice rules belong here). Editing voice rules
   in the app moved to the new #18. The roadmap (#13) lists both.
+- **Room view: zoom (#19), a clearer menu (#20), the selection follows a creep (#21).** Three wishes on the same
+  view, built together.
+  - Zoom: the renderer scales and moves its own stage (`zoomLevel` and the stage position, as its own `zoomTo` does;
+    checked in its source that nothing resets them), so the room stays sharp and the canvas keeps its size. 1× to
+    5×; mouse wheel at the pointer, `+` / `-` / `0`, and a − / 1× / + group in the menu (the middle button shows the
+    zoom and goes back to the whole room). Drag moves the room while zoomed (a drag is not a tile click; one that
+    ends off the view leaves no swallowed click behind); the room always covers the canvas. Tile clicks, the frame
+    round the selected tile (hidden when the tile is out of view) and RoomVisuals use the same scale and offset; a
+    resize keeps the same part in view.
+  - Menu: the "Jump to" picker has a line of its own over the full width; the bare creep count is gone from the
+    reason line (empty then) and from the picker's "Most going on" entries, which also lost the raw score. Keys that
+    had no button got one: ✎ next to the room name types a room (G), "fps" shows the frame rate (D); the tooltips
+    name the keys. Help, README and the Control tab's tooltip say so.
+  - Following: picking a tile with a creep or power creep on it follows that creep by its id; each tick the
+    selection moves to where it is now. If it dies or leaves the room, the selection stays on its last tile.
+  - Checked: type check, build, UI tests. Not tried in a browser: the pane has no WebGL, so the room view does not
+    start there; needs a look in the real app.

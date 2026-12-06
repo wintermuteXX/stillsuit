@@ -14,7 +14,7 @@
       ],
     },
     {
-      title: 'Room view (click into it first in the Control tab)',
+      title: 'Room view (every key also has a button in its menu; click into the view first in the Control tab)',
       keys: [
         { keys: ['←', '↑', '→', '↓'], what: 'move to the neighbour room' },
         { keys: ['G'], what: 'type a room name' },
@@ -25,7 +25,8 @@
         { keys: ['V'], what: "your bot's RoomVisuals on or off" },
         { keys: ['F'], what: 'fullscreen (room view window) or open the room view window (Control tab)' },
         { keys: ['D'], what: 'frame rate' },
-        { keys: ['Click'], what: 'what is on a tile; Esc or a second click closes it; a click on an ID copies it' },
+        { keys: ['+', '−', '0'], what: 'zoom in, out, whole room; also the mouse wheel; drag to move while zoomed' },
+        { keys: ['Click'], what: 'what is on a tile (a creep is followed while it moves); Esc or a second click closes it; a click on an ID copies it' },
       ],
     },
     {
