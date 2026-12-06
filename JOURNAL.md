@@ -1517,3 +1517,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - **Stats → Screeps.com: two charts** (user: with the total on the same scale the rooms barely differed). One chart
   with all rooms together, one with the rooms only (the eight with the most), each on its own scale; side by side
   when there is room. Guide picture renewed.
+- **Stats: "Creeps lost" looked like a total only** (user). Checked the real answer: the server does keep it per
+  room, but for this account all losses of the last day and week are booked in one of its eight rooms (the rooms
+  add up to the total exactly; the other rooms have 0). The rooms chart then had one line, the same as the total.
+  It now says so under the chart when all of a stat comes from one room.

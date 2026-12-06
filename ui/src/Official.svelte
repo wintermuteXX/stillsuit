@@ -126,6 +126,9 @@
             gap={interval.id * 60 * 3}
           />
           <div class="legend">{#each top as s (s.shard + s.room)}<span><i style:background={colorFor(s)}></i>{s.room}</span>{/each}</div>
+          {#if top.length === 1 && rooms.length > 1}
+            <p class="small muted">All of it in {top[0].room}: the server counts none in your other {rooms.length - 1} rooms, so this line is the total.</p>
+          {/if}
         </section>
       </div>
 
