@@ -35,6 +35,15 @@
   font: inherit; color: #e3e5e8; background: #1d2026; border: 1px solid #343941; border-radius: 6px; padding: 3px 8px;
 }
 .roomview select { max-width: 240px; }
+/* WebKitGTK draws a native select in the light system style and ignores the background: draw it ourselves, and
+   ask for dark native parts (the opened list). */
+.roomview { color-scheme: dark; }
+.roomview select {
+  appearance: none; -webkit-appearance: none; padding-right: 26px; cursor: pointer;
+  background: #1d2026 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239aa1ab'/%3E%3C/svg%3E") no-repeat right 9px center;
+}
+.roomview select:hover { border-color: #4a505a; }
+.roomview option, .roomview optgroup { background: #1d2026; color: #e3e5e8; }
 .roomview .reason:empty { display: none; }
 .roomview select.picker { display: block; width: 100%; max-width: none; margin-top: 6px; }
 .roomview button[aria-pressed='true'] { border-color: var(--rv-accent); color: var(--rv-accent); }

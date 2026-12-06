@@ -1423,3 +1423,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     selection moves to where it is now. If it dies or leaves the room, the selection stays on its last tile.
   - Checked: type check, build, UI tests. Not tried in a browser: the pane has no WebGL, so the room view does not
     start there; needs a look in the real app.
+- **Room view: the "Jump to" field was white** (user's screenshot of the room view window). WebKitGTK draws a native
+  select in the light GTK style and ignores the CSS background; at full width it stood out. The room view now draws
+  its selects itself (`appearance: none`, its own arrow as a data SVG, the button colours) and sets
+  `color-scheme: dark`, so the opened list is dark too. Checked the styles in the browser pane (Chromium, a test
+  select in the view's CSS); WebKitGTK itself needs a look in the app.
