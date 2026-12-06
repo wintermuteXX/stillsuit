@@ -1609,3 +1609,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   flag is drawn with its name. Also: frames of a tick without `flags` now mean no flags (checked read-only on the MMO:
   rooms with flags send them every tick, rooms without leave the key out, and the private server leaves it out when
   the last flag goes), so a removed last flag disappears. Unit test; checked in the mock.
+- **Flags checked in the app** by the user: they show now.
+
+## 2026-12-06: version 0.4.0
+
+- Version 0.4.0 (user) in `Cargo.toml` (workspace, and so `Cargo.lock`), the CLI's pinned core dependency,
+  `package.json`/`package-lock.json` and `tauri.conf.json`. 0.3.0 was never tagged or released, so its changelog
+  section "0.3.0 — unreleased" became "0.4.0 — unreleased". No tag, no release.
