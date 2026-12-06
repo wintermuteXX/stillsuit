@@ -1,0 +1,264 @@
+<script lang="ts" module>
+  export type Money = {
+    _id?: string; date: string; tick?: number; shard?: string; type: string; change: number; balance: number;
+    market?: { resourceType?: string; amount?: number; price?: number; roomName?: string; targetRoomName?: string; changeOrderPrice?: number; npc?: boolean };
+  };
+</script>
+
+<script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
+  import { api, fishbowl, ago } from './api';
+  import { resourceName } from './fishbowl/objectInfo';
+  import { multi, colorOf } from './scope.svelte';
+  import LineChart from './LineChart.svelte';
+
+  // The credit history: balance over time, a summary and the deals per resource for a period, and the changes
+  // themselves with filters. The server sends 20 changes a page (one market request each), so older pages are only
+  // read with "Load more"; summaries say how far back the loaded changes reach.
+  let { profile, first, more: firstMore }: { profile: string; first: Money[]; more: boolean } = $props();
+
+  const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
+  const PERIODS = [
+    { id: '24h', label: '24 h', secs: 86400 },
+    { id: '7d', label: '7 days', secs: 7 * 86400 },
+    { id: 'all', label: 'All loaded', secs: Infinity },
+  ];
+  type Kind = 'sale' | 'purchase' | 'fee' | 'other';
+  const KINDS: { id: Kind | ''; label: string }[] = [
+    { id: '', label: 'All' }, { id: 'sale', label: 'Sales' }, { id: 'purchase', label: 'Purchases' }, { id: 'fee', label: 'Fees' }, { id: 'other', label: 'Other' },
+  ];
+
+  let older = $state<Money[]>([]);
+  let page = $state(0);
+  let more = $state(false);
+  let loading = $state(false);
+  let error = $state('');
+  let period = $state(PERIODS[1]);
+  let kindFilter = $state<Kind | ''>('');
+  let resFilter = $state('');
+  // New overview (refresh, another profile): start from its first page again.
+  $effect(() => {
+    first;
+    older = [];
+    page = 0;
+    more = firstMore;
+  });
+
+  async function loadMore() {
+    loading = true;
+    error = '';
+    try {
+      const v = await invoke<{ list: Money[] | null; more: boolean }>('market_money', { name: profile, page: page + 1 });
+      const seen = new Set([...first, ...older].map((m) => m._id ?? m.date));
+      older = [...older, ...(v.list ?? []).filter((m) => !seen.has(m._id ?? m.date))];
+      page += 1;
+      more = v.more;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  const kindOf = (m: Money): Kind =>
+    m.type === 'market.sell' ? 'sale' : m.type === 'market.buy' ? 'purchase' : m.type === 'market.fee' ? 'fee' : 'other';
+  const t = (m: Money) => Math.floor(Date.parse(m.date) / 1000);
+  const n = (v: number | undefined | null, digits = 0) =>
+    v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
+  const signed = (v: number) => `${v > 0 ? '+' : ''}${n(v, 1)}`;
+  const price = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const exact = (m: Money) => `${new Date(m.date).toLocaleString()}${m.tick ? ` · tick ${m.tick.toLocaleString()}` : ''}`;
+
+  const all = $derived([...first, ...older]);
+  // "Now" again whenever more changes come in.
+  const now = $derived.by(() => {
+    void all.length;
+    return Math.floor(Date.now() / 1000);
+  });
+  const oldest = $derived(all.length ? t(all[all.length - 1]) : now);
+  const inPeriod = $derived(period.secs === Infinity ? all : all.filter((m) => t(m) >= now - period.secs));
+  /** The loaded changes do not reach back over the whole period. */
+  const short = $derived(period.secs !== Infinity && more && oldest > now - period.secs);
+
+  const summary = $derived.by(() => {
+    let earned = 0, spent = 0, fees = 0, other = 0;
+    for (const m of inPeriod) {
+      const k = kindOf(m);
+      if (k === 'fee') fees += m.change;
+      else if (k === 'other') other += m.change;
+      else if (m.change >= 0) earned += m.change;
+      else spent += m.change;
+    }
+    return { earned, spent, fees, other, net: earned + spent + fees + other };
+  });
+
+  type PerRes = { res: string; sold: number; bought: number; credits: number; worth: number; amount: number };
+  const perResource = $derived.by(() => {
+    const by = new Map<string, PerRes>();
+    for (const m of inPeriod) {
+      const k = kindOf(m);
+      const r = m.market?.resourceType;
+      if (!r || (k !== 'sale' && k !== 'purchase')) continue;
+      const e = by.get(r) ?? { res: r, sold: 0, bought: 0, credits: 0, worth: 0, amount: 0 };
+      const amount = m.market?.amount ?? 0;
+      if (k === 'sale') e.sold += amount;
+      else e.bought += amount;
+      e.credits += m.change;
+      e.worth += amount * (m.market?.price ?? 0);
+      e.amount += amount;
+      by.set(r, e);
+    }
+    return [...by.values()].sort((a, b) => Math.abs(b.credits) - Math.abs(a.credits));
+  });
+
+  const balance = $derived(all.map((m) => [t(m), m.balance] as [number, number]).sort((a, b) => a[0] - b[0]));
+  const resources = $derived([...new Set(all.map((m) => m.market?.resourceType).filter((r): r is string => !!r))].sort());
+  const rows = $derived(all.filter((m) => (!kindFilter || kindOf(m) === kindFilter) && (!resFilter || m.market?.resourceType === resFilter)));
+
+  /** The other player's room (or yours) in the room view, on the deal's shard. */
+  async function showRoom(room: string, shard: string | undefined) {
+    try {
+      const st = await fishbowl.status().catch(() => null);
+      if (shard && (st?.profile !== profile || st?.shard !== shard)) await invoke('fishbowl_start', { name: profile, shard });
+      await api.fishbowlOpen(profile);
+      await fishbowl.pick(room);
+    } catch (e) {
+      error = `room view: ${e}`;
+    }
+  }
+</script>
+
+<section class="credits">
+  <div class="top">
+    <h4>Credits</h4>
+    <div class="chips" role="radiogroup" aria-label="Period">
+      {#each PERIODS as p (p.id)}
+        <button role="radio" aria-checked={period.id === p.id} class:on={period.id === p.id} onclick={() => (period = p)}>{p.label}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><span class="lbl">Earned</span><b class="plus">{signed(summary.earned)}</b></div>
+    <div class="tile"><span class="lbl">Spent</span><b class="minus">{signed(summary.spent)}</b></div>
+    <div class="tile"><span class="lbl">Fees</span><b class="minus">{signed(summary.fees)}</b></div>
+    {#if summary.other}<div class="tile"><span class="lbl">Other</span><b>{signed(summary.other)}</b></div>{/if}
+    <div class="tile"><span class="lbl">Net</span><b class:plus={summary.net > 0} class:minus={summary.net < 0}>{signed(summary.net)}</b></div>
+  </div>
+  <p class="small muted">
+    {inPeriod.length} of {all.length} loaded changes{all.length ? `, back to ${ago(oldest)}` : ''}.
+    {#if short}<span class="warn">The loaded changes do not cover the whole {period.label}; load more for all of it.</span>{/if}
+  </p>
+
+  {#if balance.length > 1}
+    <div class="chart">
+      <div class="lbl">Balance</div>
+      <LineChart points={balance} from={balance[0][0]} to={Math.max(now, balance[balance.length - 1][0])} format={(v) => n(v)} gap={Infinity} />
+    </div>
+  {/if}
+
+  {#if perResource.length}
+    <table class="per-res">
+      <thead><tr><th>Resource</th><th class="num">Sold</th><th class="num">Bought</th><th class="num">Avg price</th><th class="num">Credits</th></tr></thead>
+      <tbody>
+        {#each perResource as r (r.res)}
+          <tr>
+            <td><button class="link" onclick={() => (resFilter = resFilter === r.res ? '' : r.res)} title="Show only {resourceName(r.res)}"><img src="{ICONS}{encodeURIComponent(r.res)}.png" alt="" /> {resourceName(r.res)}</button></td>
+            <td class="num">{r.sold ? n(r.sold) : '—'}</td>
+            <td class="num">{r.bought ? n(r.bought) : '—'}</td>
+            <td class="num">{r.amount ? price(r.worth / r.amount) : '—'}</td>
+            <td class="num" class:plus={r.credits > 0} class:minus={r.credits < 0}>{signed(r.credits)}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+
+  <div class="filters">
+    <div class="chips" role="radiogroup" aria-label="Kind of change">
+      {#each KINDS as k (k.id)}
+        <button role="radio" aria-checked={kindFilter === k.id} class:on={kindFilter === k.id} onclick={() => (kindFilter = k.id)}>{k.label}</button>
+      {/each}
+    </div>
+    <select bind:value={resFilter} aria-label="Resource">
+      <option value="">All resources</option>
+      {#each resources as r (r)}<option value={r}>{resourceName(r)}</option>{/each}
+    </select>
+  </div>
+
+  <table class="rows">
+    <tbody>
+      {#each rows as m, i (m._id ?? i)}
+        {@const mk = m.market}
+        {@const k = kindOf(m)}
+        <tr>
+          <td class="muted nowrap" title={exact(m)}>{ago(t(m))}</td>
+          {#if multi()}<td class="nowrap muted">{#if m.shard}<i class="sdot" style:background={colorOf(m.shard)}></i>{m.shard}{/if}</td>{/if}
+          <td class="num nowrap" class:plus={m.change > 0} class:minus={m.change < 0}>{signed(m.change)}</td>
+          <td>
+            {#if mk?.resourceType && (k === 'sale' || k === 'purchase')}
+              <span class="deal">
+                <span class="muted">{k === 'sale' ? 'sold' : 'bought'}</span>
+                {n(mk.amount)}
+                <img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />
+                {#if mk.price != null}<span class="muted">at</span> {price(mk.price)}{/if}
+                {#if mk.roomName}
+                  <span class="muted">·</span>
+                  <button class="link mono" onclick={() => showRoom(mk.roomName!, m.shard)} title="Show {mk.roomName} in the room view">{mk.roomName}</button>
+                  {#if mk.targetRoomName}<span class="muted">→</span>
+                    <button class="link mono" onclick={() => showRoom(mk.targetRoomName!, m.shard)} title="Show {mk.targetRoomName} in the room view">{mk.targetRoomName}</button>{/if}
+                {/if}
+                {#if mk.npc}<span class="muted">(NPC)</span>{/if}
+              </span>
+            {:else if k === 'fee' && mk?.resourceType}
+              <span class="deal">
+                <span class="muted">fee for the order</span>
+                {#if mk.amount != null}{n(mk.amount)}{/if}
+                <img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />
+                {#if mk.price != null}<span class="muted">at</span> {price(mk.price)}{/if}
+                {#if mk.changeOrderPrice != null}<span class="muted">, price changed to</span> {price(mk.changeOrderPrice)}{/if}
+                {#if mk.roomName}<span class="muted mono">· {mk.roomName}</span>{/if}
+              </span>
+            {:else}<span class="muted">{m.type.replace(/^market\./, '').replace(/[._]/g, ' ')}</span>{/if}
+          </td>
+          <td class="num muted nowrap">{n(m.balance, 0)}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  {#if !rows.length}<p class="small muted">No changes of this kind loaded.</p>{/if}
+  {#if error}<p class="small fail">{error}</p>{/if}
+  {#if more}
+    <button onclick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more (20 older changes)'}</button>
+  {/if}
+</section>
+
+<style>
+  .credits { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h4 { margin: 0; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chips button { padding: 2px 9px; font-size: 12px; }
+  .chips button.on { border-color: var(--accent); color: var(--accent); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+  .tile { background: var(--panel-2); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; }
+  .tile b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .small { font-size: 12.5px; margin: 0; }
+  .warn { color: var(--warn); }
+  .chart { background: var(--panel-2); border-radius: 6px; padding: 6px 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11.5px; }
+  th, td { padding: 3px 6px 3px 0; }
+  .rows td { border-top: 1px solid var(--line); vertical-align: baseline; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .nowrap { white-space: nowrap; }
+  .plus { color: var(--ok); }
+  .minus { color: var(--fail); }
+  .deal { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  img { width: 16px; height: 16px; vertical-align: middle; }
+  .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+  .link.mono { font-family: var(--mono); }
+  .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+</style>

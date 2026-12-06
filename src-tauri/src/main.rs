@@ -222,6 +222,8 @@ struct MarketView {
     my_orders: serde_json::Value,
     credits: Option<f64>,
     money: serde_json::Value,
+    /// Older credit changes exist (see `market_money`).
+    money_more: bool,
 }
 
 /// The market overview: traded resources, own orders, credits and their history. Answers are reused for a few
@@ -233,8 +235,23 @@ async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool, 
     let s = session_on(&state, &name, &p, shard).await?;
     let index = market::index(&s, fresh).await.map_err(err)?;
     let my_orders = market::my_orders(&s, fresh).await.unwrap_or(serde_json::Value::Null);
-    let (credits, money) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null));
-    Ok(MarketView { index, my_orders, credits, money })
+    let (credits, money, money_more) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null, false));
+    Ok(MarketView { index, my_orders, credits, money, money_more })
+}
+
+#[derive(Serialize)]
+struct MoneyPage {
+    list: serde_json::Value,
+    more: bool,
+}
+
+/// An older page of the credit history (page 0 comes with the overview). Each page is one market request.
+#[tauri::command]
+async fn market_money(state: State<'_, AppState>, name: String, page: u32) -> CmdResult<MoneyPage> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    let (list, more) = stillsuit_core::market::money_page(&s, page, false).await.map_err(err)?;
+    Ok(MoneyPage { list, more })
 }
 
 #[derive(Serialize)]
@@ -896,6 +913,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         diag_log,
         market_overview,
         market_resource,
+        market_money,
         memory_get,
         memory_set,
         segment_get,
@@ -987,6 +1005,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         diag_log,
         market_overview,
         market_resource,
+        market_money,
         memory_get,
         memory_set,
         segment_get,

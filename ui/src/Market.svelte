@@ -4,6 +4,7 @@
   import { scope, current, multi, colorOf, target } from './scope.svelte';
   import { groupStore, resourceName } from './fishbowl/objectInfo';
   import LineChart from './LineChart.svelte';
+  import Credits from './Credits.svelte';
 
   // The market to look at: what is traded, one resource's prices and orders, your orders and credits. Trading stays
   // with the bot's code. The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
@@ -12,8 +13,8 @@
   type IndexEntry = { resource: string; count: number; buying: number | null; selling: number | null; avg_price: number | null };
   type Order = { _id: string; shard?: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
   type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
-  type Money = { date: string; tick?: number; type: string; change: number; balance: number; market?: Record<string, any> };
-  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null };
+  type Money = import('./Credits.svelte').Money;
+  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null; money_more: boolean };
 
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
 
@@ -96,11 +97,6 @@
     [...(detail?.stats ?? [])].map((s) => ({ ...s, t: Math.floor(Date.parse(`${s.date}T12:00:00Z`) / 1000) })).filter((s) => !isNaN(s.t)).sort((a, b) => a.t - b.t),
   );
   const span = $derived(days.length ? { from: days[0].t - 43200, to: days[days.length - 1].t + 43200 } : null);
-  /** What a credit change was: a market deal (amount, resource, price, rooms) or the kind of change in words. */
-  const kind = (m: Money) => {
-    const t = m.type.replace(/^market\./, '');
-    return t === 'sell' ? 'sold' : t === 'buy' ? 'bought' : t.replace(/[._]/g, ' ');
-  };
 </script>
 
 {#snippet orders(list: Order[])}
@@ -200,32 +196,7 @@
         </section>
 
         {#if overview.money?.length}
-          <section>
-            <h4>Credits, latest changes</h4>
-            <table>
-              <tbody>
-                {#each overview.money as m, i (i)}
-                  <tr>
-                    <td class="muted">{new Date(m.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                    <td class="num" class:plus={m.change > 0} class:minus={m.change < 0}>{m.change > 0 ? '+' : ''}{n(m.change, 3)}</td>
-                    <td>
-                      {#if m.market?.resourceType}
-                        {@const mk = m.market}
-                        <span class="deal">
-                          <span class="muted">{kind(m)}</span>
-                          {#if mk.amount != null}{n(mk.amount)}{/if}
-                          <img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />
-                          {#if mk.price != null}<span class="muted">at</span> {price(mk.price)}{/if}
-                          {#if mk.roomName}<span class="muted mono">· {mk.roomName}{mk.targetRoomName ? ` → ${mk.targetRoomName}` : ''}</span>{/if}
-                        </span>
-                      {:else}{kind(m)}{/if}
-                    </td>
-                    <td class="num muted">{n(m.balance, 0)}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </section>
+          <Credits {profile} first={overview.money} more={overview.money_more} />
         {/if}
       </div>
     </div>
@@ -269,10 +240,6 @@
   tr.inactive td { opacity: 0.55; }
   .sell { color: #ef8a80; }
   .buy { color: #7fd4a0; }
-  .plus { color: var(--ok); }
-  .minus { color: var(--fail); }
-  .deal { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .deal img { cursor: help; }
   .link { background: none; border: none; padding: 0; color: var(--text); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
   .link:hover { color: var(--accent); }
   @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } }

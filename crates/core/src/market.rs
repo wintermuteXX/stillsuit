@@ -128,10 +128,16 @@ pub async fn stats(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
 }
 
 /// Credits and the newest page of their history.
-pub async fn money(s: &Session, fresh: bool) -> Result<(Option<f64>, Value)> {
+pub async fn money(s: &Session, fresh: bool) -> Result<(Option<f64>, Value, bool)> {
     let me = get(s, "/api/auth/me", fresh).await?;
-    let history = get(s, "/api/user/money-history?page=0", fresh).await?;
-    Ok((me["money"].as_f64(), history["list"].clone()))
+    let (list, more) = money_page(s, 0, fresh).await?;
+    Ok((me["money"].as_f64(), list, more))
+}
+
+/// One page (20 changes, newest first) of the credit history, and whether there are older ones.
+pub async fn money_page(s: &Session, page: u32, fresh: bool) -> Result<(Value, bool)> {
+    let v = get(s, &format!("/api/user/money-history?page={page}"), fresh).await?;
+    Ok((v["list"].clone(), v["hasMore"].as_bool().unwrap_or(false)))
 }
 
 #[cfg(test)]

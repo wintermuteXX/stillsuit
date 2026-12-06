@@ -6,6 +6,23 @@ const now = Math.floor(Date.now() / 1000);
 // Demo shards of the made-up MMO account; colours set in Settings are kept while the page is open.
 const shardColors: Record<string, string> = {};
 const PALETTE = ['#f0b43c', '#5aa9e6', '#b18cf0'];
+// Made-up credit history: sales, purchases and fees on two shards, 20 a page, newest first.
+function demoMoney(page: number) {
+  const res = ['U', 'O', 'H', 'energy', 'XGHO2'];
+  let balance = 1234567.891 - page * 60000;
+  return Array.from({ length: 20 }, (_, i) => {
+    const k = page * 20 + i;
+    const r = res[k % res.length];
+    const type = k % 7 === 3 ? 'market.fee' : k % 5 === 2 ? 'market.buy' : 'market.sell';
+    const amount = 500 + ((k * 137) % 4000);
+    const price = r === 'XGHO2' ? 950 : r === 'energy' ? 1.1 : 20 + (k % 6);
+    const change = type === 'market.fee' ? -amount * price * 0.05 : type === 'market.buy' ? -amount * price : amount * price;
+    const m = { _id: `money${k}`, date: new Date(Date.now() - k * 2.6 * 3600e3).toISOString(), tick: 58312100 - k * 900, shard: k % 4 === 1 ? 'shard1' : 'shard3', type, change: +change.toFixed(3), balance: +balance.toFixed(3),
+      market: { resourceType: r, amount, price, roomName: k % 4 === 1 ? 'E5S5' : 'W1N4', ...(type === 'market.fee' ? (k % 2 ? { changeOrderPrice: price + 1 } : {}) : { targetRoomName: `W${k % 9}N${k % 5}`, npc: k % 9 === 0 }) } };
+    balance -= change;
+    return m;
+  });
+}
 const demoShards = () => [
   { name: 'shard0', rooms: 0, reserved: 0, cpu: 0, in_use: false },
   { name: 'shard1', rooms: 2, reserved: 1, cpu: 0, in_use: true },
@@ -139,8 +156,12 @@ export function installMock() {
             my_orders: [{ _id: 'm1', shard: 'shard3', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
               { _id: 'm2', shard: 'shard3', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false },
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
-            money: [{ date: new Date(Date.now() - 3600e3).toISOString(), type: 'market.sell', change: 5040.0, balance: 1234567.891, market: { resourceType: 'O', amount: 12000, price: 0.42, roomName: 'W1N4', targetRoomName: 'W9N9' } },
-              { date: new Date(Date.now() - 7200e3).toISOString(), type: 'market.fee', change: -126.0, balance: 1229527.891, market: {} }] };
+            money_more: true,
+            money: demoMoney(0) };
+        case 'market_money': {
+          const pg = (args as { page: number }).page;
+          return { list: demoMoney(pg), more: pg < 3 };
+        }
         case 'market_resource': {
           const r = (args as { resource: string }).resource;
           const base = r === 'energy' ? 1.1 : r === 'pixel' ? 4500 : 0.5;

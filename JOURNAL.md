@@ -1286,3 +1286,13 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     folded, History lines per shard, colour change in Settings reaching the sidebar. Not checked against a real second
     MMO shard (the account uses one) and not in the real app window.
   - Issue #15 opened with proposals for a more informative "Credits, latest changes".
+- **Credits view redone (issue #15, all seven proposals):** the "Credits, latest changes" list of the Market tab is
+  now its own part (`Credits.svelte`): period chips (24 h, 7 days, all loaded); tiles for earned, spent, fees,
+  other and net; a balance chart; a table per resource (sold, bought, average price, credits; a click filters the
+  list); filters by kind (sales, purchases, fees, other) and by resource; rows with "2 h ago" (date and tick on
+  hover), green income and red spending, the deal's shard dot on the MMO, both rooms of a deal as links that open
+  the room view on that shard, NPC deals marked, fees described with the order they were for (and its new price);
+  "Load more" reads older pages (20 changes each, one market request) through the new `market_money` command, and
+  the summary says when the loaded changes do not cover the whole period. The real MMO answer was checked first: each
+  change has date, tick, shard, type, change, balance and the deal. `ago()` says "1 day ago". Checked in the
+  browser with demo credit history (three pages loaded, fee filter); tests, clippy and the build pass.
