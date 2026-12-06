@@ -1491,3 +1491,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   existing changes. Refused: names with a dot, a name that exists (click it instead). The mock now answers a
   memory path from its demo memory (null when missing). Checked in the browser with the mock: both ways, the
   duplicate name, the confirmation and the notice.
+- **Memory writing and new keys checked in the real app** by the user; issue #4 closed.
