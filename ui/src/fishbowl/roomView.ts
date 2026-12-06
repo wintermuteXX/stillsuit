@@ -234,6 +234,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         lighting: 'normal',
         // As in the Screeps client: own ramparts and structure outlines green, everyone else's red (needs `player`).
         userOwnerColor: true,
+        // Flags in their own two colours, as in the client. Without it the renderer takes `color` for a hex text and
+        // stops on the numbers the server sends (the whole tick was lost, not only the flag).
+        userFlagColor: true,
         gameData,
       },
     });

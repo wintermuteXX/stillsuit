@@ -1602,3 +1602,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
     `main` is uploaded) and killed, safe mode refused as already active, spawn destroyed, room unclaimed, respawned.
     The test's first runs waited wrongly for the creep (`spawning` is false afterwards, not missing).
   - The mock has a small room of the player for the panel (and `__select` checks the forms); checked in the browser.
+- **Flags did not show in the room view** (user). The renderer draws flags in their two colours only with the world
+  option `userFlagColor`; without it it takes `color` for a hex text and calls `substring` on the server's number,
+  which threw inside `applyState`. That lost the whole tick, not only the flag: the tile panel had no objects in a
+  room with a flag (seen in the mock too, where it first looked like a mock quirk). Now `userFlagColor: true`; the
+  flag is drawn with its name. Also: frames of a tick without `flags` now mean no flags (checked read-only on the MMO:
+  rooms with flags send them every tick, rooms without leave the key out, and the private server leaves it out when
+  the last flag goes), so a removed last flag disappears. Unit test; checked in the mock.

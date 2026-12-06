@@ -84,10 +84,12 @@ impl RoomState {
             self.game_time = Some(t);
         }
         // The player's own flags in this room, as the server keeps them: "name~color~secondary~x~y|…" (names with
-        // `|` and `~` escaped). They become objects of type "flag", which the renderer draws.
-        if let Some(f) = data.get("flags") {
+        // `|` and `~` escaped). They become objects of type "flag", which the renderer draws. Every tick's frame
+        // (the ones with `gameTime`) carries them while there are any; without them there are none (the server
+        // leaves the key out when it has nothing, e.g. after the last flag was removed).
+        if data.get("flags").is_some() || data.get("gameTime").is_some() {
             self.objects.retain(|_, o| o["type"] != "flag");
-            for flag in parse_flags(f.as_str().unwrap_or_default()) {
+            for flag in parse_flags(data["flags"].as_str().unwrap_or_default()) {
                 self.objects.insert(format!("flag:{}", flag["name"].as_str().unwrap_or_default()), flag);
             }
         }
@@ -637,9 +639,14 @@ mod tests {
         st.apply(&serde_json::json!({"flags": "Flag1~1~1~2~3"}));
         assert_eq!(st.objects_list().iter().filter(|o| o["type"] == "flag").count(), 1);
         st.apply(&serde_json::json!({"objects": {}}));
-        assert_eq!(st.objects_list().len(), 1, "frames without flags keep them");
+        assert_eq!(st.objects_list().len(), 1, "a frame that is not a tick keeps them");
+        st.apply(&serde_json::json!({"objects": {}, "gameTime": 5, "flags": "Flag1~1~1~2~3"}));
+        assert_eq!(st.objects_list().len(), 1);
         st.apply(&serde_json::json!({"flags": ""}));
         assert!(st.objects_list().is_empty(), "an empty string removes them");
+        st.apply(&serde_json::json!({"flags": "Flag1~1~1~2~3"}));
+        st.apply(&serde_json::json!({"objects": {}, "gameTime": 6}));
+        assert!(st.objects_list().is_empty(), "a tick without flags: the last one was removed");
     }
 
     #[test]
