@@ -284,7 +284,7 @@
     untrack(draw);
   });
 
-  // Mouse: drag to move, wheel to zoom at the mouse, hover for details, click to keep them.
+  // Mouse: drag to move, wheel to zoom at the mouse, hover for details, click to keep them, double click for the room view.
   let drag = $state<{ x: number; y: number; cx: number; cy: number; moved: boolean } | null>(null);
   const at = (e: MouseEvent) => {
     const b = canvas.getBoundingClientRect();
@@ -321,6 +321,11 @@
     }
     if (drag?.moved) want();
     drag = null;
+  }
+  function dbl(e: MouseEvent) {
+    const { mx, my } = at(e);
+    const room = roomAt(mx, my);
+    if (room && onshow && rooms.get(room)?.exists !== false) onshow(profile, room, info?.shard ?? null);
   }
   function wheel(e: WheelEvent) {
     e.preventDefault();
@@ -406,7 +411,7 @@
 
   <div class="stage" bind:this={box}>
     <canvas bind:this={canvas} style:width="{w}px" style:height="{h}px"
-      onmousedown={down} onmousemove={move} onmouseup={up} onmouseleave={() => { hover = null; drag = null; }}
+      onmousedown={down} onmousemove={move} onmouseup={up} ondblclick={dbl} onmouseleave={() => { hover = null; drag = null; }}
       class:dragging={!!drag?.moved}></canvas>
     {#if info && tooFar}<div class="note">Zoom in to see who owns the rooms (the server allows few map requests).</div>{/if}
     {#if shown && info}
@@ -439,7 +444,7 @@
     <span><i class="dashed"></i>reserved</span>
     <span><i style:background="#4cc38a" style:opacity="0.4"></i>novice zone</span>
     <span><i style:background="#64b5f6" style:opacity="0.4"></i>respawn zone</span>
-    <span>Drag to move, wheel to zoom, click a room to keep its details. Owners are read once and kept 15 minutes.</span>
+    <span>Drag to move, wheel to zoom, click a room to keep its details, double-click to open it in the room view. Owners are read once and kept 15 minutes.</span>
   </div>
 </div>
 

@@ -1542,3 +1542,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - Found in the mock: a kept card lost its button as soon as the mouse moved over the map (the hovered room took
     the card); now a clicked room keeps the card. The zoom-in note sat under the card; it moved to the bottom.
   - Help, Settings → Tabs, guide section and picture (`guide-shots` takes "World map"), changelog.
+- **World map: double click opens the room view** (user). Double-clicking a room on the map shows it in the room
+  view (Control tab), like the button on a kept card. Hint line, Help, guide and changelog say so. Checked in the
+  mock.
