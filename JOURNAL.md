@@ -1350,3 +1350,31 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   `CONTRIBUTING.md`: the folder layout, building (with the `?mock` UI), the checks CI runs, licences when a
   dependency changes, the start test, and ground rules (no secrets or real player data, the request brake, bot code
   is the player's). The README links both.
+- **Security review before going public (issue #8).** Went through what the issue lists and a bit more:
+  - **Found and fixed: console links could run commands without saying so.** `data-run`, `data-fill`, `data-room`
+    and `data-url` were on the sanitiser's allow list so the app could set them, but a bot's own text could carry
+    them too. A bot that logs another player's text (a room sign, a creep name, a market order) could pass on
+    `<a data-run="…">` that runs a console command on a click, with no hover text. Now the sanitiser removes those
+    attributes from every element first and sets them only from the recognised client idioms, which always carry
+    "Run: …" / "Fill in: …" as the title. A test tries the attack (it failed on the old code).
+  - **Found and fixed: badges bypassed the request brake.** `badge_svg` sent its request directly; the Rankings tab
+    loads many badges from the MMO. Every request to a game server now goes through one function (`Api::braked`)
+    that applies the brake and treats 429 answers.
+  - **Checked, fine:** logins live in the keychain (Secret Service, Keychain, Credential Manager; the Linux backend is
+    compiled in) and never reach URLs, logs or diagnostics (diagnostics list `has_login` only); the websocket uses
+    wss on https servers; passwords for scenario accounts go to the server CLI over stdin, not the process list. The
+    capabilities cover only the main and fishbowl windows (web windows get no commands), no shell plugin; CSP allows
+    scripts from the app only and server traffic only through Rust; own tabs are sandboxed without top navigation;
+    `open_url` and web windows take https only. Speech strips leading `-` and Windows reads text from stdin. Bot
+    installs: https sources, full commit hashes, checksums, tar entries only files and folders inside the target,
+    builds in a throwaway container. `{@html}` is used only for sanitised console lines and highlight.js output of
+    shipped examples. Updates need the project's signature.
+  - **Accepted:** the `srv://` badge route answers with `Access-Control-Allow-Origin: *`, so a page in an own tab
+    could read public badge SVGs and learn profile names by trying them; it cannot reach anything else. No navigation
+    guard on the main window: nothing in it can navigate (sanitised HTML, sandboxed frames).
+  - **Repository:** the current files hold no logins, personal data or room names (the Gmail addresses are authors in
+    third-party licence texts). The history still has the account's room names in three commits from 29 Nov to
+    1 Dec (tests and journal lines, replaced in current files on 2 Dec); removing them needs another history rewrite
+    and force push, the user's call.
+  - `SECURITY.md`: how to report privately (GitHub advisories) and what the app does to protect logins and the
+    computer; the issue template config points security reports there.

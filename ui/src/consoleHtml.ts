@@ -1,7 +1,7 @@
 // Console output as the Screeps client shows it: bots colour and lay out their logs with HTML (spans, tables, links,
 // resource icons). Bot output is untrusted, so it goes through DOMPurify with a short list of formatting tags, and
 // nothing in it can run code here:
-// - `onclick` is never kept. Three well-known idioms of the official client are recognised instead and turned into
+// - `onclick` and `data-*` from the bot are never kept. Three well-known idioms of the official client are recognised instead and turned into
 //   STILLSUIT actions: running a console command (`Console.sendCommand('…')`), filling the input (Ace `setValue('…')`)
 //   and selecting an object (`RoomViewPendingSelector`, which also carries a room link).
 // - Links: `#!/room/[shard/]W1N1` opens the room view, https links open in the browser; nothing navigates this window.
@@ -70,8 +70,12 @@ function safeStyle(css: string): string {
 }
 
 const purify = DOMPurify(window);
+// The action attributes are ours: written below from what was recognised, never taken from the bot's text. A bot
+// that logs another player's text (a room sign, a creep name) would otherwise pass on a link that runs a command.
+const ACTIONS = ['data-run', 'data-fill', 'data-room', 'data-url'];
 purify.addHook('beforeSanitizeAttributes', (node) => {
   if (!(node instanceof Element)) return;
+  for (const a of ACTIONS) node.removeAttribute(a);
   if (node.tagName === 'A') {
     const href = node.getAttribute('href') ?? '';
     const room = href.match(ROOM_HREF);

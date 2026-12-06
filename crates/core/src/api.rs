@@ -38,9 +38,10 @@ impl Api {
         Api { base: base.trim_end_matches('/').to_string(), http }
     }
 
-    async fn send(&self, req: reqwest::RequestBuilder, url: &str) -> Result<Value> {
+    /// Sends through the shared brake (ratelimit.rs): endpoints the server said are used up, and the overall pace to
+    /// the MMO. Every request to a server goes through here.
+    async fn braked(req: reqwest::RequestBuilder, url: &str) -> Result<reqwest::Response> {
         let http_err = |e: reqwest::Error| Error::Http { url: url.into(), message: short_error(&e) };
-        // The shared brake (ratelimit.rs): endpoints the server said are used up, and the overall pace to the MMO.
         let (host, endpoint) = match reqwest::Url::parse(url) {
             Ok(u) => (u.host_str().unwrap_or_default().to_string(), ratelimit::endpoint_of(u.path())),
             Err(_) => (String::new(), String::new()),
@@ -61,6 +62,13 @@ impl Api {
         if too_many {
             return Err(Error::Api(format!("{endpoint}: too many requests; the server asks to wait")));
         }
+        Ok(res)
+    }
+
+    async fn send(&self, req: reqwest::RequestBuilder, url: &str) -> Result<Value> {
+        let http_err = |e: reqwest::Error| Error::Http { url: url.into(), message: short_error(&e) };
+        let res = Self::braked(req, url).await?;
+        let status = res.status();
         let text = res.text().await.map_err(http_err)?;
         if status == reqwest::StatusCode::UNAUTHORIZED {
             return Err(Error::Api("unauthorized".into()));
@@ -114,7 +122,7 @@ impl Api {
     /// A player's badge as SVG (`/api/user/badge-svg`); `username` must already be URL-safe.
     pub async fn badge_svg(&self, username: &str) -> Result<Vec<u8>> {
         let url = format!("{}/api/user/badge-svg?username={username}", self.base);
-        let res = self.http.get(&url).send().await.map_err(|e| Error::Http { url: url.clone(), message: short_error(&e) })?;
+        let res = Self::braked(self.http.get(&url), &url).await?;
         if !res.status().is_success() {
             return Err(Error::Http { url, message: res.status().to_string() });
         }

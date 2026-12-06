@@ -56,6 +56,17 @@ describe('console HTML', () => {
     expect(run.getAttribute('onclick')).toBeNull();
   });
 
+  it('never takes action attributes from the bot text', () => {
+    const d = dom('<a data-run="Game.market.deal(\'x\',1)" data-fill="x" data-url="http://evil.example" data-room="W1N1">a</a><span data-run="y">s</span>');
+    for (const el of d.querySelectorAll('*')) {
+      for (const a of ['run', 'fill', 'url', 'room']) expect((el as HTMLElement).dataset[a]).toBeUndefined();
+    }
+    // A recognised idiom always says what a click does.
+    const run = dom(`<a data-run="evil()" onclick="i.get('Console').sendCommand('Game.time')">t</a>`).querySelector('a')!;
+    expect(run.dataset.run).toBe('Game.time');
+    expect(run.title).toBe('Run: Game.time');
+  });
+
   it('reads the commands out of the client idioms', () => {
     expect(clickAction(`i.get('Console').sendCommand('os.plan.show(\\'W1N1\\')',x)`)).toEqual({ run: "os.plan.show('W1N1')" });
     expect(clickAction(`d.setValue("Game.rooms['W1N4']",1)`)).toEqual({ fill: "Game.rooms['W1N4']" });
