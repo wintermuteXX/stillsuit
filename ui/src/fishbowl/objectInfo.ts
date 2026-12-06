@@ -157,9 +157,14 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       rows.push(['Builds', title(o.structureType ?? '?')]);
       if (o.progressTotal) rows.push(['Progress', `${n(o.progress ?? 0)} / ${n(o.progressTotal)}`]);
       break;
-    case 'resource':
-      store = [{ res: o.resourceType ?? 'energy', amount: o.amount ?? 0 }];
+    // A dropped resource. The server sends it as type `energy` (whatever it is) with the amount under the
+    // resource's own name (`energy: 500`, `H: 300`); `resource` with `amount` is the API's name for it.
+    case 'energy':
+    case 'resource': {
+      const res = String(o.resourceType ?? 'energy');
+      store = [{ res, amount: Number(o[res] ?? o.amount ?? 0) }];
       break;
+    }
     case 'rampart':
       rows.push(['Public', o.isPublic ? 'yes' : 'no']);
       break;
@@ -219,8 +224,9 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   if (o.off) rows.push(['Disabled', 'yes (not enough room level)']);
   if (o.type === 'tombstone' && o.creepName) rows.push(['Creep', String(o.creepName)]);
 
+  const dropped = o.type === 'energy' || o.type === 'resource';
   const more: Row[] = Object.entries(o)
-    .filter(([k, v]) => !HANDLED.has(k) && !/Id$/.test(k) && v != null && v !== '' && (typeof v !== 'object' || Array.isArray(v)) && String(v).length < 80)
+    .filter(([k, v]) => !HANDLED.has(k) && !(dropped && k === o.resourceType) && !/Id$/.test(k) && v != null && v !== '' && (typeof v !== 'object' || Array.isArray(v)) && String(v).length < 80)
     .map(([k, v]): Row => {
       const left = /Time$/.test(k) ? until(v) : null;
       if (left != null) return [words(k.replace(/Time$/, '')), left >= 0 ? `in ${ticks(left)}` : `${ticks(-left)} ago`];
@@ -228,12 +234,14 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
     });
   rows.push(['ID', o._id]);
 
-  const label = o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
+  const label = dropped
+    ? `Dropped ${resourceName(String(o.resourceType ?? 'energy')).toLowerCase()}`
+    : o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
   return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, store, more };
 }
 
 /** Topmost first, as the client lists them: creeps, then structures, then the rest. */
 export function cardsAt(objects: Obj[], users: Users, gameTime: number | null, x: number, y: number): Card[] {
-  const rank = (o: Obj) => (o.type === 'creep' || o.type === 'powerCreep' ? 0 : o.type === 'rampart' ? 1 : o.type === 'resource' || o.type === 'tombstone' ? 2 : o.type === 'road' ? 4 : 3);
+  const rank = (o: Obj) => (o.type === 'creep' || o.type === 'powerCreep' ? 0 : o.type === 'rampart' ? 1 : o.type === 'resource' || o.type === 'energy' || o.type === 'tombstone' ? 2 : o.type === 'road' ? 4 : 3);
   return objects.filter((o) => o.x === x && o.y === y).sort((a, b) => rank(a) - rank(b)).map((o) => describe(o, users, gameTime));
 }

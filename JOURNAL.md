@@ -1430,3 +1430,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   select in the view's CSS); WebKitGTK itself needs a look in the app.
 - **Room view menu, two rows of buttons** (user's wish): under "Jump to" only Autopilot and the zoom group; Lock,
   Map, Visuals, fps and fullscreen in the row below.
+- **Room view: dropped resources** (user: energy on the ground showed only its ID, the amount under More). The
+  server sends a dropped resource as type `energy` whatever it is, with the amount under the resource's own name
+  (`energy: 500`, `H: 300`); the renderer's metadata has an `energy` object and no `resource` one. The cards knew
+  only `resource` with `amount`. Now both read: the title says what lies there ("Dropped energy", "Dropped
+  hydrogen", "Dropped catalyzed ghodium alkalide"), the amount shows with the game's icon, More stays empty, and
+  dropped resources sort with tombstones on a tile. Tested for energy, a mineral, a compound, power and ops.

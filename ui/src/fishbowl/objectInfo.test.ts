@@ -71,6 +71,17 @@ describe('tile cards', () => {
     // An unknown time field still reads as ticks, under a readable name.
     expect(more({ type: 'road', someNewTime: 1010 }).more).toEqual([['Some new', 'in 10 ticks']]);
   });
+  it('shows a dropped resource with its amount, whatever it is', () => {
+    // As the server sends it: type `energy`, the amount under the resource's name.
+    for (const [res, name] of [['energy', 'Dropped energy'], ['H', 'Dropped hydrogen'], ['XGHO2', 'Dropped catalyzed ghodium alkalide'], ['power', 'Dropped power'], ['ops', 'Dropped ops']]) {
+      const c = more({ type: 'energy', resourceType: res, [res]: 300 });
+      expect(c.title).toBe(name);
+      expect(c.store).toEqual([{ res, amount: 300 }]);
+      expect(c.more).toEqual([]);
+      expect(c.rows).toEqual([['ID', 'self']]);
+    }
+    expect(more({ type: 'resource', resourceType: 'O', amount: 7 }).store).toEqual([{ res: 'O', amount: 7 }]);
+  });
   it('says where portals lead, what ruins were, and what others hold', () => {
     expect(more({ type: 'portal', destination: { room: 'W10N10', shard: 'shard2' } }).rows).toContainEqual(['Leads to', 'shard2 · W10N10']);
     expect(more({ type: 'portal', destination: { room: 'W20N20', x: 5, y: 6 } }).rows).toContainEqual(['Leads to', 'W20N20 (5, 6)']);
