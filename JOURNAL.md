@@ -1243,3 +1243,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   room's last mark kept it as a bookmark. That rule is gone too: a room without marks stays listed while it is the
   player's or has a score, and otherwise leaves the table. Checked: unbookmarking a scored room keeps its row without
   marks, unbookmarking a room without a score removes the row, no ✕ left.
+- **Several MMO shards and the layout, design only (issue #1):** checked what the MMO tells about shards in use:
+  `/api/auth/me` has `cpuShard` (CPU per shard), `/api/user/rooms` lists rooms per shard, so the shards in use can be
+  found without a shard field in the profile. Mockups (a private design canvas, not in the repo) for three layouts:
+  A tabs that follow the profile, B a Play / Lab switch, C a grouped sidebar (Live, Bot data, Lab for local servers,
+  Reference, Settings at the bottom) with profile and shard chips at the top. **The user picked C.** Shard views
+  drawn: Empire grouped by shard (GCL and credits global, CPU per shard), console with a shard badge per line, shard
+  filter and a "Run on" shard, Memory and segments per shard plus InterShardMemory, Market orders per shard with
+  global credits, the MMO profile listing the shards it found. The user also wants a colour per shard, set in
+  Settings: suggested a dot next to the shard name everywhere (chips, console, Empire, Market, room view label,
+  History lines), a fixed palette without green/red/orange, assigned on its own, and a thin stripe on top when one
+  shard is picked (most useful in Memory and the console input). No code changed yet.
