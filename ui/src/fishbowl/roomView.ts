@@ -216,6 +216,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         metadata,
         CELL_SIZE: 100,
         ROOM_SIZE: 50,
+        // How far a creep lunges toward what it harvests, attacks, heals or reserves. The renderer has no default:
+        // without it the lunge moved the creep to NaN and it vanished until its next step (e.g. a mineral harvester
+        // standing on its container).
+        ATTACK_PENETRATION: 10,
         VIEW_BOX,
         RENDER_SIZE: { width: 2048, height: 2048 },
         BADGE_URL,

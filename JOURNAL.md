@@ -1437,3 +1437,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   hydrogen", "Dropped catalyzed ghodium alkalide"), the amount shows with the game's icon, More stays empty, and
   dropped resources sort with tombstones on a tile. Tested for energy, a mineral, a compound, power and ops.
 - **Room view zoom, menu and creep following checked in the real app** by the user; issues #19, #20 and #21 closed.
+- **Room view: a harvesting creep vanished** (#22; user: a mineral harvester on its container disappeared although
+  its TTL was not over; the tile card still showed it). The websocket frames were fine (checked with the new
+  `stillsuit room <room> --dump`, which prints each frame as JSON): the creep came complete and stayed. The cause
+  was in the renderer config: it had no `ATTACK_PENETRATION`, and the renderer has no default. The lunge toward a
+  harvest, attack, heal or reserve target moved the creep by NaN pixels, and it stayed invisible until it stepped
+  again, so creeps that work in place (miners on containers) were gone for good. Now set to 10. Type check and
+  UI tests pass; the room view needs WebGL, so it needs a look in the real app.

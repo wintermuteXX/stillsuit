@@ -122,6 +122,9 @@ enum Cmd {
         profile: Option<String>,
         #[arg(long, default_value_t = 10)]
         seconds: u64,
+        /// Print each frame as received (one JSON line each) instead of a summary
+        #[arg(long)]
+        dump: bool,
     },
     /// Signed-in request to the server API, printed as JSON (for debugging)
     Api {
@@ -410,7 +413,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Scenario { action } => scenario_cmd(action).await,
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
-        Cmd::Room { room, profile, seconds } => {
+        Cmd::Room { room, profile, seconds, dump } => {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
             let session = Session::open(&name, p, &Keyring).await?;
@@ -419,6 +422,9 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(seconds);
             while let Ok(Some(frame)) = tokio::time::timeout_at(deadline, stream.frames.recv()).await {
                 match frame {
+                    socket::RoomFrame::Data { room, data } if dump => {
+                        println!("{}", serde_json::json!({ "room": room, "data": data }));
+                    }
                     socket::RoomFrame::Data { room, data } => {
                         let objects = data["objects"].as_object();
                         let n = objects.map(|o| o.len()).unwrap_or(0);
