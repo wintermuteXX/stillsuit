@@ -426,6 +426,23 @@ async fn world_block(state: State<'_, AppState>, name: String, shard: Option<Str
     stillsuit_core::worldmap::block(&s, bx, by, fresh).await.map_err(err)
 }
 
+/// Sources and the like of one room (read once per session).
+#[tauri::command]
+async fn world_room(state: State<'_, AppState>, name: String, shard: Option<String>, room: String) -> CmdResult<stillsuit_core::worldmap::RoomFacts> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    let s = s.on_shard(shard);
+    stillsuit_core::worldmap::room_facts(&s, &room).await.map_err(err)
+}
+
+/// A player's World and Power rank this season (kept 5 minutes).
+#[tauri::command]
+async fn world_ranks(state: State<'_, AppState>, name: String, username: String) -> CmdResult<stillsuit_core::worldmap::Ranks> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::worldmap::ranks(&s, &username).await.map_err(err)
+}
+
 // ---- official stats ----
 
 /// One of the server's own statistics per room over 8, 180 or 1440 minutes a value (kept 5 minutes; `fresh` asks again).
@@ -1064,6 +1081,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         power_get,
         world_info,
         world_block,
+        world_room,
+        world_ranks,
         overview_get,
         shards_get,
         shard_color_set,
@@ -1163,6 +1182,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         power_get,
         world_info,
         world_block,
+        world_room,
+        world_ranks,
         overview_get,
         shards_get,
         shard_color_set,

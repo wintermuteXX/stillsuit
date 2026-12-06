@@ -1545,3 +1545,20 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - **World map: double click opens the room view** (user). Double-clicking a room on the map shows it in the room
   view (Control tab), like the button on a kept card. Hint line, Help, guide and changelog say so. Checked in the
   mock.
+- **World map: more about each room** (user: badges, mineral, sources, rank).
+  - Checked on the MMO (`tests/live_worldmap.rs`, ignored, prints keys and counts only): `map-stats` with
+    `statName: "minerals0"` gives everything "owner0" gave plus `minerals0 {type, density}` (324 of 400 rooms; not
+    on highways), and `users` carry the badge too, so the minerals cost no extra request. Sources are not on the map:
+    `room-objects` of a room has them. The invaders are user `2`, named "Invader" (22 rooms in the block looked at).
+  - Core: `MapRoom` gets `mineral` and `density`; `room_facts` (sources, controller, keeper lairs, portals from
+    `room-objects`, once per room and session) and `ranks` (World and Power place this season). Commands
+    `world_room`, `world_ranks`. Unit tests.
+  - Card: kind of room from the name (highway, crossroads, source keeper room, sector centre), sources, mineral
+    with density, the owner's badge and ranks. Sources and ranks are asked only for the room in the card, after
+    the mouse rests on it 350 ms (at once when clicked), each once.
+  - Map: badges and the mineral letter when rooms are 48 px or more; a "Minerals" view (kept) colours rooms by
+    mineral, stronger for denser, owners only as frames.
+  - Invaders in red (user); players' colours leave out the reds. No rank or badge asked for them.
+  - Found on the way: the sector lines lay beside the highways (the coordinate, not the room number, was taken
+    modulo 10); the mock had the same mistake. Highways are now tinted rooms instead of lines.
+  - Guide, help, changelog, picture. Checked in the mock.

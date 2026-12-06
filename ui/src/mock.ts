@@ -203,17 +203,31 @@ export function installMock() {
           for (let y = by * 20; y < by * 20 + 20; y++) {
             for (let x = bx * 20; x < bx * 20 + 20; x++) {
               const room = `${x < 0 ? `W${-x - 1}` : `E${x}`}${y < 0 ? `N${-y - 1}` : `S${y}`}`;
-              const hw = ((x % 10) + 10) % 10 === 0 || ((y % 10) + 10) % 10 === 0;
+              const hw = (x < 0 ? -x - 1 : x) % 10 === 0 || (y < 0 ? -y - 1 : y) % 10 === 0;
               const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
               const own = room === 'W1N4' || room === 'W7N7';
-              const owner = own ? 'stillsuit-test' : !hw && v < 0.22 ? names[Math.floor(Math.abs(x * 3 + y * 7) / 9) % names.length] : null;
+              const owner = own ? 'stillsuit-test' : !hw && v > 0.985 ? 'Invader' : !hw && v < 0.22 ? names[Math.floor(Math.abs(x * 3 + y * 7) / 9) % names.length] : null;
               const level = own ? (room === 'W1N4' ? 6 : 4) : owner ? (v < 0.07 ? 0 : 1 + Math.floor(v * 36) % 8) : null;
               const novice = !owner && x < -30 && y < -30;
               out.push({ room, exists: true, owner, level, novice, respawn: false, zone_until: novice ? Date.now() + 9 * 86_400_000 : null,
-                sign: owner && v < 0.12 ? 'Territory of the swarm' : null, sign_by: owner && v < 0.12 ? owner : null, power_enabled: v > 0.97 });
+                sign: owner && v < 0.12 ? 'Territory of the swarm' : null, sign_by: owner && v < 0.12 ? owner : null, power_enabled: v > 0.97,
+                mineral: hw ? null : 'HOUKLZX'[Math.floor(v * 977) % 7], density: hw ? null : 1 + (Math.floor(v * 331) % 4) });
             }
           }
           return out;
+        }
+        case 'world_room': {
+          const { room } = args as { room: string };
+          const m = /^[WE](\d+)[NS](\d+)$/.exec(room);
+          const a = m ? Number(m[1]) % 10 : 0;
+          const b = m ? Number(m[2]) % 10 : 0;
+          const keeper = a >= 4 && a <= 6 && b >= 4 && b <= 6 && !(a === 5 && b === 5);
+          return { sources: keeper ? 3 : (a + b) % 3 === 0 ? 1 : 2, controller: !keeper, keeper_lairs: keeper ? 4 : 0, portals: a === 5 && b === 5 ? 3 : 0 };
+        }
+        case 'world_ranks': {
+          const { username } = args as { username: string };
+          const h = [...username].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 1500;
+          return { season: new Date().toISOString().slice(0, 7), world: h + 1, power: h % 3 ? h * 2 + 5 : null };
         }
         case 'power_get': {
           const h = 3600_000;

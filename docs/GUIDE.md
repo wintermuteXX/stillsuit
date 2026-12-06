@@ -105,10 +105,16 @@ creating, upgrading, renaming and deleting stay with the game.
 ![World map](images/world-map.png)
 
 The MMO shard as a map: the terrain, who owns or reserves each room (your rooms in the shard's colour with a white
-frame, every other player in a colour of their own, reserved rooms dashed), controller levels, novice and respawn
+frame, every other player in a colour of their own, invaders in red, reserved rooms dashed), controller levels, novice and respawn
 zones. Drag to move, zoom with the wheel or the buttons, type a room into "Go to room" or jump back with "Your
 rooms". Hover a room to see its owner, level, zone and sign; a click keeps the card open with a button that shows the
 room in the room view (× lets go). A double click opens the room in the room view at once.
+
+The card also tells what the map does not: the kind of room (highway, source keeper room, sector centre), how many
+sources it has and its mineral with the density, and the owner's badge and place on this season's World and Power
+boards. Sources and ranks are asked for the room in the card only, once. Zoomed in far, the rooms show the owner's
+badge and the mineral letter. With **Minerals** at the top the map is coloured by mineral instead (a stronger colour
+is a denser mineral) and owners are only frames.
 
 The map is read once, not live: the MMO allows only 60 map requests an hour, so owners are read for the part you look
 at when you are zoomed in, in blocks of 20 × 20 rooms, and kept 15 minutes. Refresh asks again. The terrain pictures

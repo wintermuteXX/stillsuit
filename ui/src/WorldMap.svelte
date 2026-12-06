@@ -10,7 +10,10 @@
   type MapRoom = {
     room: string; exists: boolean; owner: string | null; level: number | null; novice: boolean; respawn: boolean;
     zone_until: number | null; sign: string | null; sign_by: string | null; power_enabled: boolean;
+    mineral: string | null; density: number | null;
   };
+  type Facts = { sources: number; controller: boolean; keeper_lairs: number; portals: number };
+  type Ranks = { season: string; world: number | null; power: number | null };
   type Info = { shard: string | null; width: number; height: number; username: string; own: string[] };
 
   let { onshow }: { onshow?: (profile: string, room: string, shard: string | null) => void } = $props();
@@ -22,7 +25,16 @@
   const MAX_TERRAIN = 1600;
   const MIN_SIZE = 4;
   const MAX_SIZE = 160;
-  const PIC = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/map/' : 'srv://localhost/map/';
+  const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/' : 'srv://localhost/';
+  const PIC = `${SRV}map/`;
+  /** No srv scheme in the browser mock. */
+  const BADGES = !(import.meta.env.DEV && location.search.includes('mock'));
+  // The game's colours of the minerals; density 1 low … 4 ultra.
+  const MINERAL_COLOR: Record<string, string> = { H: '#cccccc', O: '#cccccc', U: '#48c5e5', L: '#24d490', K: '#9370ff', Z: '#fdd388', X: '#ff7a7a' };
+  const DENSITY = ['', 'low', 'moderate', 'high', 'ultra'];
+  /** The NPC that holds rooms with its strongholds and cores; always red on the map. */
+  const INVADER = 'Invader';
+  const INVADER_RED = '#e53935';
 
   const profile = $derived(current()?.login && current()?.kind === 'mmo' ? scope.profile : '');
   const shard = $derived(target());
@@ -34,6 +46,12 @@
   const rooms = new Map<string, MapRoom>();
   let version = $state(0);
   let pending = new Set<string>();
+  /** Fetched on demand for the room in the card: its sources (once per session), its owner's rank. */
+  let facts = $state<Record<string, Facts | 'failed'>>({});
+  let ranks = $state<Record<string, Ranks | 'failed'>>({});
+  /** What the map shows besides terrain: owners or minerals. */
+  const LKEY = 'stillsuit.worldmap.layer';
+  let layer = $state<'owners' | 'minerals'>(localStorage.getItem(LKEY) === 'minerals' ? 'minerals' : 'owners');
 
   // The view: the room coordinate at the centre and pixels per room.
   let cx = $state(0);
@@ -56,6 +74,18 @@
     return { x, y };
   }
   const nameOf = (x: number, y: number) => `${x < 0 ? `W${-x - 1}` : `E${x}`}${y < 0 ? `N${-y - 1}` : `S${y}`}`;
+  /** Highway, source keeper room or sector centre, from the name (sectors are 10 × 10 rooms). */
+  function kindOf(name: string): string | null {
+    const m = /^[WE](\d+)[NS](\d+)$/.exec(name);
+    if (!m) return null;
+    const a = Number(m[1]) % 10;
+    const b = Number(m[2]) % 10;
+    if (a === 0 && b === 0) return 'Crossroads (highway)';
+    if (a === 0 || b === 0) return 'Highway';
+    if (a === 5 && b === 5) return 'Sector centre';
+    if (a >= 4 && a <= 6 && b >= 4 && b <= 6) return 'Source keeper room';
+    return null;
+  }
   const inWorld = (x: number, y: number) => !!info && x >= -info.width / 2 && x < info.width / 2 && y >= -info.height / 2 && y < info.height / 2;
 
   // Close enough that the view spans at most 2 × 2 blocks, so the owners are read right away.
@@ -66,6 +96,8 @@
     error = '';
     blocks = {};
     rooms.clear();
+    facts = {};
+    ranks = {};
     picked = null;
     if (!profile) return;
     const name = profile;
@@ -174,12 +206,30 @@
     return null;
   }
 
+  // Player badges from the server (through the srv scheme), loaded when first needed and kept.
+  const badgePics = new Map<string, HTMLImageElement | 'failed'>();
+  const badgeUrl = (user: string) => `${SRV}badge/${profile}/${encodeURIComponent(user)}.svg`;
+  function badge(user: string): HTMLImageElement | null {
+    if (!BADGES || !profile) return null;
+    const p = badgePics.get(user);
+    if (p === 'failed') return null;
+    if (p) return p.complete && p.naturalWidth ? p : null;
+    const img = new Image();
+    img.onload = () => draw();
+    img.onerror = () => badgePics.set(user, 'failed');
+    img.src = badgeUrl(user);
+    badgePics.set(user, img);
+    return null;
+  }
+
   // Owners in a colour of their own, from the name; yours in the shard's colour (green without shards).
   function ownerColor(name: string): string {
     if (info && name === info.username) return shard ? colorOf(shard) : '#4cc38a';
+    if (name === INVADER) return INVADER_RED;
     let hsh = 0;
     for (const c of name) hsh = (hsh * 31 + c.charCodeAt(0)) | 0;
-    return `hsl(${Math.abs(hsh) % 360} 65% 58%)`;
+    // Players never get red: it is kept for the invaders.
+    return `hsl(${25 + (Math.abs(hsh) % 310)} 65% 58%)`;
   }
 
   function draw() {
@@ -210,10 +260,34 @@
         const img = terrain ? pic(room) : null;
         if (img) ctx.drawImage(img, X, Y, size, size);
         else {
-          ctx.fillStyle = '#2a2d33';
+          // Without terrain, highways (every tenth room: W0, W10, … E0, E10, …) are lighter.
+          ctx.fillStyle = (x < 0 ? -x - 1 : x) % 10 === 0 || (y < 0 ? -y - 1 : y) % 10 === 0 ? '#383c44' : '#2a2d33';
           ctx.fillRect(X, Y, size, size);
         }
         const owner = r?.owner ?? (own.has(room) ? info.username : null);
+        if (layer === 'minerals') {
+          if (r?.mineral) {
+            ctx.globalAlpha = 0.12 + 0.12 * (r.density ?? 1);
+            ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
+            ctx.fillRect(X, Y, size, size);
+            ctx.globalAlpha = 1;
+            if (size >= 14) {
+              ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
+              ctx.font = `700 ${Math.min(18, size / 2.4)}px system-ui, sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(r.mineral, X + size / 2, Y + size / 2);
+            }
+          }
+          if (owner && size >= 8) {
+            ctx.strokeStyle = owner === info.username ? '#fff' : ownerColor(owner);
+            ctx.lineWidth = 1.5;
+            if ((r?.level ?? 1) === 0) ctx.setLineDash([3, 3]);
+            ctx.strokeRect(X + 1, Y + 1, size - 2, size - 2);
+            ctx.setLineDash([]);
+          }
+          continue;
+        }
         if (owner) {
           const col = ownerColor(owner);
           const reserved = (r?.level ?? 1) === 0;
@@ -236,32 +310,40 @@
             ctx.textBaseline = 'middle';
             ctx.fillText(String(r.level), X + size / 2, Y + size / 2);
           }
+          // The player's badge in the corner when the rooms are big enough.
+          if (size >= 48) {
+            const b = owner === INVADER ? null : badge(owner);
+            const bs = Math.round(size / 3.2);
+            if (b) ctx.drawImage(b, X + 4, Y + 4, bs, bs);
+          }
         } else if (r && (r.novice || r.respawn)) {
           ctx.globalAlpha = 0.18;
           ctx.fillStyle = r.novice ? '#4cc38a' : '#64b5f6';
           ctx.fillRect(X, Y, size, size);
           ctx.globalAlpha = 1;
         }
+        if (r?.mineral && size >= 48) {
+          ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
+          ctx.font = `700 ${Math.round(size / 6)}px system-ui, sans-serif`;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(r.mineral, X + size - 4, Y + size - 3);
+        }
       }
     }
-    // Sector lines every 10 rooms (the highways), room lines when big enough.
-    ctx.lineWidth = 1;
-    for (let x = v.x0; x <= v.x1; x++) {
-      const sector = ((x % 10) + 10) % 10 === 0;
-      if (!sector && size < 14) continue;
-      ctx.strokeStyle = sector ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
+    // Room lines when big enough (the highways are tinted above).
+    if (size >= 14) {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
       ctx.beginPath();
-      ctx.moveTo(Math.round(px(x)) + 0.5, 0);
-      ctx.lineTo(Math.round(px(x)) + 0.5, h);
-      ctx.stroke();
-    }
-    for (let y = v.y0; y <= v.y1; y++) {
-      const sector = ((y % 10) + 10) % 10 === 0;
-      if (!sector && size < 14) continue;
-      ctx.strokeStyle = sector ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
-      ctx.beginPath();
-      ctx.moveTo(0, Math.round(py(y)) + 0.5);
-      ctx.lineTo(w, Math.round(py(y)) + 0.5);
+      for (let x = v.x0; x <= v.x1; x++) {
+        ctx.moveTo(Math.round(px(x)) + 0.5, 0);
+        ctx.lineTo(Math.round(px(x)) + 0.5, h);
+      }
+      for (let y = v.y0; y <= v.y1; y++) {
+        ctx.moveTo(0, Math.round(py(y)) + 0.5);
+        ctx.lineTo(w, Math.round(py(y)) + 0.5);
+      }
       ctx.stroke();
     }
     for (const [room, color] of [[hover?.room, 'rgba(255,255,255,0.8)'], [picked, '#f0b43c']] as const) {
@@ -281,6 +363,7 @@
     h;
     hover;
     picked;
+    layer;
     untrack(draw);
   });
 
@@ -383,6 +466,46 @@
     version;
     return shown ? rooms.get(shown) : undefined;
   });
+  $effect(() => localStorage.setItem(LKEY, layer));
+
+  // Sources and the owner's rank of the room in the card: asked when the mouse rests on it for a moment (or it is
+  // kept), once per room and player.
+  const kind = $derived(shown ? kindOf(shown) : null);
+  const fkey = (room: string) => `${info?.shard ?? ''}|${room}`;
+  let askTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const room = shown;
+    const owner = detail?.owner ?? null;
+    const exists = detail?.exists;
+    clearTimeout(askTimer);
+    if (!room || !profile || !exists) return;
+    const name = profile;
+    const sh = info?.shard ?? null;
+    askTimer = setTimeout(async () => {
+      const k = fkey(room);
+      const highway = kindOf(room)?.includes('ighway');
+      if (!highway && !(k in untrack(() => facts))) {
+        try {
+          const f = await invoke<Facts>('world_room', { name, shard: sh, room });
+          facts = { ...facts, [k]: f };
+        } catch {
+          facts = { ...facts, [k]: 'failed' };
+        }
+      }
+      if (owner && owner !== INVADER && !(owner in untrack(() => ranks))) {
+        try {
+          const r = await invoke<Ranks>('world_ranks', { name, username: owner });
+          ranks = { ...ranks, [owner]: r };
+        } catch {
+          ranks = { ...ranks, [owner]: 'failed' };
+        }
+      }
+    }, picked ? 0 : 350);
+  });
+  const fact = $derived(shown ? facts[fkey(shown)] : undefined);
+  const rank = $derived(detail?.owner ? ranks[detail.owner] : undefined);
+  const place = (n: number | null) => (n == null ? '–' : `#${n.toLocaleString()}`);
+
   const days = (ms: number) => {
     const d = (ms - Date.now()) / 86_400_000;
     return d >= 1 ? `${Math.round(d)} days` : `${Math.max(1, Math.round(d * 24))} h`;
@@ -402,6 +525,10 @@
       <button onclick={() => zoom(1.5)} aria-label="Zoom in">+</button>
     </div>
     <button onclick={home} disabled={!info?.own.length}>Your rooms</button>
+    <div class="layers" role="radiogroup" aria-label="Show">
+      <button role="radio" aria-checked={layer === 'owners'} class:on={layer === 'owners'} onclick={() => (layer = 'owners')}>Owners</button>
+      <button role="radio" aria-checked={layer === 'minerals'} class:on={layer === 'minerals'} onclick={() => (layer = 'minerals')}>Minerals</button>
+    </div>
     <button onclick={refresh} disabled={!info || tooFar || loading > 0}>{loading ? 'Loading…' : 'Refresh'}</button>
   </div>
   {#if !profile}
@@ -416,14 +543,30 @@
     {#if info && tooFar}<div class="note">Zoom in to see who owns the rooms (the server allows few map requests).</div>{/if}
     {#if shown && info}
       <div class="card" class:pinned={!!picked}>
-        <div class="top"><b class="mono">{shown}</b>{#if picked}<button class="x" onclick={() => (picked = null)} aria-label="Close">×</button>{/if}</div>
+        <div class="top"><b class="mono">{shown}</b>{#if kind}<span class="muted small kind">{kind}</span>{/if}{#if picked}<button class="x" onclick={() => (picked = null)} aria-label="Close">×</button>{/if}</div>
         {#if detail}
           {#if !detail.exists}<p class="muted">Outside the world.</p>
           {:else}
             {#if detail.owner}
-              <p><i class="sdot" style:background={ownerColor(detail.owner)}></i>{detail.owner}{detail.owner === info.username ? ' (you)' : ''}
-                · {detail.level ? `RCL ${detail.level}` : 'reserved'}</p>
-            {:else}<p class="muted">No owner.</p>{/if}
+              <div class="owner">
+                {#if BADGES && detail.owner !== INVADER}<img class="badge" src={badgeUrl(detail.owner)} alt="" width="30" height="30" />{:else}<i class="sdot big" style:background={ownerColor(detail.owner)}></i>{/if}
+                <div>
+                  <p><b>{detail.owner}</b>{detail.owner === info.username ? ' (you)' : ''} · {detail.level ? `RCL ${detail.level}` : 'reserved'}</p>
+                  {#if detail.owner === INVADER}
+                    <p class="small invader">NPC: a stronghold or invader core</p>
+                  {:else if rank && rank !== 'failed'}
+                    <p class="small muted" title="This season ({rank.season}): control points (World) and power processed (Power)">World {place(rank.world)} · Power {place(rank.power)}</p>
+                  {:else if rank !== 'failed'}<p class="small muted">Rank …</p>{/if}
+                </div>
+              </div>
+            {:else if !kind?.includes('ighway')}<p class="muted">No owner.</p>{/if}
+            {#if detail.mineral || fact}
+              <p class="res">
+                {#if fact && fact !== 'failed'}<span>{fact.sources} source{fact.sources === 1 ? '' : 's'}</span>{/if}
+                {#if detail.mineral}<span><b style:color={MINERAL_COLOR[detail.mineral]}>{detail.mineral}</b> mineral{detail.density ? `, ${DENSITY[detail.density]} density` : ''}</span>{/if}
+                {#if fact && fact !== 'failed' && fact.portals}<span>portal</span>{/if}
+              </p>
+            {:else if !kind?.includes('ighway')}<p class="small muted">Sources …</p>{/if}
             {#if detail.novice}<p class="zone novice">Novice zone{detail.zone_until ? ` · ${days(detail.zone_until)} left` : ''}</p>{/if}
             {#if detail.respawn}<p class="zone respawn">Respawn zone{detail.zone_until ? ` · ${days(detail.zone_until)} left` : ''}</p>{/if}
             {#if detail.power_enabled}<p class="small muted">Power enabled</p>{/if}
@@ -439,11 +582,17 @@
     {/if}
   </div>
   <div class="legend small muted">
+    {#if layer === 'minerals'}
+      {#each Object.entries(MINERAL_COLOR) as [m, c] (m)}<span><b style:color={c}>{m}</b></span>{/each}
+      <span>stronger colour: denser mineral; frames: owners</span>
+    {:else}
     <span><i class="mine" style:background={shard ? colorOf(shard) : '#4cc38a'}></i>yours (white frame)</span>
-    <span><i style:background="linear-gradient(90deg, hsl(0 65% 58%), hsl(60 65% 58%), hsl(140 65% 58%), hsl(280 65% 58%))"></i>other players (one colour each)</span>
+    <span><i style:background="linear-gradient(90deg, hsl(40 65% 58%), hsl(140 65% 58%), hsl(220 65% 58%), hsl(320 65% 58%))"></i>other players (one colour each)</span>
+    <span><i style:background={INVADER_RED}></i>invaders</span>
     <span><i class="dashed"></i>reserved</span>
     <span><i style:background="#4cc38a" style:opacity="0.4"></i>novice zone</span>
     <span><i style:background="#64b5f6" style:opacity="0.4"></i>respawn zone</span>
+    {/if}
     <span>Drag to move, wheel to zoom, click a room to keep its details, double-click to open it in the room view. Owners are read once and kept 15 minutes.</span>
   </div>
 </div>
@@ -472,6 +621,15 @@
   .mono { font-family: var(--mono); }
   .zone.novice { color: #4cc38a; }
   .zone.respawn { color: #64b5f6; }
+  .layers { display: flex; gap: 2px; }
+  .layers button { padding: 3px 10px; }
+  .layers button.on { border-color: var(--accent); color: var(--accent); }
+  .kind { margin-left: auto; margin-right: 6px; font-size: 11.5px; }
+  .owner { display: flex; gap: 8px; align-items: center; }
+  .badge { width: 30px; height: 30px; flex: none; }
+  .sdot.big { width: 14px; height: 14px; }
+  .invader { color: #e53935; }
+  .res { display: flex; gap: 10px; flex-wrap: wrap; }
   .sign { font-style: italic; overflow-wrap: anywhere; }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
   .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }

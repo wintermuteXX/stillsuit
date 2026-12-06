@@ -34,7 +34,9 @@ The first public release.
   is, time to live and spawn cooldown.
 - **World map tab**: the MMO shard with terrain, owners and reservations, levels, novice and respawn zones and signs.
   Drag and zoom, go to a room; hover a room for its details, click to keep them, double-click to open it in the room
-  view. Read when you zoom in and kept 15 minutes, since the MMO allows few map requests.
+  view; invaders in red. Read when you zoom in and kept 15 minutes, since the MMO allows few map requests. The card
+  shows the kind of room, its sources and mineral, and the owner's badge and World and Power rank; a Minerals view
+  colours the map by mineral.
 - **Room view**:
   - your bot's RoomVisuals (toggle with V);
   - click a tile to see what is there: owner, hits, store with the game's icons, timers, the creep's body, where a

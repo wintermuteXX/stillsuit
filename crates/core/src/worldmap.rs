@@ -1,10 +1,13 @@
 //! The world map: who owns which room, novice and respawn zones, signs; and the terrain pictures.
-//! - `POST /api/game/map-stats {rooms, statName: "owner0", shard}` answers per room `status` ("normal", "out of
+//! - `POST /api/game/map-stats {rooms, statName: "minerals0", shard}` answers per room `status` ("normal", "out of
 //!   borders"), `own {user, level}` (level 0: reserved), `novice` / `respawnArea` (unix ms until the zone ends),
-//!   `sign {user, text, time}`, `isPowerEnabled`, and `users {id: {username}}`. The MMO allows 60 of these an hour but
+//!   `sign {user, text, time}`, `isPowerEnabled`, `minerals0 {type, density}` (not in highway rooms), and
+//!   `users {id: {username, badge}}`. ("owner0" gives the same without the minerals.) The MMO allows 60 of these an hour but
 //!   400 rooms in one, so the map asks in blocks of 20 × 20 rooms and keeps each block 15 minutes.
 //! - Terrain: the official server's map pictures, `https://d3os7yery2usni.cloudfront.net/map/<shard>/<room>.png`
 //!   (150 × 150, unchanged since 2018); kept on disk once fetched.
+//! - Sources are not on the map: `room-objects` of one room tells, asked only for the room the player looks at and
+//!   kept for the session (sources do not change). The owner's rank: the World and Power boards of this season.
 
 use std::{
     collections::HashMap,
@@ -42,6 +45,9 @@ pub struct MapRoom {
     pub sign: Option<String>,
     pub sign_by: Option<String>,
     pub power_enabled: bool,
+    /// Mineral type ("H", "O", …) and density (1 low … 4 ultra).
+    pub mineral: Option<String>,
+    pub density: Option<u32>,
 }
 
 /// The block a room lies in (blocks of `BLOCK` rooms, aligned so that each holds whole sectors).
@@ -86,6 +92,8 @@ pub fn parse(v: &Value, rooms: &[String], now: i64) -> Vec<MapRoom> {
                 sign_by: text.as_ref().and_then(|_| user(st["sign"]["user"].as_str())),
                 sign: text,
                 power_enabled: st["isPowerEnabled"].as_bool().unwrap_or(false),
+                mineral: st["minerals0"]["type"].as_str().map(String::from),
+                density: st["minerals0"]["density"].as_u64().map(|d| d as u32),
             }
         })
         .collect()
@@ -111,7 +119,7 @@ pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<Vec<Map
         }
     }
     let names = block_rooms(bx, by);
-    let mut body = json!({ "rooms": names, "statName": "owner0" });
+    let mut body = json!({ "rooms": names, "statName": "minerals0" });
     if let Some(sh) = &s.shard {
         body["shard"] = json!(sh);
     }
@@ -119,6 +127,57 @@ pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<Vec<Map
     let out = parse(&v, &names, now_ms());
     cache().lock().unwrap().insert(key, (Instant::now(), out.clone()));
     Ok(out)
+}
+
+/// What the map does not tell about a room, from its objects.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RoomFacts {
+    pub sources: usize,
+    pub controller: bool,
+    pub keeper_lairs: usize,
+    pub portals: usize,
+}
+
+pub fn parse_facts(v: &Value) -> RoomFacts {
+    let objs = v["objects"].as_array().map(|a| a.as_slice()).unwrap_or_default();
+    let n = |t: &str| objs.iter().filter(|o| o["type"] == t).count();
+    RoomFacts { sources: n("source"), controller: n("controller") > 0, keeper_lairs: n("keeperLair"), portals: n("portal") }
+}
+
+fn facts_cache() -> &'static Mutex<HashMap<String, RoomFacts>> {
+    static C: OnceLock<Mutex<HashMap<String, RoomFacts>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// Sources and the like of one room; read once per session.
+pub async fn room_facts(s: &Session, room: &str) -> Result<RoomFacts> {
+    if !crate::profile::valid_room_name(room) {
+        return Err(Error::Profile(format!("no room {room}")));
+    }
+    let key = format!("{}|{}|{room}", s.api.base(), s.shard.as_deref().unwrap_or(""));
+    if let Some(f) = facts_cache().lock().unwrap().get(&key) {
+        return Ok(f.clone());
+    }
+    let q = s.shard.as_deref().map(|x| format!("&shard={x}")).unwrap_or_default();
+    let f = parse_facts(&s.get(&format!("/api/game/room-objects?room={room}{q}")).await?);
+    facts_cache().lock().unwrap().insert(key, f.clone());
+    Ok(f)
+}
+
+/// A player's place on the World and Power boards of this season (counted from 1), if ranked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Ranks {
+    pub season: String,
+    pub world: Option<u64>,
+    pub power: Option<u64>,
+}
+
+pub async fn ranks(s: &Session, username: &str) -> Result<Ranks> {
+    use crate::leaderboard::standing;
+    let season = chrono::Utc::now().format("%Y-%m").to_string();
+    let world = standing(s, "world", &season, username, false).await?.map(|x| x.rank);
+    let power = standing(s, "power", &season, username, false).await?.map(|x| x.rank);
+    Ok(Ranks { season, world, power })
 }
 
 /// A shard name that may go into a path or URL.
@@ -176,7 +235,7 @@ mod tests {
     fn parses_map_stats() {
         let v = json!({"ok": 1,
             "stats": {
-                "W1N1": {"status": "normal", "own": {"user": "u1", "level": 8}, "sign": {"user": "u2", "text": "hi", "time": 1}, "isPowerEnabled": true},
+                "W1N1": {"status": "normal", "own": {"user": "u1", "level": 8}, "sign": {"user": "u2", "text": "hi", "time": 1}, "isPowerEnabled": true, "minerals0": {"type": "O", "density": 2}},
                 "W2N1": {"status": "normal", "own": {"user": "u2", "level": 0}, "novice": 2_000, "respawnArea": 10},
                 "W3N1": {"status": "out of borders"}
             },
@@ -192,6 +251,16 @@ mod tests {
         assert_eq!(r[1].zone_until, Some(2_000));
         assert!(!r[2].exists, "out of borders");
         assert!(!r[3].exists, "missing from the answer");
+        assert_eq!((r[0].mineral.as_deref(), r[0].density), (Some("O"), Some(2)));
+        assert_eq!(r[1].mineral, None);
+    }
+
+    #[test]
+    fn room_facts_from_objects() {
+        let v = json!({"objects": [{"type": "source"}, {"type": "source"}, {"type": "mineral"}, {"type": "controller"}, {"type": "creep"}]});
+        assert_eq!(parse_facts(&v), RoomFacts { sources: 2, controller: true, keeper_lairs: 0, portals: 0 });
+        let v = json!({"objects": [{"type": "source"}, {"type": "source"}, {"type": "source"}, {"type": "keeperLair"}, {"type": "keeperLair"}]});
+        assert_eq!(parse_facts(&v).keeper_lairs, 2);
     }
 
     #[test]
