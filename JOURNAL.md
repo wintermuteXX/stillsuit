@@ -1343,3 +1343,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   places a sliver). The choice is kept in the UI's local storage; the bar's tooltip names the scale. Checked in the
   browser.
 - **Rankings checked in the real app** by the user; issue #16 closed.
+- **Issue templates and contributing notes (issue #7):** `.github/ISSUE_TEMPLATE/` with a bug report form (what
+  happened, kind of server, diagnostics from Settings → Diagnostics → Copy diagnostics with a clear request to look
+  it over first: it names profiles, server addresses, folders and log lines that can name rooms; logins are never in
+  it), a feature request form, and a config that sends security problems to GitHub's private advisories.
+  `CONTRIBUTING.md`: the folder layout, building (with the `?mock` UI), the checks CI runs, licences when a
+  dependency changes, the start test, and ground rules (no secrets or real player data, the request brake, bot code
+  is the player's). The README links both.

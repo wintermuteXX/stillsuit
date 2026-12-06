@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in STILLSUIT does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check the [open issues](../issues) first, in case it is known already.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        1. Opened the Market tab on an MMO profile
+        2. Clicked Refresh
+        3. Expected new prices; got "…" instead
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server
+      description: Which kind of profile was in use?
+      options:
+        - Official MMO
+        - Local server (Docker, from the setup wizard)
+        - Other private server
+        - Not about a server
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        In the app: **Settings → Diagnostics → Copy diagnostics**, then paste here.
+        **Look it over before posting.** It holds the app version, your system, folders, profile names and server
+        addresses, and the last lines of the log, which can name your rooms or your private server. Remove what you
+        do not want to be public. Logins, tokens and passwords are never in it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, the bot's console output, how often it happens.

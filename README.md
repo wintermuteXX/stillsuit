@@ -134,6 +134,11 @@ git tag v0.1.0 && git push origin main v0.1.0
 
 3. The Release workflow builds everything into a draft release. Publish it; installed apps then see the update.
 
+## Contributing
+
+Bug reports and ideas are welcome as issues; building, testing and the ground rules are in
+[CONTRIBUTING.md](CONTRIBUTING.md). Security problems please privately, see [SECURITY.md](SECURITY.md).
+
 ## Licence
 
 STILLSUIT is under the [MIT licence](LICENSE). It ships libraries of other people, each under its own licence; their
