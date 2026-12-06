@@ -18,6 +18,8 @@ See [DESIGN.md](DESIGN.md) for the plan and [JOURNAL.md](JOURNAL.md) for how it 
 
 ## Install
 
+**New here? The [user guide](docs/GUIDE.md) explains installing, the first start and every tab, with pictures.**
+
 Installers for Linux, Windows and macOS come from [GitHub Releases](https://github.com/wintermuteXX/stillsuit/releases).
 The app updates itself from there (it asks first). The installers are not code-signed yet, so Windows and macOS
 ask before the first start.

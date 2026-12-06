@@ -1451,3 +1451,15 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   fullscreen and brings the main window back (new command `main_show`, the tray's `show_main`); the room view
   window stays open behind it. Not in the Control tab's room view. Help lists the key. Type check, UI tests and
   clippy pass; the room view needs WebGL, so it needs a look in the real app.
+- **Git history cleaned** (user's go-ahead). The account's room names were still in 11 old commits (tests and
+  journal lines from 29 Nov to 1 Dec) and in the tags v0.1.0 and v0.2.0. A backup of the whole repository went to
+  a bundle beside the project folder first. Then `git filter-branch --tree-filter` replaced them in every commit the
+  same way as the 2 Dec cleanup did (and the highway beside them with W0N8); the tags were moved to the cleaned
+  commits (the user's choice) and force-pushed with `main`. 94 commits before and after; the current files changed
+  in one journal line. The two draft releases stay on their tag names.
+- **User guide** (#5): `docs/GUIDE.md` covers installing per system, the first start, the window, every tab, the
+  room view, voice, updates and what to do when something does not work. It has ten pictures from the demo data
+  (`docs/images`), made by `scripts/guide-shots/run.sh`: it loads the mock UI in an offscreen WebKitGTK view,
+  removes the demo note and the update notice, picks the profile and photographs each tab. The room view is not
+  pictured: offscreen there is no WebGL, and with WebGL the demo room looks wrong. Linked from the README and
+  CONTRIBUTING.

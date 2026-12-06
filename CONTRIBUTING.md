@@ -11,7 +11,8 @@ are templates); security problems go privately, see [SECURITY.md](SECURITY.md).
 | `crates/cli` | The `stillsuit` command line, a thin layer over the core. |
 | `src-tauri` | The desktop app: Tauri commands the UI calls, the console socket, the fishbowl, history recording, the tray. |
 | `ui/src` | The Svelte 5 UI. `mock.ts` is canned data for working without Tauri. |
-| `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `app-smoke.sh` (start test of the real app). |
+| `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `app-smoke.sh` (start test of the real app), `guide-shots/run.sh` (the user guide's pictures from the demo data). |
+| `docs` | The user guide and its pictures. |
 | `scenarios`, `benchmarks`, `bots`, `links`, `rules`, `templates` | Data the app ships: scenario and benchmark definitions, the bot catalogue, checked links, voice rules. |
 | `DESIGN.md`, `JOURNAL.md` | Why things are the way they are, and what was done when. |
 

@@ -1,0 +1,208 @@
+# STILLSUIT user guide
+
+STILLSUIT is a desktop companion for [Screeps](https://screeps.com). It shows your bot live (room view, console,
+your rooms, memory, market, rankings), records how it does over time, and runs a private test server for scenarios
+and benchmarks. It never plays or trades for you: your bot does that.
+
+The pictures in this guide use the app's demo data; the names in them are made up.
+
+- [Install](#install)
+- [First start](#first-start)
+- [The window](#the-window)
+- [A tour of the tabs](#a-tour-of-the-tabs)
+- [The room view](#the-room-view)
+- [Voice](#voice)
+- [Updates](#updates)
+- [When something does not work](#when-something-does-not-work)
+
+## Install
+
+Download the installer for your system from the
+[releases page](https://github.com/wintermuteXX/stillsuit/releases).
+
+**Linux**
+
+1. Download the `.deb` (Debian, Ubuntu, Mint), the `.rpm` (Fedora, openSUSE) or the `.AppImage` (any distribution).
+2. Install it: double-click the `.deb` or `.rpm`, or run `sudo apt install ./STILLSUIT_*.deb`. The `.AppImage` needs
+   no installing: make it executable (`chmod +x STILLSUIT_*.AppImage`) and start it.
+3. Start STILLSUIT from the application menu.
+
+**Windows**
+
+1. Download the `.msi` or the `-setup.exe`.
+2. Start it. The installer is not code-signed yet, so Windows SmartScreen warns: click "More info", then "Run anyway".
+3. Start STILLSUIT from the Start menu.
+
+**macOS**
+
+1. Download the `.dmg`: `aarch64` for Apple silicon (M1 and newer), `x64` for Intel Macs.
+2. Open it and drag STILLSUIT to Applications.
+3. The app is not signed yet: the first time, right-click it in Applications, choose "Open", then "Open" again.
+
+What else you may need:
+
+- **For the MMO and other servers:** nothing more.
+- **For a local test server** (scenarios, benchmarks): [Docker](https://docs.docker.com/get-docker/) and a Steam
+  key for the Screeps server (from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey)).
+- **For voice output on Linux:** `speech-dispatcher` (most desktops have it).
+
+## First start
+
+![The setup wizard](images/wizard.png)
+
+A setup wizard asks what to connect:
+
+1. **What:** a local test server (on this computer, in Docker), another private server (e.g. a community server),
+   or the official MMO.
+2. **Server:** the address, for private servers.
+3. **Login:** for the MMO an API token: create one on screeps.com under Account → Auth tokens (full access) and
+   paste it; the wizard has a button that opens the page. For private servers your username and password.
+   STILLSUIT checks the login with the server and keeps it in the system keychain, never in a file.
+4. **Your code** (optional): the folder with your built code and a build command, for scenarios and benchmarks.
+
+Everything can be changed later in Settings → Profiles. You can have several profiles, e.g. the MMO and a local
+server, and switch between them in the sidebar. Run the wizard again with the button at the bottom of the sidebar.
+
+Closing the window keeps STILLSUIT running in the tray (it keeps recording history and can speak events). Quit it
+from the tray menu.
+
+## The window
+
+- **Sidebar, top:** the profile you look at and, on the MMO, its shards. STILLSUIT finds the shards you have rooms
+  or CPU on and gives each a colour. Pick one to see only that shard, or "All shards".
+- **Sidebar, tabs:** grouped into *Live*, *Bot data*, *Lab · local servers* (only with a local profile) and
+  *Reference*. Hide tabs you do not need, or add web pages as own tabs, in Settings → Tabs.
+- **Bottom left:** Settings, Help (`?`, it lists all keys), the setup wizard and the version.
+
+## A tour of the tabs
+
+### Control
+
+The start page: the server's state, tick time, GCL and CPU on top; the room view with the live console below it; on
+the right the local server's start and stop, voice output and Doctor (checks that find most setup problems). Type
+JavaScript into the console to run it on your account, as in the game's console. A click on a tile in the room view
+shows what is there in the sidebar. More in [The room view](#the-room-view).
+
+### Empire
+
+![Empire](images/empire.png)
+
+All your rooms at a glance, per shard: a small sketch, level, energy, storage, creeps, towers and how long until
+the controller downgrades. Rooms with warnings (hostile creeps, a near downgrade, no CPU on a shard) come first. A
+click on a room shows it in the room view.
+
+### History
+
+![History](images/history.png)
+
+CPU, memory, GCL and storage over time, per shard. STILLSUIT records them while it runs with the Control tab's
+console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded while STILLSUIT is closed.
+
+### Memory
+
+![Memory](images/memory.png)
+
+Your bot's `Memory` as a tree you can search, and its memory segments. You can edit values: every write is shown to
+you first and checked against what your bot has at that moment, so you do not overwrite a newer value by accident.
+
+### Market
+
+![Market](images/market.png)
+
+Prices and order books of every traded resource, your orders (active ones shown, inactive ones folded) and your
+credits: a balance chart, what you earned, spent and paid in fees, a table per resource, and every credit change
+with a filter. It is for looking: trading stays with your bot. The MMO allows few market requests, so answers are
+kept for 5 minutes; Refresh asks again.
+
+### Rankings
+
+![Rankings](images/rankings.png)
+
+The MMO's leaderboards: *World* (control points this season) and *Power* (power processed). The list opens with
+your bot in the middle and loads more places as you scroll; your row stays pinned at the edge when it scrolls out.
+On the right: your place and how far it moved since last season, your place by season, and the top ten. The bars
+compare each player with the leader, on a log scale (default) or a linear one. Seasons are months.
+
+### Scenarios
+
+![Scenarios](images/scenarios.png)
+
+Repeatable tests on a local server: a scenario sets up a situation, uploads your code, runs a number of ticks,
+watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
+again and compare the two runs. How to write scenarios is in the [README](../README.md#scenarios).
+
+### Highscores
+
+![Highscores](images/highscores.png)
+
+Benchmarks: how fast your code and open-source bots reach a goal (e.g. room level 4) on a separate benchmark server.
+Each run is kept, so you see whether a change made your bot faster.
+
+### Bots
+
+![Bots](images/bots.png)
+
+Open-source bots to fetch for scenarios and benchmarks, with where they come from. Add your own from a folder, an
+npm page, a GitHub repository or a `.tar.gz` address. Fetched bots are checked against their recorded version and
+only ever run inside the local server.
+
+### Links and API
+
+*Links* has checked links around Screeps: official pages, wikis, bots, tools and servers. *API* is the game's API
+reference, offline, with search (`/`) and the official examples.
+
+### Settings
+
+![Settings](images/settings.png)
+
+- **Profiles:** servers and logins, your code folder and build command, the start shard on the MMO and the shard
+  colours.
+- **Rooms:** one table to pin, bookmark or exclude rooms, and what the autopilot looks for.
+- **Tabs:** hide tabs, add web pages as tabs.
+- **Diagnostics:** the log file, and a summary to copy into a bug report (without logins).
+- **About:** the version, the licence and the third-party licences.
+
+## The room view
+
+The room view shows a room live, drawn as in the game's client, with your bot's RoomVisuals on top. It sits in the
+Control tab and also opens as a window of its own (the Fishbowl button, the tray menu, or `F` in the Control tab), for
+a second screen.
+
+- **Autopilot (the fishbowl):** picks the room where most is going on (fights, new rooms, events your bot reports)
+  and moves on by itself. Choose what it looks for in Settings → Rooms, or switch it off with `A`.
+- **Moving around:** the arrow keys or the edge buttons go to the neighbour room; `G` types a room name; "Jump to"
+  lists your rooms, bookmarks and the liveliest rooms; `M` shows a map of the rooms around; `L` stays in this room;
+  `B` bookmarks it.
+- **Zoom:** `+`, `-` and `0` (whole room), or the mouse wheel; drag to move while zoomed.
+- **Tiles:** click a tile to see what is there: owner, hits, store, timers, a creep's body, where a portal leads.
+  A clicked creep is followed while it moves. `Esc` closes the panel.
+- **The window:** `F` fullscreen; the STILLSUIT button (or `S`) leaves fullscreen and brings the main window back.
+- `V` switches your RoomVisuals, `D` shows the frame rate.
+
+In the Control tab, click into the room view first so it gets the keys. Every key also has a button in the view's
+menu at the top left.
+
+Your bot can steer the autopilot and speak through STILLSUIT with console lines like
+`console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 }))`; see the
+[README](../README.md#voice-rules).
+
+## Voice
+
+STILLSUIT can speak important events: attacks, nukes, a new room level, a lost room, console errors, the server
+going down, and what your bot asks it to say. Start, stop, test or mute it in the Control tab. Which events are
+spoken is set in voice rules; `stillsuit rules init` writes an editable copy with every option explained.
+
+## Updates
+
+STILLSUIT looks for new versions on its releases page. When there is one, the Control tab says so and shows what is
+new; "Install and restart" installs it, "Later" puts it off. Updates are signed: the app installs only
+updates signed with the project's key.
+
+## When something does not work
+
+1. **Doctor** (Control tab, "Run checks") checks Docker, the server, the login, the tick rate and more, and says
+   how to fix each problem.
+2. **Help** (`?`) lists every key and what each tab is for.
+3. **Settings → Diagnostics** shows the log file and copies a summary for a bug report. It leaves out your logins.
+4. Report bugs and ideas as [issues](https://github.com/wintermuteXX/stillsuit/issues); security problems please
+   privately, see [SECURITY.md](../SECURITY.md).

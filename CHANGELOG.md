@@ -37,6 +37,7 @@ The first public release.
 - **Settings**: profiles, rooms (one table to pin, bookmark or exclude rooms, with how the autopilot scores them),
   tabs (hide any tab, add web pages as tabs), diagnostics (log file, copy for bug reports) and About.
 - **Help**: the keys and what each tab is for; press `?`.
+- **User guide** with pictures: installing, the first start and a tour of every tab ([docs/GUIDE.md](docs/GUIDE.md)).
 - **Request brake**: STILLSUIT keeps under the MMO's request limits by itself and stops asking an endpoint the
   server says is used up.
 
