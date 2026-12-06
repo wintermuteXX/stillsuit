@@ -251,4 +251,72 @@ mod tests {
         let api = Api::new("http://127.0.0.1:1");
         assert!(matches!(api.version().await, Err(Error::Http { .. })));
     }
+
+    /// A small HTTP server on a free local port: answers each request by its path, counts the requests per path.
+    fn limit_server(answer: fn(&str) -> String) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut first = String::new();
+                if reader.read_line(&mut first).is_err() {
+                    continue;
+                }
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok() && line.trim() != "" {
+                    line.clear();
+                }
+                let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
+                log.lock().unwrap().push(path.clone());
+                let _ = (&stream).write_all(answer(&path).as_bytes());
+            }
+        });
+        (base, seen)
+    }
+
+    fn reply(status: &str, headers: &str) -> String {
+        let body = r#"{"ok":1,"protocol":14,"users":1}"#;
+        format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    }
+
+    #[tokio::test]
+    async fn the_brake_over_real_http() {
+        let (base, seen) = limit_server(|path| {
+            let soon = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 120;
+            match path {
+                // Used up by this answer: the limit headers say 0 left until `soon` (unix seconds, as the MMO sends).
+                "/api/used-up" => reply("200 OK", &format!("X-RateLimit-Limit: 60\r\nX-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: {soon}\r\n")),
+                // The same in milliseconds, as some servers send it.
+                "/api/used-up-ms" => reply("200 OK", &format!("X-RateLimit-Limit: 60\r\nX-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: {}\r\n", soon * 1000)),
+                // A 429 without any limit headers.
+                "/api/too-many" => reply("429 Too Many Requests", ""),
+                // Plenty left.
+                _ => reply("200 OK", "X-RateLimit-Limit: 60\r\nX-RateLimit-Remaining: 59\r\nX-RateLimit-Reset: 30\r\n"),
+            }
+        });
+        let api = Api::new(&base);
+        let count = |p: &str| seen.lock().unwrap().iter().filter(|x| x.as_str() == p).count();
+
+        for p in ["/api/used-up", "/api/used-up-ms"] {
+            api.get_public(p).await.expect("the answer that uses it up still arrives");
+            let e = api.get_public(p).await.unwrap_err().to_string();
+            assert!(e.contains("used up") && e.contains("allowed again at"), "{p}: {e}");
+            assert_eq!(count(p), 1, "{p}: the second request must not reach the server");
+        }
+
+        let e = api.get_public("/api/too-many").await.unwrap_err().to_string();
+        assert!(e.contains("too many requests"), "{e}");
+        let e = api.get_public("/api/too-many").await.unwrap_err().to_string();
+        assert!(e.contains("used up"), "after a 429 the endpoint waits: {e}");
+        assert_eq!(count("/api/too-many"), 1);
+
+        // Other endpoints of the same server go on, also with a query string.
+        api.get_public("/api/fine?x=1").await.unwrap();
+        api.get_public("/api/fine?x=2").await.unwrap();
+        assert_eq!(seen.lock().unwrap().iter().filter(|x| x.starts_with("/api/fine")).count(), 2);
+    }
 }

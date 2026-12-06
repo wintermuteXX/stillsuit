@@ -1464,3 +1464,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   pictured: offscreen there is no WebGL, and with WebGL the demo room looks wrong. Linked from the README and
   CONTRIBUTING.
 - **User guide and the room view window's way back checked** by the user; issues #5 and #23 closed.
+- **#4: memory writing and the request brake against real servers.**
+  - Memory on the local private server, with a test player (own profile, removed afterwards; the player and its
+    spawn in W2N2 stay in the local server's data). New `crates/core/tests/live_memory.rs`, ignored by default, run
+    with `STILLSUIT_LIVE_PROFILE=<private profile> cargo test -p stillsuit-core --test live_memory -- --ignored`
+    (refuses MMO addresses): writes a nested value, reads it back and a key in it, changes one key, deletes a key
+    and the branch, segments 98 and 99 (text with umlauts, exactly 100 KB, one byte more refused).
+  - **Found and fixed two bugs.** (1) Reading a path whose parent is missing answers "Incorrect memory path"; it was
+    shown as an error, now it reads as "not set" like a missing top-level key. (2) Writing a new key under a missing
+    branch was lost without a word: the server runs `Memory['a']['b'] = …` hidden in the player's next tick, which
+    throws when `a` is missing (seen in the backend source). STILLSUIT now finds the first missing key and writes the
+    rest nested there (`Memory['a'] = {b: …}`), which touches nothing that exists; under a key that holds a number
+    or text it refuses with a message. A write also needs a player whose tick runs (a room): without one nothing
+    lands, which is the game's behaviour.
+  - Brake: one request to the MMO (`stillsuit api /api/auth/me`) showed its real headers: limit 120, remaining,
+    reset as unix seconds about a minute ahead; that is what `Api::braked` reads. No endpoint was used up on purpose
+    (that would block the player's own tools). The used-up case runs over real HTTP in a new test against a small
+    local server: limit headers with 0 left (reset in seconds and in milliseconds) and a 429 without headers; the
+    second request to such an endpoint never reaches the server, other endpoints go on.
+  - `stillsuit room --dump` (frames as JSON) from the creep fix is in the README table now.
