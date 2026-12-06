@@ -1444,3 +1444,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   harvest, attack, heal or reserve target moved the creep by NaN pixels, and it stayed invisible until it stepped
   again, so creeps that work in place (miners on containers) were gone for good. Now set to 10. Type check and
   UI tests pass; the room view needs WebGL, so it needs a look in the real app.
+- **Harvesting creep checked in the real app** by the user: the mineral harvester on its container stays visible (#22).
