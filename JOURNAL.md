@@ -1334,3 +1334,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - Checked: 4 new Rust tests, clippy, 108 Rust and 17 UI tests, build; in the browser with demo boards (made-up
     syllable names): opening centred, loading both ways, pinned row and jump back, Top, Power, a local profile. Not
     checked in the real app: the live boards and the badges through `srv://`.
+- **Rankings, from the user's look:** "to pass #n" and "ahead of #n" are gone from your place. "Your place by season"
+  now comes before the top list, and the top list shows up to ten (the command sends the first ten): as many as the
+  sidebar has room for, at least three, your name in the accent colour if you are among them. Checked in the browser
+  at 900 px (ten shown) and 640 px (four shown).

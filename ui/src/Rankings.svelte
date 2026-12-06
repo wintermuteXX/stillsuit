@@ -46,10 +46,11 @@
   const count = $derived(view?.page.count ?? 0);
   const leader = $derived(view?.top[0]?.score ?? 0);
   const seasonName = $derived(view?.seasons.find((s) => s.id === view?.season)?.name ?? view?.season ?? '');
-  // Your neighbours and your row come from the page the board opened with, so they stay after a jump to the top.
+  // Your row comes from the page the board opened with when it is no longer loaded (after a jump to the top).
   const around = (rank: number) => rows.find((r) => r.rank === rank) ?? view?.page.entries.find((r) => r.rank === rank);
-  const above = $derived(me ? around(me.rank - 1) : undefined);
-  const below = $derived(me ? around(me.rank + 1) : undefined);
+  // The top list takes the room left in the sidebar: 26 px a line.
+  let topH = $state(0);
+  const topFits = $derived(Math.max(3, Math.min(10, Math.floor(topH / 26))));
   const prev = $derived(me && view ? [...view.history].reverse().find((h) => h.season < me.season) : undefined);
   const meRow = $derived(me ? around(me.rank) : undefined);
 
@@ -291,8 +292,6 @@
             </div>
             <dl>
               <dt>{board.unit}</dt><dd>{full(me.score)}</dd>
-              {#if above}<dt>to pass #{above.rank}</dt><dd>{full(above.score - me.score)} <span class="muted">({above.username})</span></dd>{/if}
-              {#if below}<dt>ahead of #{below.rank}</dt><dd>{full(me.score - below.score)} <span class="muted">({below.username})</span></dd>{/if}
               {#if leader > 0}<dt>of the leader</dt><dd>{((me.score / leader) * 100).toFixed(me.score / leader < 0.1 ? 2 : 1)} %</dd>{/if}
             </dl>
             <div class="btns">
@@ -304,19 +303,6 @@
             <div class="btns"><button onclick={toTop}>Top</button></div>
           {/if}
         </section>
-
-        {#if view.top.length}
-          <section>
-            <h4>Top of {seasonName}</h4>
-            <ol class="podium">
-              {#each view.top as t (t.rank)}
-                <li style:--medal={MEDAL[t.rank - 1]}>
-                  <span class="rank medal">{t.rank}</span>{@render badge(t, 20)}<span class="name">{t.username}</span><span class="score">{full(t.score)}</span>
-                </li>
-              {/each}
-            </ol>
-          </section>
-        {/if}
 
         <section>
           <h4>Your place by season</h4>
@@ -341,6 +327,21 @@
             {/if}
           </div>
         </section>
+        {#if view.top.length}
+          <!-- As many of the top ten as the window has room for (at least three). -->
+          <section class="top">
+            <h4>Top of {seasonName}</h4>
+            <div class="fit" bind:clientHeight={topH}>
+              <ol class="podium">
+                {#each view.top.slice(0, topFits) as t (t.rank)}
+                  <li style:--medal={MEDAL[t.rank - 1]} class:me={t.username === view.username}>
+                    <span class="rank" class:medal={t.rank <= 3}>{t.rank}</span>{@render badge(t, 20)}<span class="name">{t.username}</span><span class="score">{full(t.score)}</span>
+                  </li>
+                {/each}
+              </ol>
+            </div>
+          </section>
+        {/if}
       </aside>
     </div>
   {:else if loading}
@@ -392,6 +393,9 @@
   .pin:hover .row { background: color-mix(in srgb, var(--accent) 28%, var(--panel)); }
 
   aside { display: flex; flex-direction: column; gap: 10px; overflow: auto; min-height: 0; }
+  aside > section { flex: none; }
+  aside > section.top { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
+  .fit { flex: 1; min-height: 0; overflow: hidden; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   .place { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
   .big { font-size: 40px; font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -404,10 +408,11 @@
   dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 10px; font-size: 12.5px; }
   dt { color: var(--muted); }
   dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  dd .muted { font-family: inherit; }
   .btns { display: flex; gap: 6px; }
-  .podium { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .podium li { display: grid; grid-template-columns: 24px 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .podium { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .podium li { height: 22px; display: grid; grid-template-columns: 24px 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .podium .rank:not(.medal) { font-size: 12px; text-align: center; }
+  .podium li.me .name { color: var(--accent); font-weight: 600; }
   .podium .score { font-size: 12px; color: var(--muted); }
   .chart { width: 100%; }
   svg { display: block; }

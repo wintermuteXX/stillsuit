@@ -61,7 +61,7 @@ function demoRankings(mode: string, season: string | null) {
   const history = seasons.slice(0, 14).reverse().map((x, i) => ({ season: x.id, rank: Math.round(b.me * (2.6 - i * 0.12) + 25 * Math.sin(i)), score: Math.round(demoEntry(mode, b.me).score * (0.4 + i * 0.05)) }));
   history[history.length - 1].rank = b.me;
   const offset = Math.max(0, b.me - 11);
-  return { seasons, season: s, username: 'stillsuit-test', me: { season: s, rank: b.me, score: demoEntry(mode, b.me).score }, history, offset, page: demoBoardPage(mode, offset), top: demoBoardPage(mode, 0).entries.slice(0, 3) };
+  return { seasons, season: s, username: 'stillsuit-test', me: { season: s, rank: b.me, score: demoEntry(mode, b.me).score }, history, offset, page: demoBoardPage(mode, offset), top: demoBoardPage(mode, 0).entries.slice(0, 10) };
 }
 
 export function installMock() {

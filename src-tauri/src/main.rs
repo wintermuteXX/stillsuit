@@ -289,7 +289,7 @@ struct RankingsView {
     /// Where `page` starts (counted from 0): around the player, else at the top.
     offset: u64,
     page: stillsuit_core::leaderboard::Page,
-    /// The first three of the board (the bars are measured against the first).
+    /// The first ten of the board (the bars are measured against the first).
     top: Vec<stillsuit_core::leaderboard::Entry>,
 }
 
@@ -314,7 +314,7 @@ async fn rankings_get(state: State<'_, AppState>, name: String, mode: String, se
     // The count comes with a page: read the top first when the place is unknown or near it.
     let mut offset = 0;
     let mut page = lb::page(&s, &mode, &season, 0, fresh).await.map_err(err)?;
-    let top = page.entries.iter().take(3).cloned().collect();
+    let top = page.entries.iter().take(10).cloned().collect();
     if let Some(m) = &me {
         let o = lb::centred_offset(m.rank, page.count);
         if o > 0 {
