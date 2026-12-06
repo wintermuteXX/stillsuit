@@ -322,7 +322,8 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             let session = Session::open(&name, p, &Keyring).await?;
             let me = session.me().await?;
             let mut stream = socket::connect(&p.url, &session.token, &me.id).await?;
-            let wait = seconds.unwrap_or(if expression.is_some() { 10 } else { u64::MAX / 2 });
+            // Without an end: a hundred years (u64::MAX overflows the clock).
+            let wait = seconds.unwrap_or(if expression.is_some() { 10 } else { 100 * 365 * 24 * 3600 });
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(wait);
             let mut sent = false;
             loop {
@@ -638,6 +639,7 @@ async fn profile_cmd(action: ProfileCmd) -> Result<ExitCode> {
                 },
                 url: a.url.trim_end_matches('/').to_string(),
                 shard: a.shard,
+                shard_colors: Default::default(),
                 branch: a.branch,
                 auth: match a.auth {
                     AuthArg::None => Auth::None,

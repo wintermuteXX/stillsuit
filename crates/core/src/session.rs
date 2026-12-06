@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{
     api::Api,
-    profile::{Auth, Profile},
+    profile::{Auth, Kind, Profile},
     secrets::{self, SecretStore},
     Error, Result,
 };
@@ -69,7 +69,17 @@ impl Session {
                 .get(&secrets::profile_key(name, "token"))?
                 .ok_or_else(|| Error::Secret(format!("no token stored; stillsuit profile login {name}")))?,
         };
-        Ok(Session { api, token, shard: profile.shard.clone() })
+        let mut session = Session { api, token, shard: profile.shard.clone() };
+        // An MMO profile without a start shard: the one with the most rooms.
+        if profile.kind == Kind::Mmo && session.shard.is_none() {
+            session.shard = crate::shards::start(&crate::shards::detect(&session, &profile.shard_colors).await?);
+        }
+        Ok(session)
+    }
+
+    /// The same login, aimed at another shard (`None`: the session's own).
+    pub fn on_shard(&self, shard: Option<String>) -> Session {
+        Session { api: self.api.clone(), token: self.token.clone(), shard: shard.or_else(|| self.shard.clone()) }
     }
 
     pub async fn get(&self, path: &str) -> Result<Value> {

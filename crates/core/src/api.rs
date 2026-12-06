@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::{ratelimit, Error, Result};
 
+#[derive(Clone)]
 pub struct Api {
     base: String,
     http: reqwest::Client,

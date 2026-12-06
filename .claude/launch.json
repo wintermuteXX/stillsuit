@@ -1,6 +1,27 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "ui", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 1430 }
+    {
+      "name": "ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 1430
+    },
+    {
+      "name": "ui-mock",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "1431",
+        "--strictPort"
+      ],
+      "port": 1431
+    }
   ]
 }

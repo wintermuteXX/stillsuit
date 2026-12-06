@@ -13,7 +13,7 @@
   let kind = $state<Kind>('local');
   let name = $state('local');
   let url = $state('http://127.0.0.1:21025');
-  let shard = $state('shard3');
+  let shard = $state('');
   let ownServer = $state(false);
   let composeFile = $state('');
   let steamKey = $state('');
@@ -159,7 +159,7 @@
       <div class="grid">
         <label>Profile name <input bind:value={name} /></label>
         {#if kind !== 'local'}<label class="wide">Server URL <input bind:value={url} /></label>{/if}
-        {#if kind === 'mmo'}<label>Shard <input bind:value={shard} /></label>{/if}
+        {#if kind === 'mmo'}<label>Start shard <input bind:value={shard} placeholder="most rooms (found on its own)" /></label>{/if}
       </div>
       {#if kind === 'local'}
         <ul class="checks">

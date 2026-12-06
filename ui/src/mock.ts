@@ -3,6 +3,14 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
 
 const now = Math.floor(Date.now() / 1000);
+// Demo shards of the made-up MMO account; colours set in Settings are kept while the page is open.
+const shardColors: Record<string, string> = {};
+const PALETTE = ['#f0b43c', '#5aa9e6', '#b18cf0'];
+const demoShards = () => [
+  { name: 'shard0', rooms: 0, reserved: 0, cpu: 0, in_use: false },
+  { name: 'shard1', rooms: 2, reserved: 1, cpu: 0, in_use: true },
+  { name: 'shard3', rooms: 3, reserved: 0, cpu: 20, in_use: true },
+].map((s, i) => ({ ...s, color: shardColors[s.name] ?? (s.in_use ? PALETTE[i - 1] : '#8b929c') }));
 
 export function installMock() {
   mockIPC(
@@ -27,6 +35,17 @@ export function installMock() {
         case 'console_start':
           setTimeout(() => emit('update-available', { current: '0.1.0', version: '0.2.0', notes: 'Fishbowl boosts, scenario compare', date: null }), 300);
           setTimeout(() => emit('console', { profile: (args as { name: string }).name, event: { kind: 'connected' } }), 50);
+          if ((args as { name: string }).name === 'mmo') {
+            // The MMO's console: lines of two shards, and CPU per shard.
+            let n = 0;
+            setInterval(() => {
+              n++;
+              const shard = n % 3 ? 'shard3' : 'shard1';
+              emit('console', { profile: 'mmo', event: { kind: 'log', shard, lines: [`[${shard}] tick ${58312100 + n} · <a href="#!/room/${shard}/W1N1">W1N1</a> cpu ${(n % 7) + 9}`] } });
+              emit('console', { profile: 'mmo', event: { kind: 'cpu', shard, cpu: shard === 'shard3' ? 14.2 : 0.4, memory: 30720 } });
+            }, 900);
+            return 'stillsuit-test';
+          }
           let t = 624500;
           setInterval(() => {
             t += 2;
@@ -117,8 +136,9 @@ export function installMock() {
               { resource: 'energy', count: 1065131723, buying: null, selling: null, avg_price: 36.81 }, { resource: 'O', count: 43372904, buying: null, selling: null, avg_price: 39.11 },
               { resource: 'XGHO2', count: 424275, buying: null, selling: null, avg_price: 10924.4 }, { resource: 'utrium_bar', count: 900, buying: 2, selling: 7, avg_price: null },
               { resource: 'pixel', count: 1464060, buying: null, selling: null, avg_price: 42391.1 }, { resource: 'battery', count: 12745218, buying: null, selling: null, avg_price: 374.7 } ],
-            my_orders: [{ _id: 'm1', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
-              { _id: 'm2', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false }],
+            my_orders: [{ _id: 'm1', shard: 'shard3', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
+              { _id: 'm2', shard: 'shard3', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false },
+              { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             money: [{ date: new Date(Date.now() - 3600e3).toISOString(), type: 'market.sell', change: 5040.0, balance: 1234567.891, market: { resourceType: 'O', amount: 12000, price: 0.42, roomName: 'W1N4', targetRoomName: 'W9N9' } },
               { date: new Date(Date.now() - 7200e3).toISOString(), type: 'market.fee', change: -126.0, balance: 1229527.891, market: {} }] };
         case 'market_resource': {
@@ -139,8 +159,11 @@ export function installMock() {
             for (let t = Math.max(a.since, end - 30 * 86400); t <= end; t += end - t > 48 * 3600 ? 3600 : 300) {
               if (t > end - 20 * 3600 && t < end - 14 * 3600) continue;
               const day = Math.sin(t / 86400 * 2 * Math.PI);
-              const v = m === 'cpu' ? 14 + 3 * day + Math.random() : m === 'memory' ? 820 + 40 * day : m === 'gcl' ? 12 + (t - (end - 30 * 86400)) / (30 * 86400) * 0.9
-                : m === 'storage_energy' ? 600000 + 150000 * day : m === 'storage_used' ? 1700000 + 100000 * day : m === 'creeps' ? 120 + Math.round(10 * day) : 8;
+              const [base, shard] = m.split('@');
+              const f = shard === 'shard1' ? 0.25 : shard === 'shard3' ? 0.75 : 1;
+              const raw = base === 'cpu' ? 14 + 3 * day + Math.random() : base === 'memory' ? 820 + 40 * day : base === 'gcl' ? 12 + (t - (end - 30 * 86400)) / (30 * 86400) * 0.9
+                : base === 'storage_energy' ? 600000 + 150000 * day : base === 'storage_used' ? 1700000 + 100000 * day : base === 'creeps' ? 120 + Math.round(10 * day) : 8;
+              const v = base === 'gcl' ? raw : raw * f;
               pts.push([t, v]);
             }
             out[m] = pts;
@@ -158,11 +181,26 @@ export function installMock() {
           const features = [['controller', 25, 10], ['source', 12, 30], ['source', 38, 15], ['mineral', 40, 40], ['spawn', 25, 25], ['storage', 26, 27], ['tower', 24, 27],
             ...Array.from({ length: 10 }, (_, i) => ['extension', 22 + (i % 5), 21 + Math.floor(i / 5)]), ...Array.from({ length: 12 }, (_, i) => ['road', 25, 26 + i])];
           const sketch = { terrain, features };
-          return { game_time: 624510, problems: [], rooms: [
+          const rooms = [
             { room: 'W7N7', level: 4, progress: 0.62, downgrade_in: 3200, safe_mode_for: null, energy: 900, energy_capacity: 1300, storage_energy: 42000, storage_used: 51000, storage_capacity: 1000000, terminal_used: null, spawns: 1, spawning: [], towers: 1, own_creeps: 9, hostile_creeps: 3, invaders: 0, construction_sites: 2, warnings: ['3 hostile creeps', 'downgrade in 3200 ticks'], ...sketch },
             { room: 'W1N4', level: 6, progress: 0.31, downgrade_in: 140000, safe_mode_for: null, energy: 2300, energy_capacity: 2300, storage_energy: 180000, storage_used: 260000, storage_capacity: 1000000, terminal_used: 48000, spawns: 2, spawning: ['Hauler12'], towers: 3, own_creeps: 21, hostile_creeps: 0, invaders: 0, construction_sites: 0, warnings: [], ...sketch },
             { room: 'W2N4', level: 2, progress: 0.8, downgrade_in: 9000, safe_mode_for: 4200, energy: 300, energy_capacity: 550, storage_energy: null, storage_used: null, storage_capacity: null, terminal_used: null, spawns: 1, spawning: [], towers: 0, own_creeps: 4, hostile_creeps: 0, invaders: 0, construction_sites: 5, warnings: [], terrain: '', features: [] },
-          ] };
+          ];
+          if ((args as { name: string }).name === 'mmo') {
+            return [
+              { shard: 'shard1', game_time: 41220007, problems: [], rooms: rooms.slice(2).map((r) => ({ ...r, room: 'E5S5' })) },
+              { shard: 'shard3', game_time: 58312100, problems: [], rooms: rooms.slice(0, 2) },
+            ];
+          }
+          return [{ shard: null, game_time: 624510, problems: [], rooms }];
+        }
+        case 'shards_get':
+          return (args as { name: string }).name === 'mmo' ? { start: 'shard3', shards: demoShards() } : { start: null, shards: [] };
+        case 'shard_color_set': {
+          const a = args as { shard: string; color: string | null };
+          if (a.color) shardColors[a.shard] = a.color;
+          else delete shardColors[a.shard];
+          return null;
         }
         case 'memory_get':
           // Demo memory, made up for the mock. A read of creeps.Harvester1.working answers as if the bot changed it.
@@ -221,7 +259,7 @@ export function installMock() {
           return [
             { name: 'local', is_default: true, has_login: true, managed: false, compose_in_use: '/home/me/screeps/docker-compose.yml',
               profile: { kind: 'local', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'password', username: 'me', compose_file: '/home/me/screeps/docker-compose.yml', code_dir: '/home/me/bot/dist', build_command: 'npm run build' } },
-            { name: 'mmo', is_default: false, has_login: false, managed: false, compose_in_use: null,
+            { name: 'mmo', is_default: false, has_login: true, managed: false, compose_in_use: null,
               profile: { kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', auth: 'token' } },
           ];
         case 'local_status':

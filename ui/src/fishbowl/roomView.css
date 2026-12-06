@@ -19,6 +19,9 @@
 }
 .roomview.idle .hud { opacity: 0; }
 .roomview .room { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; letter-spacing: 0.04em; color: var(--rv-accent); }
+.roomview .rv-shard { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: #e3e5e8; padding: 2px 8px; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 999px; }
+.roomview .rv-shard[hidden] { display: none; }
+.roomview .rv-shard i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .roomview .muted { color: var(--rv-muted); }
 .roomview .controls { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .roomview select, .roomview button {

@@ -9,7 +9,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { api, type ProfileView } from './api';
+  import { scope, current, multi, colorOf, target } from './scope.svelte';
 
   // Memory and memory segments of a profile's player. Read once when a profile is first shown, then only on request:
   // the MMO allows few memory reads per day (about one a minute on average) and fewer writes. Writes act in the player's next tick and are confirmed
@@ -19,14 +19,13 @@
   const MAX_CHILDREN = 300;
   const MAX_HITS = 200;
 
-  let profiles = $state<ProfileView[]>([]);
-  let profile = $state('');
+  // Profile and shard from the sidebar. Each MMO shard has its own Memory and segments: with all shards picked,
+  // the start shard's are shown. What was loaded is kept per profile and shard.
+  const profile = $derived(current()?.login ? scope.profile : '');
+  const shard = $derived(target());
+  const key = $derived(profile ? `${profile}@${shard ?? ''}` : '');
+  const where = $derived(shard ? `${profile} · ${shard}` : profile);
   let section = $state<Section>('memory');
-  api.profiles().then((p) => {
-    profiles = p.filter((x) => x.login);
-    const keep = profiles.find((x) => x.name === lastProfile);
-    profile = (keep ?? profiles.find((x) => x.is_default) ?? profiles[0])?.name ?? '';
-  }).catch(() => {});
 
   // ---- memory ----
   let base = $state('');
@@ -72,10 +71,10 @@
     notice = null;
     try {
       const path = base.trim();
-      data = await invoke('memory_get', { name: profile, path });
+      data = await invoke('memory_get', { name: profile, path, shard });
       loadedBase = path;
       open = new Set(['']);
-      loadedFor.set(profile, { base: path, data, open });
+      loadedFor.set(key, { base: path, data, open });
       more = {};
       selected = null;
       confirm = null;
@@ -91,20 +90,24 @@
     if (s.has(rel)) s.delete(rel);
     else s.add(rel);
     open = s;
-    const l = loadedFor.get(profile);
+    const l = loadedFor.get(key);
     if (l) l.open = s;
   }
 
   // A profile shown for the first time is read at once; one read before is shown as it was (load again for news).
   // Only `profile` is a dependency: the rest runs untracked (load() reads the path field, which must not re-trigger).
   $effect(() => {
-    const name = profile;
-    if (!name) return;
-    untrack(() => showProfile(name));
+    const k = key;
+    if (!k) return;
+    untrack(() => showProfile(k));
   });
-  function showProfile(name: string) {
-    lastProfile = name;
-    const l = loadedFor.get(name);
+  function showProfile(k: string) {
+    lastProfile = k;
+    segText = null;
+    segEdit = '';
+    segMsg = null;
+    segConfirm = false;
+    const l = loadedFor.get(k);
     if (l) {
       base = l.base;
       loadedBase = l.base;
@@ -165,7 +168,7 @@
     checking = true;
     notice = null;
     try {
-      const now = await invoke('memory_get', { name: profile, path });
+      const now = await invoke('memory_get', { name: profile, path, shard });
       const changed = stable(now) !== stable(at(rel)) ? { now } : undefined;
       confirm = { kind, path, value, changed };
     } catch (e) {
@@ -208,7 +211,7 @@
     const c = confirm;
     confirm = null;
     try {
-      await invoke('memory_set', { name: profile, path: c.path, value: c.kind === 'save' ? c.value : null });
+      await invoke('memory_set', { name: profile, path: c.path, value: c.kind === 'save' ? c.value : null, shard });
       notice = { text: `${c.kind === 'save' ? 'Written' : 'Deleted'}: ${c.path}. The game applies it in the next tick; load again to see it.`, error: false };
     } catch (e) {
       notice = { text: String(e), error: true };
@@ -229,7 +232,7 @@
     segMsg = null;
     segConfirm = false;
     try {
-      segText = (await invoke<string | null>('segment_get', { name: profile, segment })) ?? '';
+      segText = (await invoke<string | null>('segment_get', { name: profile, segment, shard })) ?? '';
       try {
         segEdit = JSON.stringify(JSON.parse(segText), null, 2);
       } catch {
@@ -250,7 +253,7 @@
       out = JSON.stringify(JSON.parse(segEdit));
     } catch {}
     try {
-      await invoke('segment_set', { name: profile, segment, data: out });
+      await invoke('segment_set', { name: profile, segment, data: out, shard });
       segText = out;
       segMsg = { text: `Segment ${segment} written.`, error: false };
     } catch (e) {
@@ -261,19 +264,16 @@
 
 <div class="memory">
   <div class="head">
-    <label>Profile
-      <select bind:value={profile}>
-        {#each profiles as p (p.name)}<option value={p.name}>{p.name} · {p.kind}</option>{/each}
-      </select>
-    </label>
+    <h2>Memory</h2>
+    {#if shard}<span class="shard" title="Each shard has its own Memory and segments"><i class="sdot" style:background={colorOf(shard)}></i>{shard}{scope.shard || !multi() ? '' : ' (start shard; pick another in the sidebar)'}</span>{/if}
     <div class="sections" role="tablist">
       <button role="tab" aria-selected={section === 'memory'} class:active={section === 'memory'} onclick={() => (section = 'memory')}>Memory</button>
       <button role="tab" aria-selected={section === 'segments'} class:active={section === 'segments'} onclick={() => (section = 'segments')}>Segments</button>
     </div>
   </div>
-  {#if !profiles.length}<p class="muted">Memory needs a profile with a login (Settings → Profiles).</p>{/if}
+  {#if !profile}<p class="muted">Memory needs a profile with a login (pick one in the sidebar; Settings → Profiles).</p>{/if}
 
-  {#if section === 'memory' && profiles.length}
+  {#if section === 'memory' && profile}
     <div class="row">
       <input class="path" bind:value={base} placeholder="Path, e.g. creeps or rooms.W1N1 (empty: all of Memory)" aria-label="Memory path"
         onkeydown={(e) => e.key === 'Enter' && load()} />
@@ -320,7 +320,7 @@
             {#if confirm}
               <div class="confirm">
                 <p class="small">
-                  {confirm.kind === 'save' ? 'Write' : 'Delete'} <b class="mono">Memory.{confirm.path}</b> on <b>{profile}</b>? It acts on your
+                  {confirm.kind === 'save' ? 'Write' : 'Delete'} <b class="mono">Memory.{confirm.path}</b> on <b>{where}</b>? It acts on your
                   running bot in its next tick and cannot be undone from here.
                 </p>
                 {#if confirm.kind === 'save'}<pre class="preview">{short(confirm.value)}</pre>{/if}
@@ -349,7 +349,7 @@
     {/if}
   {/if}
 
-  {#if section === 'segments' && profiles.length}
+  {#if section === 'segments' && profile}
     <div class="row">
       <label>Segment <input type="number" min="0" max="99" bind:value={segment} class="num" /></label>
       <button class="primary" onclick={loadSegment} disabled={segLoading || !profile}>{segLoading ? 'Loading…' : 'Load'}</button>
@@ -363,7 +363,7 @@
       </div>
       {#if segConfirm}
         <div class="confirm">
-          <p class="small">Overwrite segment <b>{segment}</b> on <b>{profile}</b>? Your bot reads it as it is; this cannot be undone from here.</p>
+          <p class="small">Overwrite segment <b>{segment}</b> on <b>{where}</b>? Your bot reads it as it is; this cannot be undone from here.</p>
           <div class="row"><button class="primary" onclick={saveSegment}>Overwrite</button><button onclick={() => (segConfirm = false)}>Cancel</button></div>
         </div>
       {/if}
@@ -399,6 +399,9 @@
 {/snippet}
 
 <style>
+  h2 { font-size: 18px; margin: 0; }
+  .shard { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .sdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
   .memory { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
   .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .sections { display: flex; gap: 4px; }

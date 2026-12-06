@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type ProfileDetail } from './api';
+  import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type ProfileDetail, type ShardUse } from './api';
   import Doctor from './Doctor.svelte';
 
   let { onchange }: { onchange: () => void } = $props();
@@ -36,6 +36,37 @@
   let busy = $state('');
 
   const current = $derived(list.find((p) => p.name === original));
+
+  // MMO: the shards found for this profile, with their colours (shown wherever shards are told apart).
+  const PALETTE = ['#f0b43c', '#5aa9e6', '#b18cf0', '#3fc1b0', '#f07aa8', '#a7b4c2'];
+  let shards = $state<ShardUse[] | null>(null);
+  let shardsError = $state('');
+  async function loadShards() {
+    const name = original;
+    shards = null;
+    shardsError = '';
+    if (!name || current?.profile.kind !== 'mmo' || !current.has_login) return;
+    try {
+      const v = await api.shards(name);
+      if (name === original) shards = v.shards;
+    } catch (e) {
+      shardsError = String(e);
+    }
+  }
+  $effect(() => {
+    original;
+    current?.has_login;
+    loadShards();
+  });
+  async function setColor(shard: string, color: string | null) {
+    try {
+      await api.shardColor(original!, shard, color);
+      await loadShards();
+      onchange();
+    } catch (e) {
+      say(String(e), true);
+    }
+  }
   const say = (text: string, error = false) => (msg = { text, error });
 
   async function reload(select?: string) {
@@ -67,7 +98,6 @@
     form.kind = k;
     if (k === 'mmo') {
       form.auth = 'token';
-      if (!form.shard) form.shard = 'shard3';
     }
   }
 
@@ -179,7 +209,7 @@
           </select>
         </label>
         <label class="wide">Server URL <input bind:value={form.url} /></label>
-        {#if form.kind === 'mmo'}<label>Shard <input bind:value={form.shard} placeholder="shard3" /></label>{/if}
+        {#if form.kind === 'mmo'}<label title="Where the room view, Memory and the console start. Empty: the shard with the most rooms.">Start shard <input bind:value={form.shard} placeholder="most rooms" /></label>{/if}
         <label>Code branch <input bind:value={form.branch} /></label>
         <label>Login
           <select bind:value={form.auth}>
@@ -223,6 +253,40 @@
               <p class="small muted">Works on servers with screepsmod-auth. The account starts without a room; place your spawn in the game client.</p>
             {/if}
           {/if}
+        </section>
+      {/if}
+
+      {#if current.profile.kind === 'mmo' && current.has_login}
+        <section>
+          <h3>Shards</h3>
+          <p class="small muted">Found on their own: a shard is in use when you own or reserve rooms there or gave it CPU. Each shard in use
+            has a colour, shown wherever shards are told apart (sidebar, console, Empire, Market, room view, History).</p>
+          {#if shardsError}<p class="small fail">{shardsError}</p>{/if}
+          {#if shards}
+            <table class="shards">
+              <thead><tr><th>Shard</th><th class="num">Rooms</th><th class="num">CPU</th><th>Colour</th></tr></thead>
+              <tbody>
+                {#each shards as sh (sh.name)}
+                  <tr class:unused={!sh.in_use}>
+                    <td>{sh.name}{sh.name === (form.shard || null) ? ' · start' : ''}</td>
+                    <td class="num">{sh.rooms}{sh.reserved ? ` + ${sh.reserved} reserved` : ''}</td>
+                    <td class="num">{sh.cpu ?? '—'}</td>
+                    <td>
+                      {#if sh.in_use}
+                        <span class="swatches">
+                          {#each PALETTE as c (c)}
+                            <button class="swatch" class:on={sh.color.toLowerCase() === c} style:background={c} aria-label="Colour {c} for {sh.name}" aria-pressed={sh.color.toLowerCase() === c} onclick={() => setColor(sh.name, c)}></button>
+                          {/each}
+                          <input type="color" value={sh.color} aria-label="Own colour for {sh.name}" onchange={(e) => setColor(sh.name, (e.target as HTMLInputElement).value)} />
+                        </span>
+                      {:else}<span class="muted small">not in use</span>{/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            <button class="small" onclick={loadShards}>Check again</button>
+          {:else if !shardsError}<p class="small muted">Asking the server…</p>{/if}
         </section>
       {/if}
 
@@ -274,6 +338,15 @@
 </div>
 
 <style>
+  .shards { border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+  .shards th, .shards td { padding: 4px 10px 4px 0; text-align: left; }
+  .shards th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .shards .num { text-align: right; }
+  .shards tr.unused { color: var(--muted); }
+  .swatches { display: inline-flex; align-items: center; gap: 4px; }
+  .swatch { width: 20px; height: 20px; padding: 0; border-radius: 5px; border: 2px solid transparent; }
+  .swatch.on { border-color: var(--text); }
+  .swatches input[type='color'] { width: 28px; height: 22px; padding: 0; border: none; background: none; }
   .layout { display: grid; grid-template-columns: 260px minmax(0, 720px); gap: 16px; align-items: start; }
   aside, section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   :global(.editor > section), .editor :global(> section) { margin-bottom: 12px; }

@@ -29,6 +29,8 @@ const MAP_STATS_EVERY: Duration = Duration::from_secs(60);
 
 struct Running {
     profile: String,
+    /// The shard shown (MMO).
+    shard: Option<String>,
     kind: Kind,
     picks: mpsc::Sender<String>,
     session: Option<Arc<Session>>,
@@ -107,6 +109,8 @@ pub struct Ranked {
 #[derive(Serialize)]
 pub struct FishbowlStatus {
     pub profile: Option<String>,
+    /// The shard shown (MMO).
+    pub shard: Option<String>,
     pub kind: Option<Kind>,
     pub url: Option<String>,
     pub current: Option<String>,
@@ -144,14 +148,15 @@ impl Fishbowl {
     }
 
     pub async fn status(&self) -> FishbowlStatus {
-        let (profile, kind) = {
+        let (profile, shard, kind) = {
             let r = self.running.lock().await;
-            (r.as_ref().map(|r| r.profile.clone()), r.as_ref().map(|r| r.kind))
+            (r.as_ref().map(|r| r.profile.clone()), r.as_ref().and_then(|r| r.shard.clone()), r.as_ref().map(|r| r.kind))
         };
         let cfg = self.config.lock().unwrap().clone();
         let c = self.chooser.lock().unwrap();
         FishbowlStatus {
             profile,
+            shard,
             kind,
             url: self.host.lock().unwrap().clone(),
             player: self.player.lock().unwrap().clone(),
@@ -313,11 +318,15 @@ impl Fishbowl {
         Ok(t)
     }
 
-    pub async fn start(&self, app: &AppHandle, name: Option<&str>) -> Result<String, String> {
+    /// Starts on profile `name` (the default one without), on `shard` (MMO; without it the profile's start shard).
+    pub async fn start(&self, app: &AppHandle, name: Option<&str>, shard: Option<&str>) -> Result<String, String> {
         self.stop().await;
         let profiles = Profiles::load().map_err(|e| e.to_string())?;
         let (name, profile) = profiles.resolve(name).map_err(|e| e.to_string())?;
-        let profile = profile.clone();
+        let mut profile = profile.clone();
+        if let Some(sh) = shard.filter(|s| !s.is_empty()) {
+            profile.shard = Some(sh.to_string());
+        }
         let cfg = FishbowlConfig::load(&name).map_err(|e| e.to_string())?;
         {
             let mut c = self.chooser.lock().unwrap();
@@ -346,6 +355,10 @@ impl Fishbowl {
             None => None,
         };
         *self.player.lock().unwrap() = me.clone();
+        // An MMO profile without a start shard: the session found one (the shard with the most rooms).
+        if profile.shard.is_none() {
+            profile.shard = session.as_ref().and_then(|s| s.shard.clone());
+        }
 
         let (picks_tx, picks_rx) = mpsc::channel(8);
         let scan = tauri::async_runtime::spawn(scan_loop(ScanCtx {
@@ -360,7 +373,7 @@ impl Fishbowl {
             owners: self.owners.clone(),
         }));
         let feed = tauri::async_runtime::spawn(feed_loop(app.clone(), name.clone(), profile.clone(), session.clone(), self.chooser.clone(), picks_rx));
-        *self.running.lock().await = Some(Running { profile: name.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
+        *self.running.lock().await = Some(Running { profile: name.clone(), shard: profile.shard.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
         Ok(name)
     }
 }

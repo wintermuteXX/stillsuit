@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { api, type ProfileView } from './api';
+  import { scope, current, multi, colorOf, target } from './scope.svelte';
   import { groupStore, resourceName } from './fishbowl/objectInfo';
   import LineChart from './LineChart.svelte';
 
@@ -10,15 +10,17 @@
   // only asked for when needed; Refresh asks again (at most once a minute).
   // Private servers count orders (and buying/selling); the MMO sends the amount on offer and an average price.
   type IndexEntry = { resource: string; count: number; buying: number | null; selling: number | null; avg_price: number | null };
-  type Order = { _id: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
+  type Order = { _id: string; shard?: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
   type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
   type Money = { date: string; tick?: number; type: string; change: number; balance: number; market?: Record<string, any> };
   type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null };
 
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
 
-  let profiles = $state<ProfileView[]>([]);
-  let profile = $state('');
+  // Profile and shard from the sidebar. Prices and orders are per shard (all shards: the start shard); credits and
+  // your own orders are the account's, with each order's shard.
+  const profile = $derived(current()?.login ? scope.profile : '');
+  const shard = $derived(target());
   let overview = $state<Overview | null>(null);
   let resource = $state<string | null>(null);
   let detail = $state<{ orders: Order[] | null; stats: Stat[] | null } | null>(null);
@@ -26,17 +28,12 @@
   let error = $state('');
   let loading = $state('');
 
-  api.profiles().then((p) => {
-    profiles = p.filter((x) => x.login);
-    profile = (profiles.find((x) => x.kind === 'mmo') ?? profiles.find((x) => x.is_default) ?? profiles[0])?.name ?? '';
-  }).catch(() => {});
-
   async function loadOverview(fresh: boolean) {
     if (!profile) return;
     loading = 'overview';
     error = '';
     try {
-      overview = await invoke<Overview>('market_overview', { name: profile, fresh });
+      overview = await invoke<Overview>('market_overview', { name: profile, fresh, shard });
     } catch (e) {
       error = String(e);
       overview = null;
@@ -49,7 +46,7 @@
     loading = 'resource';
     error = '';
     try {
-      detail = await invoke('market_resource', { name: profile, resource: r, fresh });
+      detail = await invoke('market_resource', { name: profile, resource: r, fresh, shard });
     } catch (e) {
       error = String(e);
       detail = null;
@@ -57,14 +54,28 @@
       loading = '';
     }
   }
+  let lastProfile = '';
   $effect(() => {
+    shard;
     if (!profile) return;
     untrack(() => {
-      resource = null;
-      detail = null;
+      // Another profile: start over; another shard: the same resource there.
+      if (profile !== lastProfile) {
+        resource = null;
+        detail = null;
+      }
+      lastProfile = profile;
       loadOverview(false);
+      if (resource) loadResource(resource, false);
     });
   });
+  /** An own order: its resource on the order's shard. */
+  function openOrder(o: Order) {
+    if (o.shard && o.shard !== shard) {
+      resource = o.resourceType;
+      scope.shard = o.shard;
+    } else loadResource(o.resourceType, false);
+  }
 
   const n = (v: number | undefined | null, digits = 0) =>
     v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
@@ -92,16 +103,33 @@
   };
 </script>
 
+{#snippet orders(list: Order[])}
+  <table>
+    <thead><tr><th></th>{#if multi()}<th>Shard</th>{/if}<th>Resource</th><th class="num">Price</th><th class="num">Remaining</th><th>Room</th></tr></thead>
+    <tbody>
+      {#each list as o (o._id)}
+        <tr class:inactive={o.active === false}>
+          <td class={o.type}>{o.type}</td>
+          {#if multi()}<td class="nowrap">{#if o.shard}<i class="sdot" style:background={colorOf(o.shard)}></i>{o.shard}{/if}</td>{/if}
+          <td><button class="link" onclick={() => openOrder(o)}><img src="{ICONS}{encodeURIComponent(o.resourceType)}.png" alt="" /> {resourceName(o.resourceType)}</button></td>
+          <td class="num">{price(o.price)}</td>
+          <td class="num">{n(o.remainingAmount)}{o.totalAmount ? ` / ${n(o.totalAmount)}` : ''}</td>
+          <td class="mono">{o.roomName ?? '—'}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+{/snippet}
+
 <div class="market">
   <div class="head">
-    <label>Profile
-      <select bind:value={profile}>{#each profiles as p (p.name)}<option value={p.name}>{p.name} · {p.kind}</option>{/each}</select>
-    </label>
+    <h2>Market</h2>
+    {#if shard && multi()}<span class="shard"><i class="sdot" style:background={colorOf(shard)}></i>{shard}{scope.shard ? '' : ' (start shard; pick another in the sidebar)'}</span>{/if}
     <button onclick={() => { loadOverview(true); if (resource) loadResource(resource, true); }} disabled={!!loading || !profile}>{loading ? 'Loading…' : 'Refresh'}</button>
     {#if overview?.credits != null}<span class="credits">Credits <b>{overview.credits.toLocaleString(undefined, { maximumFractionDigits: 3 })}</b></span>{/if}
   </div>
   <p class="small muted">To look at; trading stays with your bot. The MMO allows few market requests an hour, so answers are kept for 5 minutes.</p>
-  {#if !profiles.length}<p class="muted">The market needs a profile with a login (Settings → Profiles).</p>{/if}
+  {#if !profile}<p class="muted">The market needs a profile with a login (pick one in the sidebar; Settings → Profiles).</p>{/if}
   {#if error}<p class="fail small">{error}</p>{/if}
 
   {#if overview}
@@ -159,20 +187,15 @@
         <section class="mine-box">
           <h4>Your orders</h4>
           {#if overview.my_orders?.length}
-            <table>
-              <thead><tr><th></th><th>Resource</th><th class="num">Price</th><th class="num">Remaining</th><th>Room</th></tr></thead>
-              <tbody>
-                {#each overview.my_orders as o (o._id)}
-                  <tr class:inactive={o.active === false}>
-                    <td class={o.type}>{o.type}</td>
-                    <td><button class="link" onclick={() => loadResource(o.resourceType, false)}><img src="{ICONS}{encodeURIComponent(o.resourceType)}.png" alt="" /> {resourceName(o.resourceType)}</button></td>
-                    <td class="num">{price(o.price)}</td>
-                    <td class="num">{n(o.remainingAmount)}{o.totalAmount ? ` / ${n(o.totalAmount)}` : ''}</td>
-                    <td class="mono">{o.roomName ?? '—'}{o.active === false ? ' · inactive' : ''}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+            {@const active = overview.my_orders.filter((o) => o.active !== false)}
+            {@const inactive = overview.my_orders.filter((o) => o.active === false)}
+            {#if active.length}{@render orders(active)}{:else}<p class="muted small">No active orders.</p>{/if}
+            {#if inactive.length}
+              <details class="inactive-orders">
+                <summary>Inactive ({inactive.length})</summary>
+                {@render orders(inactive)}
+              </details>
+            {/if}
           {:else}<p class="muted small">{overview.my_orders ? 'None.' : 'Could not be read.'}</p>{/if}
         </section>
 
@@ -210,6 +233,12 @@
 </div>
 
 <style>
+  .inactive-orders { margin-top: 6px; }
+  .inactive-orders summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  h2 { font-size: 18px; margin: 0; }
+  .shard { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .sdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .nowrap { white-space: nowrap; }
   .market { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
   .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .credits { margin-left: auto; }

@@ -36,8 +36,13 @@ pub enum Auth {
 pub struct Profile {
     pub kind: Kind,
     pub url: String,
+    /// MMO: the shard to start on (the room view, Memory, the console's target). Without it, the shard with the most
+    /// rooms is used; all shards in use are found on their own (see [`crate::shards`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shard: Option<String>,
+    /// A colour per shard (`#rrggbb`), as the user picked it; shards without one get one from the palette.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub shard_colors: BTreeMap<String, String>,
     #[serde(default = "default_branch")]
     pub branch: String,
     #[serde(default)]
@@ -65,6 +70,7 @@ impl Profile {
             kind: Kind::Local,
             url: "http://127.0.0.1:21025".into(),
             shard: None,
+            shard_colors: BTreeMap::new(),
             branch: default_branch(),
             auth: Auth::None,
             username: None,
@@ -106,8 +112,8 @@ impl Profile {
         if !(self.url.starts_with("http://") || self.url.starts_with("https://")) {
             return Err(Error::Profile(format!("url must start with http:// or https://: {}", self.url)));
         }
-        if self.kind == Kind::Mmo && self.shard.is_none() {
-            return Err(Error::Profile("an MMO profile needs a shard (e.g. shard3)".into()));
+        if let Some((shard, _)) = self.shard_colors.iter().find(|(_, c)| !crate::shards::valid_color(c)) {
+            return Err(Error::Profile(format!("the colour of {shard} must look like #4cc38a")));
         }
         if self.auth == Auth::Password && self.username.is_none() {
             return Err(Error::Profile("password login needs a username".into()));
@@ -260,6 +266,7 @@ mod tests {
                 kind: Kind::Mmo,
                 url: "https://screeps.com".into(),
                 shard: Some("shard3".into()),
+                shard_colors: BTreeMap::from([("shard3".into(), "#5aa9e6".into())]),
                 branch: "main".into(),
                 auth: Auth::Token,
                 code_dir: Some("/home/me/bot/dist".into()),
@@ -280,7 +287,9 @@ mod tests {
         assert!(p.validate().is_err());
         let mut mmo = Profile::local_default();
         mmo.kind = Kind::Mmo;
-        assert!(mmo.validate().is_err(), "mmo without shard");
+        assert!(mmo.validate().is_ok(), "the shard is found on its own");
+        mmo.shard_colors.insert("shard3".into(), "blue".into());
+        assert!(mmo.validate().is_err(), "colour not as #rrggbb");
         let mut pw = Profile::local_default();
         pw.auth = Auth::Password;
         assert!(pw.validate().is_err(), "password without username");

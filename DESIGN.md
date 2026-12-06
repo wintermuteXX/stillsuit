@@ -297,11 +297,13 @@ control window or its own window (second screen, fullscreen).
 18. **Resources and limits:** what the running app uses (memory, drawing), and one shared brake so the MMO never gets
     too many requests.
 19. **Release:** a published release for all systems and a real auto-update run.
-    **Must be settled first: several MMO shards.** Today a profile has exactly one shard: room view, Empire, Memory,
-    Market and History show only that shard, and the console mixes the output of all shards without saying which.
-    Options noted on 2026-12-02: mark console lines with their shard (and filter), Empire across all shards grouped by
-    shard, switching the shard within a profile instead of one profile per shard. Without code signing for now (the
-    user first wants to look into the certificates).
+    Several MMO shards (settled 2026-12-06): an MMO profile finds the shards in use on its own (rooms or CPU there;
+    `shards.rs`), the shard field is only the start shard. A sidebar (Live, Bot data, Lab for local servers,
+    Reference, Settings) holds the profile and shard chips for the whole app; each shard has a colour (Settings →
+    Profiles → Shards) shown as a dot wherever shards are told apart, plus a stripe on top when one shard is picked.
+    Console lines carry their shard (filter, "Run on"), Empire groups by shard, Memory/segments and market prices
+    follow the picked shard (all shards: the start shard), own orders list all shards, History keeps CPU and storage
+    per shard. Without code signing for now (the user first wants to look into the certificates).
 
 Later: Piper voices, the steamless client, code signing, the CLI in the installers, the author's bot adopting the
 protocol, a language switch (German/English), editing voice rules in the app.

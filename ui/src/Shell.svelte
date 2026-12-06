@@ -18,27 +18,38 @@
   import Highscores from './Highscores.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
+  import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf } from './scope.svelte';
 
-  // Fixed tabs (each can be hidden in Settings → Tabs); own tabs (web pages) come before Settings.
-  const FIXED: { id: string; label: string }[] = [
-    { id: 'control', label: 'Control' },
-    { id: 'empire', label: 'Empire' },
-    { id: 'history', label: 'History' },
-    { id: 'memory', label: 'Memory' },
-    { id: 'market', label: 'Market' },
-    { id: 'scenarios', label: 'Scenarios' },
-    { id: 'highscores', label: 'Highscores' },
-    { id: 'bots', label: 'Bots' },
-    { id: 'links', label: 'Links' },
-    { id: 'api', label: 'API' },
+  // The sidebar's groups; each fixed tab can be hidden in Settings → Tabs, own tabs (web pages) go to Reference.
+  // Lab is for local test servers: shown only when there is a local profile.
+  type Group = 'live' | 'data' | 'lab' | 'ref';
+  const FIXED: { id: string; label: string; group: Group }[] = [
+    { id: 'control', label: 'Control', group: 'live' },
+    { id: 'empire', label: 'Empire', group: 'live' },
+    { id: 'history', label: 'History', group: 'data' },
+    { id: 'memory', label: 'Memory', group: 'data' },
+    { id: 'market', label: 'Market', group: 'data' },
+    { id: 'scenarios', label: 'Scenarios', group: 'lab' },
+    { id: 'highscores', label: 'Highscores', group: 'lab' },
+    { id: 'bots', label: 'Bots', group: 'lab' },
+    { id: 'links', label: 'Links', group: 'ref' },
+    { id: 'api', label: 'API', group: 'ref' },
+  ];
+  const GROUPS: { id: Group; label: string }[] = [
+    { id: 'live', label: 'Live' },
+    { id: 'data', label: 'Bot data' },
+    { id: 'lab', label: 'Lab · local servers' },
+    { id: 'ref', label: 'Reference' },
   ];
   let prefs = $state<UiPrefs>({ hidden: [], tabs: [] });
   ui.prefs().then((v) => (prefs = v.prefs)).catch(() => {});
   const TABS = $derived([
-    ...FIXED.filter((t) => !prefs.hidden.includes(t.id)),
-    ...prefs.tabs.map((t, i) => ({ id: `web:${i}`, label: t.name })),
-    { id: 'settings', label: 'Settings' },
+    ...FIXED.filter((t) => !prefs.hidden.includes(t.id) && (t.group !== 'lab' || locals.length > 0)),
+    ...prefs.tabs.map((t, i) => ({ id: `web:${i}`, label: t.name, group: 'ref' as Group })),
+    { id: 'settings', label: 'Settings', group: null },
   ]);
+  /** Lab tabs work on local servers; with another profile picked they are dimmed (they still open). */
+  const labDimmed = $derived(!scope.profiles.find((p) => p.name === scope.profile)?.local);
   const webTab = (id: string) => (id.startsWith('web:') ? prefs.tabs[Number(id.slice(4))] : undefined);
 
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
@@ -60,21 +71,27 @@
   async function loadProfiles() {
     profiles = await api.profiles().catch(() => []);
     if (!locals.some((p) => p.name === scenarioProfile)) scenarioProfile = locals[0]?.name ?? '';
+    await loadScope();
   }
 
-  /** After any profile change: tell the Control tab and reload our own list. */
+  /** After any profile change: tell the Control tab and reload our own list (and the shards: colours may change). */
   async function changed() {
     await loadProfiles();
+    await loadShards();
     await emit('refresh');
   }
+  // Shards come and go (a new room on another shard): look again every ten minutes.
+  setInterval(loadShards, 600_000);
+  /** The stripe on top: which shard you act on, when one of several is picked. */
+  const stripe = $derived(multi() && scope.shard ? colorOf(scope.shard) : '');
 
   setup.firstRun().then((first) => (wizard = first)).catch(() => {});
   loadProfiles();
 
   /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to Control. */
-  async function showRoom(profile: string, room: string) {
+  async function showRoom(profile: string, room: string, shard: string | null = null) {
     const st = await fishbowl.status().catch(() => null);
-    if (st?.profile !== profile) await invoke('fishbowl_start', { name: profile }).catch(() => {});
+    if (st?.profile !== profile || (shard && st?.shard !== shard)) await invoke('fishbowl_start', { name: profile, shard }).catch(() => {});
     await fishbowl.pick(room).catch(() => {});
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   }
@@ -104,23 +121,46 @@
 <div class="shell">
   <nav aria-label="Sections">
     <abbr class="brand" title={ACRONYM}>STILLSUIT</abbr>
-    <div role="tablist" class="tabs">
-      {#each TABS.filter((t) => t.id !== 'settings') as t, i (t.id)}
-        <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title="Ctrl+{i + 1}">
-          {t.label}
-        </button>
+    <label class="side-label" for="scope-profile">Profile</label>
+    <select id="scope-profile" value={scope.profile} onchange={(e) => pickProfile((e.target as HTMLSelectElement).value)}>
+      {#each scope.profiles as p (p.name)}<option value={p.name}>{p.name} · {p.kind}</option>{/each}
+    </select>
+    {#if multi()}
+      <div class="shards" role="group" aria-label="Shard">
+        <button class="chip" class:on={scope.shard === ''} aria-pressed={scope.shard === ''} onclick={() => (scope.shard = '')}>All shards</button>
+        {#each inUse() as s (s.name)}
+          <button class="chip" class:on={scope.shard === s.name} aria-pressed={scope.shard === s.name} style:--c={s.color}
+            title="{s.rooms} rooms{s.reserved ? `, ${s.reserved} reserved` : ''} · CPU {s.cpu ?? '?'}" onclick={() => (scope.shard = s.name)}>
+            <i class="sdot" style:background={s.color}></i>{s.name} · {s.rooms}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <div class="groups">
+      {#each GROUPS as g (g.id)}
+        {@const items = TABS.filter((t) => t.group === g.id)}
+        {#if items.length}
+          <div class="group" class:dim={g.id === 'lab' && labDimmed}>
+            <div class="group-label">{g.label}</div>
+            {#each items as t (t.id)}
+              <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)} title="Ctrl+{TABS.indexOf(t) + 1}">{t.label}</button>
+            {/each}
+          </div>
+        {/if}
       {/each}
     </div>
-    <!-- Settings stays in sight even when the other tabs scroll: it is the way back to hidden ones. -->
-    <div role="tablist" class="pinned">
+    <div class="bottom">
       <button role="tab" aria-selected={tab === 'settings'} class:active={tab === 'settings'} onclick={() => (tab = 'settings')} title="Ctrl+{TABS.length}">Settings</button>
+      <div class="row">
+        <button class="ghost help-btn" onclick={() => (help = true)} title="Help and keys (?)" aria-label="Help">?</button>
+        <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
+        {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
+      </div>
     </div>
-    <span class="grow"></span>
-    {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
-    <button class="ghost help-btn" onclick={() => (help = true)} title="Help and keys (?)" aria-label="Help">?</button>
-    <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
   </nav>
 
+  <div class="main">
+  {#if stripe}<div class="stripe" style:background={stripe} title="Acting on {scope.shard}"></div>{/if}
   <div class="content">
     <!-- Control stays mounted so its console and status keep running while another tab is open. -->
     <div class="pane" hidden={tab !== 'control'}><Control /></div>
@@ -161,6 +201,8 @@
     {/if}
   </div>
 
+  </div>
+
   {#if help}<Help current={tab.startsWith('web:') ? '' : tab} onclose={() => (help = false)} />{/if}
 
   {#if wizard}
@@ -174,21 +216,28 @@
 </div>
 
 <style>
-  .shell { display: flex; flex-direction: column; height: 100%; }
-  nav { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-decoration: none; cursor: help; }
-  .version { font: 12px var(--mono); color: var(--muted); }
-  /* Many tabs: the bar scrolls sideways instead of pushing the buttons on the right out of line. */
-  [role='tablist'] { display: flex; gap: 4px; }
-  .tabs { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: thin; }
-  .pinned { flex: none; margin-left: -12px; }
-  [role='tab'] { white-space: nowrap; flex: none; }
-  [role='tab'] { background: none; border: 1px solid transparent; padding: 4px 10px; }
+  .shell { display: flex; height: 100%; }
+  nav { flex: none; width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-decoration: none; cursor: help; margin: 0 6px 6px; }
+  .side-label { font-size: 11px; color: var(--muted); margin: 0 6px; }
+  nav select { margin: 0 4px; }
+  .shards { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 4px 0; }
+  .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: none; display: inline-flex; align-items: center; gap: 5px; }
+  .chip.on { border-color: var(--c, var(--accent)); color: var(--text); background: var(--panel-2); }
+  .sdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .groups { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .group { display: flex; flex-direction: column; gap: 1px; }
+  .group.dim [role='tab'] { color: var(--muted); }
+  .group-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 8px 2px; }
+  [role='tab'] { text-align: left; background: none; border: 1px solid transparent; padding: 5px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [role='tab'].active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
-  .grow { flex: 1; }
+  .bottom { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .version { font: 12px var(--mono); color: var(--muted); }
   .ghost { background: none; white-space: nowrap; flex: none; }
   .help-btn { width: 30px; padding: 4px 0; font-weight: 700; border-radius: 50%; }
-  .brand, .version { flex: none; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .stripe { height: 3px; flex: none; }
   .content { flex: 1; min-height: 0; }
   .pane { height: 100%; padding: 12px; overflow: auto; }
   .pane[hidden] { display: none; }

@@ -6,30 +6,22 @@
   import Console from './Console.svelte';
   import Doctor from './Doctor.svelte';
   import Voice from './Voice.svelte';
+  import { scope, loadProfiles } from './scope.svelte';
 
-  let profiles = $state<ProfileView[]>([]);
-  let selected = $state('');
+  // The profile and shard are picked in the sidebar (scope).
+  const profiles = $derived<ProfileView[]>(scope.profiles);
+  const selected = $derived(scope.profile);
   let status = $state<Status | null>(null);
   let cpu = $state<{ used: number; memory: number } | null>(null);
   let update = $state<UpdateInfo | null>(null);
   let updating = $state<string | null>(null);
   let busy = $state('');
   let message = $state<{ text: string; error: boolean } | null>(null);
-  let loadError = $state('');
+  const loadError = $derived(scope.error);
 
   const current = $derived(profiles.find((p) => p.name === selected));
 
-  async function load() {
-    try {
-      profiles = await api.profiles();
-      if (!profiles.some((p) => p.name === selected)) {
-        selected = (profiles.find((p) => p.is_default) ?? profiles[0])?.name ?? '';
-      }
-      loadError = '';
-    } catch (e) {
-      loadError = String(e);
-    }
-  }
+  const load = loadProfiles;
 
   async function refresh() {
     if (!selected) return;
@@ -49,7 +41,6 @@
     refresh();
   });
 
-  load();
   const timer = setInterval(refresh, 10_000);
   const unlistenRefresh = listen('refresh', () => {
     refresh();
@@ -79,10 +70,12 @@
   $effect(() => {
     const box = viewBox;
     const name = selected;
+    // A shard picked in the sidebar: the room view goes there; "All shards" keeps the one it shows.
+    const shard = scope.shard || null;
     const login = current?.login;
     if (!box || !name || !login) return;
     untrack(async () => {
-      if (view) return view.setProfile(name);
+      if (view) return view.setProfile(name, shard);
       if (viewLoading) return;
       viewLoading = true;
       viewError = '';
@@ -91,10 +84,11 @@
         view = await mountRoomView(box, {
           embedded: true,
           profile: name,
+          shard,
           infoHost: infoBox,
           onPopOut: () => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true })),
         });
-        if (selected !== name) view.setProfile(selected);
+        if (selected !== name || (scope.shard || null) !== shard) view.setProfile(selected, scope.shard || null);
       } catch (e) {
         box.replaceChildren();
         viewError = String(e instanceof Error ? e.message : e);
@@ -133,11 +127,7 @@
 
 <div class="app">
   <header class="top">
-    <select bind:value={selected} aria-label="Profile">
-      {#each profiles as p (p.name)}
-        <option value={p.name}>{p.name} · {p.kind} · {p.url}{p.shard ? ` ${p.shard}` : ''}</option>
-      {/each}
-    </select>
+    <strong class="profile-name" title={current?.url ?? ''}>{selected || 'No profile'}</strong>
     <span class="dot {status == null ? '' : status.reachable ? 'ok' : 'fail'}" title={status?.error ?? ''}>
       {status == null ? '…' : status.reachable ? 'up' : 'down'}
     </span>
@@ -225,7 +215,7 @@
 <style>
   .app { display: flex; flex-direction: column; height: 100%; gap: 12px; }
   .top { display: flex; align-items: center; gap: 12px; }
-  .top select { max-width: 460px; flex: 1; }
+  .profile-name { font-size: 15px; }
   .grow { flex: 1; }
   .update { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
   .update .notes { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

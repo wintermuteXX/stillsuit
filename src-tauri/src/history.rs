@@ -18,14 +18,29 @@ pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// One minute's CPU messages of one shard (or of the one world), to average.
 #[derive(Default)]
-struct Rec {
-    history: History,
+struct Minute {
     minute: i64,
     cpu: f64,
     memory: f64,
     n: u32,
+}
+
+#[derive(Default)]
+struct Rec {
+    history: History,
+    /// By metric suffix: "" for a server without shards, "@shard3" on the MMO.
+    minutes: HashMap<String, Minute>,
     saved: i64,
+}
+
+/// The metric's name for a shard: `cpu@shard3`; plain `cpu` without a shard.
+pub fn metric(name: &str, shard: Option<&str>) -> String {
+    match shard {
+        Some(s) => format!("{name}@{s}"),
+        None => name.to_string(),
+    }
 }
 
 #[derive(Default)]
@@ -48,23 +63,23 @@ impl Recorder {
         out
     }
 
-    /// One CPU message of the live connection (about one a tick); stored as the average of each minute.
-    pub fn cpu(&self, profile: &str, cpu: f64, memory: u64) {
+    /// One CPU message of the live connection (about one a tick, per shard on the MMO); stored as the average of
+    /// each minute, per shard when the message names one.
+    pub fn cpu(&self, profile: &str, shard: Option<&str>, cpu: f64, memory: u64) {
         let t = now();
         let minute = t - t.rem_euclid(60);
         self.with(profile, |r| {
-            if r.minute != minute && r.n > 0 {
-                let n = r.n as f64;
-                r.history.add("cpu", r.minute + 30, r.cpu / n);
-                r.history.add("memory", r.minute + 30, r.memory / n / 1024.0);
-                r.cpu = 0.0;
-                r.memory = 0.0;
-                r.n = 0;
+            let m = r.minutes.entry(shard.map(|s| format!("@{s}")).unwrap_or_default()).or_default();
+            if m.minute != minute && m.n > 0 {
+                let n = m.n as f64;
+                r.history.add(&metric("cpu", shard), m.minute + 30, m.cpu / n);
+                r.history.add(&metric("memory", shard), m.minute + 30, m.memory / n / 1024.0);
+                *m = Minute::default();
             }
-            r.minute = minute;
-            r.cpu += cpu;
-            r.memory += memory as f64;
-            r.n += 1;
+            m.minute = minute;
+            m.cpu += cpu;
+            m.memory += memory as f64;
+            m.n += 1;
         });
     }
 
@@ -92,10 +107,24 @@ pub async fn sample_slow(recorder: &Recorder, profile: &str, session: &stillsuit
             recorder.add(profile, "gcl", level as f64 + progress);
         }
     }
-    if let Ok(e) = stillsuit_core::empire::load(session).await {
-        recorder.add(profile, "rooms", e.rooms.len() as f64);
-        recorder.add(profile, "storage_energy", e.rooms.iter().filter_map(|r| r.storage_energy).sum::<u64>() as f64);
-        recorder.add(profile, "storage_used", e.rooms.iter().filter_map(|r| r.storage_used).sum::<u64>() as f64);
-        recorder.add(profile, "creeps", e.rooms.iter().map(|r| r.own_creeps as u64).sum::<u64>() as f64);
+    // All shards together, and on the MMO each shard on its own (`storage_energy@shard3`).
+    if let Ok(parts) = stillsuit_core::empire::load_all(session).await {
+        let sums = |rooms: &[&stillsuit_core::empire::RoomSummary]| {
+            [
+                ("rooms", rooms.len() as f64),
+                ("storage_energy", rooms.iter().filter_map(|r| r.storage_energy).sum::<u64>() as f64),
+                ("storage_used", rooms.iter().filter_map(|r| r.storage_used).sum::<u64>() as f64),
+                ("creeps", rooms.iter().map(|r| r.own_creeps as u64).sum::<u64>() as f64),
+            ]
+        };
+        let all: Vec<_> = parts.iter().flat_map(|e| e.rooms.iter()).collect();
+        for (name, v) in sums(&all) {
+            recorder.add(profile, name, v);
+        }
+        for e in parts.iter().filter(|e| e.shard.is_some()) {
+            for (name, v) in sums(&e.rooms.iter().collect::<Vec<_>>()) {
+                recorder.add(profile, &metric(name, e.shard.as_deref()), v);
+            }
+        }
     }
 }

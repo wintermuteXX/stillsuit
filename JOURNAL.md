@@ -1254,3 +1254,35 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Settings: suggested a dot next to the shard name everywhere (chips, console, Empire, Market, room view label,
   History lines), a fixed palette without green/red/orange, assigned on its own, and a thin stripe on top when one
   shard is picked (most useful in Memory and the console input). No code changed yet.
+- **Several MMO shards built (issue #1), layout C, shard colours:**
+  - Core: `shards.rs` finds the shards in use from `/api/auth/me` (`cpuShard`) and `/api/user/rooms` (rooms and
+    reservations per shard), hands out colours from a palette without green/red/orange (the user's own colours first)
+    and picks the start shard (most rooms, then CPU). An MMO profile no longer needs a shard; without one the session
+    starts on that shard. `Session::on_shard` aims the same login at another shard. Profiles keep `shard_colors`
+    (edits in the profile form keep them). Own market orders come from all shards, each with its `shard`.
+    `empire::load_all` reads every shard with rooms. CPU socket events keep their shard.
+  - App: memory, segment, market and console commands take an optional `shard`; new `shards_get` and
+    `shard_color_set`; `empire_get` returns one part per shard; the room view starts on a given shard and reports it.
+    History records CPU/memory per shard when the server names it, and rooms/storage/creeps per shard
+    (`storage_energy@shard3`) besides the totals.
+  - UI: the tab bar became a sidebar (Live: Control, Empire; Bot data: History, Memory, Market; Lab · local servers:
+    Scenarios, Highscores, Bots, only with a local profile and dimmed for others; Reference: Links, API, own tabs;
+    Settings, help, wizard and version at the bottom). The profile is picked there once for all tabs (the tabs' own
+    pickers are gone; `scope.svelte.ts`), with shard chips ("All shards", one per shard in use with its dot) when
+    several shards are in use, and a 3 px stripe in the shard's colour on top when one is picked. Console: shard dot
+    per line, filter chips (following the sidebar until changed), a "Run on" shard picker beside the input, links act
+    on their line's shard, the CPU tile shows the acted-on shard. Empire: one group per shard with rooms, CPU and a
+    warning for a shard without CPU; a room opens on its shard. Market and Memory follow the picked shard (all
+    shards: the start shard, said so), Memory keeps what it loaded per profile and shard and names the shard in the
+    write confirmations; own orders get a shard column and open on their shard. History: one line per shard in its
+    colour plus "all" in the text colour, with a legend; the chart takes extra lines. Room view: a shard pill with its
+    dot beside the room name. Settings → Profiles: "Start shard" (optional) and a Shards table with rooms, CPU and
+    colour swatches plus a colour picker. The wizard no longer fills in shard3.
+  - Market (issue #14): your orders are grouped, active ones shown, inactive ones folded below.
+  - CLI: `stillsuit console` without an expression panicked at once (a 2^63 s timeout overflowed the clock); now a
+    hundred years.
+  - Checked: 104 Rust tests, clippy, 17 UI tests, full build; in the browser with demo data (two demo shards): chips,
+    stripe, console filter and Run on, CPU per shard, Empire groups, Market shard switch from an order, inactive orders
+    folded, History lines per shard, colour change in Settings reaching the sidebar. Not checked against a real second
+    MMO shard (the account uses one) and not in the real app window.
+  - Issue #15 opened with proposals for a more informative "Credits, latest changes".

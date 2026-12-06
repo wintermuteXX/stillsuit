@@ -17,6 +17,7 @@ type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: numbe
 type RoomChange = { profile: string; room: string; reason: string };
 type Status = {
   profile: string | null;
+  shard?: string | null;
   kind: 'local' | 'private' | 'mmo' | null;
   url: string | null;
   current: string | null;
@@ -62,6 +63,7 @@ const MARKUP = `
   <button class="edge" data-rv="edge-west" aria-label="Room to the west">◀</button>
   <div class="hud" data-rv="hud">
     <div class="room">
+      <span class="rv-shard" data-rv="shard" hidden><i data-rv="shard-dot"></i><span data-rv="shard-name"></span></span>
       <form data-rv="goto"><input data-rv="room" aria-label="Room name" spellcheck="false" autocomplete="off" /></form>
       <span data-rv="lockmark" hidden title="Locked">🔒</span>
       <button data-rv="bookmark" class="icon" title="Bookmark this room (B)" aria-pressed="false">☆</button>
@@ -89,13 +91,16 @@ export type RoomViewOptions = {
   embedded?: boolean;
   /** Embedded: the profile whose rooms to show (the chooser is started for it if it runs for another one). */
   profile?: string;
+  /** Embedded: the MMO shard to show (none: the profile's start shard). */
+  shard?: string | null;
   /** Embedded: what ⛶ does. */
   onPopOut?: () => void;
   /** Embedded: where the panel for a clicked tile goes (e.g. the Control tab's sidebar) instead of over the room. */
   infoHost?: HTMLElement;
 };
 
-export type RoomView = { setProfile: (name: string) => Promise<void>; destroy: () => void };
+/** `shard`: the MMO shard to show (none: the one it shows, or the profile's start shard). */
+export type RoomView = { setProfile: (name: string, shard?: string | null) => Promise<void>; destroy: () => void };
 
 /** Builds the room view inside `root`. */
 export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {}): Promise<RoomView> {
@@ -603,7 +608,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       return await call();
     } catch (e) {
       if (!String(e).includes('not running')) throw e;
-      await setProfile(st?.profile ?? opts.profile ?? null);
+      await setProfile(st?.profile ?? opts.profile ?? null, st?.shard ?? opts.shard ?? null);
       return await call();
     }
   }
@@ -720,18 +725,35 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   );
 
   /** Shows `name`'s rooms: (re)starts the chooser if it runs for another profile (or none). */
-  async function setProfile(name: string | null) {
+  async function setProfile(name: string | null, shard?: string | null) {
     $('error').textContent = '';
     let now = await invoke<Status>('fishbowl_status');
-    if (!now.profile || (name && now.profile !== name)) {
+    if (!now.profile || (name && now.profile !== name) || (shard && now.shard !== shard)) {
       shown = '';
-      await invoke('fishbowl_start', { name });
+      await invoke('fishbowl_start', { name, shard: shard ?? null });
       now = await refreshPicker();
     }
+    showShard(now.profile, now.shard ?? null);
     if (now.current && now.current !== shown) await switchTo(now.current, 'current');
     else refreshPicker();
   }
-  await setProfile(opts.profile ?? null).catch(showError);
+
+  // The shard next to the room name, in its colour (MMO only).
+  const shardColors = new Map<string, Promise<Record<string, string>>>();
+  async function showShard(profile: string | null, shard: string | null) {
+    const box = $('shard');
+    box.hidden = !shard;
+    if (!shard || !profile) return;
+    $('shard-name').textContent = shard;
+    if (!shardColors.has(profile)) {
+      shardColors.set(profile, invoke<{ shards: { name: string; color: string }[] }>('shards_get', { name: profile })
+        .then((v) => Object.fromEntries(v.shards.map((s) => [s.name, s.color])))
+        .catch(() => ({})));
+    }
+    const color = (await shardColors.get(profile)!)[shard];
+    $('shard-dot').style.background = color ?? 'var(--muted, #8b929c)';
+  }
+  await setProfile(opts.profile ?? null, opts.shard ?? null).catch(showError);
   if (import.meta.env.DEV && !embedded && (await invoke<boolean>('dev_fishbowl_bench').catch(() => false))) bench();
 
   // Debug builds with STILLSUIT_FISHBOWL_BENCH=1: measure idle fps and switches, print, quit.
@@ -807,7 +829,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
 
 
   return {
-    setProfile: (name: string) => setProfile(name).catch((e) => { showError(e); }),
+    setProfile: (name: string, shard?: string | null) => setProfile(name, shard).catch((e) => { showError(e); }),
     destroy: () => {
       alive = false;
       unlisteners.forEach((u) => u());

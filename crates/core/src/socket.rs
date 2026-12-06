@@ -25,7 +25,7 @@ pub enum SocketEvent {
     Result { shard: Option<String>, lines: Vec<String> },
     /// Runtime errors of the user's code.
     Error { shard: Option<String>, message: String },
-    Cpu { cpu: f64, memory: u64 },
+    Cpu { shard: Option<String>, cpu: f64, memory: u64 },
     Disconnected { reason: String },
 }
 
@@ -126,7 +126,7 @@ pub fn parse_frame(text: &str) -> Vec<SocketEvent> {
         }
     } else if channel.ends_with("/cpu") {
         if let Some(cpu) = data["cpu"].as_f64() {
-            out.push(SocketEvent::Cpu { cpu, memory: data["memory"].as_u64().unwrap_or(0) });
+            out.push(SocketEvent::Cpu { shard, cpu, memory: data["memory"].as_u64().unwrap_or(0) });
         }
     }
     out
@@ -334,7 +334,7 @@ mod tests {
     fn cpu_and_noise() {
         assert_eq!(
             parse_frame(r#"["user:abc/cpu",{"cpu":12.5,"memory":2048}]"#),
-            vec![SocketEvent::Cpu { cpu: 12.5, memory: 2048 }]
+            vec![SocketEvent::Cpu { shard: None, cpu: 12.5, memory: 2048 }]
         );
         assert!(parse_frame("time 1795970354620").is_empty());
         assert!(parse_frame("protocol 14").is_empty());
@@ -346,7 +346,7 @@ mod tests {
         let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         gz.write_all(br#"["user:abc/cpu",{"cpu":3,"memory":1}]"#).unwrap();
         let b64 = base64::engine::general_purpose::STANDARD.encode(gz.finish().unwrap());
-        assert_eq!(parse_frame(&format!("gz:{b64}")), vec![SocketEvent::Cpu { cpu: 3.0, memory: 1 }]);
+        assert_eq!(parse_frame(&format!("gz:{b64}")), vec![SocketEvent::Cpu { shard: None, cpu: 3.0, memory: 1 }]);
         assert_eq!(unpack("gz:H4sIAAAAAAAAA6uuBQBDv6ajAgAAAA==").as_deref(), Some("{}"));
     }
 }

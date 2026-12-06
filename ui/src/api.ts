@@ -48,7 +48,7 @@ export type SocketEvent =
   | { kind: 'log'; shard: string | null; lines: string[] }
   | { kind: 'result'; shard: string | null; lines: string[] }
   | { kind: 'error'; shard: string | null; message: string }
-  | { kind: 'cpu'; cpu: number; memory: number }
+  | { kind: 'cpu'; shard?: string | null; cpu: number; memory: number }
   | { kind: 'disconnected'; reason: string };
 
 export interface ConsoleEvent {
@@ -202,6 +202,7 @@ export interface FishbowlConfig {
 }
 export interface FishbowlStatus {
   profile: string | null;
+  shard?: string | null;
   current: string | null;
   locked: boolean;
   autopilot: boolean;
@@ -268,7 +269,13 @@ export const bench = {
   run: (name: string, contenders: string[]) => invoke<Score[]>('bench_run', { name, contenders }),
 };
 
+/** An MMO shard of the player (see crates/core/src/shards.rs). */
+export interface ShardUse { name: string; rooms: number; reserved: number; cpu: number | null; in_use: boolean; color: string }
+export interface ShardsView { start: string | null; shards: ShardUse[] }
+
 export const api = {
+  shards: (name: string) => invoke<ShardsView>('shards_get', { name }),
+  shardColor: (name: string, shard: string, color: string | null) => invoke<void>('shard_color_set', { name, shard, color }),
   updateCheck: () => invoke<UpdateInfo | null>('update_check'),
   updateInstall: () => invoke<void>('update_install'),
   scenarioList: () => invoke<ScenarioItem[]>('scenario_list'),
@@ -289,7 +296,7 @@ export const api = {
   serverDown: (name: string) => invoke<string>('server_down', { name }),
   consoleStart: (name: string) => invoke<string>('console_start', { name }),
   consoleStop: () => invoke<void>('console_stop'),
-  consoleExec: (name: string, expression: string) => invoke<void>('console_exec', { name, expression }),
+  consoleExec: (name: string, expression: string, shard: string | null = null) => invoke<void>('console_exec', { name, expression, shard }),
 };
 
 export function ago(unixSeconds: number): string {

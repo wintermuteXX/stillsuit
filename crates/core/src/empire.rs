@@ -44,6 +44,8 @@ pub struct RoomSummary {
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Empire {
+    /// The shard (MMO); none on private servers.
+    pub shard: Option<String>,
     pub game_time: Option<u64>,
     pub rooms: Vec<RoomSummary>,
     /// Rooms that could not be read (name and message).
@@ -179,7 +181,7 @@ pub async fn load(session: &Session) -> Result<Empire> {
     let shard_q = session.shard.as_deref().map(|s| format!("&shard={s}")).unwrap_or_default();
     let rooms = own_rooms(&session.get(&format!("/api/user/rooms?id={me}")).await?, session.shard.as_deref());
     let game_time = session.get(&format!("/api/game/time?{}", shard_q.trim_start_matches('&'))).await.ok().and_then(|v| v["time"].as_u64());
-    let mut out = Empire { game_time, ..Default::default() };
+    let mut out = Empire { shard: session.shard.clone(), game_time, ..Default::default() };
     for room in rooms {
         match session.get(&format!("/api/game/room-objects?room={room}{shard_q}")).await {
             Ok(v) => {
@@ -193,6 +195,19 @@ pub async fn load(session: &Session) -> Result<Empire> {
     }
     // Rooms with warnings first, then by level.
     out.rooms.sort_by(|a, b| b.warnings.is_empty().cmp(&a.warnings.is_empty()).reverse().then(b.level.cmp(&a.level)).then(a.room.cmp(&b.room)));
+    Ok(out)
+}
+
+/// The rooms of every shard where the player owns some (MMO), or of the one world (private server).
+pub async fn load_all(session: &Session) -> Result<Vec<Empire>> {
+    let shards = crate::shards::detect(session, &Default::default()).await?;
+    if shards.is_empty() {
+        return Ok(vec![load(session).await?]);
+    }
+    let mut out = Vec::new();
+    for s in shards.iter().filter(|s| s.rooms > 0) {
+        out.push(load(&session.on_shard(Some(s.name.clone()))).await?);
+    }
     Ok(out)
 }
 

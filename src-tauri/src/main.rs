@@ -75,6 +75,15 @@ async fn session(state: &AppState, name: &str, p: &Profile, fresh: bool) -> CmdR
     Ok(s)
 }
 
+/// The profile's session, aimed at `shard` when one is given (MMO), else at its start shard.
+async fn session_on(state: &AppState, name: &str, p: &Profile, shard: Option<String>) -> CmdResult<Arc<Session>> {
+    let s = session(state, name, p, false).await?;
+    Ok(match shard.filter(|sh| !sh.is_empty()) {
+        Some(sh) => Arc::new(s.on_shard(Some(sh))),
+        None => s,
+    })
+}
+
 // ---- profiles ----
 
 #[derive(Serialize)]
@@ -218,10 +227,10 @@ struct MarketView {
 /// The market overview: traded resources, own orders, credits and their history. Answers are reused for a few
 /// minutes (the MMO allows 60 market requests an hour each); `fresh` asks again.
 #[tauri::command]
-async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool) -> CmdResult<MarketView> {
+async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool, shard: Option<String>) -> CmdResult<MarketView> {
     use stillsuit_core::market;
     let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
+    let s = session_on(&state, &name, &p, shard).await?;
     let index = market::index(&s, fresh).await.map_err(err)?;
     let my_orders = market::my_orders(&s, fresh).await.unwrap_or(serde_json::Value::Null);
     let (credits, money) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null));
@@ -236,10 +245,10 @@ struct MarketResource {
 
 /// One resource: its open orders and daily statistics.
 #[tauri::command]
-async fn market_resource(state: State<'_, AppState>, name: String, resource: String, fresh: bool) -> CmdResult<MarketResource> {
+async fn market_resource(state: State<'_, AppState>, name: String, resource: String, fresh: bool, shard: Option<String>) -> CmdResult<MarketResource> {
     use stillsuit_core::market;
     let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
+    let s = session_on(&state, &name, &p, shard).await?;
     let orders = market::orders(&s, &resource, fresh).await.map_err(err)?;
     let stats = market::stats(&s, &resource, fresh).await.unwrap_or(serde_json::Value::Null);
     Ok(MarketResource { orders, stats })
@@ -281,43 +290,81 @@ fn history_get(recorder: State<'_, history::Recorder>, name: String, metrics: Ve
 
 // ---- empire ----
 
-/// A summary of every own room of the profile's player.
+/// A summary of every own room of the profile's player, one part per shard with rooms (one part on private servers).
 #[tauri::command]
-async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::empire::Empire> {
+async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<Vec<stillsuit_core::empire::Empire>> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::empire::load(&s).await.map_err(err)
+    stillsuit_core::empire::load_all(&s).await.map_err(err)
+}
+
+// ---- shards ----
+
+#[derive(Serialize)]
+struct ShardsView {
+    /// The shard things start on (the profile's, or the one with the most rooms); none on private servers.
+    start: Option<String>,
+    shards: Vec<stillsuit_core::shards::ShardUse>,
+}
+
+/// The profile's shards (MMO): rooms, CPU, whether in use, colour. Empty on private servers.
+#[tauri::command]
+async fn shards_get(state: State<'_, AppState>, name: String) -> CmdResult<ShardsView> {
+    let (name, p) = profile(Some(&name))?;
+    if p.auth == Auth::None {
+        return Ok(ShardsView { start: None, shards: vec![] });
+    }
+    let s = session(&state, &name, &p, false).await?;
+    let shards = stillsuit_core::shards::detect(&s, &p.shard_colors).await.map_err(err)?;
+    Ok(ShardsView { start: if shards.is_empty() { None } else { s.shard.clone() }, shards })
+}
+
+/// Sets a shard's colour (`#rrggbb`), or goes back to the palette's with none.
+#[tauri::command]
+fn shard_color_set(name: String, shard: String, color: Option<String>) -> CmdResult<()> {
+    let mut all = Profiles::load().map_err(err)?;
+    let p = all.profiles.get_mut(&name).ok_or_else(|| format!("no profile {name}"))?;
+    match color {
+        Some(c) if stillsuit_core::shards::valid_color(&c) => {
+            p.shard_colors.insert(shard, c.to_lowercase());
+        }
+        Some(c) => return Err(format!("not a colour: {c}")),
+        None => {
+            p.shard_colors.remove(&shard);
+        }
+    }
+    all.save().map_err(err)
 }
 
 // ---- memory ----
 
 /// Memory at `path` of the profile's player (all of it for an empty path).
 #[tauri::command]
-async fn memory_get(state: State<'_, AppState>, name: String, path: String) -> CmdResult<serde_json::Value> {
+async fn memory_get(state: State<'_, AppState>, name: String, path: String, shard: Option<String>) -> CmdResult<serde_json::Value> {
     let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
+    let s = session_on(&state, &name, &p, shard).await?;
     stillsuit_core::memory::read(&s, path.trim()).await.map_err(err)
 }
 
 /// Sets a memory path, or deletes it when `value` is absent. Acts in the player's next tick.
 #[tauri::command]
-async fn memory_set(state: State<'_, AppState>, name: String, path: String, value: Option<serde_json::Value>) -> CmdResult<()> {
+async fn memory_set(state: State<'_, AppState>, name: String, path: String, value: Option<serde_json::Value>, shard: Option<String>) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
+    let s = session_on(&state, &name, &p, shard).await?;
     stillsuit_core::memory::write(&s, path.trim(), value.as_ref()).await.map_err(err)
 }
 
 #[tauri::command]
-async fn segment_get(state: State<'_, AppState>, name: String, segment: u8) -> CmdResult<Option<String>> {
+async fn segment_get(state: State<'_, AppState>, name: String, segment: u8, shard: Option<String>) -> CmdResult<Option<String>> {
     let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
+    let s = session_on(&state, &name, &p, shard).await?;
     stillsuit_core::memory::segment_read(&s, segment).await.map_err(err)
 }
 
 #[tauri::command]
-async fn segment_set(state: State<'_, AppState>, name: String, segment: u8, data: String) -> CmdResult<()> {
+async fn segment_set(state: State<'_, AppState>, name: String, segment: u8, data: String, shard: Option<String>) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
+    let s = session_on(&state, &name, &p, shard).await?;
     stillsuit_core::memory::segment_write(&s, segment, &data).await.map_err(err)
 }
 
@@ -353,8 +400,8 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
                             let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
                         }
                     }
-                    if let SocketEvent::Cpu { cpu, memory } = &event {
-                        app.state::<history::Recorder>().cpu(&profile_name, *cpu, *memory);
+                    if let SocketEvent::Cpu { shard, cpu, memory } = &event {
+                        app.state::<history::Recorder>().cpu(&profile_name, shard.as_deref(), *cpu, *memory);
                     }
                     let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
                 }
@@ -420,9 +467,9 @@ async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
 }
 
 #[tauri::command]
-async fn console_exec(state: State<'_, AppState>, name: String, expression: String) -> CmdResult<()> {
+async fn console_exec(state: State<'_, AppState>, name: String, expression: String, shard: Option<String>) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
-    let sess = session(&state, &name, &p, false).await?;
+    let sess = session_on(&state, &name, &p, shard).await?;
     sess.console(&expression).await.map_err(err)
 }
 
@@ -433,14 +480,14 @@ async fn console_exec(state: State<'_, AppState>, name: String, expression: Stri
 async fn fishbowl_open(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>) -> CmdResult<()> {
     let status = fb.status().await;
     if status.profile.is_none() || (name.is_some() && name != status.profile) {
-        fb.start(&app, name.as_deref()).await?;
+        fb.start(&app, name.as_deref(), None).await?;
     }
     fishbowl::open_window(&app).map_err(err)
 }
 
 #[tauri::command]
-async fn fishbowl_start(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>) -> CmdResult<String> {
-    fb.start(&app, name.as_deref()).await
+async fn fishbowl_start(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>, shard: Option<String>) -> CmdResult<String> {
+    fb.start(&app, name.as_deref(), shard.as_deref()).await
 }
 
 #[tauri::command]
@@ -690,7 +737,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
                 async_runtime::spawn(async move {
                     let fb = app.state::<Fishbowl>();
                     if fb.status().await.profile.is_none() {
-                        if let Err(e) = fb.start(&app, None).await {
+                        if let Err(e) = fb.start(&app, None, None).await {
                             return notify(&app, &format!("Fishbowl: {e}"));
                         }
                     }
@@ -753,7 +800,7 @@ fn main() {
                 async_runtime::spawn(async move {
                     let fb = handle.state::<Fishbowl>();
                     let profile = std::env::var("STILLSUIT_FISHBOWL_PROFILE").ok();
-                    match fb.start(&handle, profile.as_deref()).await {
+                    match fb.start(&handle, profile.as_deref(), None).await {
                         Ok(_) => {
                             let _ = fishbowl::open_window(&handle);
                         }
@@ -842,6 +889,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_url,
         setup::links_list,
         empire_get,
+        shards_get,
+        shard_color_set,
         history_get,
         diag_get,
         diag_log,
@@ -931,6 +980,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_url,
         setup::links_list,
         empire_get,
+        shards_get,
+        shard_color_set,
         history_get,
         diag_get,
         diag_log,

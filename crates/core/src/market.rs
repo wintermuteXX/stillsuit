@@ -83,15 +83,25 @@ pub fn parse_index(list: &Value) -> Vec<IndexEntry> {
     out
 }
 
-/// Own orders: a list on private servers, `{shards: {shard3: [...]}}` on the MMO.
-pub fn parse_my_orders(v: &Value, shard: Option<&str>) -> Value {
+/// Own orders: a list on private servers, `{shards: {shard3: [...]}}` on the MMO. On the MMO the orders of all
+/// shards, each with its shard as `shard`.
+pub fn parse_my_orders(v: &Value) -> Value {
     if v["list"].is_array() {
         return v["list"].clone();
     }
-    match (v["shards"].as_object(), shard) {
-        (Some(shards), Some(sh)) => shards.get(sh).cloned().unwrap_or_else(|| Value::Array(vec![])),
-        (Some(shards), None) => Value::Array(shards.values().filter_map(Value::as_array).flatten().cloned().collect()),
-        _ => Value::Null,
+    match v["shards"].as_object() {
+        Some(shards) => Value::Array(
+            shards
+                .iter()
+                .flat_map(|(name, list)| {
+                    list.as_array().cloned().unwrap_or_default().into_iter().map(move |mut o| {
+                        o["shard"] = Value::String(name.clone());
+                        o
+                    })
+                })
+                .collect(),
+        ),
+        None => Value::Null,
     }
 }
 
@@ -107,7 +117,7 @@ pub async fn orders(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
 }
 
 pub async fn my_orders(s: &Session, fresh: bool) -> Result<Value> {
-    Ok(parse_my_orders(&get(s, "/api/game/market/my-orders", fresh).await?, s.shard.as_deref()))
+    Ok(parse_my_orders(&get(s, "/api/game/market/my-orders", fresh).await?))
 }
 
 pub async fn stats(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
@@ -158,10 +168,9 @@ mod tests {
     #[test]
     fn both_my_orders_shapes() {
         use serde_json::json;
-        assert_eq!(parse_my_orders(&json!({"list":[{"_id":"a"}]}), None), json!([{"_id":"a"}]));
-        let mmo = json!({"ok":1,"shards":{"shard0":[],"shard3":[{"_id":"b"}]}});
-        assert_eq!(parse_my_orders(&mmo, Some("shard3")), json!([{"_id":"b"}]));
-        assert_eq!(parse_my_orders(&mmo, None), json!([{"_id":"b"}]));
-        assert_eq!(parse_my_orders(&json!({"ok":1}), None), serde_json::Value::Null);
+        assert_eq!(parse_my_orders(&json!({"list":[{"_id":"a"}]})), json!([{"_id":"a"}]));
+        let mmo = json!({"ok":1,"shards":{"shard0":[],"shard1":[{"_id":"c"}],"shard3":[{"_id":"b"}]}});
+        assert_eq!(parse_my_orders(&mmo), json!([{"_id":"c","shard":"shard1"},{"_id":"b","shard":"shard3"}]));
+        assert_eq!(parse_my_orders(&json!({"ok":1})), serde_json::Value::Null);
     }
 }
