@@ -11,6 +11,7 @@
   import Empire from './Empire.svelte';
   import History from './History.svelte';
   import Market from './Market.svelte';
+  import Rankings from './Rankings.svelte';
   import Help from './Help.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { fishbowl } from './api';
@@ -29,6 +30,7 @@
     { id: 'history', label: 'History', group: 'data' },
     { id: 'memory', label: 'Memory', group: 'data' },
     { id: 'market', label: 'Market', group: 'data' },
+    { id: 'rankings', label: 'Rankings', group: 'data' },
     { id: 'scenarios', label: 'Scenarios', group: 'lab' },
     { id: 'highscores', label: 'Highscores', group: 'lab' },
     { id: 'bots', label: 'Bots', group: 'lab' },
@@ -184,6 +186,8 @@
       <div class="pane"><History /></div>
     {:else if tab === 'market'}
       <div class="pane fill"><Market /></div>
+    {:else if tab === 'rankings'}
+      <div class="pane fill"><Rankings /></div>
     {:else if tab === 'memory'}
       <div class="pane fill"><Memory /></div>
     {:else if tab === 'highscores'}

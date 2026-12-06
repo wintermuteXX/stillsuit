@@ -50,6 +50,7 @@
     { id: 'history', label: 'History', text: 'CPU, memory, GCL and storage over time, recorded while STILLSUIT runs with the console connected; 48 hours in detail, 30 days in all.' },
     { id: 'memory', label: 'Memory', text: "Your bot's Memory as a tree with search, and memory segments. Values can be edited; every write is confirmed and checked against what the bot has now." },
     { id: 'market', label: 'Market', text: 'Prices, order books, your orders, credits and their history, to look at. Answers are kept for 5 minutes, since the MMO allows few market requests.' },
+    { id: 'rankings', label: 'Rankings', text: 'The official MMO\'s leaderboards for World (control points this season) and Power (power processed), opened at your bot\'s place; scroll for more, your place and its history on the right. Seasons are months.' },
     { id: 'scenarios', label: 'Scenarios', text: 'Repeatable tests on a local server: set up a situation, upload your code, watch checks, keep reports.' },
     { id: 'highscores', label: 'Highscores', text: 'Benchmark results: how fast your code and open-source bots reach a goal on the benchmark server.' },
     { id: 'bots', label: 'Bots', text: 'Open-source bots to fetch for scenarios and benchmarks; add your own from a folder or a web address.' },

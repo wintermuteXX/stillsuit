@@ -1314,3 +1314,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   frame on the left and right. The sidebar draws a frame around each card, but the room view's own card rule set the
   side padding to 0. Docked cards now get 10 px on the sides and a gap between cards; the floating info over the room
   view window is unchanged. Checked in the browser with a stand-in card (the pane has no WebGL).
+- **Rankings (issue #16):** a new sidebar entry under Bot data with the official MMO's leaderboards. Checked the API
+  first: there are two boards, `world` (control points put into controllers this season) and `power` (power
+  processed); `mode=energy` is refused, so there is no board for harvested energy and World is the closest. Seasons
+  are months (`leaderboard/seasons`); `leaderboard/list` gives at most 20 places a page with ranks from 0, the
+  players' names, badges and GCL; `leaderboard/find` without a season gives a player's place in every season.
+  - Core: `leaderboard.rs` (seasons, pages, a player's standing and history, answers kept 5 minutes, a player without
+    a rank is not an error). Commands `rankings_get` (seasons, your place, your history, the top three and the page
+    with you in its middle) and `rankings_page`. The `srv://` badge scheme also serves `badge/<profile>/<user>.svg`
+    from that profile's server and keeps badges for the session.
+  - View: World/Power chips and a season picker; the list opens with your row in the middle (accent, "you" tag) and
+    loads 20 more places above or below while scrolling, keeping the view still when rows go in above. The first
+    three get medals; each row has the badge (a coloured dot with the initial while it loads or in the demo), name, a
+    bar against the leader on a log scale (linear bars were dots past the first hundred places), GCL on World, and the
+    full score. When your row scrolls out, it stays pinned to that edge; a click brings it back to the middle. On the
+    right: your place, "of N, top x %", the change since last season, points to pass the one above and ahead of the
+    one below, share of the leader, the top three, and your place by season as a chart (log scale, best at the top).
+    Other profiles get a note that rankings are on the MMO only. Settings → Tabs and Help know the tab.
+  - Checked: 4 new Rust tests, clippy, 108 Rust and 17 UI tests, build; in the browser with demo boards (made-up
+    syllable names): opening centred, loading both ways, pinned row and jump back, Top, Power, a local profile. Not
+    checked in the real app: the live boards and the badges through `srv://`.

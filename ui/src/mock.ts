@@ -29,6 +29,41 @@ const demoShards = () => [
   { name: 'shard3', rooms: 3, reserved: 0, cpu: 20, in_use: true },
 ].map((s, i) => ({ ...s, color: shardColors[s.name] ?? (s.in_use ? PALETTE[i - 1] : '#8b929c') }));
 
+// Made-up leaderboards: names put together from syllables (no real players), scores falling like the real boards.
+const SYL = ['ka', 'zor', 'mi', 'lun', 'tek', 'ra', 'vex', 'no', 'qua', 'dri', 'sel', 'ox', 'bru', 'fen', 'ix', 'tor'];
+function demoName(i: number) {
+  if (i === 0) return 'stillsuit-test';
+  let n = '', x = i * 2654435761 >>> 0;
+  for (let k = 0; k < 2 + (x % 2); k++) { n += SYL[x % SYL.length]; x = Math.floor(x / SYL.length) + 7 * k; }
+  return n[0].toUpperCase() + n.slice(1) + (i % 5 === 0 ? String(i % 97) : '');
+}
+const BOARDS: Record<string, { count: number; top: number; me: number }> = { world: { count: 1593, top: 544616011, me: 412 }, power: { count: 217, top: 5281378, me: 88 } };
+const COLORS = ['#0062d0', '#c0392b', '#16a085', '#8e44ad', '#f39c12', '#2c3e50', '#d35400', '#7f8c8d'];
+function demoEntry(mode: string, rank: number) {
+  const b = BOARDS[mode];
+  // The player sits at rank `me`; the others are numbered around it.
+  const id = rank === b.me ? 0 : rank + (mode === 'power' ? 3000 : 0);
+  return { rank, username: demoName(id), score: Math.round(b.top * Math.pow(rank, -1.25) * (1 - rank / (b.count * 1.05))), gcl: mode === 'world' ? Math.max(1, Math.round(40 - Math.log2(rank) * 3.6)) : 20 + (rank % 15), color: COLORS[rank % COLORS.length] };
+}
+function demoBoardPage(mode: string, offset: number) {
+  const b = BOARDS[mode];
+  const entries = [];
+  for (let r = offset + 1; r <= Math.min(b.count, offset + 20); r++) entries.push(demoEntry(mode, r));
+  return { count: b.count, entries };
+}
+function demoRankings(mode: string, season: string | null) {
+  const seasons = Array.from({ length: 18 }, (_, i) => {
+    const d = new Date(2026, 11 - i, 1);
+    return { id: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, name: d.toLocaleString('en', { month: 'long', year: 'numeric' }) };
+  });
+  const b = BOARDS[mode];
+  const s = season ?? seasons[0].id;
+  const history = seasons.slice(0, 14).reverse().map((x, i) => ({ season: x.id, rank: Math.round(b.me * (2.6 - i * 0.12) + 25 * Math.sin(i)), score: Math.round(demoEntry(mode, b.me).score * (0.4 + i * 0.05)) }));
+  history[history.length - 1].rank = b.me;
+  const offset = Math.max(0, b.me - 11);
+  return { seasons, season: s, username: 'stillsuit-test', me: { season: s, rank: b.me, score: demoEntry(mode, b.me).score }, history, offset, page: demoBoardPage(mode, offset), top: demoBoardPage(mode, 0).entries.slice(0, 3) };
+}
+
 export function installMock() {
   mockIPC(
     (cmd, args) => {
@@ -158,6 +193,14 @@ export function installMock() {
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             money_more: true,
             money: demoMoney(0) };
+        case 'rankings_get': {
+          const { mode, season } = args as { mode: string; season: string | null };
+          return demoRankings(mode, season);
+        }
+        case 'rankings_page': {
+          const { mode, offset } = args as { mode: string; offset: number };
+          return demoBoardPage(mode, offset);
+        }
         case 'market_money': {
           const pg = (args as { page: number }).page;
           return { list: demoMoney(pg), more: pg < 3 };

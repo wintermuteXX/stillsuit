@@ -28,6 +28,7 @@
     { id: 'history', label: 'History' },
     { id: 'memory', label: 'Memory' },
     { id: 'market', label: 'Market' },
+    { id: 'rankings', label: 'Rankings' },
     { id: 'scenarios', label: 'Scenarios' },
     { id: 'highscores', label: 'Highscores' },
     { id: 'bots', label: 'Bots' },

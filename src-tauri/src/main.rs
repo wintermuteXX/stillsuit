@@ -11,7 +11,11 @@ mod setup;
 mod update;
 mod voice;
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
 
 use serde::Serialize;
 use stillsuit_core::{
@@ -269,6 +273,64 @@ async fn market_resource(state: State<'_, AppState>, name: String, resource: Str
     let orders = market::orders(&s, &resource, fresh).await.map_err(err)?;
     let stats = market::stats(&s, &resource, fresh).await.unwrap_or(serde_json::Value::Null);
     Ok(MarketResource { orders, stats })
+}
+
+// ---- rankings (MMO leaderboards) ----
+
+#[derive(Serialize)]
+struct RankingsView {
+    seasons: Vec<stillsuit_core::leaderboard::Season>,
+    season: String,
+    username: String,
+    /// The player's result this season; `None` when not ranked.
+    me: Option<stillsuit_core::leaderboard::Standing>,
+    /// The player's results in every season, oldest first.
+    history: Vec<stillsuit_core::leaderboard::Standing>,
+    /// Where `page` starts (counted from 0): around the player, else at the top.
+    offset: u64,
+    page: stillsuit_core::leaderboard::Page,
+    /// The first three of the board (the bars are measured against the first).
+    top: Vec<stillsuit_core::leaderboard::Entry>,
+}
+
+/// A board as it first opens: the seasons, the player's place and history, and the page around that place.
+/// `season` `None`: the newest. Answers are reused for 5 minutes; `fresh` asks again.
+#[tauri::command]
+async fn rankings_get(state: State<'_, AppState>, name: String, mode: String, season: Option<String>, fresh: bool) -> CmdResult<RankingsView> {
+    use stillsuit_core::leaderboard as lb;
+    let (name, p) = profile(Some(&name))?;
+    if p.kind != stillsuit_core::profile::Kind::Mmo {
+        return Err("rankings exist on the official MMO only".into());
+    }
+    let s = session(&state, &name, &p, false).await?;
+    let seasons = lb::seasons(&s).await.map_err(err)?;
+    let season = match season {
+        Some(x) => x,
+        None => seasons.first().map(|x| x.id.clone()).ok_or("the server lists no seasons")?,
+    };
+    let username = s.me().await.map_err(err)?.username;
+    let me = lb::standing(&s, &mode, &season, &username, fresh).await.map_err(err)?;
+    let history = lb::history(&s, &mode, &username).await.unwrap_or_default();
+    // The count comes with a page: read the top first when the place is unknown or near it.
+    let mut offset = 0;
+    let mut page = lb::page(&s, &mode, &season, 0, fresh).await.map_err(err)?;
+    let top = page.entries.iter().take(3).cloned().collect();
+    if let Some(m) = &me {
+        let o = lb::centred_offset(m.rank, page.count);
+        if o > 0 {
+            page = lb::page(&s, &mode, &season, o, fresh).await.map_err(err)?;
+            offset = o;
+        }
+    }
+    Ok(RankingsView { seasons, season, username, me, history, offset, page, top })
+}
+
+/// Another page of a board while scrolling.
+#[tauri::command]
+async fn rankings_page(state: State<'_, AppState>, name: String, mode: String, season: String, offset: u64) -> CmdResult<stillsuit_core::leaderboard::Page> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::leaderboard::page(&s, &mode, &season, offset, false).await.map_err(err)
 }
 
 // ---- diagnostics ----
@@ -570,9 +632,11 @@ async fn fishbowl_terrain(fb: State<'_, Fishbowl>, room: String) -> CmdResult<St
 }
 
 /// `srv://localhost/badge/<user>.svg` -> the server's badge SVG with CORS headers, so PixiJS can use it as a
-/// WebGL texture. Only this one read-only endpoint is reachable.
+/// WebGL texture. `srv://localhost/badge/<profile>/<user>.svg` reads it from that profile's server instead of the
+/// fishbowl's (the Rankings tab). Only this one read-only endpoint is reachable; badges are kept for the session.
 fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, responder: tauri::UriSchemeResponder) {
-    let host = app.state::<Fishbowl>().host.lock().unwrap().clone();
+    static KEPT: OnceLock<std::sync::Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
+    let fishbowl_host = app.state::<Fishbowl>().host.lock().unwrap().clone();
     let path = request.uri().path().to_string();
     async_runtime::spawn(async move {
         let reply = |status: u16, ctype: &str, body: Vec<u8>| {
@@ -583,15 +647,33 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
                 .body(body)
                 .unwrap()
         };
-        let user = path.strip_prefix("/badge/").and_then(|p| p.strip_suffix(".svg"));
-        let (Some(host), Some(user)) = (host, user) else {
+        let name_ok = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c));
+        let rest = path.strip_prefix("/badge/").and_then(|p| p.strip_suffix(".svg")).unwrap_or_default();
+        let (host, user) = match rest.split_once('/') {
+            Some((prof, user)) if stillsuit_core::profile::valid_name(prof) => (profile(Some(prof)).ok().map(|(_, p)| p.url), user),
+            Some(_) => (None, ""),
+            None => (fishbowl_host, rest),
+        };
+        let Some(host) = host else {
             return responder.respond(reply(404, "text/plain", b"not found".to_vec()));
         };
-        if !user.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c)) {
+        if !name_ok(user) {
             return responder.respond(reply(400, "text/plain", b"bad name".to_vec()));
         }
+        let key = format!("{host}/{user}");
+        let kept = KEPT.get_or_init(Default::default);
+        if let Some(svg) = kept.lock().unwrap().get(&key).cloned() {
+            return responder.respond(reply(200, "image/svg+xml", svg));
+        }
         match Api::new(&host).badge_svg(user).await {
-            Ok(svg) => responder.respond(reply(200, "image/svg+xml", svg)),
+            Ok(svg) => {
+                let mut k = kept.lock().unwrap();
+                if k.len() > 2000 {
+                    k.clear();
+                }
+                k.insert(key, svg.clone());
+                responder.respond(reply(200, "image/svg+xml", svg))
+            }
             Err(e) => responder.respond(reply(502, "text/plain", e.to_string().into_bytes())),
         }
     });
@@ -914,6 +996,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         market_overview,
         market_resource,
         market_money,
+        rankings_get,
+        rankings_page,
         memory_get,
         memory_set,
         segment_get,
@@ -1006,6 +1090,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         market_overview,
         market_resource,
         market_money,
+        rankings_get,
+        rankings_page,
         memory_get,
         memory_set,
         segment_get,
