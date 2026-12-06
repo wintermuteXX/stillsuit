@@ -385,6 +385,47 @@ async fn power_get(state: State<'_, AppState>, name: String) -> CmdResult<stills
     stillsuit_core::power::load(&s).await.map_err(err)
 }
 
+// ---- world map ----
+
+#[derive(Serialize)]
+struct WorldInfo {
+    shard: Option<String>,
+    /// Size in rooms.
+    width: i64,
+    height: i64,
+    username: String,
+    /// The player's rooms on the shard, to start the map at.
+    own: Vec<String>,
+}
+
+/// What the world map needs to start: the world's size, who the player is and where their rooms are.
+#[tauri::command]
+async fn world_info(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<WorldInfo> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    let s = s.on_shard(shard);
+    let q = s.shard.as_deref().map(|x| format!("?shard={x}")).unwrap_or_default();
+    let size = s.get(&format!("/api/game/world-size{q}")).await.map_err(err)?;
+    let me = s.me().await.map_err(err)?;
+    let rooms = s.get(&format!("/api/user/rooms?id={}", me.id)).await.map_err(err)?;
+    Ok(WorldInfo {
+        own: stillsuit_core::empire::own_rooms(&rooms, s.shard.as_deref()),
+        shard: s.shard.clone(),
+        width: size["width"].as_i64().unwrap_or(0),
+        height: size["height"].as_i64().unwrap_or(0),
+        username: me.username,
+    })
+}
+
+/// One block of 20 × 20 rooms of the map (kept 15 minutes; `fresh` asks again).
+#[tauri::command]
+async fn world_block(state: State<'_, AppState>, name: String, shard: Option<String>, bx: i32, by: i32, fresh: bool) -> CmdResult<Vec<stillsuit_core::worldmap::MapRoom>> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    let s = s.on_shard(shard);
+    stillsuit_core::worldmap::block(&s, bx, by, fresh).await.map_err(err)
+}
+
 // ---- official stats ----
 
 /// One of the server's own statistics per room over 8, 180 or 1440 minutes a value (kept 5 minutes; `fresh` asks again).
@@ -671,6 +712,14 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
                 .body(body)
                 .unwrap()
         };
+        // The official map pictures: /map/<shard>/<room>.png.
+        if let Some(rest) = path.strip_prefix("/map/").and_then(|p| p.strip_suffix(".png")) {
+            let (shard, room) = rest.split_once('/').unwrap_or_default();
+            return match stillsuit_core::worldmap::terrain_png(shard, room).await {
+                Ok(png) => responder.respond(reply(200, "image/png", png)),
+                Err(e) => responder.respond(reply(404, "text/plain", e.to_string().into_bytes())),
+            };
+        }
         let name_ok = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c));
         let rest = path.strip_prefix("/badge/").and_then(|p| p.strip_suffix(".svg")).unwrap_or_default();
         let (host, user) = match rest.split_once('/') {
@@ -1013,6 +1062,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::links_list,
         empire_get,
         power_get,
+        world_info,
+        world_block,
         overview_get,
         shards_get,
         shard_color_set,
@@ -1110,6 +1161,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::links_list,
         empire_get,
         power_get,
+        world_info,
+        world_block,
         overview_get,
         shards_get,
         shard_color_set,

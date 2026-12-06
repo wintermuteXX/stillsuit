@@ -32,6 +32,9 @@ The first public release.
   memory, GCL and storage over time, per shard, recorded while STILLSUIT runs.
 - **Power creeps tab**: your global power level, levels used and free, and each power creep with its powers, where it
   is, time to live and spawn cooldown.
+- **World map tab**: the MMO shard with terrain, owners and reservations, levels, novice and respawn zones and signs.
+  Drag and zoom, go to a room; hover a room for its details, click to keep them and open it in the room view. Read
+  when you zoom in and kept 15 minutes, since the MMO allows few map requests.
 - **Room view**:
   - your bot's RoomVisuals (toggle with V);
   - click a tile to see what is there: owner, hits, store with the game's icons, timers, the creep's body, where a

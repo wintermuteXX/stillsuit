@@ -36,5 +36,6 @@ pub mod ui_prefs;
 pub mod socket;
 pub mod voice;
 pub mod watch;
+pub mod worldmap;
 
 pub use error::{Error, Result};

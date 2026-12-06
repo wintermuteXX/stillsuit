@@ -8,7 +8,7 @@ export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 GDK_BA
 tmp=$(mktemp -d)
 (echo "window.__PROFILE='mmo';"; cat "$d/pre.js") > "$tmp/mmo.js"
 (echo "window.__PROFILE='local';"; cat "$d/pre.js") > "$tmp/local.js"
-PRE="$tmp/mmo.js" python3 -I "$d/snap.py" "$out" Empire "Power creeps" Stats Memory Market Rankings
+PRE="$tmp/mmo.js" python3 -I "$d/snap.py" "$out" Empire "Power creeps" "World map" Stats Memory Market Rankings
 PRE="$tmp/local.js" python3 -I "$d/snap.py" "$out" Scenarios Highscores Bots Settings
 URL='http://localhost:1431/?mock&wizard' PRE="$d/pre.js" python3 -I "$d/snap.py" "$out" Wizard
 rm -r "$tmp"

@@ -1523,3 +1523,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   It now says so under the chart when all of a stat comes from one room.
 - **Stats: no per-room view for lost creeps** (user: the note named a room and was not nice). The note is gone;
   for "Creeps lost" only the total chart is shown, without the rooms chart and the table. Checked in the mock.
+- **World map tab (#26)** (user: the world map in a tab of its own; read once, no live update of all rooms, details
+  for the room under the mouse).
+  - API, checked with a few read-only requests: `POST /api/game/map-stats {rooms, statName: "owner0", shard}` gives
+    per room `status`, `own {user, level}` (level 0 = reserved), `novice` / `respawnArea` (unix ms), `sign`,
+    `isPowerEnabled`, and `users {id: {username}}`; on the MMO 60 an hour, but 400 rooms in one.
+    `/api/game/world-size?shard=` gives the size. Terrain: the official map pictures on the CDN
+    (`/map/<shard>/<room>.png`, 150 × 150).
+  - Core `worldmap.rs`: blocks of 20 × 20 rooms (aligned to sectors), parsing, a 15-minute cache per server, shard
+    and block (Refresh asks again if the answer is over 2 minutes old), the terrain pictures kept on disk under
+    `map/<shard>/`, served to the UI through the `srv` scheme. Commands `world_info` (size, user, own rooms) and
+    `world_block`. Unit tests.
+  - `WorldMap.svelte`: a canvas with drag and wheel zoom, terrain only when at most 1600 rooms are in view, owners
+    read only when the view spans at most 2 × 2 blocks (otherwise a "Zoom in" note), one colour per player, own
+    rooms in the shard colour with a white frame, reserved rooms dashed, novice and respawn tints, levels, sector
+    lines. Hover shows a room's card; a click keeps it (× lets go) with "Show in the room view". Go to room, Your
+    rooms, Refresh. MMO profiles only. Opens on the own rooms, close enough that the owners are read at once.
+  - Found in the mock: a kept card lost its button as soon as the mouse moved over the map (the hovered room took
+    the card); now a clicked room keeps the card. The zoom-in note sat under the card; it moved to the bottom.
+  - Help, Settings → Tabs, guide section and picture (`guide-shots` takes "World map"), changelog.

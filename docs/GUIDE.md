@@ -100,6 +100,20 @@ power creep: class, level, its powers with their levels, where it is (shard and 
 long it lives, or that it is not spawned and when it can spawn again, and a pending delete. It is for looking:
 creating, upgrading, renaming and deleting stay with the game.
 
+### World map
+
+![World map](images/world-map.png)
+
+The MMO shard as a map: the terrain, who owns or reserves each room (your rooms in the shard's colour with a white
+frame, every other player in a colour of their own, reserved rooms dashed), controller levels, novice and respawn
+zones. Drag to move, zoom with the wheel or the buttons, type a room into "Go to room" or jump back with "Your
+rooms". Hover a room to see its owner, level, zone and sign; a click keeps the card open with a button that shows the
+room in the room view (× lets go).
+
+The map is read once, not live: the MMO allows only 60 map requests an hour, so owners are read for the part you look
+at when you are zoomed in, in blocks of 20 × 20 rooms, and kept 15 minutes. Refresh asks again. The terrain pictures
+come from screeps.com and are kept on disk.
+
 ### Stats
 
 ![Stats](images/stats.png)

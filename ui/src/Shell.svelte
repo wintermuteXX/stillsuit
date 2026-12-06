@@ -11,6 +11,7 @@
   import Empire from './Empire.svelte';
   import Stats from './Stats.svelte';
   import PowerCreeps from './PowerCreeps.svelte';
+  import WorldMap from './WorldMap.svelte';
   import Market from './Market.svelte';
   import Rankings from './Rankings.svelte';
   import Help from './Help.svelte';
@@ -29,6 +30,7 @@
     { id: 'control', label: 'Control', group: 'live' },
     { id: 'empire', label: 'Empire', group: 'live' },
     { id: 'power', label: 'Power creeps', group: 'live' },
+    { id: 'world', label: 'World map', group: 'live' },
     { id: 'history', label: 'Stats', group: 'data' },
     { id: 'memory', label: 'Memory', group: 'data' },
     { id: 'market', label: 'Market', group: 'data' },
@@ -186,6 +188,8 @@
       <div class="pane"><Empire onshow={showRoom} /></div>
     {:else if tab === 'power'}
       <div class="pane"><PowerCreeps onshow={showRoom} /></div>
+    {:else if tab === 'world'}
+      <div class="pane fill"><WorldMap onshow={showRoom} /></div>
     {:else if tab === 'history'}
       <div class="pane"><Stats /></div>
     {:else if tab === 'market'}

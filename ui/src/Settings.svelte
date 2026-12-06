@@ -26,6 +26,7 @@
     { id: 'control', label: 'Control' },
     { id: 'empire', label: 'Empire' },
     { id: 'power', label: 'Power creeps' },
+    { id: 'world', label: 'World map' },
     { id: 'history', label: 'Stats' },
     { id: 'memory', label: 'Memory' },
     { id: 'market', label: 'Market' },

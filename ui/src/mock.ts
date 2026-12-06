@@ -193,6 +193,28 @@ export function installMock() {
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             money_more: true,
             money: demoMoney(0) };
+        case 'world_info':
+          return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', own: ['W1N4', 'W7N7'] };
+        case 'world_block': {
+          // Made-up owners: a few players in clusters, some reservations, a novice zone, signs.
+          const { bx, by } = args as { bx: number; by: number };
+          const names = ['Tekra', 'Vexoxra', 'Lunzor', 'Quaqua', 'Mivex'];
+          const out = [];
+          for (let y = by * 20; y < by * 20 + 20; y++) {
+            for (let x = bx * 20; x < bx * 20 + 20; x++) {
+              const room = `${x < 0 ? `W${-x - 1}` : `E${x}`}${y < 0 ? `N${-y - 1}` : `S${y}`}`;
+              const hw = ((x % 10) + 10) % 10 === 0 || ((y % 10) + 10) % 10 === 0;
+              const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+              const own = room === 'W1N4' || room === 'W7N7';
+              const owner = own ? 'stillsuit-test' : !hw && v < 0.22 ? names[Math.floor(Math.abs(x * 3 + y * 7) / 9) % names.length] : null;
+              const level = own ? (room === 'W1N4' ? 6 : 4) : owner ? (v < 0.07 ? 0 : 1 + Math.floor(v * 36) % 8) : null;
+              const novice = !owner && x < -30 && y < -30;
+              out.push({ room, exists: true, owner, level, novice, respawn: false, zone_until: novice ? Date.now() + 9 * 86_400_000 : null,
+                sign: owner && v < 0.12 ? 'Territory of the swarm' : null, sign_by: owner && v < 0.12 ? owner : null, power_enabled: v > 0.97 });
+            }
+          }
+          return out;
+        }
         case 'power_get': {
           const h = 3600_000;
           return {
