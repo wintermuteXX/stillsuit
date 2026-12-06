@@ -73,14 +73,16 @@ const MARKUP = `
     <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
     <div class="controls">
       <button data-rv="autopilot" title="Autopilot: pick rooms by itself (A)" aria-pressed="true">Autopilot</button>
-      <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
-      <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
-      <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
       <span class="zoom" role="group" aria-label="Zoom">
         <button data-rv="zoomout" title="Zoom out (-)" aria-label="Zoom out">−</button>
         <button data-rv="zoomfit" title="Show the whole room (0)">1×</button>
         <button data-rv="zoomin" title="Zoom in (+, or the mouse wheel; drag to move)" aria-label="Zoom in">+</button>
       </span>
+    </div>
+    <div class="controls">
+      <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
+      <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
+      <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
       <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
       <button data-rv="full" title="Fullscreen (F)">⛶</button>
     </div>

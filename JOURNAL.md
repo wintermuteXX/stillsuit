@@ -1428,3 +1428,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   its selects itself (`appearance: none`, its own arrow as a data SVG, the button colours) and sets
   `color-scheme: dark`, so the opened list is dark too. Checked the styles in the browser pane (Chromium, a test
   select in the view's CSS); WebKitGTK itself needs a look in the app.
+- **Room view menu, two rows of buttons** (user's wish): under "Jump to" only Autopilot and the zoom group; Lock,
+  Map, Visuals, fps and fullscreen in the row below.
