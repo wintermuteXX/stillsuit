@@ -62,6 +62,8 @@
   const k = (v: number) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(0)}k` : Math.round(v).toLocaleString());
   // The sidebar's shard filters the rooms; the totals are the server's, for all shards.
   const rooms = $derived((data?.series ?? []).filter((s) => !scope.shard || s.shard === scope.shard));
+  // Lost creeps per room: on the MMO the server put all of them in one room (checked), so per room it says nothing.
+  const perRoom = $derived(stat.id !== 'creepsLost');
   const sum = $derived(rooms.reduce((a, s) => a + s.total, 0));
   const top = $derived(rooms.filter((s) => s.total > 0).slice(0, MAX_LINES));
   const colorFor = (s: Series) => ROOM_COLORS[top.indexOf(s) % ROOM_COLORS.length] ?? 'var(--muted)';
@@ -113,6 +115,7 @@
           <h3>{stat.label} per {interval.step}, all rooms{scope.shard ? ` · ${scope.shard}` : ''}<span class="muted now">{k(sum)} in all</span></h3>
           <LineChart points={all} color="var(--accent)" from={span.from} to={span.to} format={k} gap={interval.id * 60 * 3} />
         </section>
+        {#if perRoom}
         <section>
           <h3>Per room{rooms.filter((s) => s.total > 0).length > top.length ? ` · the ${top.length} with the most` : ''}</h3>
           <LineChart
@@ -126,12 +129,11 @@
             gap={interval.id * 60 * 3}
           />
           <div class="legend">{#each top as s (s.shard + s.room)}<span><i style:background={colorFor(s)}></i>{s.room}</span>{/each}</div>
-          {#if top.length === 1 && rooms.length > 1}
-            <p class="small muted">All of it in {top[0].room}: the server counts none in your other {rooms.length - 1} rooms, so this line is the total.</p>
-          {/if}
         </section>
+        {/if}
       </div>
 
+      {#if perRoom}
       <table>
         <thead><tr><th>Room</th>{#if multi()}<th>Shard</th>{/if}<th class="num">{stat.label}</th><th class="share">Share</th></tr></thead>
         <tbody>
@@ -145,6 +147,7 @@
           {/each}
         </tbody>
       </table>
+      {/if}
     {/if}
   {/if}
 </div>

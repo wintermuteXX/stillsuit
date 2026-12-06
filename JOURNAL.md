@@ -1521,3 +1521,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   room, but for this account all losses of the last day and week are booked in one of its eight rooms (the rooms
   add up to the total exactly; the other rooms have 0). The rooms chart then had one line, the same as the total.
   It now says so under the chart when all of a stat comes from one room.
+- **Stats: no per-room view for lost creeps** (user: the note named a room and was not nice). The note is gone;
+  for "Creeps lost" only the total chart is shown, without the rooms chart and the table. Checked in the mock.
