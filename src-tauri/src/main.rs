@@ -564,6 +564,12 @@ async fn fishbowl_open(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<Str
     fishbowl::open_window(&app).map_err(err)
 }
 
+/// Brings the main window back (it may be hidden in the tray), e.g. from the room view window.
+#[tauri::command]
+fn main_show(app: AppHandle) {
+    show_main(&app);
+}
+
 #[tauri::command]
 async fn fishbowl_start(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>, shard: Option<String>) -> CmdResult<String> {
     fb.start(&app, name.as_deref(), shard.as_deref()).await
@@ -1007,6 +1013,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_web_window,
         setup::api_examples,
         fishbowl_open,
+        main_show,
         fishbowl_start,
         fishbowl_status,
         fishbowl_lock,
@@ -1101,6 +1108,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         setup::open_web_window,
         setup::api_examples,
         fishbowl_open,
+        main_show,
         fishbowl_start,
         fishbowl_status,
         fishbowl_lock,

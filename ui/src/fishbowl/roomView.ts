@@ -85,6 +85,7 @@ const MARKUP = `
       <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
       <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
       <button data-rv="full" title="Fullscreen (F)">⛶</button>
+      <button data-rv="home" class="home" title="Back to the STILLSUIT window (S)">STILLSUIT</button>
     </div>
     <div class="map" data-rv="map" hidden></div>
     <div class="debug" data-rv="debug" hidden></div>
@@ -122,6 +123,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   if (embedded) {
     root.tabIndex = 0;
     root.querySelector('[data-rv="full"]')!.setAttribute('title', 'Open the room view window');
+    root.querySelector('[data-rv="home"]')!.remove();
   }
   const unlisteners: UnlistenFn[] = [];
   const cleanups: (() => void)[] = [];
@@ -779,6 +781,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   $('visbtn').setAttribute('aria-pressed', String(showVisuals));
   $('bookmark').addEventListener('click', toggleBookmark);
   $('full').addEventListener('click', () => toggleFull().catch(showError));
+  // The room view window may fill the screen with the main window hidden in the tray: bring STILLSUIT back.
+  const goHome = async () => {
+    if (embedded) return;
+    const win = getCurrentWindow();
+    if (await win.isFullscreen()) await win.setFullscreen(false);
+    await invoke('main_show');
+  };
+  if (!embedded) $('home').addEventListener('click', () => goHome().catch(showError));
   const toggleDebug = () => {
     $('debug').hidden = !$('debug').hidden;
     $('debugbtn').setAttribute('aria-pressed', String(!$('debug').hidden));
@@ -810,6 +820,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     else if (k === 'f') toggleFull().catch(showError);
     else if (k === 'd') toggleDebug();
     else if (k === 'g') typeRoom();
+    else if (k === 's') goHome().catch(showError);
     else if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.5);
     else if (e.key === '-') zoomTo(zoom / 1.5);
     else if (e.key === '0') zoomTo(1);

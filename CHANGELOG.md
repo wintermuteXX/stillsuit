@@ -33,6 +33,7 @@ The first public release.
   - click a tile to see what is there: owner, hits, store with the game's icons, timers, the creep's body, where a
     portal leads and what a ruin was;
   - in the Control tab, the tile panel sits in the sidebar.
+  - the room view window has a STILLSUIT button (key S) back to the main window, also from fullscreen.
 - **Settings**: profiles, rooms (one table to pin, bookmark or exclude rooms, with how the autopilot scores them),
   tabs (hide any tab, add web pages as tabs), diagnostics (log file, copy for bug reports) and About.
 - **Help**: the keys and what each tab is for; press `?`.

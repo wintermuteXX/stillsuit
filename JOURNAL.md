@@ -1446,3 +1446,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   UI tests pass; the room view needs WebGL, so it needs a look in the real app.
 - **Harvesting creep checked in the real app** by the user: the mineral harvester on its container stays visible (#22).
 - **Issue #23 created** (user): no obvious way back from the Fishbowl window to STILLSUIT.
+- **Room view window: way back to STILLSUIT** (#23). The window may fill the screen (no title bar) while the main
+  window hides in the tray. A "STILLSUIT" button at the end of the second button row (and the key S) leaves
+  fullscreen and brings the main window back (new command `main_show`, the tray's `show_main`); the room view
+  window stays open behind it. Not in the Control tab's room view. Help lists the key. Type check, UI tests and
+  clippy pass; the room view needs WebGL, so it needs a look in the real app.

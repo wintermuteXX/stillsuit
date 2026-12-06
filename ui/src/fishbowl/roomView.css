@@ -31,6 +31,7 @@
 .roomview .rv-shard i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .roomview .muted { color: var(--rv-muted); }
 .roomview .controls { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.roomview .controls .home { margin-left: auto; }
 .roomview select, .roomview button {
   font: inherit; color: #e3e5e8; background: #1d2026; border: 1px solid #343941; border-radius: 6px; padding: 3px 8px;
 }
