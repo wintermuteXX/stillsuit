@@ -18,7 +18,7 @@ function demoMoney(page: number) {
     const price = r === 'XGHO2' ? 950 : r === 'energy' ? 1.1 : 20 + (k % 6);
     const change = type === 'market.fee' ? -amount * price * 0.05 : type === 'market.buy' ? -amount * price : amount * price;
     const m = { _id: `money${k}`, date: new Date(Date.now() - k * 2.6 * 3600e3).toISOString(), tick: 58312100 - k * 900, shard: k % 4 === 1 ? 'shard1' : 'shard3', type, change: +change.toFixed(3), balance: +balance.toFixed(3),
-      market: { resourceType: r, amount, price, roomName: k % 4 === 1 ? 'E5S5' : 'W1N4', ...(type === 'market.fee' ? (k % 2 ? { changeOrderPrice: price + 1 } : {}) : { targetRoomName: `W${k % 9}N${k % 5}`, npc: k % 9 === 0 }) } };
+      market: { resourceType: r, amount, price, roomName: k % 4 === 1 ? 'E5S5' : 'W1N4', ...(type === 'market.fee' ? (k % 2 ? { changeOrderPrice: { orderId: 'm1', oldPrice: price, newPrice: price + 1 } } : { createOrder: { type: 'sell', resourceType: r, price, totalAmount: amount, roomName: 'W1N4' } }) : { targetRoomName: `W${k % 9}N${k % 5}`, npc: k % 9 === 0 }) } };
     balance -= change;
     return m;
   });

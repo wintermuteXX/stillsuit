@@ -1,7 +1,15 @@
 <script lang="ts" module>
   export type Money = {
     _id?: string; date: string; tick?: number; shard?: string; type: string; change: number; balance: number;
-    market?: { resourceType?: string; amount?: number; price?: number; roomName?: string; targetRoomName?: string; changeOrderPrice?: number; npc?: boolean };
+    // Deals carry the deal; fees carry what the fee was for (Screeps server, market fees):
+    // createOrder {type, resourceType, price, totalAmount, roomName}, extendOrder {orderId, addAmount},
+    // changeOrderPrice {orderId, oldPrice, newPrice}.
+    market?: {
+      resourceType?: string; amount?: number; price?: number; roomName?: string; targetRoomName?: string; npc?: boolean;
+      createOrder?: { type?: string; resourceType?: string; price?: number; totalAmount?: number; roomName?: string };
+      extendOrder?: { orderId?: string; addAmount?: number };
+      changeOrderPrice?: { orderId?: string; oldPrice?: number; newPrice?: number };
+    };
   };
 </script>
 
@@ -15,7 +23,8 @@
   // The credit history: balance over time, a summary and the deals per resource for a period, and the changes
   // themselves with filters. The server sends 20 changes a page (one market request each), so older pages are only
   // read with "Load more"; summaries say how far back the loaded changes reach.
-  let { profile, first, more: firstMore }: { profile: string; first: Money[]; more: boolean } = $props();
+  type OwnOrder = { _id: string; type?: string; resourceType: string; roomName?: string; remainingAmount?: number; totalAmount?: number; price?: number };
+  let { profile, first, more: firstMore, orders = [] }: { profile: string; first: Money[]; more: boolean; orders?: OwnOrder[] } = $props();
 
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
   const PERIODS = [
@@ -115,8 +124,40 @@
   });
 
   const balance = $derived(all.map((m) => [t(m), m.balance] as [number, number]).sort((a, b) => a[0] - b[0]));
-  const resources = $derived([...new Set(all.map((m) => m.market?.resourceType).filter((r): r is string => !!r))].sort());
-  const rows = $derived(all.filter((m) => (!kindFilter || kindOf(m) === kindFilter) && (!resFilter || m.market?.resourceType === resFilter)));
+  const resources = $derived([...new Set(all.map((m) => view(m).res).filter((r): r is string => !!r))].sort());
+  const rows = $derived(all.filter((m) => (!kindFilter || kindOf(m) === kindFilter) && (!resFilter || view(m).res === resFilter)));
+
+  /** One row's cells. A fee names an order by id: its resource and room come from your open orders. */
+  type View = { what: string; amount?: number; res?: string; price?: number; room?: string; target?: string; note: string };
+  function view(m: Money): View {
+    const mk = m.market ?? {};
+    const k = kindOf(m);
+    if (k === 'sale' || k === 'purchase') {
+      return { what: k === 'sale' ? 'sold' : 'bought', amount: mk.amount, res: mk.resourceType, price: mk.price, room: mk.roomName, target: mk.targetRoomName, note: mk.npc ? 'NPC' : '' };
+    }
+    if (k === 'fee') {
+      const order = (id?: string) => orders.find((o) => o._id === id);
+      if (mk.createOrder) {
+        const c = mk.createOrder;
+        return { what: 'fee', amount: c.totalAmount, res: c.resourceType, price: c.price, room: c.roomName, note: `new ${c.type ?? ''} order`.replace('  ', ' ') };
+      }
+      if (mk.changeOrderPrice) {
+        const c = mk.changeOrderPrice;
+        const o = order(c.orderId);
+        const was = c.oldPrice != null ? `${price(c.oldPrice)} → ` : '';
+        return { what: 'fee', amount: o?.remainingAmount, res: o?.resourceType, price: c.newPrice, room: o?.roomName,
+          note: `price changed ${was}${c.newPrice != null ? price(c.newPrice) : '?'}${o ? '' : ' (order no longer open)'}` };
+      }
+      if (mk.extendOrder) {
+        const c = mk.extendOrder;
+        const o = order(c.orderId);
+        return { what: 'fee', amount: c.addAmount, res: o?.resourceType, price: o?.price, room: o?.roomName,
+          note: `order extended${c.addAmount != null ? ` by ${full(c.addAmount)}` : ''}${o ? '' : ' (order no longer open)'}` };
+      }
+      return { what: 'fee', amount: mk.amount, res: mk.resourceType, price: mk.price, room: mk.roomName, note: '' };
+    }
+    return { what: m.type.replace(/^market\./, '').replace(/[._]/g, ' '), note: '' };
+  }
 
   /** The other player's room (or yours) in the room view, on the deal's shard. */
   async function showRoom(room: string, shard: string | undefined) {
@@ -200,20 +241,19 @@
     </thead>
     <tbody>
       {#each rows as m, i (m._id ?? i)}
-        {@const mk = m.market}
-        {@const k = kindOf(m)}
+        {@const v = view(m)}
         <tr>
           <td class="muted nowrap" title={exact(m)}>{ago(t(m))}</td>
           {#if multi()}<td class="nowrap muted">{#if m.shard}<i class="sdot" style:background={colorOf(m.shard)}></i>{m.shard}{/if}</td>{/if}
           <td class="num nowrap" class:plus={m.change > 0} class:minus={m.change < 0}>{signedFull(m.change)}</td>
-          <td class="muted nowrap">{k === 'sale' ? 'sold' : k === 'purchase' ? 'bought' : k === 'fee' ? 'fee' : m.type.replace(/^market\./, '').replace(/[._]/g, ' ')}</td>
-          <td class="num">{mk?.amount != null ? full(mk.amount) : ''}</td>
-          <td class="icon">{#if mk?.resourceType}<img src="{ICONS}{encodeURIComponent(mk.resourceType)}.png" alt={mk.resourceType} title={resourceName(mk.resourceType)} />{/if}</td>
-          <td class="num">{mk?.price != null ? price(mk.price) : ''}</td>
-          <td>{#if mk?.roomName}<button class="link mono" onclick={() => showRoom(mk.roomName!, m.shard)} title="Show {mk.roomName} in the room view">{mk.roomName}</button>{/if}</td>
-          <td class="muted">{mk?.targetRoomName ? '→' : ''}</td>
-          <td>{#if mk?.targetRoomName}<button class="link mono" onclick={() => showRoom(mk.targetRoomName!, m.shard)} title="Show {mk.targetRoomName} in the room view">{mk.targetRoomName}</button>{/if}</td>
-          <td class="muted small-cell">{mk?.npc ? 'NPC' : ''}{mk?.changeOrderPrice != null ? `price changed to ${price(mk.changeOrderPrice)}` : ''}</td>
+          <td class="muted nowrap">{v.what}</td>
+          <td class="num">{v.amount != null ? full(v.amount) : ''}</td>
+          <td class="icon">{#if v.res}<img src="{ICONS}{encodeURIComponent(v.res)}.png" alt={v.res} title={resourceName(v.res)} />{/if}</td>
+          <td class="num">{v.price != null ? price(v.price) : ''}</td>
+          <td>{#if v.room}<button class="link mono" onclick={() => showRoom(v.room!, m.shard)} title="Show {v.room} in the room view">{v.room}</button>{/if}</td>
+          <td class="muted">{v.target ? '→' : ''}</td>
+          <td>{#if v.target}<button class="link mono" onclick={() => showRoom(v.target!, m.shard)} title="Show {v.target} in the room view">{v.target}</button>{/if}</td>
+          <td class="muted small-cell">{v.note}</td>
           <td class="num muted nowrap">{full(m.balance)}</td>
         </tr>
       {/each}

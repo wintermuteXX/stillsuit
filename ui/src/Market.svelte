@@ -196,7 +196,7 @@
         </section>
 
         {#if overview.money?.length}
-          <Credits {profile} first={overview.money} more={overview.money_more} />
+          <Credits {profile} first={overview.money} more={overview.money_more} orders={overview.my_orders ?? []} />
         {/if}
       </div>
     </div>

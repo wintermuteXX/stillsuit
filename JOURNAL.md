@@ -1303,3 +1303,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   order price), balance, so amounts, icons and prices stand under each other. Numbers in both tables are written in
   full (no k/M), right-aligned, so their length shows their size; the tiles above keep the short form. Checked in the
   browser with demo data.
+- **Credits view, fee rows:** a fee row said "price changed to [object Object]". The server describes a fee with an
+  object in `market`: `changeOrderPrice {orderId, oldPrice, newPrice}`, `createOrder {type, resourceType, price,
+  totalAmount, roomName}` or `extendOrder {orderId, addAmount}` (checked against the real MMO answer). Fee rows now
+  read these: "price changed 13.996 → 21.971", "new sell order", "order extended by N"; for a price change or an
+  extension the order is looked up among your open orders to fill in resource, amount and room, with "(order no
+  longer open)" when it is gone. Demo fees use the real shapes. Checked in the browser with the fee filter; tests and
+  build pass.
