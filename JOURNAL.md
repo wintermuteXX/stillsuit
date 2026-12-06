@@ -1562,3 +1562,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - Found on the way: the sector lines lay beside the highways (the coordinate, not the room number, was taken
     modulo 10); the mock had the same mistake. Highways are now tinted rooms instead of lines.
   - Guide, help, changelog, picture. Checked in the mock.
+- **#26 closed**: the world map checked in the app by the user.
