@@ -1771,3 +1771,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   **Tools** and the object memory in a card headed **Memory**, framed like the object cards above them (docked in
   the Control tab and in the room view window). Checked in the mock with a spawn on a rampart: Rampart, Spawn1,
   Tools (with the flag form opening inside), Memory. Type check.
+- **Tools and Memory sections checked in the app** by the user. Pushed, which closes #32.
