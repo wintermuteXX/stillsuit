@@ -1868,3 +1868,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   for this profile, Off stops it; switching on while voice runs for another profile moves it here, the tooltip says
   so). The mock keeps voice on/off and mute while the page is open.
 - Pushed (voice switch).
+
+## 2026-12-07: the zoom label's frame on all four sides (issue #35)
+
+- Zoomed in, the zoom label (e.g. 1.2×) is framed in the accent colour, but the frame missed its right side: the
+  zoom buttons share their borders (`margin-left: -1px`), so + lay over the label's right edge. The highlighted button
+  now lies on top (`position: relative; z-index: 1`). Checked in the mock: the label's right edge is the top element
+  there, in the accent colour.

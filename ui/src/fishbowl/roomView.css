@@ -17,6 +17,8 @@
 .roomview .zoom button:first-child { border-radius: 6px 0 0 6px; }
 .roomview .zoom button:last-child { border-radius: 0 6px 6px 0; }
 .roomview .zoom button + button { margin-left: -1px; }
+/* The buttons overlap by their border; a highlighted one (zoomed in) lies on top, so its frame shows on all sides. */
+.roomview .zoom button[aria-pressed='true'] { position: relative; z-index: 1; }
 .roomview .rv-veil { position: absolute; inset: 0; background: #0d0e10; opacity: 1; pointer-events: none; transition: opacity 220ms ease; }
 .roomview .rv-veil.open { opacity: 0; }
 .roomview .hud {
