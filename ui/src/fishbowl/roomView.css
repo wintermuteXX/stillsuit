@@ -149,8 +149,8 @@
   font-size: 12px; overflow-wrap: anywhere; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 /* What you can do on the tile (needs a login). */
-.rv-info .rv-actions:not(:empty) { border-top: 1px solid var(--rv-line); margin-top: 6px; padding-top: 6px; }
-.rv-info.docked .rv-actions:not(:empty) { padding: 6px 10px 2px; }
+/* Tools and Memory are cards of their own, below the cards of what is on the tile. */
+.rv-info.docked .rv-actions:not(:empty), .rv-info.docked .rv-memory:not(:empty) { margin-top: 8px; }
 .rv-info .rv-act-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .rv-info .rv-act { font-size: 11.5px; padding: 2px 7px; }
 .rv-info .rv-act.danger, .rv-info button.danger { color: #ef8a80; border-color: rgba(239, 138, 128, 0.5); }
@@ -161,8 +161,8 @@
 .rv-info .rv-warn { margin: 0; color: #f0b43c; }
 .rv-info .rv-note { margin: 0; color: var(--rv-muted); font-size: 11.5px; }
 /* The memory of what is on the tile, read on request. */
-.rv-info .rv-memory:not(:empty) { border-top: 1px solid var(--rv-line); margin-top: 6px; padding-top: 6px; display: flex; flex-direction: column; gap: 5px; }
-.rv-info.docked .rv-memory:not(:empty) { padding: 6px 10px 4px; }
+.rv-info .rv-mem-card { display: flex; flex-direction: column; gap: 5px; }
+.rv-info .rv-mem-card h4 { margin-bottom: 0; }
 .rv-info .rv-mem-head, .rv-info .rv-mem-path { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .rv-info .rv-mem-head button, .rv-info .rv-mem-path button { font-size: 11.5px; padding: 2px 7px; }
 .rv-info .rv-mem-path code { color: var(--rv-muted); font-size: 11px; overflow-wrap: anywhere; }

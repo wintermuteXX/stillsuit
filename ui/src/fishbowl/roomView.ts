@@ -757,7 +757,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         ${form.typed ? `<label>Type <b>${esc(form.typed)}</b> to confirm <input data-f="typed" autocomplete="off" /></label>` : ''}
         <div class="rv-row"><button type="submit" class="danger">Do it</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
     }
-    actionsEl.innerHTML = html;
+    actionsEl.innerHTML = `<section class="card"><h4>Tools</h4>${html}</section>`;
     actionsEl.querySelector<HTMLInputElement>('form input')?.focus();
   }
 
@@ -829,7 +829,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       return;
     }
     const where = (r: MemResult) => (r.source === 'game' ? 'the game\u2019s place' : r.source === 'bot' ? 'where your bot said' : 'your setting');
-    memEl.innerHTML = `<b>Memory</b>${targets.map((t) => {
+    memEl.innerHTML = `<section class="card rv-mem-card"><h4>Memory</h4>${targets.map((t) => {
       const m = memState.get(t.key);
       const head = `<div class="rv-mem-head"><span>${esc(t.label)}</span>
         <button type="button" data-mem="${escA(t.key)}"${m?.busy ? ' disabled' : ''}>${m?.busy ? 'Reading…' : m?.result ? 'Refresh' : 'Show memory'}</button></div>`;
@@ -842,7 +842,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       }
       return head + found.map((e) => `<div class="rv-mem-path"><code>${esc(e.path)}</code><button type="button" data-open="${escA(e.path)}">Open in the Memory tab</button></div>
         <pre class="rv-mem">${esc(memText(e.value))}</pre>`).join('');
-    }).join('')}`;
+    }).join('')}</section>`;
   }
   on(memEl, 'click', async (e: MouseEvent) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-mem],[data-open]');

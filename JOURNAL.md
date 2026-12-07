@@ -1764,3 +1764,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - In between: the user checked Piper in the app (downloads and speech good) and asked where to pick the voice for the
   MMO: Settings → Voice, the MMO profile, Speech "piper", Voice, save.
 - Pushed together with Piper; #30 and #31 closed by the commits.
+
+## 2026-12-07: Tools and Memory as own sections in the tile panel (issue #32)
+
+- The room view's tile panel shows the actions (Flag here, Build here, Destroy …, and their forms) in a card headed
+  **Tools** and the object memory in a card headed **Memory**, framed like the object cards above them (docked in
+  the Control tab and in the room view window). Checked in the mock with a spawn on a rampart: Rampart, Spawn1,
+  Tools (with the flag form opening inside), Memory. Type check.
