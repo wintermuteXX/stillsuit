@@ -1655,3 +1655,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   added since follow the shard too: the world map (picked shard), room actions, world status and flag names (the room
   view's shard), trades (the order's shard) and the terminal reading. Only a check with a real second MMO shard is
   missing; the account uses one.
+- **#1 closed** (user), with the note that no test on a real second shard can take place.
