@@ -141,6 +141,9 @@ export function installMock() {
           return 'stillsuit-test';
         case 'console_exec':
           return null;
+        case 'voice_mute':
+          setTimeout(() => emit('voice-muted', (args as { muted: boolean }).muted), 50);
+          return null;
         case 'voice_view':
           return {
             profile: 'local', rules_from: '~/.config/stillsuit/rules.toml', backend: 'SpeechDispatcher', muted: false,

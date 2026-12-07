@@ -1856,3 +1856,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   available update shows with its install button. The mock now answers the app version (`plugin:app|version`), so
   the mock shows it too (before, it showed none). Guide updated; checked in the mock.
 - Pushed (version position).
+
+## 2026-12-07: Voice section: on/off first, mute as a speaker button
+
+- Asked what Mute is for next to on/off: Stop ends watching the server, Mute only silences (notices still come and
+  are listed as "muted"; the tray has the same switch). Kept, but clearer: the row is now on/off (Speak for … /
+  Stop), the speaker button 🔊/🔇 with a tooltip that says what it does, and Test at the right; the header says
+  "· muted" while muted. The speaker button works only while voice runs. The mock answers `voice_mute` with the
+  `voice-muted` event now. Guide updated; checked in the mock.
