@@ -16,6 +16,9 @@ The first public release.
   gives each shard a colour (change them in Settings → Profiles). The console labels and filters lines by shard and
   runs commands on the shard you pick. Empire, Market, Memory, History and the room view follow the shard. A profile's
   start shard is optional: without one, the shard with the most rooms is used.
+- **Export and import settings** (Settings → Export / import, or `stillsuit settings`): profiles, tabs, room view
+  settings, voice rules, own links, scenarios and benchmarks in one file, to move to another computer. Logins and the
+  Steam key are never in it. Importing shows what changes first and keeps a copy of replaced files.
 - **New sidebar** grouped into Live, Bot data, Lab (local servers) and Reference, with the profile and shard on top.
 - **Rankings tab**: the MMO's World and Power leaderboards. It opens with your bot in the middle and loads more places
   while you scroll. Your row stays pinned at the edge when it scrolls out. Beside the list: your place, the change

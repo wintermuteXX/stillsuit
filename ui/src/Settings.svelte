@@ -4,8 +4,9 @@
   import Rooms from './Rooms.svelte';
   import Diagnostics from './Diagnostics.svelte';
   import About from './About.svelte';
+  import Transfer from './Transfer.svelte';
 
-  type Section = 'profiles' | 'rooms' | 'tabs' | 'diagnostics' | 'about';
+  type Section = 'profiles' | 'rooms' | 'tabs' | 'transfer' | 'diagnostics' | 'about';
   let {
     section = $bindable<Section>('profiles'),
     profiles,
@@ -18,6 +19,7 @@
     { id: 'profiles', label: 'Profiles' },
     { id: 'rooms', label: 'Rooms' },
     { id: 'tabs', label: 'Tabs' },
+    { id: 'transfer', label: 'Export / import' },
     { id: 'diagnostics', label: 'Diagnostics' },
     { id: 'about', label: 'About' },
   ];
@@ -95,6 +97,8 @@
     <Profiles onchange={onprofiles} />
   {:else if section === 'rooms'}
     <Rooms {profiles} />
+  {:else if section === 'transfer'}
+    <Transfer />
   {:else if section === 'diagnostics'}
     <Diagnostics />
   {:else if section === 'about'}

@@ -188,6 +188,16 @@ export function installMock() {
             Game: ["for (const name in Game.creeps) {\n  const creep = Game.creeps[name];\n  console.log(`${name} at ${creep.pos}`); // demo\n}"],
             'Creep.moveTo': ["const target = creep.pos.findClosestByRange(FIND_SOURCES_ACTIVE);\nif (target && creep.harvest(target) === ERR_NOT_IN_RANGE) {\n  creep.moveTo(target, { reusePath: 10 });\n}", "creep.moveTo(25, 25);"],
           } };
+        case 'settings_export':
+          return '/home/demo/stillsuit-settings-2026-12-07.json';
+        case 'settings_open':
+          // A file from another computer: profiles differ, one voice rule file is new, the tabs are the same.
+          return { path: '/home/demo/stillsuit-settings-2026-12-07.json', app_version: '0.4.0', created: '2026-12-07T10:15:00Z',
+            changes: [{ path: 'profiles.toml', state: 'changed' }, { path: 'rules/mmo.toml', state: 'new' }, { path: 'ui.toml', state: 'same' },
+              { path: 'fishbowl/mmo.toml', state: 'changed' }, { path: 'scenarios/towers.js', state: 'new' }],
+            ui: { 'stillsuit.worldmap.layer': 'minerals', 'stillsuit.rankings.scale': 'linear' } };
+        case 'settings_import':
+          return (args as { only: string[] }).only.some((p) => p !== 'rules/mmo.toml' && p !== 'scenarios/towers.js') ? '/home/demo/.config/stillsuit/backup-20261207-101800' : null;
         case 'diag_get': {
           const info = { version: '0.2.0', os: 'Demo Linux 26.04', arch: 'x86_64', config_dir: '/home/me/.config/stillsuit', data_dir: '/home/me/.local/share/stillsuit',
             log_file: '/home/me/.local/share/stillsuit/logs/stillsuit.log',

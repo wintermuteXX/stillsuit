@@ -266,6 +266,70 @@ async fn market_terminal(state: State<'_, AppState>, name: String, shard: Option
     stillsuit_core::market::terminal(&s, &room).await.map_err(err)
 }
 
+// ---- settings to another computer (export / import) ----
+
+#[derive(Serialize)]
+struct SettingsFile {
+    path: String,
+    app_version: String,
+    created: String,
+    changes: Vec<stillsuit_core::settings_io::Change>,
+    /// View choices to put into the UI's storage.
+    ui: std::collections::BTreeMap<String, String>,
+}
+
+fn read_settings(path: &str) -> CmdResult<stillsuit_core::settings_io::Bundle> {
+    let meta = std::fs::metadata(path).map_err(err)?;
+    if meta.len() > 16 * 1024 * 1024 {
+        return Err("this file is too large to be a STILLSUIT settings file".into());
+    }
+    stillsuit_core::settings_io::parse(&std::fs::read_to_string(path).map_err(err)?).map_err(err)
+}
+
+/// Writes the settings to a file the user picks. Returns its path, or nothing when the dialog was cancelled.
+#[tauri::command]
+async fn settings_export(app: AppHandle, ui: std::collections::BTreeMap<String, String>) -> CmdResult<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let b = stillsuit_core::settings_io::export(ui).map_err(err)?;
+    let text = serde_json::to_string_pretty(&b).map_err(err)?;
+    let name = stillsuit_core::settings_io::file_name();
+    let picked = async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Export STILLSUIT settings").set_file_name(name).add_filter("STILLSUIT settings", &["json"]).blocking_save_file()
+    })
+    .await
+    .map_err(err)?;
+    let Some(f) = picked else { return Ok(None) };
+    let path = f.into_path().map_err(err)?;
+    std::fs::write(&path, text).map_err(err)?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Lets the user pick a settings file and tells what importing it would change (nothing is written yet).
+#[tauri::command]
+async fn settings_open(app: AppHandle) -> CmdResult<Option<SettingsFile>> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Import STILLSUIT settings").add_filter("STILLSUIT settings", &["json"]).blocking_pick_file()
+    })
+    .await
+    .map_err(err)?;
+    let Some(f) = picked else { return Ok(None) };
+    let path = f.into_path().map_err(err)?.display().to_string();
+    let b = read_settings(&path)?;
+    let changes = stillsuit_core::settings_io::preview(&b);
+    Ok(Some(SettingsFile { path, app_version: b.app_version, created: b.created, changes, ui: b.ui }))
+}
+
+/// Imports the chosen files of a settings file (read again, checked again). Returns the backup folder of the
+/// replaced files, if any.
+#[tauri::command]
+async fn settings_import(path: String, only: Vec<String>) -> CmdResult<Option<String>> {
+    let b = read_settings(&path)?;
+    let backup = stillsuit_core::settings_io::apply(&b, &only).map_err(err)?;
+    stillsuit_core::diag::log("info", &format!("settings imported: {} file(s)", only.len()));
+    Ok(backup.map(|p| p.display().to_string()))
+}
+
 #[derive(Serialize)]
 struct MoneyPage {
     list: serde_json::Value,
@@ -1146,6 +1210,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         market_resource,
         market_trade,
         market_terminal,
+        settings_export,
+        settings_open,
+        settings_import,
         market_money,
         rankings_get,
         rankings_page,
@@ -1252,6 +1319,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         market_resource,
         market_trade,
         market_terminal,
+        settings_export,
+        settings_open,
+        settings_import,
         market_money,
         rankings_get,
         rankings_page,

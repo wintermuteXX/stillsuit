@@ -203,6 +203,10 @@ reference, offline, with search (`/`) and the official examples.
   from the room view.
 - **Rooms:** one table to pin, bookmark or exclude rooms, and what the autopilot looks for.
 - **Tabs:** hide tabs, add web pages as tabs.
+- **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
+  tabs, room view settings, voice rules, own links, scenarios, benchmarks and view choices. Logins (tokens,
+  passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first
+  which settings are new or would be replaced, lets you pick, and keeps a copy of every file it replaces.
 - **Diagnostics:** the log file, and a summary to copy into a bug report (without logins).
 - **About:** the version, the licence and the third-party licences.
 

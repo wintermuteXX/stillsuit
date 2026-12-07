@@ -11,7 +11,7 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::{self, Keyring, SecretStore},
     server::{self, Compose},
-    announce, benchmark, bots, monitor, rules, scenario,
+    announce, benchmark, bots, monitor, rules, scenario, settings_io,
     session::Session,
     voice,
     socket::{self, SocketEvent},
@@ -99,6 +99,11 @@ enum Cmd {
     Rules {
         #[command(subcommand)]
         action: RulesCmd,
+    },
+    /// Settings to another computer: export them into one file, or import such a file (no logins in it)
+    Settings {
+        #[command(subcommand)]
+        action: SettingsCmd,
     },
     /// Test scenarios on a local server: list, run, show reports, compare runs
     Scenario {
@@ -219,6 +224,18 @@ enum VoiceCmd {
         /// Write a WAV file with espeak-ng instead of speaking
         #[arg(long)]
         wav: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum SettingsCmd {
+    /// Write the settings into a file (default: stillsuit-settings-<date>.json here)
+    Export { file: Option<std::path::PathBuf> },
+    /// Show what importing a settings file would change; with --yes, import it (replaced files are backed up)
+    Import {
+        file: std::path::PathBuf,
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -371,6 +388,41 @@ async fn run(cli: Cli) -> Result<ExitCode> {
                     let backend = voice::resolve(rules.voice.backend);
                     println!("speaking with {backend:?} (settings from {from})");
                     voice::speak(&rules.voice, &text)?;
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Settings { action: SettingsCmd::Export { file } } => {
+            let file = file.unwrap_or_else(|| settings_io::file_name().into());
+            if file.exists() {
+                bail!("{} exists; name another file", file.display());
+            }
+            let b = settings_io::export(Default::default())?;
+            std::fs::write(&file, serde_json::to_string_pretty(&b)?)?;
+            println!("wrote {} ({} files). Logins are not in it: on another computer, `stillsuit profile login` each profile once.", file.display(), b.files.len());
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Settings { action: SettingsCmd::Import { file, yes } } => {
+            let b = settings_io::parse(&std::fs::read_to_string(&file)?)?;
+            println!("from STILLSUIT {}, written {}", b.app_version, b.created);
+            let changes = settings_io::preview(&b);
+            for c in &changes {
+                let what = match c.state {
+                    "new" => "new",
+                    "changed" => "replaces this computer's",
+                    _ => "the same",
+                };
+                println!("  {:<32} {what}", c.path);
+            }
+            let only: Vec<String> = changes.iter().filter(|c| c.state != "same").map(|c| c.path.clone()).collect();
+            if only.is_empty() {
+                println!("nothing to import");
+            } else if !yes {
+                println!("nothing written; run again with --yes to import {} file(s)", only.len());
+            } else {
+                match settings_io::apply(&b, &only)? {
+                    Some(dir) => println!("imported {} file(s); the replaced ones are in {}", only.len(), dir.display()),
+                    None => println!("imported {} file(s)", only.len()),
                 }
             }
             Ok(ExitCode::SUCCESS)

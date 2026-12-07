@@ -1656,3 +1656,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   view's shard), trades (the order's shard) and the terminal reading. Only a check with a real second MMO shard is
   missing; the account uses one.
 - **#1 closed** (user), with the note that no test on a real second shard can take place.
+
+## 2026-12-07: export and import settings (issue #12)
+
+- **Core** `settings_io.rs`: a settings file is JSON (`format: "stillsuit-settings"`, version 1, app version, time)
+  with the text of the config folder's setting files: `profiles.toml`, `ui.toml`, `links.toml`, `rules.toml`,
+  `rules/*.toml`, `fishbowl/*.toml`, `scenarios/*.toml|js`, `benchmarks/*.toml`, plus the UI's `stillsuit.*` view
+  choices. Not in it: fetched bots, history, logs, and no secrets (those are only in the keychain; a real export was
+  checked for secret-like keys, none). `parse` checks the format, a newer version, every path (a fixed list of files
+  and folders, plain names, known extensions: no `..`, no other folders), size, that every TOML reads and that the
+  profiles are valid. `preview` says per file new / changed / same; `apply` writes only the chosen files, copies each
+  one it replaces to `backup-<time>/` first and leaves files the bundle does not have. Tests: allowed paths, a round
+  trip with backup, refused files.
+- **App:** `settings_export` (save dialog, `stillsuit-settings-<date>.json`), `settings_open` (open dialog, check,
+  preview; nothing written), `settings_import` (reads and checks the file again, writes the chosen files, logs it).
+  Settings → **Export / import** (`Transfer.svelte`): what is and is not in the file; on import a table of the
+  settings with new / replaced / the same and a checkbox each, view choices optional, then a note to restart and,
+  on a new computer, log in to each profile once.
+- **CLI:** `stillsuit settings export [FILE]` and `settings import FILE [--yes]` (without `--yes` only shows).
+  Round trip between two scratch config folders checked, backup included.
+- Checked in the mock (preview table, import, export); 126 Rust and 23 UI tests, clippy. The real dialogs were not
+  opened (the user's app). Guide, CLI reference, help and changelog updated.

@@ -31,6 +31,8 @@ target/release/stillsuit doctor
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
 | `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel @profile:local` |
+| `stillsuit settings export [FILE]` | writes the settings into one file, for another computer (no logins in it) |
+| `stillsuit settings import FILE [--yes]` | shows what importing the file would change; with `--yes` imports it, keeping a copy of replaced files |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
 
 ## Profiles
