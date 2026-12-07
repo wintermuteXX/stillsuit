@@ -1725,3 +1725,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   saved message after saving for one profile fixed.
 - DESIGN.md's "Later" no longer lists the voice rules editor, Piper and the steamless client. Guide, VOICE.md, help
   and changelog updated; 128 Rust and 23 UI tests, clippy.
+- **Voice rules editor checked in the app** by the user. Speech not heard on a Jabra Speak USB device but on internal audio: the device, not STILLSUIT (suggested turning off PipeWire's suspend for it). Pushed, which closes #18.
