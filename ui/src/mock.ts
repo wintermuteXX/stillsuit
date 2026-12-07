@@ -129,6 +129,38 @@ export function installMock() {
               { profile: 'local', notice: { notice: 'utterance', utterance: { rule: 'rcl', text: 'W1N4 reached level 3', priority: 6, suppressed: null } } },
             ],
           };
+        case 'rules_get':
+        case 'rules_defaults': {
+          // A few of the built-in rules, as the app reads them.
+          const r = (name: string, event: string, say: string, priority: number, more: Record<string, unknown> = {}) =>
+            ({ name, event, pattern: null, say, say_many: null, priority, merge: 5, cooldown: 0, urgent: false, ...more });
+          const file = { quiet_hours: '23:00-07:00', voice: { backend: 'auto', voice: null, rate: null }, rule: [
+            r('nuke', 'nuke', 'Nuke launched at {room}!', 10, { merge: 0, urgent: true }),
+            r('attack', 'attack', 'Attack in {room} by {owner}', 9, { say_many: '{count} attack waves in {room}', merge: 10, cooldown: 120 }),
+            r('rcl', 'rcl', '{room} reached level {level}', 6),
+            r('code-error', 'error', 'Error in the code', 4, { merge: 30, cooldown: 300 }),
+            r('claimed', 'log', 'Claimed {room}', 5, { pattern: 'Claimed (?P<room>[WE]\\d+[NS]\\d+)' }),
+          ] };
+          return cmd === 'rules_defaults' ? file : { file, scope: 'all', path: '/home/demo/.config/stillsuit/rules.toml' };
+        }
+        case 'rules_save':
+          return (args as { all: boolean }).all ? '/home/demo/.config/stillsuit/rules.toml' : `/home/demo/.config/stillsuit/rules/${(args as { name: string }).name}.toml`;
+        case 'rules_try': {
+          const a = args as { rule: { say: string } };
+          const sample: Record<string, string> = { room: 'W7N7', owner: 'Invader', count: '3', level: '5', text: 'a console line' };
+          return a.rule.say.replace(/\{(\w+)\}/g, (m, k: string) => sample[k] ?? m);
+        }
+        case 'rules_pattern': {
+          const a = args as { pattern: string; extra: string[] };
+          const recent = ['[12:01] spawning harvester-7', 'Claimed W8N7 with claimer-2', 'tower in W7N7 shot at Invader', 'Claimed E2S3'];
+          let re: RegExp;
+          try { re = new RegExp(a.pattern.replace(/\(\?P</g, '(?<')); } catch (e) { throw new Error(`pattern: ${e}`); }
+          const hits = [...recent, ...a.extra].flatMap((line) => {
+            const m = re.exec(line);
+            return m ? [{ line, groups: Object.entries(m.groups ?? {}) }] : [];
+          });
+          return { recent: recent.length, hits };
+        }
         case 'voice_test':
           return true;
         case 'scenario_list':

@@ -5,8 +5,9 @@
   import Diagnostics from './Diagnostics.svelte';
   import About from './About.svelte';
   import Transfer from './Transfer.svelte';
+  import VoiceRules from './VoiceRules.svelte';
 
-  type Section = 'profiles' | 'rooms' | 'tabs' | 'transfer' | 'diagnostics' | 'about';
+  type Section = 'profiles' | 'rooms' | 'voice' | 'tabs' | 'transfer' | 'diagnostics' | 'about';
   let {
     section = $bindable<Section>('profiles'),
     profiles,
@@ -18,6 +19,7 @@
   const SECTIONS: { id: Section; label: string }[] = [
     { id: 'profiles', label: 'Profiles' },
     { id: 'rooms', label: 'Rooms' },
+    { id: 'voice', label: 'Voice' },
     { id: 'tabs', label: 'Tabs' },
     { id: 'transfer', label: 'Export / import' },
     { id: 'diagnostics', label: 'Diagnostics' },
@@ -97,6 +99,8 @@
     <Profiles onchange={onprofiles} />
   {:else if section === 'rooms'}
     <Rooms {profiles} />
+  {:else if section === 'voice'}
+    <VoiceRules {profiles} />
   {:else if section === 'transfer'}
     <Transfer />
   {:else if section === 'diagnostics'}

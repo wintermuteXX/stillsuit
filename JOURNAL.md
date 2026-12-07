@@ -1705,3 +1705,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked in the mock (creep with memory, spawn without, the jump to the Memory tab, the settings section); 127 Rust
   and 23 UI tests, clippy. Guide, VOICE.md, help and changelog updated.
 - **Memory in the room view checked in the app** by the user.
+- **#11 closed** (user, not planned): it was only a reminder (rcl4 benchmark, Overmind/ZeSwarm, Piper, steamless client).
+
+## 2026-12-07: voice rules in the app (issue #18)
+
+- **Core** (`rules.rs`): `editable` (the rules a profile uses and where from: its own file, the shared one, or the
+  built-in ones), `check` (what the engine takes, plus names given and not twice, something to say, priority 0–10,
+  no empty event or pattern, a usable voice name), `save_in`/`save` (checked first; `rules/<profile>.toml` or
+  `rules.toml`; a hand-written file is kept once as `.toml.bak`, since comments are not carried over),
+  `sample_fields`/`try_text` (what a rule says with sample values or a matching line's groups) and `try_pattern`.
+  Unit test (save round trip, the backup kept and not overwritten, refused rules, try and pattern).
+- **App:** `rules_get`, `rules_defaults`, `rules_save` (restarts running voice when it uses the saved file),
+  `rules_try` (speaks with the voice settings being edited), `rules_pattern` (the profile's recent console lines kept
+  by the voice runtime, plus a pasted line). `VoiceRuntime` tells its profile and its recent event texts.
+- **UI:** Settings → **Voice** (`VoiceRules.svelte`): profile, where the rules come from, voice (speech, voice or
+  language, speed), quiet hours, the rules as a list (name, when, what is said, priority, urgent) that opens to edit
+  each one, Try it, Test the pattern, up/down, remove, add, start from the built-in rules; save for this profile or
+  all, "changed, not saved". Checked in the mock (pattern test, try, edit and save); a wrong "(all profiles)" in the
+  saved message after saving for one profile fixed.
+- DESIGN.md's "Later" no longer lists the voice rules editor, Piper and the steamless client. Guide, VOICE.md, help
+  and changelog updated; 128 Rust and 23 UI tests, clippy.

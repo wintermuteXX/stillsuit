@@ -110,6 +110,25 @@ impl VoiceRuntime {
         Ok(())
     }
 
+    /// The profile voice runs for, if it runs.
+    pub async fn running_profile(&self) -> Option<String> {
+        self.running.lock().await.as_ref().map(|r| r.profile.clone())
+    }
+
+    /// The texts of the last events of `profile` (console lines and others), oldest first, for trying patterns.
+    pub fn recent_lines(&self, profile: &str) -> Vec<String> {
+        self.recent
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| e.profile == profile)
+            .filter_map(|e| match &e.notice {
+                Notice::Event { event, .. } if !event.text.is_empty() => Some(event.text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     pub async fn view(&self) -> VoiceView {
         let r = self.running.lock().await;
         VoiceView {

@@ -279,6 +279,139 @@ pub fn local_minute() -> u16 {
     (t.hour() * 60 + t.minute()) as u16
 }
 
+// ---- editing the rules in the app ----
+
+/// Where a profile's rules come from, for the editor.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Editable {
+    pub file: RuleFile,
+    /// "profile" (`rules/<profile>.toml`), "all" (`rules.toml`) or "default" (built in, no file yet).
+    pub scope: &'static str,
+    pub path: Option<String>,
+}
+
+/// The rules a profile uses, with where they come from.
+pub fn editable(profile: &str) -> Result<Editable> {
+    let dir = paths::config_dir();
+    let own = dir.join("rules").join(format!("{profile}.toml"));
+    let all = dir.join("rules.toml");
+    let (scope, path) = if own.exists() {
+        ("profile", Some(own))
+    } else if all.exists() {
+        ("all", Some(all))
+    } else {
+        ("default", None)
+    };
+    let file = match &path {
+        Some(p) => RuleFile::parse(&std::fs::read_to_string(p).map_err(|e| Error::io(p, e))?, p)?,
+        None => RuleFile::parse(DEFAULT_RULES, Path::new("rules/default.toml"))?,
+    };
+    Ok(Editable { file, scope, path: path.map(|p| p.display().to_string()) })
+}
+
+/// Checks rules as the engine would take them, plus what the editor needs: names, priorities, texts.
+pub fn check(file: &RuleFile) -> Result<()> {
+    let mut names = std::collections::HashSet::new();
+    for r in &file.rules {
+        let what = |m: &str| Error::Profile(format!("rule {:?}: {m}", r.name));
+        if r.name.trim().is_empty() {
+            return Err(Error::Profile("every rule needs a name".into()));
+        }
+        if !names.insert(r.name.trim()) {
+            return Err(what("the name is used twice"));
+        }
+        if r.say.trim().is_empty() {
+            return Err(what("what to say is empty"));
+        }
+        if r.priority > 10 {
+            return Err(what("priority is 0 to 10"));
+        }
+        if r.event.as_deref().is_some_and(|e| e.trim().is_empty()) || r.pattern.as_deref().is_some_and(|p| p.is_empty()) {
+            return Err(what("leave event or pattern out instead of empty"));
+        }
+    }
+    if let Some(v) = &file.voice.voice {
+        if v.len() > 80 || v.chars().any(char::is_control) {
+            return Err(Error::Profile("the voice name is not usable".into()));
+        }
+    }
+    Engine::new(file).map(|_| ())
+}
+
+/// Saves rules for one profile (`rules/<profile>.toml`) or for all (`rules.toml`), after checking them. A file
+/// written by hand is kept once as `<name>.toml.bak` (comments are not carried over). Returns the path.
+pub fn save_in(dir: &Path, profile: Option<&str>, file: &RuleFile) -> Result<PathBuf> {
+    check(file)?;
+    let path = match profile {
+        Some(p) if crate::profile::valid_name(p) => dir.join("rules").join(format!("{p}.toml")),
+        Some(p) => return Err(Error::Profile(format!("not a profile name: {p:?}"))),
+        None => dir.join("rules.toml"),
+    };
+    let body = toml::to_string_pretty(file).map_err(|e| Error::Config { path: path.clone(), message: e.to_string() })?;
+    let text = format!("# STILLSUIT voice rules, saved by the app (Settings → Voice). Every option: rules/default.toml.\n\n{body}");
+    if let Ok(old) = std::fs::read_to_string(&path) {
+        let bak = path.with_extension("toml.bak");
+        if !old.starts_with("# STILLSUIT voice rules, saved by the app") && !bak.exists() {
+            std::fs::write(&bak, old).map_err(|e| Error::io(&bak, e))?;
+        }
+    }
+    std::fs::create_dir_all(path.parent().expect("in a folder")).map_err(|e| Error::io(&path, e))?;
+    std::fs::write(&path, text).map_err(|e| Error::io(&path, e))?;
+    Ok(path)
+}
+
+pub fn save(profile: Option<&str>, file: &RuleFile) -> Result<PathBuf> {
+    save_in(&paths::config_dir(), profile, file)
+}
+
+/// Made-up values for trying a rule's text.
+pub fn sample_fields() -> HashMap<String, String> {
+    [("room", "W7N7"), ("owner", "Invader"), ("count", "3"), ("level", "5"), ("text", "a console line"), ("line", "a console line"), ("error", "TypeError: x is undefined")]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+/// What a rule would say for an event: the text with sample values, or with the groups a matching line gives.
+pub fn try_text(rule: &Rule, line: Option<&str>) -> Result<String> {
+    let mut fields = sample_fields();
+    if let (Some(p), Some(line)) = (&rule.pattern, line) {
+        let re = Regex::new(p).map_err(|e| Error::Profile(format!("pattern: {e}")))?;
+        if let Some(caps) = re.captures(line) {
+            fields.insert("text".into(), line.to_string());
+            for name in re.capture_names().flatten() {
+                if let Some(m) = caps.name(name) {
+                    fields.insert(name.to_string(), m.as_str().to_string());
+                }
+            }
+        }
+    }
+    Ok(render(&rule.say, &fields))
+}
+
+/// A line a pattern matches, with its named groups.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PatternHit {
+    pub line: String,
+    pub groups: Vec<(String, String)>,
+}
+
+/// Which of `lines` a pattern matches (the last 20 hits).
+pub fn try_pattern(pattern: &str, lines: &[String]) -> Result<Vec<PatternHit>> {
+    let re = Regex::new(pattern).map_err(|e| Error::Profile(format!("pattern: {e}")))?;
+    let mut out: Vec<PatternHit> = lines
+        .iter()
+        .filter_map(|l| {
+            let caps = re.captures(l)?;
+            let groups = re.capture_names().flatten().filter_map(|n| caps.name(n).map(|m| (n.to_string(), m.as_str().to_string()))).collect();
+            Some(PatternHit { line: l.clone(), groups })
+        })
+        .collect();
+    let skip = out.len().saturating_sub(20);
+    out.drain(..skip);
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,5 +534,38 @@ merge = 0"#,
     fn render_placeholders() {
         let f: HashMap<String, String> = [("room".to_string(), "W1N1".to_string())].into();
         assert_eq!(render("in {room} {unknown} {", &f), "in W1N1 {unknown} {");
+    }
+
+    #[test]
+    fn editor_checks_saves_and_tries() {
+        let mut f = RuleFile::parse(DEFAULT_RULES, Path::new("d")).unwrap();
+        check(&f).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("rules")).unwrap();
+        std::fs::write(dir.path().join("rules/mine.toml"), "# by hand\n[[rule]]\nname = \"x\"\nevent = \"say\"\nsay = \"{text}\"\n").unwrap();
+        f.quiet_hours = Some("23:00-07:00".into());
+        let p = save_in(dir.path(), Some("mine"), &f).unwrap();
+        let back = RuleFile::parse(&std::fs::read_to_string(&p).unwrap(), &p).unwrap();
+        assert_eq!(back, f, "saved as it was given");
+        assert!(std::fs::read_to_string(dir.path().join("rules/mine.toml.bak")).unwrap().starts_with("# by hand"), "the hand-written file is kept");
+        save_in(dir.path(), Some("mine"), &f).unwrap();
+        assert!(std::fs::read_to_string(dir.path().join("rules/mine.toml.bak")).unwrap().starts_with("# by hand"), "and not overwritten later");
+        assert!(save_in(dir.path(), Some("../x"), &f).is_err());
+
+        let mut bad = f.clone();
+        bad.rules[1].name = bad.rules[0].name.clone();
+        assert!(check(&bad).unwrap_err().to_string().contains("twice"));
+        let mut bad = f.clone();
+        bad.rules[0].pattern = Some("(".into());
+        assert!(check(&bad).is_err());
+        let mut bad = f.clone();
+        bad.quiet_hours = Some("late".into());
+        assert!(check(&bad).is_err());
+
+        let r = Rule { name: "raid".into(), event: None, pattern: Some(r"Attack on (?P<room>[WE]\d+[NS]\d+)".into()), say: "Raid on {room}, {count} waves".into(), say_many: None, priority: 5, merge: 5, cooldown: 0, urgent: false };
+        assert_eq!(try_text(&r, None).unwrap(), "Raid on W7N7, 3 waves");
+        assert_eq!(try_text(&r, Some("Attack on E1S2 now")).unwrap(), "Raid on E1S2, 3 waves");
+        let hits = try_pattern(r"Attack on (?P<room>[WE]\d+[NS]\d+)", &["nothing".into(), "Attack on W1N1".into()]).unwrap();
+        assert_eq!(hits, [PatternHit { line: "Attack on W1N1".into(), groups: vec![("room".into(), "W1N1".into())] }]);
     }
 }

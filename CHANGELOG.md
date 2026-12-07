@@ -16,6 +16,9 @@ The first public release.
   gives each shard a colour (change them in Settings → Profiles). The console labels and filters lines by shard and
   runs commands on the shard you pick. Empire, Market, Memory, History and the room view follow the shard. A profile's
   start shard is optional: without one, the shard with the most rooms is used.
+- **Voice rules in the app** (Settings → Voice): the voice, quiet hours and every rule (event or console pattern,
+  what is said, priority, merging, quiet time, urgent); try a rule aloud, test a pattern against recent console
+  lines; save for one profile or all. Running voice uses them at once.
 - **Memory in the room view**: for your creeps, power creeps, spawns, flags and the room, the tile panel shows its
   Memory on request and opens it in the Memory tab. Where the bot keeps it is the game's place unless set in
   Settings → Rooms → Memory paths or told by the bot (`@stillsuit {"type": "memory", …}`).

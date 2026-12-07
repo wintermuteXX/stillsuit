@@ -305,8 +305,9 @@ control window or its own window (second screen, fullscreen).
     follow the picked shard (all shards: the start shard), own orders list all shards, History keeps CPU and storage
     per shard. Without code signing for now (the user first wants to look into the certificates).
 
-Later: Piper voices, the steamless client, code signing, the CLI in the installers, the author's bot adopting the
-protocol, a language switch (German/English), editing voice rules in the app.
+Later: code signing, the CLI in the installers, the author's bot adopting the protocol, a language switch
+(German/English). Voice rules are edited in the app (Settings → Voice) since 2026-12-07; Piper voices and the
+steamless client are dropped (issue #11, not planned).
 
 ## Prototype results (2026-11-29)
 

@@ -201,6 +201,7 @@ reference, offline, with search (`/`) and the official examples.
 - **Profiles:** servers and logins, your code folder and build command, the start shard on the MMO and the shard
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.
+- **Voice:** the voice rules (see [Voice](#voice)).
 - **Rooms:** one table to pin, bookmark or exclude rooms, what the autopilot looks for, and where the room view
   finds your objects' memory.
 - **Tabs:** hide tabs, add web pages as tabs.
@@ -249,7 +250,12 @@ Your bot can steer the autopilot and speak through STILLSUIT with console lines 
 
 STILLSUIT can speak important events: attacks, nukes, a new room level, a lost room, console errors, the server
 going down, and what your bot asks it to say. Start, stop, test or mute it in the Control tab. Which events are
-spoken is set in voice rules; `stillsuit rules init` writes an editable copy with every option explained.
+spoken is set in voice rules, edited in **Settings → Voice**: the voice and its speed, quiet hours (only urgent rules
+speak then), and the rules themselves. Each rule says on which event (and/or which console line, as a pattern) it
+speaks, what it says (with placeholders such as `{room}`), its priority, how long repeats are merged and how long it
+stays quiet afterwards. **Try it** speaks a rule with sample values; **Test the pattern** shows which recent console
+lines it matches (they are kept while voice runs for the profile) or a line you paste. Rules are saved for one
+profile or for all; voice that runs uses them at once. More in [VOICE.md](VOICE.md).
 
 ## Updates
 

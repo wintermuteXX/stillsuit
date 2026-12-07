@@ -12,6 +12,13 @@ events are spoken and how.
 
 ## Editing the rules
 
+In the app: **Settings → Voice**. Pick the profile, change the voice, quiet hours and rules, try a rule (it is spoken
+with sample values) or test its pattern against recent console lines, then save for that profile alone
+(`rules/<profile>.toml`) or for all profiles (`rules.toml`). Voice that runs uses the new rules at once. The app writes
+a clean file: a file you wrote by hand is kept once as `<name>.toml.bak`, as its comments are not carried over.
+
+By hand:
+
 ```bash
 stillsuit rules init
 ```

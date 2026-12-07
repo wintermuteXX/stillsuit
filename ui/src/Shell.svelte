@@ -63,7 +63,7 @@
   getVersion().then((v) => (version = v)).catch(() => (version = 'dev'));
 
   let tab = $state('control');
-  let settingsSection = $state<'profiles' | 'rooms' | 'tabs' | 'transfer' | 'diagnostics' | 'about'>('profiles');
+  let settingsSection = $state<'profiles' | 'rooms' | 'voice' | 'tabs' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
   $effect(() => {
     if (!TABS.some((t) => t.id === tab)) tab = TABS[0].id;
