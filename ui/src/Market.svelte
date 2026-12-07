@@ -12,6 +12,7 @@
   // only asked for when needed; Refresh asks again (at most once a minute).
   // Private servers count orders (and buying/selling); the MMO sends the amount on offer and an average price.
   type IndexEntry = { resource: string; count: number; buying: number | null; selling: number | null; avg_price: number | null };
+  // A resource's order book on the official server leaves out resourceType; deals fill it in from the resource shown.
   type Order = { _id: string; shard?: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
   type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
   type Money = import('./Credits.svelte').Money;
@@ -203,7 +204,7 @@
                   <tbody>
                     {#each book.list.slice(0, 50) as o (o._id)}
                       <tr class:mine={myIds.has(o._id)}><td class="num">{price(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td>
-                        <td class="acts">{#if !myIds.has(o._id)}<button class="act {book.cls}" onclick={() => open({ kind: 'deal', order: { ...o, shard: shard ?? undefined } })}>{book.cls === 'sell' ? 'Buy' : 'Sell'}</button>{/if}</td></tr>
+                        <td class="acts">{#if !myIds.has(o._id)}<button class="act {book.cls}" onclick={() => open({ kind: 'deal', order: { ...o, resourceType: o.resourceType ?? resource!, shard: shard ?? undefined } })}>{book.cls === 'sell' ? 'Buy' : 'Sell'}</button>{/if}</td></tr>
                     {:else}<tr><td colspan="4" class="muted">none</td></tr>{/each}
                   </tbody>
                 </table>

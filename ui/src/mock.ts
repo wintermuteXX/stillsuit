@@ -304,7 +304,8 @@ export function installMock() {
         case 'market_resource': {
           const r = (args as { resource: string }).resource;
           const base = r === 'energy' ? 1.1 : r === 'pixel' ? 4500 : 0.5;
-          const orders = Array.from({ length: 30 }, (_, i) => ({ _id: `o${i}`, type: i % 2 ? 'buy' : 'sell', resourceType: r, price: +(base * (i % 2 ? 0.9 - i / 200 : 1.05 + i / 150)).toFixed(3), remainingAmount: 1000 * (i + 3), roomName: `W${i}N${i % 7}` }));
+          // As the official server: a resource's order book has no resourceType per order.
+          const orders = Array.from({ length: 30 }, (_, i) => ({ _id: `o${i}`, type: i % 2 ? 'buy' : 'sell', price: +(base * (i % 2 ? 0.9 - i / 200 : 1.05 + i / 150)).toFixed(3), remainingAmount: 1000 * (i + 3), roomName: `W${i}N${i % 7}` }));
           if (r === 'O') orders[0]._id = 'm1';
           const stats = Array.from({ length: 14 }, (_, i) => ({ date: new Date(Date.now() - (13 - i) * 86400e3).toISOString().slice(0, 10), transactions: 50 + i * 3, volume: 200000 + 20000 * Math.sin(i), avgPrice: +(base * (1 + 0.1 * Math.sin(i / 2))).toFixed(3) }));
           return { orders, stats };

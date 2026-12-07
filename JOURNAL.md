@@ -1630,3 +1630,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   STILLSUIT never plays on its own and that actions by hand are confirmed first. The user guide links the new files
   instead of README anchors. All relative links checked.
 - Pushed (user): the trading, room actions, flags, 0.4.0 and README commits.
+
+## 2026-12-07: Buy/Sell on an order did nothing
+
+- **Buy on an order did nothing** (user, in the app; flags confirmed working). The app log had
+  `undefined is not an object (evaluating 'code.match')` in Market.svelte: the official server's order book for a
+  resource (`market/orders?resourceType=…`) leaves out `resourceType` on each order, so the trade panel's
+  `resourceName(undefined)` threw while it was created. Deals now take the resource from the one shown. The mock's
+  order books leave the field out too, as the server does (own orders keep it: there it is sent). Buy and Sell
+  checked in the mock.
