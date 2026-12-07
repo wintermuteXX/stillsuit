@@ -135,7 +135,7 @@ dlopen2 0.8.2 (Rust crate) — MIT — https://github.com/OpenByteDev/dlopen2
 dlopen2_derive 0.4.3 (Rust crate) — MIT — https://github.com/OpenByteDev/dlopen2
 dom_query 0.28.0 (Rust crate) — MIT — https://github.com/niklak/dom_query
 dom_query 0.30.0 (Rust crate) — MIT — https://github.com/niklak/dom_query
-dompurify 3.4.17 (npm package) — (MPL-2.0 OR Apache-2.0) — https://www.npmjs.com/package/dompurify
+dompurify 3.5.1 (npm package) — (MPL-2.0 OR Apache-2.0) — https://www.npmjs.com/package/dompurify
 downcast-rs 1.2.1 (Rust crate) — MIT/Apache-2.0 — https://github.com/marcianx/downcast-rs
 dpi 0.1.2 (Rust crate) — Apache-2.0 AND MIT — https://github.com/rust-windowing/winit
 dtoa 1.0.11 (Rust crate) — MIT OR Apache-2.0 — https://github.com/dtolnay/dtoa
@@ -12392,7 +12392,7 @@ derived from the "nipper" project (https://github.com/importcjj/nipper),
 developed by Chen Jiaju, licensed under the MIT License and the Apache License 2.0 (dual licensed).
 
 ==============================================================================
-dompurify 3.4.17
+dompurify 3.5.1
 ------------------------------------------------------------------------------
 Apache License
                            Version 2.0, January 2004

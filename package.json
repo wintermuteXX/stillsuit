@@ -20,7 +20,7 @@
     "@screeps/renderer": "1.6.10",
     "@screeps/renderer-metadata": "1.6.10",
     "@tauri-apps/api": "2.12.4",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "highlight.js": "11.11.1"
   },
   "devDependencies": {
