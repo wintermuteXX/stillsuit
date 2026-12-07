@@ -1958,3 +1958,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - Closed the user's test issue #39 (made before the version field went live).
 - Version 0.4.1 set in Cargo.toml, the CLI's core dependency, package.json (and its lock) and tauri.conf.json. Not
   tagged yet: first 0.4.0 gets installed here, so that the update to 0.4.1 is the first real auto-update (#3).
+- Point 7 too (the user's wish): `docs/TESTING.md` for testers — install, what STILLSUIT does with the account (reads;
+  writes only by hand, each confirmed; request limits shared with other tools on the same token; a token with limited
+  access as the careful start), a list of what to try, what is wanted from Windows and macOS, and how to report (bug,
+  idea, security, "works here"). Linked from the README. The call itself, a pinned issue pointing to it, goes up once
+  0.4.1 is published, so testers get the version with Report a problem.

@@ -44,7 +44,8 @@ the [user guide](docs/GUIDE.md#install) says which file to take and what else yo
 server, for example). To build it yourself, see [DEVELOPMENT.md](DEVELOPMENT.md#building-and-running).
 
 STILLSUIT is used and tested on Linux. Windows and macOS have hardly been tried yet; reports from there are
-especially welcome: **Report a problem…** in the app's Help opens the bug form on GitHub.
+especially welcome: **Report a problem…** in the app's Help opens the bug form on GitHub. What is worth trying is in
+[docs/TESTING.md](docs/TESTING.md).
 
 **Your data:** STILLSUIT sends nothing about you to its makers or anyone else; there is no tracking. It talks to the
 servers of your profiles, to GitHub for updates, and to official Screeps pages for the world map's terrain pictures
@@ -59,6 +60,7 @@ On the first start a setup wizard asks what to connect: the local test server, a
 | For | Read |
 |---|---|
 | Using the app: install, first start, every tab, the room view | [docs/GUIDE.md](docs/GUIDE.md) |
+| Testing it: what to try, what it does with your account, how to report | [docs/TESTING.md](docs/TESTING.md) |
 | The command line and profiles | [docs/CLI.md](docs/CLI.md) |
 | Voice rules and messages from your bot (`@stillsuit`) | [docs/VOICE.md](docs/VOICE.md) |
 | Writing and running test scenarios | [docs/SCENARIOS.md](docs/SCENARIOS.md) |
