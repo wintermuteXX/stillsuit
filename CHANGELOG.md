@@ -6,7 +6,7 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-07
 
 The first public release.
 
@@ -80,6 +80,8 @@ The first public release.
   Profiles tab only. The menu has three groups: Fishbowl (an on/off switch and its mode), Navigation and View; ⧉ in
   it opens the room view window.
 - Numbers in tables are written in full so their length shows their size.
+- Voice in the Control tab: an on/off switch, and a speaker button that only silences it (notices are still listed);
+  the version is at the top right of the Control tab.
 
 ### Removed
 

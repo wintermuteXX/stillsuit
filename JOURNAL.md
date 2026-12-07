@@ -1876,3 +1876,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   now lies on top (`position: relative; z-index: 1`). Checked in the mock: the label's right edge is the top element
   there, in the accent colour.
 - Pushed (#35).
+
+## 2026-12-07: release 0.4.0
+
+- Asked to publish. CHANGELOG 0.4.0 dated 2026-12-07, with a line for the voice switch and the version's place;
+  release notes checked with `scripts/release-notes.mjs`. Versions were 0.4.0 already. Tests, type check and the UI
+  build passed, CI on main green. Tagged `v0.4.0` and pushed; the Release workflow builds the installers into a draft
+  release, which is then published.
