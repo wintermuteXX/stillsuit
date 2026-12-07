@@ -1649,3 +1649,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   parsing; checked in the mock (two terminals with different stock and a cooldown). Guide and changelog updated.
 - **Buying and selling checked in the app** by the user: both work, the sale follows the terminal's stock.
 - **#27 and #28 closed** (user): room actions also checked in the app.
+- Pushed (user) up to the #27/#28 closing.
+- **Issue #1 looked at again:** everything it asks for was built on 2026-12-06 (sidebar shard chips, console shard
+  per line with filter and "Run on", Empire per shard, Memory/Market per picked shard, History per shard). The parts
+  added since follow the shard too: the world map (picked shard), room actions, world status and flag names (the room
+  view's shard), trades (the order's shard) and the terminal reading. Only a check with a real second MMO shard is
+  missing; the account uses one.
