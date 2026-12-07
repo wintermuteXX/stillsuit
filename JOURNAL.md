@@ -1749,3 +1749,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - `cargo fmt` once reformatted the whole core crate (the project is not rustfmt-formatted); undone, only the Piper
   changes kept.
 - Guide, VOICE.md (voices and licences), help, changelog, README (not shipped) and DESIGN.md updated.
+
+## 2026-12-07: rampart rings of earlier rooms again (issue #31)
+
+- The user saw green rampart rings in natural walls again. The fix of 2026-11-30 cleared the renderer's per-player
+  rampart cache on a room change, but missed a case: a changed overlay is built hidden and destroys the one before
+  only once its picture has loaded. When the new one is destroyed first (room change right after a rampart change,
+  or the terrain update on the change), the one before is never destroyed and no longer in the cache.
+- The room view now finds rampart overlays on the stage itself (the renderer's SVG sprites on its effects layer): on a
+  room change all go; after each update, overlays no cache entry points at go once no new overlay is still loading.
+- Reproduced in the mock (WebGL works in the browser pane now) by driving the renderer: the old clean-up left a
+  visible overlay in an empty room; through the room view's update it is gone after the next tick. The mock room has
+  own and foreign ramparts now. Type check and 23 UI tests.
+- In between: the user checked Piper in the app (downloads and speech good) and asked where to pick the voice for the
+  MMO: Settings → Voice, the MMO profile, Speech "piper", Voice, save.

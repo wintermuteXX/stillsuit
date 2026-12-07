@@ -238,9 +238,11 @@ export function installMock() {
               body: [{ type: 'work', hits: 100 }, { type: 'carry', hits: 100 }, { type: 'move', hits: 100 }], store: {} },
             { _id: 'c0ffee04', type: 'constructionSite', x: 22, y: 26, room: 'W7N7', user: 'u1', structureType: 'extension', progress: 400, progressTotal: 3000 },
             { _id: 'c0ffee05', type: 'source', x: 30, y: 20, room: 'W7N7', energy: 2400, energyCapacity: 3000 },
+            ...[[24, 24], [23, 24], [25, 24], [24, 23]].map(([x, y], i) => ({ _id: `ra${i}`, type: 'rampart', x, y, room: 'W7N7', user: 'u1', hits: 300000, hitsMax: 300000000, isPublic: false })),
+            { _id: 'ra9', type: 'rampart', x: 10, y: 10, room: 'W7N7', user: 'u2', hits: 5000, hitsMax: 300000000, isPublic: false },
             { _id: 'flag:Flag1', type: 'flag', name: 'Flag1', color: 1, secondaryColor: 6, x: 28, y: 28, room: 'W7N7' },
           ];
-          const send = () => emit('fishbowl-state', { room: 'W7N7', objects, users: { u1: { _id: 'u1', username: 'stillsuit-test' } }, game_time: 58312100, visual: '' });
+          const send = () => emit('fishbowl-state', { room: 'W7N7', objects, users: { u1: { _id: 'u1', username: 'stillsuit-test' }, u2: { _id: 'u2', username: 'Neighbour' } }, game_time: 58312100, visual: '' });
           setTimeout(send, 300);
           setInterval(send, 3000);
           return 'W7N7';
