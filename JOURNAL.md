@@ -1772,3 +1772,19 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the Control tab and in the room view window). Checked in the mock with a spawn on a rampart: Rampart, Spawn1,
   Tools (with the flag form opening inside), Memory. Type check.
 - **Tools and Memory sections checked in the app** by the user. Pushed, which closes #32.
+
+## 2026-12-07: Control tab sidebar: room view menu, folding sections, no Doctor (issue #33)
+
+- The user could not click tiles in the room view's top-left corner: the menu (HUD) sits there, only fades out when
+  the mouse rests (still clickable), and any mouse move shows it again. Asked whether to put it in a bar on top or
+  change the panning, the user chose the right sidebar, plus: no Doctor in the Control tab, and every sidebar section
+  collapsible.
+- `mountRoomView` takes a `menuHost`: once the view runs, the HUD moves there (the host takes the `roomview` class
+  for the controls' styles, `rv-menu-host` makes it a plain block); `$` also looks in the moved HUD. The room view
+  window keeps its menu over the room.
+- `Fold.svelte`: a sidebar section with a title that folds it away, remembered in `stillsuit.fold.<id>` (so it goes
+  into the settings export with the other view choices); the body stays in the page while folded, so the menu and
+  tile panel the room view fills in keep working. Control: Local server, Room view (the menu), Room data (the tile
+  panel, without its own frame now), Voice. Doctor stays in the Profiles tab.
+- Checked in the mock: menu in the sidebar (zoom, map), a tile's data with Tools and Memory, folding Voice and Room
+  data. Guide, help and changelog updated; type check.

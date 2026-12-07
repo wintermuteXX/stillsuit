@@ -4,7 +4,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { api, type UpdateInfo, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
-  import Doctor from './Doctor.svelte';
+  import Fold from './Fold.svelte';
   import Voice from './Voice.svelte';
   import { scope, loadProfiles } from './scope.svelte';
 
@@ -64,7 +64,10 @@
   // selected profile. ⛶ in it opens the separate room view window, which shows the same room.
   let viewBox = $state<HTMLDivElement>();
   let infoBox = $state<HTMLDivElement>();
+  let menuBox = $state<HTMLDivElement>();
   let view: RoomView | null = null;
+  // The menu section shows once the room view runs (it moves its menu in then).
+  let viewUp = $state(false);
   let viewLoading = false;
   let viewError = $state('');
   $effect(() => {
@@ -86,8 +89,10 @@
           profile: name,
           shard,
           infoHost: infoBox,
+          menuHost: menuBox,
           onPopOut: () => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true })),
         });
+        viewUp = true;
         if (selected !== name || (scope.shard || null) !== shard) view.setProfile(selected, scope.shard || null);
       } catch (e) {
         box.replaceChildren();
@@ -177,7 +182,7 @@
 
   <main>
     <div class="left">
-      <div class="view" title="The menu at the top left has every action; click into the room view to use its keys (arrows, A, L, M, B, +, -)">
+      <div class="view" title="The menu is in the sidebar on the right; click into the room view to use its keys (arrows, A, L, M, B, +, -)">
         <div class="view-root" bind:this={viewBox}></div>
         {#if current && !current.login}<p class="view-note muted">The room view needs a login for {selected} (Profiles tab).</p>
         {:else if viewError}<p class="view-note fail">The room view could not start: {viewError}</p>{/if}
@@ -193,21 +198,25 @@
       {#if message}<p class="message {message.error ? 'fail' : 'ok'}">{message.text}</p>{/if}
 
       {#if current?.local}
-        <section>
-          <h2>Local server</h2>
+        <Fold id="control.server" title="Local server">
           <div class="row">
             <button onclick={serverUp} disabled={!!busy || status?.reachable}>{busy === 'up' ? 'Starting…' : 'Start'}</button>
             <button onclick={serverDown} disabled={!!busy || !status?.reachable}>{busy === 'down' ? 'Stopping…' : 'Stop'}</button>
           </div>
-        </section>
+        </Fold>
       {/if}
 
-      {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
-
-      <Doctor profile={selected} />
+      <!-- The room view's menu (moved here by the room view, so it never covers the room). -->
+      <div class="menu-box" class:shown={viewUp}>
+        <Fold id="control.room" title="Room view"><div bind:this={menuBox}></div></Fold>
+      </div>
 
       <!-- What the room view shows about a clicked tile (filled by the room view). -->
-      <div class="tile-info" bind:this={infoBox}></div>
+      <div class="tile-info">
+        <Fold id="control.tile" title="Room data"><div bind:this={infoBox}></div></Fold>
+      </div>
+
+      {#if current}<Voice profile={selected} canLogin={current.login} />{/if}
     </aside>
   </main>
 </div>
@@ -239,11 +248,13 @@
   .view-root { position: absolute; inset: 0; }
   .view-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 13px; }
   .tile-info:not(:has(.rv-info:not([hidden]))) { display: none; }
+  .menu-box:not(.shown) { display: none; }
+  /* The tile panel and the menu sit inside a sidebar section: no frame of their own. */
+  .tile-info :global(.rv-info.docked) { background: none; border: none; padding: 0; }
   .console-box { flex: 1; min-height: 160px; display: flex; flex-direction: column; }
   .console-box > :global(*) { flex: 1; }
   aside { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }
   aside :global(section) { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  h2 { font-size: 14px; margin: 0 0 8px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .message { margin: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; word-break: break-word; white-space: pre-wrap; }
   @media (max-width: 860px) {

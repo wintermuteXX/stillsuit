@@ -81,9 +81,9 @@ from the tray menu.
 ### Control
 
 The start page: the server's state, tick time, GCL and CPU on top; the room view with the live console below it; on
-the right the local server's start and stop, voice output and Doctor (checks that find most setup problems). Type
-JavaScript into the console to run it on your account, as in the game's console. A click on a tile in the room view
-shows what is there in the sidebar. More in [The room view](#the-room-view).
+the right the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
+(each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
+console. A click on a tile in the room view shows what is there in the sidebar. More in [The room view](#the-room-view).
 
 ### Empire
 
@@ -241,7 +241,7 @@ a second screen.
 - `V` switches your RoomVisuals, `D` shows the frame rate.
 
 In the Control tab, click into the room view first so it gets the keys. Every key also has a button in the view's
-menu at the top left.
+menu: in the Control tab in the sidebar on the right ("Room view"), in the room view window at the top left.
 
 Your bot can steer the autopilot and speak through STILLSUIT with console lines like
 `console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 }))`; see the
@@ -272,7 +272,7 @@ updates signed with the project's key.
 
 ## When something does not work
 
-1. **Doctor** (Control tab, "Run checks") checks Docker, the server, the login, the tick rate and more, and says
+1. **Doctor** (Profiles tab, "Run checks") checks Docker, the server, the login, the tick rate and more, and says
    how to fix each problem.
 2. **Help** (`?`) lists every key and what each tab is for.
 3. **Settings → Diagnostics** shows the log file and copies a summary for a bug report. It leaves out your logins.

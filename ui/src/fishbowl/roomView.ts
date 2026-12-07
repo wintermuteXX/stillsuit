@@ -107,6 +107,8 @@ export type RoomViewOptions = {
   onPopOut?: () => void;
   /** Embedded: where the panel for a clicked tile goes (e.g. the Control tab's sidebar) instead of over the room. */
   infoHost?: HTMLElement;
+  /** Embedded: where the menu (room name, jump to, autopilot, zoom, …) goes instead of over the room's corner. */
+  menuHost?: HTMLElement;
 };
 
 /** `shard`: the MMO shard to show (none: the one it shows, or the profile's start shard). */
@@ -142,7 +144,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     cleanups.push(() => t.removeEventListener(type, fn, opts));
   };
   let alive = true;
-  const $ = (id: string) => root.querySelector<HTMLElement>(`[data-rv="${id}"]`)!;
+  // The menu may be docked outside `root` (menuHost): look there too.
+  const hudEl = root.querySelector<HTMLElement>('[data-rv="hud"]')!;
+  const $ = (id: string) => (root.querySelector<HTMLElement>(`[data-rv="${id}"]`) ?? hudEl.querySelector<HTMLElement>(`[data-rv="${id}"]`))!;
   const showError = (e: unknown) => ($('error').textContent = String(e instanceof Error ? e.message : e));
   if (!embedded) on(window, 'unhandledrejection', (e) => showError(e.reason));
 
@@ -1175,6 +1179,11 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     infoEl.classList.add('docked');
     opts.infoHost.append(infoEl, toastEl);
   }
+  if (opts.menuHost) {
+    // The host takes the room view's styles for its controls, without being a stage itself.
+    opts.menuHost.classList.add('roomview', 'rv-menu-host');
+    opts.menuHost.append(hudEl);
+  }
   if (import.meta.env.DEV && !embedded) (window as any).__renderer = renderer;
   unlisteners.push(
     await listen<RoomChange>('fishbowl-room', (e) => switchTo(e.payload.room, e.payload.reason).catch(showError)),
@@ -1300,6 +1309,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       root.replaceChildren();
       infoEl.remove();
       toastEl.remove();
+      hudEl.remove();
     },
   };
   }

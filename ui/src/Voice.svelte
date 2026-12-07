@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fold from './Fold.svelte';
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { api, type VoiceEnvelope, type VoiceView } from './api';
@@ -55,13 +56,12 @@
   load();
 </script>
 
-<section>
-  <header>
-    <h2>Voice</h2>
-    <span class="muted small">{view?.profile ? `${view.profile} · ${view.backend}` : 'off'}</span>
+<Fold id="voice" title="Voice">
+  {#snippet extra()}
+    <span class="muted status">{view?.profile ? `${view.profile} · ${view.backend}` : 'off'}</span>
     <span class="spacer"></span>
     <button onclick={toggleMute} disabled={!view} aria-pressed={view?.muted}>{view?.muted ? 'Unmute' : 'Mute'}</button>
-  </header>
+  {/snippet}
   <div class="row">
     {#if view?.profile !== profile}
       <button onclick={watchThis} disabled={!canLogin} title={canLogin ? '' : 'needs a login'}>Speak for {profile}</button>
@@ -82,11 +82,10 @@
       <li class="muted">Nothing said yet.</li>
     {/each}
   </ul>
-</section>
+</Fold>
 
 <style>
-  header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  h2 { font-size: 14px; margin: 0; }
+  .status { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spacer { flex: 1; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .small { font-size: 12px; margin: 6px 0 0; word-break: break-all; }
