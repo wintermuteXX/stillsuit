@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { scope } from './scope.svelte';
   import type { ProfileView } from './api';
@@ -18,7 +18,7 @@
 
   let { profiles }: { profiles: ProfileView[] } = $props();
 
-  const BACKENDS = ['auto', 'speech-dispatcher', 'espeak', 'say', 'windows', 'none'];
+  const BACKENDS = ['auto', 'piper', 'speech-dispatcher', 'espeak', 'say', 'windows', 'none'];
   const EVENTS = [
     ['attack', 'an attack in one of your rooms'], ['nuke', 'a nuke launched at you'], ['rcl', 'a room reached a new level'],
     ['room-lost', 'a room lost'], ['room-gained', 'a new room'], ['server-down', 'the server is not reachable'],
@@ -59,6 +59,12 @@
     pat = null;
     tryMsg = {};
   }
+
+  // Downloaded Piper voices, for the voice field when speech is "piper" (kept current by the Piper section).
+  let piperVoices = $state<{ id: string; name: string; quality: string; language: string }[]>([]);
+  const onPiper = (e: Event) => (piperVoices = ((e as CustomEvent).detail?.voices ?? []).filter((v: { installed: boolean }) => v.installed));
+  window.addEventListener('piper-changed', onPiper);
+  onDestroy(() => window.removeEventListener('piper-changed', onPiper));
 
   async function load() {
     if (!profile) return;
@@ -174,7 +180,17 @@
       <h3>Voice</h3>
       <div class="row">
         <label>Speech <select bind:value={file.voice.backend}>{#each BACKENDS as b (b)}<option value={b}>{b}</option>{/each}</select></label>
-        <label>Voice or language <input bind:value={file.voice.voice} placeholder="e.g. en, de" /></label>
+        {#if file.voice.backend === 'piper'}
+          <label>Voice
+            <select bind:value={file.voice.voice}>
+              <option value={null}>{piperVoices.length ? 'the first downloaded' : 'none downloaded yet'}</option>
+              {#each piperVoices as v (v.id)}<option value={v.id}>{v.name} ({v.quality}, {v.language})</option>{/each}
+              {#if file.voice.voice && !piperVoices.some((v) => v.id === file?.voice.voice)}<option value={file.voice.voice}>{file.voice.voice} (not downloaded)</option>{/if}
+            </select>
+          </label>
+        {:else}
+          <label>Voice or language <input bind:value={file.voice.voice} placeholder="e.g. en, de" /></label>
+        {/if}
         <label>Speed <input type="number" bind:value={file.voice.rate} placeholder="default" class="num" /></label>
       </div>
       <div class="row">

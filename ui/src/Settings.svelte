@@ -6,6 +6,7 @@
   import About from './About.svelte';
   import Transfer from './Transfer.svelte';
   import VoiceRules from './VoiceRules.svelte';
+  import Piper from './Piper.svelte';
 
   type Section = 'profiles' | 'rooms' | 'voice' | 'tabs' | 'transfer' | 'diagnostics' | 'about';
   let {
@@ -100,7 +101,7 @@
   {:else if section === 'rooms'}
     <Rooms {profiles} />
   {:else if section === 'voice'}
-    <VoiceRules {profiles} />
+    <div class="voice"><Piper /><VoiceRules {profiles} /></div>
   {:else if section === 'transfer'}
     <Transfer />
   {:else if section === 'diagnostics'}
@@ -151,6 +152,7 @@
 
 <style>
   .settings { display: flex; flex-direction: column; gap: 12px; }
+  .voice { display: flex; flex-direction: column; gap: 12px; }
   .sections { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
   .sections button { background: none; border: 1px solid transparent; padding: 4px 10px; }
   .sections button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }

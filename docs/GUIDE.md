@@ -45,7 +45,8 @@ What else you may need:
 - **For the MMO and other servers:** nothing more.
 - **For a local test server** (scenarios, benchmarks): [Docker](https://docs.docker.com/get-docker/) and a Steam
   key for the Screeps server (from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey)).
-- **For voice output on Linux:** `speech-dispatcher` (most desktops have it).
+- **For voice output on Linux:** `speech-dispatcher` (most desktops have it), or Piper voices that STILLSUIT
+  downloads on request into its own folder (Settings → Voice; nothing is installed on the system).
 
 ## First start
 
@@ -256,6 +257,12 @@ speaks, what it says (with placeholders such as `{room}`), its priority, how lon
 stays quiet afterwards. **Try it** speaks a rule with sample values; **Test the pattern** shows which recent console
 lines it matches (they are kept while voice runs for the profile) or a line you paste. Rules are saved for one
 profile or for all; voice that runs uses them at once. More in [VOICE.md](VOICE.md).
+
+**Better voices (Linux):** the system's voices often sound robotic. **Settings → Voice → Better voices (Piper)**
+downloads Piper (26 MB) and the voices you pick (English and German, 63 to 114 MB each) into STILLSUIT's own data
+folder; nothing is installed on the system, and **Remove all** deletes the folder again. **Listen** plays a sample.
+Choose `piper` as speech and one of the downloaded voices; with speech on `auto`, Piper is used once a voice is
+downloaded. Each voice shows its licence.
 
 ## Updates
 

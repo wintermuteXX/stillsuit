@@ -1,6 +1,7 @@
 //! Speech output through the system's own speech tools, run as processes (no build dependencies):
 //! speech-dispatcher (`spd-say`) or `espeak-ng` on Linux, `say` on macOS, SAPI through PowerShell on
-//! Windows. Text goes in as an argument or on stdin, never through a shell.
+//! Windows, or Piper voices downloaded on request (`piper`). Text goes in as an argument or on stdin, never through
+//! a shell.
 
 use std::{
     collections::VecDeque,
@@ -35,6 +36,8 @@ pub fn resolve(backend: Backend) -> Backend {
         return backend;
     }
     match std::env::consts::OS {
+        // Piper's voices sound best; used once Piper and a voice are downloaded.
+        "linux" if crate::piper::installed() && crate::piper::pick_voice(None).is_some() => Backend::Piper,
         "linux" | "freebsd" if has("spd-say") => Backend::SpeechDispatcher,
         "linux" | "freebsd" if has("espeak-ng") => Backend::Espeak,
         "macos" => Backend::Say,
@@ -57,6 +60,7 @@ pub fn speak(cfg: &VoiceConfig, text: &str) -> Result<()> {
     let backend = resolve(cfg.backend);
     let mut cmd = match backend {
         Backend::None => return Ok(()),
+        Backend::Piper => return crate::piper::speak(cfg.voice.as_deref(), cfg.rate, &text),
         Backend::Auto => unreachable!("resolved"),
         Backend::SpeechDispatcher => {
             let mut c = Command::new("spd-say");

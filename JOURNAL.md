@@ -1726,3 +1726,26 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - DESIGN.md's "Later" no longer lists the voice rules editor, Piper and the steamless client. Guide, VOICE.md, help
   and changelog updated; 128 Rust and 23 UI tests, clippy.
 - **Voice rules editor checked in the app** by the user. Speech not heard on a Jabra Speak USB device but on internal audio: the device, not STILLSUIT (suggested turning off PipeWire's suspend for it). Pushed, which closes #18.
+
+## 2026-12-07: better voices with Piper (issue #30)
+
+- The user finds speech-dispatcher and espeak awful and wants no system install. Piper (MIT, `rhasspy/piper`
+  2023.11.14-2, the last release of the original, archived) is downloaded on request into `<data>/voices/piper`.
+- **Core** (`piper.rs`): the release archives for x86_64 and aarch64 and a fixed list of seven voices (English US/UK,
+  German; CC0 or CC BY 4.0) with size and SHA-256; `fetch` streams into a `.part` file and keeps it only when size
+  and checksum match; `unpack` lets through files, folders and links to a sibling name only; `install`,
+  `install_voice`, `remove_voice`, `remove_all`, `status`; `synthesize` runs Piper from its folder (`--espeak_data`,
+  `--length_scale` from the speed) into a WAV, `speak` plays it with `pw-play`, `paplay` or `aplay`. `Backend::Piper`;
+  `auto` picks Piper on Linux once a voice is downloaded.
+- **Snag:** the voices on Hugging Face's main branch were retrained in 2025 for Piper 1.5; their settings have
+  multi-character phonemes and the old Piper stops with "Phonemes must be one codepoint". The list is pinned to the
+  revision of 2025-08-26 (`b23e003…`), where all seven are in the old format (checked file by file).
+- Tested for real in a throwaway data folder (`live_piper.rs`, ignored): download, checks, unpack, a sentence in
+  0.5 s to a 130 KB WAV. Scratch downloads deleted afterwards.
+- **App:** `piper_status`, `piper_install`, `piper_voice_install` (progress as `piper-progress` events),
+  `piper_voice_remove`, `piper_remove_all`, `piper_try`. **UI:** Settings → Voice → "Better voices (Piper)"
+  (`Piper.svelte`): download Piper, the voices with language, size and licence, Listen, Download, Remove, Remove all
+  (asks first); "piper" in Speech, and the voice field then picks one of the downloaded voices. Checked in the mock.
+- `cargo fmt` once reformatted the whole core crate (the project is not rustfmt-formatted); undone, only the Piper
+  changes kept.
+- Guide, VOICE.md (voices and licences), help, changelog, README (not shipped) and DESIGN.md updated.

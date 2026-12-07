@@ -29,6 +29,23 @@ const demoShards = () => [
   { name: 'shard3', rooms: 3, reserved: 0, cpu: 20, in_use: true },
 ].map((s, i) => ({ ...s, color: shardColors[s.name] ?? (s.in_use ? PALETTE[i - 1] : '#8b929c') }));
 
+// Piper voices: Piper and the voices are "downloaded" while the page is open.
+const piperMockState = { installed: false };
+const piperVoicesMock = [
+  ['en_US-joe-medium', 'English (US)', 'Joe', 'medium', 63201294, 'CC0', 'https://github.com/OHF-Voice/voice-datasets'],
+  ['en_GB-alba-medium', 'English (UK)', 'Alba', 'medium', 63201294, 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
+  ['en_GB-cori-medium', 'English (UK)', 'Cori', 'medium', 63531379, 'CC BY 4.0', 'https://www.openslr.org/109/'],
+  ['en_GB-cori-high', 'English (UK)', 'Cori', 'high', 114219352, 'CC BY 4.0', 'https://www.openslr.org/109/'],
+  ['de_DE-thorsten-medium', 'German', 'Thorsten', 'medium', 63201294, 'CC0', 'https://github.com/thorstenMueller/Thorsten-Voice'],
+  ['de_DE-thorsten-high', 'German', 'Thorsten', 'high', 113895201, 'CC0', 'https://github.com/thorstenMueller/Thorsten-Voice'],
+  ['de_DE-kerstin-low', 'German', 'Kerstin', 'low', 63104526, 'CC0', 'https://github.com/rhasspy/dataset-voice-kerstin'],
+].map(([id, language, name, quality, size, licence, licence_url]) => ({ id, language, name, quality, size: size as number, licence, licence_url, installed: false }));
+const piperMock = () => ({
+  supported: true, installed: piperMockState.installed, program_size: 26460462, player: 'pw-play', folder: '/home/demo/.local/share/stillsuit/voices/piper',
+  used: (piperMockState.installed ? 70e6 : 0) + piperVoicesMock.filter((v) => v.installed).reduce((a, v) => a + v.size, 0),
+  voices: piperVoicesMock.map((v) => ({ ...v })),
+});
+
 // Made-up leaderboards: names put together from syllables (no real players), scores falling like the real boards.
 const SYL = ['ka', 'zor', 'mi', 'lun', 'tek', 'ra', 'vex', 'no', 'qua', 'dri', 'sel', 'ox', 'bru', 'fen', 'ix', 'tor'];
 function demoName(i: number) {
@@ -163,6 +180,28 @@ export function installMock() {
         }
         case 'voice_test':
           return true;
+        case 'piper_status':
+          return piperMock();
+        case 'piper_install':
+        case 'piper_voice_install': {
+          const id = (args as { id?: string }).id;
+          const what = id ?? 'piper';
+          const total = id ? piperVoicesMock.find((v) => v.id === id)!.size : 26460462;
+          return (async () => {
+            for (let i = 1; i <= 10; i++) { await new Promise((r) => setTimeout(r, 150)); emit('piper-progress', { what, done: (total * i) / 10, total }); }
+            if (id) piperVoicesMock.find((v) => v.id === id)!.installed = true; else piperMockState.installed = true;
+            return piperMock();
+          })();
+        }
+        case 'piper_voice_remove':
+          piperVoicesMock.find((v) => v.id === (args as { id: string }).id)!.installed = false;
+          return piperMock();
+        case 'piper_remove_all':
+          piperMockState.installed = false;
+          for (const v of piperVoicesMock) v.installed = false;
+          return piperMock();
+        case 'piper_try':
+          return new Promise((r) => setTimeout(() => r(null), 1200));
         case 'scenario_list':
           return [
             { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },

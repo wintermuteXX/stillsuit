@@ -60,7 +60,7 @@
     { id: 'bots', label: 'Bots', text: 'Open-source bots to fetch for scenarios and benchmarks; add your own from a folder or a web address.' },
     { id: 'links', label: 'Links', text: 'Checked links around Screeps: official pages, wikis, bots, tools, servers.' },
     { id: 'api', label: 'API', text: "The game's API offline, with search; examples come from docs.screeps.com." },
-    { id: 'settings', label: 'Settings', text: 'Profiles (servers and logins), Rooms (what the autopilot looks for), Voice (which events are spoken and what is said), Tabs (hide tabs, add web pages as tabs) and Export / import (your settings in one file, to move to another computer; logins are not in it).' },
+    { id: 'settings', label: 'Settings', text: 'Profiles (servers and logins), Rooms (what the autopilot looks for), Voice (which events are spoken and what is said, and better voices with Piper on Linux), Tabs (hide tabs, add web pages as tabs) and Export / import (your settings in one file, to move to another computer; logins are not in it).' },
   ];
   const ordered = $derived([...TABS.filter((t) => t.id === current), ...TABS.filter((t) => t.id !== current)]);
 </script>

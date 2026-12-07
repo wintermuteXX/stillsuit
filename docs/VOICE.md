@@ -27,6 +27,26 @@ writes an editable copy of [rules/default.toml](../rules/default.toml) into the 
 explained. `stillsuit rules check` checks your copy; `stillsuit voice test` speaks a test sentence with the profile's
 voice settings.
 
+## Voices
+
+Speech runs through the system's own speech tools: speech-dispatcher or espeak-ng on Linux, `say` on macOS, the
+Windows voices on Windows. On Linux, **Settings → Voice → Better voices (Piper)** downloads
+[Piper](https://github.com/rhasspy/piper) (MIT, release 2023.11.14-2) and voices from
+[rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) into `<data>/voices/piper`:
+
+| Voice | Language | Size | Licence |
+|---|---|---|---|
+| Joe (medium) | English (US) | 63 MB | CC0 |
+| Alba (medium) | English (UK) | 63 MB | CC BY 4.0 |
+| Cori (medium, high) | English (UK) | 64 / 114 MB | CC BY 4.0 |
+| Thorsten (medium, high) | German | 63 / 114 MB | CC0 |
+| Kerstin (low) | German | 63 MB | CC0 |
+
+Every file is checked against a SHA-256 recorded in STILLSUIT before it is kept. Nothing is installed on the system:
+Piper runs from that folder for each sentence, and the system's player (`pw-play`, `paplay` or `aplay`) plays it.
+In the rules, `backend = "piper"` and `voice = "de_DE-thorsten-medium"` pick a voice; `backend = "auto"` uses Piper
+once a voice is downloaded. **Remove all** deletes the folder.
+
 ## Messages from your bot
 
 Your bot talks to STILLSUIT with console lines that start with `@stillsuit`, followed by JSON:

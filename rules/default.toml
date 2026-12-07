@@ -5,7 +5,7 @@
 # quiet_hours = "23:00-07:00"   # only rules with urgent = true speak then
 
 [voice]
-backend = "auto"   # auto | speech-dispatcher | espeak | say | windows | none
+backend = "auto"   # auto | piper | speech-dispatcher | espeak | say | windows | none
 # voice = "en"     # language or voice name
 # rate = 0
 

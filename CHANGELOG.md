@@ -16,6 +16,9 @@ The first public release.
   gives each shard a colour (change them in Settings → Profiles). The console labels and filters lines by shard and
   runs commands on the shard you pick. Empire, Market, Memory, History and the room view follow the shard. A profile's
   start shard is optional: without one, the shard with the most rooms is used.
+- **Better voices on Linux** (Settings → Voice → Better voices): Piper and natural-sounding English and German voices,
+  downloaded on request into STILLSUIT's own folder and checked; nothing is installed on the system. Listen to a voice
+  before you pick it; Remove all deletes the folder.
 - **Voice rules in the app** (Settings → Voice): the voice, quiet hours and every rule (event or console pattern,
   what is said, priority, merging, quiet time, urgent); try a rule aloud, test a pattern against recent console
   lines; save for one profile or all. Running voice uses them at once.

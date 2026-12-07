@@ -65,8 +65,8 @@ On the first start a setup wizard asks what to connect: the local test server, a
 
 STILLSUIT is under the [MIT licence](LICENSE). It ships libraries of other people, each under its own licence; their
 texts are in [ui/public/THIRD_PARTY_LICENSES.txt](ui/public/THIRD_PARTY_LICENSES.txt) and in the app under
-Settings → About. Open-source bots, resource icons and API examples are not shipped: STILLSUIT fetches them from
-their sources when you ask.
+Settings → About. Open-source bots, resource icons, API examples and Piper voices are not shipped: STILLSUIT fetches
+them from their sources when you ask.
 
 STILLSUIT is not an official Screeps product and is not affiliated with or endorsed by the makers of Screeps.
 Screeps is a trademark of its owners.

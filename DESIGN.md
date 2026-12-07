@@ -256,7 +256,7 @@ control window or its own window (second screen, fullscreen).
    part 4, since the API has no bucket.
 3. **Voice output** on the event bus. *Built,* with two changes to the sketch: rules are TOML (like the profiles),
    and speech runs through the system's speech tools as processes rather than the `tts` crate (no build
-   dependencies). Piper is still open.
+   dependencies). Piper voices came later (issue #30), downloaded on request rather than shipped.
 4. **Fishbowl** with own viewer and room choice; steamless client as an option. *Built* (own viewer, websocket
    feed, chooser with boosts from events and the bot's `focus` event). The steamless client is postponed until
    it can be tested with a Steam install.
@@ -306,8 +306,9 @@ control window or its own window (second screen, fullscreen).
     per shard. Without code signing for now (the user first wants to look into the certificates).
 
 Later: code signing, the CLI in the installers, the author's bot adopting the protocol, a language switch
-(German/English). Voice rules are edited in the app (Settings → Voice) since 2026-12-07; Piper voices and the
-steamless client are dropped (issue #11, not planned).
+(German/English). Voice rules are edited in the app (Settings → Voice) since 2026-12-07. The steamless client is
+dropped (issue #11, not planned). Piper voices are back (issue #30, 2026-12-07): not a sidecar in the installer but
+downloaded on request into the data folder, Linux only.
 
 ## Prototype results (2026-11-29)
 

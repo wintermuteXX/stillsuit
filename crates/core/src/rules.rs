@@ -4,7 +4,7 @@
 //! quiet_hours = "23:00-07:00"      # optional; only `urgent` rules speak then
 //!
 //! [voice]
-//! backend = "auto"                 # auto | speech-dispatcher | espeak | say | windows | none
+//! backend = "auto"                 # auto | piper | speech-dispatcher | espeak | say | windows | none
 //! voice = "de"                     # language or voice name, backend-specific
 //!
 //! [[rule]]
@@ -53,6 +53,8 @@ pub enum Backend {
     Espeak,
     Say,
     Windows,
+    /// Piper voices downloaded into STILLSUIT's data folder (see `piper`).
+    Piper,
     None,
 }
 
