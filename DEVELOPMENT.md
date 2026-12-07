@@ -28,7 +28,7 @@ what was done when in [JOURNAL.md](JOURNAL.md).
 
 ## Building and running
 
-You need Rust (stable), Node 22 and the Tauri system libraries (Ubuntu: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
+You need Rust (stable), Node 24 or newer (CI uses 26) and the Tauri system libraries (Ubuntu: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
 `librsvg2-dev`, `libayatana-appindicator3-dev`, `libssl-dev`).
 
 ```bash
