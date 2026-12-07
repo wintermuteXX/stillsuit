@@ -1969,3 +1969,13 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - The user leaves the real update test (#3) for later. CHANGELOG 0.4.1 dated; tests, type check, UI build and clippy
   passed. Tagged `v0.4.1` and pushed with the commits since 0.4.0 (single instance, report a problem, private security
   report, install notes, TESTING.md).
+
+## 2026-12-07: Node 26, DOMPurify 3.5.1
+
+- CI and the release workflow ran on Node 22 (maintenance only) with `actions/setup-node@v4`. Now Node 26 (current
+  LTS) with setup-node v7 (its breaking changes concern automatic caching; we set `cache: npm` ourselves).
+  package.json gets `engines.node >=24`; DEVELOPMENT.md says so. Pushed after the 0.4.1 release, so its build is
+  unaffected.
+- `npm audit` reported DOMPurify <=3.4.18 (high): a SAFE_FOR_TEMPLATES bypass. The console sanitizer does not use that
+  option, so STILLSUIT was not affected; updated to 3.5.1 anyway. UI tests (including consoleHtml), svelte-check and
+  the build pass.
