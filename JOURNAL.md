@@ -1942,3 +1942,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   report it privately", opening `…/security/advisories/new`; so it is in Help, Settings → Diagnostics and now also in
   Settings → About (with the same report box). Guide, changelog and SECURITY.md say where. Checked in the mock: the
   link opens the advisory form's address.
+- Pushed (#37, #38), rebased on the user's change on GitHub (diagnostics in the bug form optional).
