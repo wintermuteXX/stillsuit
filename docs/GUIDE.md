@@ -153,7 +153,8 @@ with a filter. The MMO allows few market requests, so answers are kept for 5 min
 To trade, click **Buy** on a sell order or **Sell** on a buy order, or **New buy order** / **New sell order** above the
 order books; your own orders have **Price**, **Add** and **Cancel**. A panel shows what the trade does before it is
 sent: the credits you pay or get, the energy your terminal spends to send (for a deal, from your room nearest to the
-order) and the fee for orders (5 %). The trade runs in the game's console, as the official client does it, and the
+order) and the fee for orders (5 %). It also reads what the chosen terminal holds: a sale can give no more than
+that (**All** takes as much as the order wants and the terminal has), and a deal needs the energy to send. The trade runs in the game's console, as the official client does it, and the
 game's answer (OK or why not) shows in the panel and in the console.
 
 ### Rankings

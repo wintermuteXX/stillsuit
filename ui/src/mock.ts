@@ -213,6 +213,13 @@ export function installMock() {
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             money_more: true,
             money: demoMoney(0), rooms: ['W1N4', 'W7N7'] };
+        case 'market_terminal': {
+          // W1N4 holds a little, W7N7 more and is cooling down; other rooms have no terminal.
+          const r = (args as { room: string }).room;
+          if (r === 'W1N4') return { store: { energy: 2500, O: 1800, XGHO2: 120 }, cooldown: 0 };
+          if (r === 'W7N7') return { store: { energy: 60000, O: 25000, utrium_bar: 400 }, cooldown: 7 };
+          return null;
+        }
         case 'market_trade': {
           // The game's answer, as a console result line a tick later.
           const { name, shard, trade } = args as { name: string; shard: string | null; trade: { kind: string; order?: string; amount?: number } };

@@ -56,17 +56,70 @@
     if (!m) return null;
     return { x: m[1] === 'W' ? -Number(m[2]) - 1 : Number(m[2]), y: m[3] === 'N' ? -Number(m[4]) - 1 : Number(m[4]) };
   }
-  const energy = $derived.by(() => {
+  /** Rooms between the chosen terminal and the order's room, if both are known. */
+  const distance = $derived.by(() => {
     if (action.kind !== 'deal' || !room || !action.order.roomName) return null;
     const a = xy(room);
     const b = xy(action.order.roomName);
-    if (!a || !b || amount <= 0) return null;
-    const d = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-    return Math.ceil(amount * (1 - Math.exp(-d / 30)));
+    return a && b ? Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) : null;
   });
+  const sendCost = (n: number) => (distance == null ? 0 : Math.ceil(n * (1 - Math.exp(-distance / 30))));
+  const energy = $derived(distance == null || amount <= 0 ? null : sendCost(amount));
+
+  // What the chosen terminal holds, read when the room changes (one room-objects request, no market request).
+  type Terminal = { store: Record<string, number>; cooldown: number };
+  let stock = $state<Terminal | null>(null);
+  let stockState = $state<'' | 'loading' | 'none' | 'error'>('');
+  let stockSeq = 0;
+  $effect(() => {
+    const r = room;
+    const sh = action.kind === 'create' ? shard : (action.order.shard ?? shard);
+    if (!needsRoom || !/^[WE]\d+[NS]\d+$/.test(r)) {
+      stock = null;
+      stockState = '';
+      return;
+    }
+    const seq = ++stockSeq;
+    stockState = 'loading';
+    const t = setTimeout(async () => {
+      try {
+        const v = await invoke<Terminal | null>('market_terminal', { name: profile, shard: sh, room: r });
+        if (seq !== stockSeq) return;
+        stock = v;
+        stockState = v ? '' : 'none';
+        untrack(() => {
+          // Selling: no more than this terminal can give.
+          if (v && selling && sellMax != null) amount = Math.max(0, Math.min(amount > 0 ? amount : init.amount, sellMax));
+        });
+      } catch {
+        if (seq === stockSeq) {
+          stock = null;
+          stockState = 'error';
+        }
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  });
+  /** A deal that gives the resource away (on a buy order). */
+  const selling = $derived(action.kind === 'deal' && action.order.type === 'buy');
+  const have = $derived(stock ? (stock.store[resource] ?? 0) : null);
+  const haveEnergy = $derived(stock ? (stock.store.energy ?? 0) : null);
+  /** The most a sell deal can give from this terminal: the order's rest, what it holds, and for energy also what
+   *  sending it costs. */
+  const sellMax = $derived.by(() => {
+    if (action.kind !== 'deal' || !selling || have == null) return null;
+    let m = Math.min(action.order.remainingAmount, have);
+    if (resource === 'energy') {
+      m = Math.min(m, Math.floor(have / (2 - Math.exp(-(distance ?? 0) / 30))));
+      while (m > 0 && m + sendCost(m) > have) m--;
+    }
+    return Math.max(0, m);
+  });
+  const needEnergy = $derived(action.kind === 'deal' && energy != null ? energy + (resource === 'energy' && selling ? amount : 0) : null);
+  const lowEnergy = $derived(haveEnergy != null && needEnergy != null && needEnergy > haveEnergy);
 
   // What the trade does to the credits (positive: you get them).
-  const effect = $derived.by(() => {
+  const delta = $derived.by(() => {
     const a = action;
     if (a.kind === 'deal') return (a.order.type === 'sell' ? -1 : 1) * a.order.price * amount;
     if (a.kind === 'create') return -FEE * price * amount;
@@ -78,11 +131,13 @@
     if (action.kind === 'cancel') return true;
     if (action.kind !== 'change_price' && (!Number.isInteger(amount) || amount < 1)) return false;
     if (action.kind === 'deal' && amount > action.order.remainingAmount) return false;
+    if (sellMax != null && amount > sellMax) return false;
+    if (lowEnergy) return false;
     if ((action.kind === 'create' || action.kind === 'change_price') && !(price > 0)) return false;
     if (needsRoom && !room) return false;
     return true;
   });
-  const short = $derived(credits != null && effect < 0 && credits + effect < 0);
+  const short = $derived(credits != null && delta < 0 && credits + delta < 0);
 
   const title = $derived.by(() => {
     const a = action;
@@ -94,10 +149,10 @@
   });
   const button = $derived.by(() => {
     const a = action;
-    if (a.kind === 'deal') return `${a.order.type === 'sell' ? 'Buy' : 'Sell'} ${c(amount)} for ${c(Math.abs(effect))} credits`;
-    if (a.kind === 'create') return `Place the order (fee ${c(-effect)} credits)`;
-    if (a.kind === 'change_price') return effect ? `Change the price (fee ${c(-effect)} credits)` : 'Change the price';
-    if (a.kind === 'extend') return `Add ${c(amount)} (fee ${c(-effect)} credits)`;
+    if (a.kind === 'deal') return `${a.order.type === 'sell' ? 'Buy' : 'Sell'} ${c(amount)} for ${c(Math.abs(delta))} credits`;
+    if (a.kind === 'create') return `Place the order (fee ${c(-delta)} credits)`;
+    if (a.kind === 'change_price') return delta ? `Change the price (fee ${c(-delta)} credits)` : 'Change the price';
+    if (a.kind === 'extend') return `Add ${c(amount)} (fee ${c(-delta)} credits)`;
     return 'Cancel the order';
   });
 
@@ -172,8 +227,8 @@
         <label>Price <input type="number" min="0.001" step="0.001" bind:value={price} /></label>
       {/if}
       {#if action.kind !== 'change_price'}
-        <label>{action.kind === 'extend' ? 'Add' : 'Amount'} <input type="number" min="1" step="1" max={action.kind === 'deal' ? action.order.remainingAmount : undefined} bind:value={amount} /></label>
-        {#if action.kind === 'deal'}<button class="small-btn" onclick={() => (amount = action.kind === 'deal' ? action.order.remainingAmount : amount)}>All</button>{/if}
+        <label>{action.kind === 'extend' ? 'Add' : 'Amount'} <input type="number" min="1" step="1" max={action.kind === 'deal' ? (sellMax ?? action.order.remainingAmount) : undefined} bind:value={amount} /></label>
+        {#if action.kind === 'deal'}<button class="small-btn" onclick={() => (amount = action.kind === 'deal' ? (sellMax ?? action.order.remainingAmount) : amount)} title={selling ? 'As much as the order takes and the terminal holds' : 'All the order has'}>All</button>{/if}
       {/if}
       {#if needsRoom}
         <label>{action.kind === 'deal' ? 'Terminal in' : 'Room'}
@@ -187,14 +242,23 @@
     </div>
   {/if}
 
+  {#if needsRoom && room}
+    <p class="small muted">
+      {#if stockState === 'loading'}Reading the terminal in {room}…
+      {:else if stockState === 'none'}<span class="fail">No terminal of yours in {room}.</span>
+      {:else if stockState === 'error'}Could not read the terminal in {room}.
+      {:else if stock}Terminal in {room}: <b>{c(have ?? 0)}</b> {resourceName(resource)}{resource !== 'energy' ? `, ${c(haveEnergy ?? 0)} energy` : ''}{stock.cooldown ? `; can send again in ${stock.cooldown} ticks` : ''}.{/if}
+    </p>
+  {/if}
+
   <dl>
     {#if action.kind === 'deal'}
-      <dt>{action.order.type === 'sell' ? 'You pay' : 'You get'}</dt><dd>{c(Math.abs(effect))} credits</dd>
+      <dt>{action.order.type === 'sell' ? 'You pay' : 'You get'}</dt><dd>{c(Math.abs(delta))} credits</dd>
       {#if energy != null}<dt>Energy to send</dt><dd>about {c(energy)}, from the terminal in {room}</dd>{/if}
-    {:else if effect}
-      <dt>Fee</dt><dd>{c(-effect)} credits (5 %)</dd>
+    {:else if delta}
+      <dt>Fee</dt><dd>{c(-delta)} credits (5 %)</dd>
     {/if}
-    {#if credits != null && effect}<dt>Credits after</dt><dd class:fail={short}>{c(credits + effect)}</dd>{/if}
+    {#if credits != null && delta}<dt>Credits after</dt><dd class:fail={short}>{c(credits + delta)}</dd>{/if}
   </dl>
   {#if action.kind === 'deal'}<p class="small muted">The order may be gone or smaller by the time the game acts; then nothing is traded.</p>{/if}
   {#if action.kind === 'cancel'}<p class="small muted">What is left of the order is taken off the market; fees paid are not returned.</p>{/if}
@@ -210,6 +274,8 @@
     {/if}
   </div>
   {#if short}<p class="fail small">Not enough credits.</p>{/if}
+  {#if sellMax != null && amount > sellMax}<p class="fail small">The terminal can give at most {c(sellMax)}{resource === 'energy' ? ' (sending costs energy too)' : ''}.</p>{/if}
+  {#if lowEnergy}<p class="fail small">Not enough energy in the terminal to send: needs {c(needEnergy ?? 0)}.</p>{/if}
 </section>
 
 <style>

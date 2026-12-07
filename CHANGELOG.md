@@ -24,7 +24,8 @@ The first public release.
   Credits have a balance chart, tiles for earned, spent, fees and net, a table per resource, filters, and older changes
   on demand. Fee rows say what they were for. Answers are kept for 5 minutes, since the MMO allows few market
   requests. **Trade by hand**: buy or sell on an order, place your own buy or sell orders, change their price, add to
-  them or cancel them; each shows the credits, energy and fee first.
+  them or cancel them; each shows the credits, energy and fee first, and what the chosen terminal holds (a sale
+  gives no more than that).
 - **Empire tab**: all your rooms with a sketch, level, energy, storage, threats and warnings; a click shows the room.
 - **Memory tab**: view, search and edit Memory and memory segments, and create new keys (missing levels on the way
   too). Every write is confirmed, and checked against what your bot has now.

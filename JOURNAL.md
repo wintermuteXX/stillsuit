@@ -1639,3 +1639,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   `resourceName(undefined)` threw while it was created. Deals now take the resource from the one shown. The mock's
   order books leave the field out too, as the server does (own orders keep it: there it is sent). Buy and Sell
   checked in the mock.
+- **Selling ignored the terminal** (user): switching the room or pressing All did not follow what the terminal
+  holds; the panel only knew the room names. New `market::terminal` (core) / `market_terminal` (app): the player's
+  terminal in a room from `room-objects` (one request when the room changes, not a market request; not kept), its
+  store and cooldown. The panel shows it ("Terminal in …: n O, n energy; can send again in n ticks", or "No terminal
+  of yours"); for a sale the amount is capped by the order's rest and the stock (for energy also by what sending
+  costs) on each room change, All takes that, and too much or too little energy to send blocks the button. The
+  credits variable `effect` was renamed `delta`, as Svelte read `$effect` next to it as a store. Unit test for the
+  parsing; checked in the mock (two terminals with different stock and a cooldown). Guide and changelog updated.

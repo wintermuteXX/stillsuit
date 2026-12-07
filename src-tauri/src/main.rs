@@ -258,6 +258,14 @@ async fn market_trade(state: State<'_, AppState>, name: String, shard: Option<St
     stillsuit_core::market::trade(&s, &trade).await.map_err(err)
 }
 
+/// What the player's terminal in a room holds (for the trade panel's amounts); null without a terminal.
+#[tauri::command]
+async fn market_terminal(state: State<'_, AppState>, name: String, shard: Option<String>, room: String) -> CmdResult<Option<stillsuit_core::market::Terminal>> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session_on(&state, &name, &p, shard).await?;
+    stillsuit_core::market::terminal(&s, &room).await.map_err(err)
+}
+
 #[derive(Serialize)]
 struct MoneyPage {
     list: serde_json::Value,
@@ -1137,6 +1145,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         market_overview,
         market_resource,
         market_trade,
+        market_terminal,
         market_money,
         rankings_get,
         rankings_page,
@@ -1242,6 +1251,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         market_overview,
         market_resource,
         market_trade,
+        market_terminal,
         market_money,
         rankings_get,
         rankings_page,

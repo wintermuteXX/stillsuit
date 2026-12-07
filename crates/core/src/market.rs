@@ -202,6 +202,40 @@ pub async fn trade(s: &Session, t: &Trade) -> Result<()> {
     Ok(())
 }
 
+/// The player's terminal in a room: what it holds and how many ticks until it can send again.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Terminal {
+    pub store: std::collections::BTreeMap<String, u64>,
+    pub cooldown: u64,
+}
+
+/// The player's terminal among a room's objects (`room-objects` answer), if there is one. `cooldownTime` is the game
+/// time it can send again.
+pub fn parse_terminal(objects: &Value, me: &str) -> Option<Terminal> {
+    let time = objects["gameTime"].as_u64();
+    let list = objects["objects"].as_array()?;
+    let t = list.iter().find(|o| o["type"] == "terminal" && o["user"] == me)?;
+    let store = t["store"]
+        .as_object()
+        .map(|m| m.iter().filter_map(|(k, v)| v.as_u64().filter(|n| *n > 0).map(|n| (k.clone(), n))).collect())
+        .unwrap_or_default();
+    let cooldown = match (t["cooldownTime"].as_u64(), time) {
+        (Some(c), Some(now)) => c.saturating_sub(now),
+        _ => 0,
+    };
+    Some(Terminal { store, cooldown })
+}
+
+/// What the player's terminal in `room` holds now (one room-objects request, not a market one; not kept).
+pub async fn terminal(s: &Session, room: &str) -> Result<Option<Terminal>> {
+    if !crate::profile::valid_room_name(room) {
+        return Err(Error::Profile(format!("no room {room}")));
+    }
+    let me = s.me().await?;
+    let q = s.shard.as_deref().map(|x| format!("&shard={x}")).unwrap_or_default();
+    Ok(parse_terminal(&s.get(&format!("/api/game/room-objects?room={room}{q}")).await?, &me.id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,5 +293,18 @@ mod tests {
         let mmo = json!({"ok":1,"shards":{"shard0":[],"shard1":[{"_id":"c"}],"shard3":[{"_id":"b"}]}});
         assert_eq!(parse_my_orders(&mmo), json!([{"_id":"c","shard":"shard1"},{"_id":"b","shard":"shard3"}]));
         assert_eq!(parse_my_orders(&json!({"ok":1})), serde_json::Value::Null);
+    }
+
+    #[test]
+    fn terminal_stock() {
+        let objs = serde_json::json!({"gameTime": 1000, "objects": [
+            {"type": "terminal", "user": "other", "store": {"energy": 5}},
+            {"type": "terminal", "user": "me", "store": {"energy": 3000, "O": 1200, "H": 0}, "cooldownTime": 1004},
+        ]});
+        let t = parse_terminal(&objs, "me").unwrap();
+        assert_eq!(t.store.get("O"), Some(&1200));
+        assert!(!t.store.contains_key("H"));
+        assert_eq!(t.cooldown, 4);
+        assert!(parse_terminal(&serde_json::json!({"objects": []}), "me").is_none());
     }
 }
