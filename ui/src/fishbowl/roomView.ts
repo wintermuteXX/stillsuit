@@ -52,7 +52,10 @@ for (const [path, url] of Object.entries(images)) resourceMap[path.split('/').po
 const VIEW_BOX = 5000; // 50 cells * CELL_SIZE
 const FIRST_STATE_TIMEOUT = 3000;
 // PixiJS picks its loader by file extension, so the badge URL ends in .svg (served by the app's srv:// scheme).
-const BADGE_URL = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/badge/%1.svg' : 'srv://localhost/badge/%1.svg';
+const BADGE_URL =
+  // The demo data in a plain browser (?mock) has no srv:// scheme: every player gets the demo badge.
+  import.meta.env.DEV && location.search.includes('mock') ? '/src/fishbowl/demoBadge.svg'
+  : navigator.userAgent.includes('Windows') ? 'http://srv.localhost/badge/%1.svg' : 'srv://localhost/badge/%1.svg';
 
 
 const MARKUP = `

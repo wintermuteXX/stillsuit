@@ -1,6 +1,7 @@
 // Dev-only: canned answers so the UI can be looked at in a plain browser (`?mock`), without Tauri.
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
+import { DEMO_ROOM, demoState, demoTerrain } from './demoRoom';
 
 const now = Math.floor(Date.now() / 1000);
 // Demo shards of the made-up MMO account; colours set in Settings are kept while the page is open.
@@ -33,6 +34,16 @@ const demoShards = () => [
 const piperMockState = { installed: false };
 // The fishbowl's switch, mode and lock, kept while the page is open.
 const fbMock = { autopilot: true, preset: 'combat', locked: false };
+// The demo room's state, sent like the app sends a room's ticks (every 3 s here), from the first time a room view asks.
+let demoTick = 58_312_100;
+let demoRunning = false;
+function startDemoRoom() {
+  if (demoRunning) return;
+  demoRunning = true;
+  const send = () => emit('fishbowl-state', { room: DEMO_ROOM, objects: demoState(demoTick++), users: { u1: { _id: 'u1', username: 'stillsuit-test' }, u2: { _id: 'u2', username: 'Neighbour' } }, game_time: demoTick, visual: '' });
+  setTimeout(send, 300);
+  setInterval(send, 3000);
+}
 const voiceMock: { profile: string | null; muted: boolean } = { profile: 'local', muted: false };
 // Own console commands, kept while the page is open.
 const ownCmdsMock: { name: string; code: string; about?: string }[] = [{ name: 'Bucket', code: 'Game.cpu.bucket' }];
@@ -246,36 +257,16 @@ export function installMock() {
             min_dwell: 12, max_dwell: 45, boost_for: 120, boosts: { nuke: 300, focus: 250, attack: 200, 'room-lost': 150, 'room-gained': 80, rcl: 60 },
             rule: [{ name: 'raid', pattern: 'Launching attack on (?P<room>[WE]\\d+[NS]\\d+)', boost: 150 }] };
         case 'fishbowl_status':
+          startDemoRoom();
           return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: fbMock.locked, autopilot: fbMock.autopilot, preset: fbMock.preset, own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [], player: 'u1',
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
-        case 'fishbowl_terrain': {
-          let terrain = '';
-          for (let i = 0; i < 2500; i++) {
-            const x = i % 50, y = (i / 50) | 0;
-            terrain += x === 0 || y === 0 || x === 49 || y === 49 ? (x % 10 === 5 || y % 10 === 5 ? '0' : '1') : x > 30 && y > 30 && x < 38 ? '2' : '0';
-          }
-          return terrain;
-        }
+        case 'fishbowl_terrain':
+          return demoTerrain();
         case 'fishbowl_map':
           return [];
-        case 'fishbowl_start': {
-          // A small room of yours (player u1) for the tile panel and its actions.
-          const objects = [
-            { _id: 'c0ffee01', type: 'controller', x: 20, y: 12, room: 'W7N7', user: 'u1', level: 4, progress: 12000, progressTotal: 405000, safeModeAvailable: 2, downgradeTime: 58340000 },
-            { _id: 'c0ffee02', type: 'spawn', x: 24, y: 24, room: 'W7N7', user: 'u1', name: 'Spawn1', hits: 5000, hitsMax: 5000, store: { energy: 300 }, storeCapacityResource: { energy: 300 } },
-            { _id: 'c0ffee03', type: 'creep', x: 26, y: 25, room: 'W7N7', user: 'u1', name: 'harvester-1', hits: 300, hitsMax: 300, ageTime: 58313400,
-              body: [{ type: 'work', hits: 100 }, { type: 'carry', hits: 100 }, { type: 'move', hits: 100 }], store: {} },
-            { _id: 'c0ffee04', type: 'constructionSite', x: 22, y: 26, room: 'W7N7', user: 'u1', structureType: 'extension', progress: 400, progressTotal: 3000 },
-            { _id: 'c0ffee05', type: 'source', x: 30, y: 20, room: 'W7N7', energy: 2400, energyCapacity: 3000 },
-            ...[[24, 24], [23, 24], [25, 24], [24, 23]].map(([x, y], i) => ({ _id: `ra${i}`, type: 'rampart', x, y, room: 'W7N7', user: 'u1', hits: 300000, hitsMax: 300000000, isPublic: false })),
-            { _id: 'ra9', type: 'rampart', x: 10, y: 10, room: 'W7N7', user: 'u2', hits: 5000, hitsMax: 300000000, isPublic: false },
-            { _id: 'flag:Flag1', type: 'flag', name: 'Flag1', color: 1, secondaryColor: 6, x: 28, y: 28, room: 'W7N7' },
-          ];
-          const send = () => emit('fishbowl-state', { room: 'W7N7', objects, users: { u1: { _id: 'u1', username: 'stillsuit-test' }, u2: { _id: 'u2', username: 'Neighbour' } }, game_time: 58312100, visual: '' });
-          setTimeout(send, 300);
-          setInterval(send, 3000);
-          return 'W7N7';
-        }
+        case 'fishbowl_start':
+          startDemoRoom();
+          return DEMO_ROOM;
         case 'memory_kinds':
           return ['creep', 'powerCreep', 'spawn', 'flag', 'room'];
         case 'object_memory': {

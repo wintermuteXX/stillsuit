@@ -1889,3 +1889,19 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Open: the repository is private, so the release and the update feed
   (`releases/latest/download/latest.json`) answer 404 to anyone not signed in; installed apps see no update and
   nobody else can download it until the repository is made public.
+
+## 2026-12-07: a picture of the room view in the README
+
+- The README shows the world map; asked for a picture of the room view with sample data, ideally a selected storage.
+- First built a demo room for the mock (`ui/src/demoRoom.ts`, generated, not from a real room): noise terrain, a
+  level 7 base with spawns, 50 extensions in a checker of roads, storage, terminal, towers, labs, links, factory,
+  sources with containers, controller, mineral with extractor, haulers walking, harvesters, upgraders and a builder
+  at work. The room view window's own small demo (`fishbowl/demo.ts`) is gone: `fishbowl.html?mock` uses the main
+  mock now. In the mock the room view loads a demo badge (no `srv://` in a browser). Objects that act carry the
+  server's full `actionLog` (the renderer reads `actionLog.attack` of towers; without it nothing after the core was
+  drawn).
+- Before that picture was taken, the user sent their own screenshot of the Control tab (room view with a factory
+  selected) to use instead, anonymised. `docs/images/room-view.png` is that screenshot with: the room names (room
+  view header, room data, memory line, the console's room links) replaced by made-up ones of the same letter
+  shapes, the owner replaced by "player", the factory's id by a made-up one, the selected creep's name blurred, and
+  the window's title bar cut off. No metadata in the file. Placed under the world map in the README.
