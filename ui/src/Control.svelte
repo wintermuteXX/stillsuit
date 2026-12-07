@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
+  import { getVersion } from '@tauri-apps/api/app';
   import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
   import { api, type UpdateInfo, type ProfileView, type Status } from './api';
@@ -20,6 +21,8 @@
   const loadError = $derived(scope.error);
 
   const current = $derived(profiles.find((p) => p.name === selected));
+  let version = $state('');
+  getVersion().then((v) => (version = v)).catch(() => (version = 'dev'));
 
   const load = loadProfiles;
 
@@ -140,6 +143,7 @@
     </span>
     {#if loadError}<span class="fail">{loadError}</span>{/if}
     <span class="grow"></span>
+    {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
   </header>
 
   {#if update}
@@ -225,6 +229,7 @@
   .top { display: flex; align-items: center; gap: 12px; }
   .profile-name { font-size: 15px; }
   .grow { flex: 1; }
+  .version { font: 12px var(--mono); color: var(--muted); }
   .update { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
   .update .notes { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { font-size: 12px; color: var(--muted); }

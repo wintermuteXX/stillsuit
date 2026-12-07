@@ -1,6 +1,5 @@
 <script lang="ts">
   import { emit, listen } from '@tauri-apps/api/event';
-  import { getVersion } from '@tauri-apps/api/app';
   import { api, setup, ui, type ProfileView, type UiPrefs } from './api';
   import Control from './Control.svelte';
   import Scenarios from './Scenarios.svelte';
@@ -58,8 +57,6 @@
   const webTab = (id: string) => (id.startsWith('web:') ? prefs.tabs[Number(id.slice(4))] : undefined);
 
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
-  let version = $state('');
-  getVersion().then((v) => (version = v)).catch(() => (version = 'dev'));
 
   let tab = $state('control');
   let settingsSection = $state<'profiles' | 'rooms' | 'voice' | 'tabs' | 'transfer' | 'diagnostics' | 'about'>('profiles');
@@ -164,7 +161,6 @@
       <div class="row">
         <button class="ghost help-btn" onclick={() => (help = true)} title="Help and keys (?)" aria-label="Help">?</button>
         <button class="ghost" onclick={() => (wizard = true)}>Setup wizard</button>
-        {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
       </div>
     </div>
   </nav>
@@ -249,7 +245,6 @@
   [role='tab'].active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
   .bottom { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
   .row { display: flex; align-items: center; gap: 6px; }
-  .version { font: 12px var(--mono); color: var(--muted); }
   .ghost { background: none; white-space: nowrap; flex: none; }
   .help-btn { width: 30px; padding: 4px 0; font-weight: 700; border-radius: 50%; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }

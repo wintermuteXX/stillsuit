@@ -74,13 +74,14 @@ from the tray menu.
   or CPU on and gives each a colour. Pick one to see only that shard, or "All shards".
 - **Sidebar, tabs:** grouped into *Live*, *Bot data*, *Lab · local servers* (only with a local profile) and
   *Reference*. Hide tabs you do not need, or add web pages as own tabs, in Settings → Tabs.
-- **Bottom left:** Settings, Help (`?`, it lists all keys), the setup wizard and the version.
+- **Bottom left:** Settings, Help (`?`, it lists all keys) and the setup wizard.
 
 ## A tour of the tabs
 
 ### Control
 
-The start page: the server's state, tick time, GCL and CPU on top; the room view with the live console below it; on
+The start page: STILLSUIT's version at the top right (an update shows below it); the server's state, tick time, GCL
+and CPU on top; the room view with the live console below it; on
 the right the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
 console. A click on a tile in the room view shows what is there in the sidebar. More in [The room view](#the-room-view).

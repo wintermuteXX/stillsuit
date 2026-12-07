@@ -571,6 +571,8 @@ export function installMock() {
             { id: 'daemon', name: 'Docker daemon', level: 'ok', detail: 'running, version 29.1.3' },
             { id: 'compose', name: 'Docker Compose', level: 'ok', detail: '2.40.3' },
           ];
+        case 'plugin:app|version':
+          return '0.1.0';
         case 'update_check':
           return null;
         case 'scenario_running':

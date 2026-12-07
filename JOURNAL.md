@@ -1849,3 +1849,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked: core tests, UI tests (31), type check, clippy; in the mock: placeholder run, ↑, history, save from
   history, import, export.
 - Pushed (refactoring).
+
+## 2026-12-07: the version at the top right of the Control tab
+
+- The version moved from the sidebar's bottom left to the right end of the Control tab's header line, above where an
+  available update shows with its install button. The mock now answers the app version (`plugin:app|version`), so
+  the mock shows it too (before, it showed none). Guide updated; checked in the mock.
