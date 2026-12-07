@@ -1647,3 +1647,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   costs) on each room change, All takes that, and too much or too little energy to send blocks the button. The
   credits variable `effect` was renamed `delta`, as Svelte read `$effect` next to it as a store. Unit test for the
   parsing; checked in the mock (two terminals with different stock and a cooldown). Guide and changelog updated.
+- **Buying and selling checked in the app** by the user: both work, the sale follows the terminal's stock.
