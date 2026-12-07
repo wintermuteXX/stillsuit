@@ -1678,3 +1678,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked in the mock (preview table, import, export); 126 Rust and 23 UI tests, clippy. The real dialogs were not
   opened (the user's app). Guide, CLI reference, help and changelog updated.
 - **Export and import checked in the app** by the user; pushed, which closes #12.
+- **Issue #29 opened** (user's idea): the room view shows a selected object's Memory, as the official client does.
+  Proposal in the issue: the game's own places by default (`Memory.creeps[name]`, `spawns`, `flags`, `rooms`,
+  `powerCreeps`), path templates per profile for bots that keep it elsewhere (`{name}`, `{id}`, `{room}`), or the
+  bot says it with `@stillsuit {type: "memory", …}`; read only on a click (the MMO limits memory reads), "Open in the
+  Memory tab" for editing.
