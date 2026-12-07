@@ -66,7 +66,7 @@ Everything can be changed later in Settings → Profiles. You can have several p
 server, and switch between them in the sidebar. Run the wizard again with the button at the bottom of the sidebar.
 
 Closing the window keeps STILLSUIT running in the tray (it keeps recording history and can speak events). Quit it
-from the tray menu.
+from the tray menu. STILLSUIT runs only once: starting it again brings the running one's window to the front.
 
 ## The window
 

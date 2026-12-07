@@ -6,6 +6,13 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## 0.4.1 — unreleased
+
+### Changed
+
+- STILLSUIT runs only once: starting it again (also a development build next to an installed one) brings the running
+  window to the front instead of a second STILLSUIT that would speak twice and use up the MMO's request limits twice.
+
 ## 0.4.0 — 2026-12-07
 
 The first public release.

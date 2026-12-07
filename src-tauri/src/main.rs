@@ -692,8 +692,23 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Debug builds started for a self-test or benchmark run next to a running STILLSUIT on purpose.
+fn test_run() -> bool {
+    cfg!(debug_assertions)
+        && ["STILLSUIT_SELFTEST", "STILLSUIT_BENCH_TEST", "STILLSUIT_FISHBOWL_BENCH", "STILLSUIT_ROOMS_TEST", "STILLSUIT_SETUP_TEST", "STILLSUIT_UPDATE_ENDPOINT"]
+            .iter()
+            .any(|v| std::env::var_os(v).is_some())
+}
+
 fn main() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // One STILLSUIT at a time (also a development build next to an installed one): they share config, data and
+    // logins, so two would speak twice, ask the MMO twice and overwrite each other's history. A second start shows
+    // the running one's window and quits. The plugin has to come first.
+    if !test_run() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)));
+    }
+    builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())

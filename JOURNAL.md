@@ -1906,3 +1906,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   shapes, the owner replaced by "player", the factory's id by a made-up one, the selected creep's name blurred, and
   the window's title bar cut off. No metadata in the file. Placed under the world map in the README.
 - Pushed (room view picture, demo room).
+
+## 2026-12-07: only one STILLSUIT at a time (issue #36)
+
+- Asked whether the AppImage on this computer clashes with the development build: both share config, data and
+  keyring entries, and nothing stopped a second instance (two trays, voice twice, the request brake counted twice,
+  history files overwritten by each other). Also noted: the AppImage needs `libfuse.so.2`, which Ubuntu 26.04 lacks
+  (`libfuse2t64`, or `--appimage-extract-and-run`, or the .deb).
+- New dependency (user's OK): `tauri-plugin-single-instance` 2.5.5 from crates.io, registered first; a second start
+  calls `show_main` in the running one and quits. Same identifier in development and release builds, so they exclude
+  each other too. Self-test and benchmark runs of debug builds (their `STILLSUIT_*` switches) skip it, since they
+  run next to a STILLSUIT on purpose.
+- Tested with a release build in a private D-Bus session with empty config folders (not touching the running app):
+  the first instance owns `dev.stillsuit.app.SingleInstance`, a second start quits at once with exit code 0, the first
+  keeps running. Clippy clean in debug and release. Guide and changelog (new 0.4.1 section) updated.
