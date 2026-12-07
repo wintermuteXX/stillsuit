@@ -1979,3 +1979,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - `npm audit` reported DOMPurify <=3.4.18 (high): a SAFE_FOR_TEMPLATES bypass. The console sanitizer does not use that
   option, so STILLSUIT was not affected; updated to 3.5.1 anyway. UI tests (including consoleHtml), svelte-check and
   the build pass.
+
+## 2026-12-07: 0.4.1 published, call for testers
+
+- Release run: Linux and Windows built; both macOS jobs were cancelled (no runner) and passed on a rerun. All 17
+  assets there, latest.json lists 0.4.1 for all eleven platform keys with signatures. Published as latest; the live
+  updater endpoint answers 0.4.1.
+- Issue #40 "Testers wanted": what STILLSUIT is, where to get it, a link to docs/TESTING.md, Windows and macOS reports
+  wanted most, where bugs, ideas and security problems go, "it works for me" as a comment. Label help wanted; pinned.
