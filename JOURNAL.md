@@ -1704,3 +1704,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   out of the file.
 - Checked in the mock (creep with memory, spawn without, the jump to the Memory tab, the settings section); 127 Rust
   and 23 UI tests, clippy. Guide, VOICE.md, help and changelog updated.
+- **Memory in the room view checked in the app** by the user.
