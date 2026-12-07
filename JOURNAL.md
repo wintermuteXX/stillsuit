@@ -1826,3 +1826,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   it so the result shows. Save the input or a history entry under a name, remove, import, export.
 - Checked in the mock: `<room>` filled, `<creep>` missing until a creep is selected, then filled; run, ↑, history,
   save from history, remove, import. Guide, help and changelog updated; type check, UI and core tests.
+- Pushed (#34).
