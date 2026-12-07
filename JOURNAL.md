@@ -1788,3 +1788,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   panel, without its own frame now), Voice. Doctor stays in the Profiles tab.
 - Checked in the mock: menu in the sidebar (zoom, map), a tile's data with Tools and Memory, folding Voice and Room
   data. Guide, help and changelog updated; type check.
+- The line saying why a room is shown ("current", "rotation: 4 creeps") is left out of the sidebar's Room view
+  section (user); the room view window still shows it.

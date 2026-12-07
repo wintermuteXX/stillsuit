@@ -84,6 +84,8 @@
 .roomview.rv-menu-host { position: static; overflow: visible; background: none; font-size: 12.5px; }
 .roomview.rv-menu-host .hud { position: static; max-width: none; background: none; border: none; padding: 0; }
 .roomview.rv-menu-host .room, .roomview.rv-menu-host [data-rv='room'] { font-size: 16px; }
+/* Why the room is shown ("rotation: 4 creeps") is left out there. */
+.roomview.rv-menu-host .reason { display: none; }
 /* Embedded: smaller HUD so the room keeps most of the space. */
 .roomview.embedded .room, .roomview.embedded [data-rv='room'] { font-size: 16px; }
 .roomview.embedded .hud { padding: 6px 8px; font-size: 12px; }
