@@ -1848,3 +1848,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   calls in other tabs could move into `api.ts` too.
 - Checked: core tests, UI tests (31), type check, clippy; in the mock: placeholder run, ↑, history, save from
   history, import, export.
+- Pushed (refactoring).
