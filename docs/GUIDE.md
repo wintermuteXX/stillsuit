@@ -299,4 +299,5 @@ updates signed with the project's key.
 4. Report bugs and ideas as [issues](https://github.com/wintermuteXX/stillsuit/issues). **Report a problem…** (in Help
    and in Settings → Diagnostics) opens the bug report form in your browser with the version filled in and copies the
    diagnostics: look them over, then paste them into the form. You need a GitHub account. Security problems please
-   privately, see [SECURITY.md](../SECURITY.md).
+   privately: **report it privately** beside that button (also in Settings → About) opens GitHub's private report,
+   which only the maintainers see; see [SECURITY.md](../SECURITY.md).

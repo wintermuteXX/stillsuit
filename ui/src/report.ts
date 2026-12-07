@@ -4,6 +4,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { openExternal } from './api';
 
 export const REPO = 'https://github.com/wintermuteXX/stillsuit';
+/** GitHub's private vulnerability report: only the maintainers see it (see SECURITY.md). */
+export const SECURITY_REPORT_URL = `${REPO}/security/advisories/new`;
 
 /** The bug report form with the version and system filled in (the field `version` of bug_report.yml). */
 export function bugReportUrl(version: string, system: string) {

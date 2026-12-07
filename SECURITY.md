@@ -5,7 +5,8 @@
 Please report security problems **privately** through GitHub:
 [Security → Report a vulnerability](https://github.com/wintermuteXX/stillsuit/security/advisories/new), not as a
 public issue. Say what is affected, how to reproduce it, and what an attacker could do with it. You will get an
-answer as soon as possible; STILLSUIT is a spare-time project, so please allow a few days.
+answer as soon as possible; STILLSUIT is a spare-time project, so please allow a few days. In the app, **report it
+privately** (Help, Settings → Diagnostics or Settings → About) opens the same form.
 
 Only the newest release gets fixes.
 

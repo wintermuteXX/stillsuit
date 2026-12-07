@@ -11,7 +11,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 ### Added
 
 - **Report a problem…** in Help and in Settings → Diagnostics: opens the bug report form on GitHub with the version
-  filled in and copies the diagnostics to paste into it after you looked them over.
+  filled in and copies the diagnostics to paste into it after you looked them over. Beside it (and in Settings →
+  About), **report it privately** for security problems: GitHub's private report, which only the maintainers see.
 
 ### Changed
 

@@ -1934,3 +1934,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked in the mock: the address opened is the bug form with "STILLSUIT 0.2.0 on Demo Linux 26.04 (x86_64)"; the
   clipboard is refused in the browser pane for a click by script, and the message then says to copy by hand. Guide and
   changelog updated; type check and UI tests.
+
+## 2026-12-07: report a security problem privately from the app (issue #38)
+
+- The user switched on private vulnerability reporting for the repository (SECURITY.md and the issue chooser pointed
+  there already). In the app, beside **Report a problem…**: "A security problem? Please not as a public issue:
+  report it privately", opening `…/security/advisories/new`; so it is in Help, Settings → Diagnostics and now also in
+  Settings → About (with the same report box). Guide, changelog and SECURITY.md say where. Checked in the mock: the
+  link opens the advisory form's address.
