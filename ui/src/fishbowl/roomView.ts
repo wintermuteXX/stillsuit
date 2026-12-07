@@ -66,26 +66,42 @@ const MARKUP = `
       <span class="rv-shard" data-rv="shard" hidden><i data-rv="shard-dot"></i><span data-rv="shard-name"></span></span>
       <form data-rv="goto"><input data-rv="room" aria-label="Room name" spellcheck="false" autocomplete="off" /></form>
       <span data-rv="lockmark" hidden title="Locked">🔒</span>
-      <button data-rv="gobtn" class="icon" title="Go to a room: type its name (G)" aria-label="Go to a room">✎</button>
+      <button data-rv="gobtn" class="icon" title="Jump to a room: type its name (G)" aria-label="Jump to a room">➜</button>
       <button data-rv="bookmark" class="icon" title="Bookmark this room (B)" aria-pressed="false">☆</button>
+      <span class="spacer"></span>
+      <button data-rv="full" class="icon-btn" title="Fullscreen (F)">⛶</button>
+      <button data-rv="home" class="home" title="Back to the STILLSUIT window (S)">STILLSUIT</button>
     </div>
     <div data-rv="reason" class="muted reason"></div>
-    <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
-    <div class="controls">
-      <button data-rv="autopilot" title="Fishbowl: pick rooms by itself (A)" aria-pressed="true">Fishbowl</button>
-      <span class="zoom" role="group" aria-label="Zoom">
-        <button data-rv="zoomout" title="Zoom out (-)" aria-label="Zoom out">−</button>
-        <button data-rv="zoomfit" title="Show the whole room (0)">1×</button>
-        <button data-rv="zoomin" title="Zoom in (+, or the mouse wheel; drag to move)" aria-label="Zoom in">+</button>
-      </span>
+    <div class="grp">
+      <div class="glabel">Fishbowl</div>
+      <div class="controls">
+        <button data-rv="autopilot" class="switch" role="switch" aria-checked="true" title="Fishbowl: pick rooms by itself (A)"><i></i><span>On</span></button>
+        <select data-rv="preset" class="preset" aria-label="What the fishbowl looks for" title="What the fishbowl looks for (Settings → Rooms has the details)">
+          <option value="balanced">balanced</option><option value="combat">combat</option><option value="empire">empire</option>
+          <option value="growth">growth</option><option value="tour">tour</option><option value="custom">custom</option>
+        </select>
+      </div>
     </div>
-    <div class="controls">
-      <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
-      <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
-      <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
-      <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
-      <button data-rv="full" title="Fullscreen (F)">⛶</button>
-      <button data-rv="home" class="home" title="Back to the STILLSUIT window (S)">STILLSUIT</button>
+    <div class="grp">
+      <div class="glabel">Navigation</div>
+      <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
+      <div class="controls">
+        <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
+        <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="glabel">View</div>
+      <div class="controls">
+        <span class="zoom" role="group" aria-label="Zoom">
+          <button data-rv="zoomout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+          <button data-rv="zoomfit" title="Show the whole room (0)">1×</button>
+          <button data-rv="zoomin" title="Zoom in (+, or the mouse wheel; drag to move)" aria-label="Zoom in">+</button>
+        </span>
+        <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
+        <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
+      </div>
     </div>
     <div class="map" data-rv="map" hidden></div>
     <div class="debug" data-rv="debug" hidden></div>
@@ -134,7 +150,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   const memKinds = new Map<string, string[]>();
   if (embedded) {
     root.tabIndex = 0;
-    root.querySelector('[data-rv="full"]')!.setAttribute('title', 'Open the room view window');
+    const full = root.querySelector('[data-rv="full"]')!;
+    full.setAttribute('title', 'Open the room view in a window of its own (e.g. for a second screen)');
+    full.textContent = '⧉';
     root.querySelector('[data-rv="home"]')!.remove();
   }
   const unlisteners: UnlistenFn[] = [];
@@ -1003,9 +1021,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     $('lock').setAttribute('aria-pressed', String(st.locked));
     $('lockmark').hidden = !st.locked;
     const auto = $('autopilot');
-    auto.setAttribute('aria-pressed', String(st.autopilot));
-    auto.textContent = st.autopilot ? `Fishbowl · ${st.preset}` : 'Fishbowl paused — resume';
-    auto.classList.toggle('paused', !st.autopilot);
+    auto.setAttribute('aria-checked', String(st.autopilot));
+    auto.querySelector('span')!.textContent = st.autopilot ? 'On' : 'Off';
+    const preset = $('preset') as HTMLSelectElement;
+    if (document.activeElement !== preset) preset.value = st.preset;
     const marked = !!shown && st.bookmarks.includes(shown);
     $('bookmark').textContent = marked ? '★' : '☆';
     $('bookmark').setAttribute('aria-pressed', String(marked));
@@ -1072,6 +1091,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     await invoke('fishbowl_autopilot', { on: !st?.autopilot });
     refreshPicker();
   };
+  // The fishbowl's mode: the profile's saved preset, which the running fishbowl takes at once.
+  const setPreset = async (preset: string) => {
+    if (!st?.profile) return;
+    const cfg = await invoke<{ preset: string }>('fishbowl_config_get', { profile: st.profile });
+    cfg.preset = preset;
+    await invoke('fishbowl_config_save', { profile: st.profile, config: cfg }).catch(showError);
+    refreshPicker();
+  };
   const toggleLock = async () => {
     await invoke('fishbowl_lock', { locked: !st?.locked });
     refreshPicker();
@@ -1095,6 +1122,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     await win.setFullscreen(!(await win.isFullscreen()));
   };
   $('autopilot').addEventListener('click', toggleAutopilot);
+  $('preset').addEventListener('change', (e) => setPreset((e.target as HTMLSelectElement).value));
   $('lock').addEventListener('click', toggleLock);
   $('mapbtn').addEventListener('click', toggleMap);
   $('visbtn').addEventListener('click', toggleVisuals);

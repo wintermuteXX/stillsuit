@@ -73,7 +73,8 @@ The first public release.
 - The Control tab shows the room view with the live console below.
 - In the Control tab the room view's menu is in the sidebar on the right, so it no longer covers the room's corner.
   The sidebar's sections (room view, room data, local server, voice) fold away at their titles; Doctor is in the
-  Profiles tab only.
+  Profiles tab only. The menu has three groups: Fishbowl (an on/off switch and its mode), Navigation and View; ⧉ in
+  it opens the room view window.
 - Numbers in tables are written in full so their length shows their size.
 
 ### Removed

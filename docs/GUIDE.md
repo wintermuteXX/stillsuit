@@ -216,12 +216,14 @@ reference, offline, with search (`/`) and the official examples.
 ## The room view
 
 The room view shows a room live, drawn as in the game's client, with your bot's RoomVisuals on top. It sits in the
-Control tab and also opens as a window of its own (the Room view window button, the tray menu, or `F` in the Control tab), for
-a second screen.
+Control tab and also opens as a window of its own (⧉ in its menu, the tray menu, or `F` in the Control tab), for a
+second screen. Its menu (in the Control tab in the sidebar) has the room with ➜ to jump to another one and ☆ to
+bookmark it, then three groups: **Fishbowl** (on/off and what it looks for: balanced, combat, empire, growth, tour or
+your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visuals, fps).
 
 - **Fishbowl:** picks the room where most is going on (fights, new rooms, events your bot reports)
   and moves on by itself. Choose what it looks for in Settings → Rooms, or switch it off with `A`.
-- **Moving around:** the arrow keys or the edge buttons go to the neighbour room; `G` types a room name; "Jump to"
+- **Moving around:** the arrow keys or the edge buttons go to the neighbour room; `G` (or ➜) jumps to a room you type; "Jump to"
   lists your rooms, bookmarks and the liveliest rooms; `M` shows a map of the rooms around; `L` stays in this room;
   `B` bookmarks it.
 - **Zoom:** `+`, `-` and `0` (whole room), or the mouse wheel; drag to move while zoomed.

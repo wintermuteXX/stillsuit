@@ -31,6 +31,8 @@ const demoShards = () => [
 
 // Piper voices: Piper and the voices are "downloaded" while the page is open.
 const piperMockState = { installed: false };
+// The fishbowl's switch, mode and lock, kept while the page is open.
+const fbMock = { autopilot: true, preset: 'combat', locked: false };
 const piperVoicesMock = [
   ['en_US-joe-medium', 'English (US)', 'Joe', 'medium', 63201294, 'CC0', 'https://github.com/OHF-Voice/voice-datasets'],
   ['en_GB-alba-medium', 'English (UK)', 'Alba', 'medium', 63201294, 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
@@ -217,7 +219,7 @@ export function installMock() {
             min_dwell: 12, max_dwell: 45, boost_for: 120, boosts: { nuke: 300, focus: 250, attack: 200, 'room-lost': 150, 'room-gained': 80, rcl: 60 },
             rule: [{ name: 'raid', pattern: 'Launching attack on (?P<room>[WE]\\d+[NS]\\d+)', boost: 150 }] };
         case 'fishbowl_status':
-          return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: false, autopilot: true, preset: 'combat', own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [], player: 'u1',
+          return { profile: 'local', kind: 'local', url: 'http://127.0.0.1:21025', current: 'W7N7', locked: fbMock.locked, autopilot: fbMock.autopilot, preset: fbMock.preset, own_rooms: ['W1N4'], bookmarks: ['W7N7'], declared: [], player: 'u1',
             ranking: [{ room: 'W7N7', score: 46.5, reasons: ['combat (2 players)', '20 creeps'] }, { room: 'W1N4', score: 10, reasons: ['pinned', 'own room'] }, { room: 'W6N4', score: 6.5, reasons: ['13 creeps'] }] };
         case 'fishbowl_terrain': {
           let terrain = '';
@@ -272,7 +274,14 @@ export function installMock() {
           return 'Flag2';
         case 'room_action':
           return null;
+        case 'fishbowl_autopilot':
+          fbMock.autopilot = (args as { on: boolean }).on;
+          return null;
+        case 'fishbowl_lock':
+          fbMock.locked = (args as { locked: boolean }).locked;
+          return null;
         case 'fishbowl_config_save':
+          fbMock.preset = (args as { config: { preset: string } }).config.preset ?? fbMock.preset;
           return null;
         case 'api_examples':
           // Demo examples written for the mock, not taken from the documentation.

@@ -1796,3 +1796,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   VOICE.md, README and changelog. The button that opens the separate window (Control tab, tray menu) was also called
   "Fishbowl"; it is "Room view window" now, so the name means one thing. Internal names (`autopilot` in the API and
   config) stay. Checked in the mock; type check and `cargo check`.
+- **Room view menu redone** (user chose layout A of three sketches). The room on top (shard, name, ➜ to jump to a
+  room, which replaces the pencil: it is a jump, not an edit; ☆ bookmark; on the right ⧉ for the room view window in
+  the Control tab, ⛶ and STILLSUIT in the window), then three groups with small labels: **Fishbowl** (an on/off
+  switch and a mode select: balanced, combat, empire, growth, tour, custom; the mode is the profile's saved preset,
+  which the running fishbowl takes at once), **Navigation** (Jump to, Map, Lock), **View** (zoom, Visuals, fps).
+  The "Room view window" button above the tiles is gone (⧉ in the menu; the tray menu keeps its entry). The mock's
+  fishbowl keeps switch, mode and lock now. Checked in the mock (Control tab and window): switch off, mode to
+  empire, jump icon, window button. Guide, help and changelog updated; type check.

@@ -17,7 +17,7 @@
       title: 'Room view (every key also has a button in its menu; click into the view first in the Control tab)',
       keys: [
         { keys: ['←', '↑', '→', '↓'], what: 'move to the neighbour room' },
-        { keys: ['G'], what: 'type a room name' },
+        { keys: ['G'], what: 'jump to a room: type its name' },
         { keys: ['M'], what: 'map of the rooms around' },
         { keys: ['A'], what: 'fishbowl on or off (it picks rooms by itself)' },
         { keys: ['L'], what: 'lock: stay in this room' },
