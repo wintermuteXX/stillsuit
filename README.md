@@ -29,7 +29,6 @@ It works with the official MMO, with any private server, and with a local test s
 - **Scenarios:** test situations on the local server, run before and after a code change and compared.
 - **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
 - **Voice:** speaks attacks, nukes, lost rooms, console errors and whatever your bot asks it to say.
-- **Links and API:** checked community links and an offline API reference.
 - Plus a request brake that keeps it gentle with the official server, updates from GitHub (it asks first), and
   the `stillsuit` command line.
 
