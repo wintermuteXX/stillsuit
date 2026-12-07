@@ -10,6 +10,8 @@ It works with the official MMO, with any private server, and with a local test s
 
 ![The world map](docs/images/world-map.png)
 
+![The room view in the Control tab, with a factory selected](docs/images/room-view.png)
+
 ## What it does
 
 - **Room view** with the *fishbowl*, which picks the liveliest room by itself; move around with the
