@@ -1864,3 +1864,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Stop), the speaker button 🔊/🔇 with a tooltip that says what it does, and Test at the right; the header says
   "· muted" while muted. The speaker button works only while voice runs. The mock answers `voice_mute` with the
   `voice-muted` event now. Guide updated; checked in the mock.
+- Then, as asked: on/off is a switch like the room view's Fishbowl switch (new `Switch.svelte`; On = voice speaks
+  for this profile, Off stops it; switching on while voice runs for another profile moves it here, the tooltip says
+  so). The mock keeps voice on/off and mute while the page is open.

@@ -269,8 +269,8 @@ Your bot can steer the fishbowl and speak through STILLSUIT with console lines l
 ## Voice
 
 STILLSUIT can speak important events: attacks, nukes, a new room level, a lost room, console errors, the server
-going down, and what your bot asks it to say. Start, stop, test or mute it in the Control tab: **Stop** ends
-watching (no more notices), the speaker button (🔊/🔇, also *Mute voice* in the tray menu) only silences it, so the
+going down, and what your bot asks it to say. Switch it on or off, test or mute it in the Control tab's Voice
+section: **Off** ends watching (no more notices), the speaker button (🔊/🔇, also *Mute voice* in the tray menu) only silences it, so the
 notices still come and are listed, marked *muted*. Which events are spoken is set in voice rules, edited in **Settings → Voice**: the voice and its speed, quiet hours (only urgent rules
 speak then), and the rules themselves. Each rule says on which event (and/or which console line, as a pattern) it
 speaks, what it says (with placeholders such as `{room}`), its priority, how long repeats are merged and how long it

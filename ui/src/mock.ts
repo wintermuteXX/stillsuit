@@ -33,6 +33,7 @@ const demoShards = () => [
 const piperMockState = { installed: false };
 // The fishbowl's switch, mode and lock, kept while the page is open.
 const fbMock = { autopilot: true, preset: 'combat', locked: false };
+const voiceMock: { profile: string | null; muted: boolean } = { profile: 'local', muted: false };
 // Own console commands, kept while the page is open.
 const ownCmdsMock: { name: string; code: string; about?: string }[] = [{ name: 'Bucket', code: 'Game.cpu.bucket' }];
 const piperVoicesMock = [
@@ -142,11 +143,18 @@ export function installMock() {
         case 'console_exec':
           return null;
         case 'voice_mute':
-          setTimeout(() => emit('voice-muted', (args as { muted: boolean }).muted), 50);
+          voiceMock.muted = (args as { muted: boolean }).muted;
+          setTimeout(() => emit('voice-muted', voiceMock.muted), 50);
           return null;
+        case 'voice_stop':
+          voiceMock.profile = null;
+          return null;
+        case 'voice_watch':
+          voiceMock.profile = (args as { name: string }).name;
+        // falls through: the answer is the view
         case 'voice_view':
           return {
-            profile: 'local', rules_from: '~/.config/stillsuit/rules.toml', backend: 'SpeechDispatcher', muted: false,
+            profile: voiceMock.profile, rules_from: voiceMock.profile && '~/.config/stillsuit/rules.toml', backend: 'SpeechDispatcher', muted: voiceMock.muted,
             recent: [
               { profile: 'local', notice: { notice: 'utterance', utterance: { rule: 'attack', text: '3 attack waves in W7N7', priority: 9, suppressed: null } } },
               { profile: 'local', notice: { notice: 'utterance', utterance: { rule: 'code-error', text: 'Error in the code', priority: 7, suppressed: 'cooldown, 240 s left' } } },

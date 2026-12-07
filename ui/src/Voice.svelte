@@ -1,5 +1,6 @@
 <script lang="ts">
   import Fold from './Fold.svelte';
+  import Switch from './Switch.svelte';
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { api, type VoiceEnvelope, type VoiceView } from './api';
@@ -60,13 +61,11 @@
   {#snippet extra()}
     <span class="muted status">{view?.profile ? `${view.profile} · ${view.backend}${view.muted ? ' · muted' : ''}` : 'off'}</span>
   {/snippet}
-  <!-- On/off watches the server (or stops); the speaker only silences: notices still come and are listed. -->
+  <!-- On/off watches this profile's server (or stops); the speaker only silences: notices still come and are listed. -->
   <div class="row">
-    {#if view?.profile !== profile}
-      <button onclick={watchThis} disabled={!canLogin} title={canLogin ? 'Watch this profile and speak its notices' : 'needs a login'}>Speak for {profile}</button>
-    {:else}
-      <button onclick={stop} title="Stop watching: no more notices until started again">Stop</button>
-    {/if}
+    <Switch on={view?.profile === profile} onchange={(on) => (on ? watchThis() : stop())} disabled={!canLogin && view?.profile !== profile}
+      title={view?.profile === profile ? 'Voice for this profile is on. Off: stop watching, no more notices.'
+        : canLogin ? `Speak the notices of ${profile}${view?.profile ? ` (instead of ${view.profile})` : ''}` : 'needs a login'} />
     <button class="mute" class:on={view?.muted} onclick={toggleMute} disabled={!view?.profile} aria-pressed={!!view?.muted}
       aria-label={view?.muted ? 'Unmute' : 'Mute'}
       title={view?.muted ? 'Muted: notices are still listed, not spoken. Click to speak again.' : 'Mute: keep watching and listing notices, just silently (also in the tray menu)'}>{view?.muted ? '🔇' : '🔊'}</button>
