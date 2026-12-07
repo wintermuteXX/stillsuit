@@ -17,10 +17,10 @@ your report is the most useful one, even if all you can say is that it starts.
 - It **reads**: the console, your rooms, memory, market, rankings, the world map. On the MMO it keeps under the
   server's request limits by itself (Settings → Diagnostics shows how many requests it made). It shares those limits
   with your other tools that use the same token.
-- It **writes only when you do something by hand**, and every such action is shown and confirmed first: running a
-  console command, placing or removing a flag or construction site, killing a creep, destroying a structure, safe
-  mode, unclaiming (type the room name), a market trade or order, editing memory, respawning (type RESPAWN). It
-  never plays on its own.
+- It **writes only when you do something by hand**. A console command runs when you run it, as in the game's
+  console. Everything else is shown and confirmed first: placing or removing a flag or construction site, killing a
+  creep, destroying a structure, safe mode, unclaiming (type the room name), a market trade or order, editing memory,
+  respawning (type RESPAWN). It never plays on its own.
 - Your **login** (token or password) stays in your system's keychain and goes only to the server of its profile.
 - It sends **nothing about you** anywhere else; see "Your data" in the [README](../README.md#install).
 
