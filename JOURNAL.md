@@ -1805,3 +1805,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   fishbowl keeps switch, mode and lock now. Checked in the mock (Control tab and window): switch off, mode to
   empire, jump icon, window button. Guide, help and changelog updated; type check.
 - Pushed (user); closes #33.
+
+## 2026-12-07: console commands: history, own and shipped ones, placeholders (issue #34)
+
+- **Core** (`console_cmds.rs`): shipped commands in `commands/default.toml` (16, all read only; a test refuses words
+  that change the game, and their JavaScript was syntax-checked with placeholders filled in), own commands in
+  `<config>/commands.toml` (checked: names 1–80 characters, code up to 20,000, at most 500), export and import as
+  JSON (`format: "stillsuit-commands"`), merge (same name replaces). `commands.toml` is part of the settings export.
+  Tests for save, export, import and merge.
+- **App:** `commands_get`, `commands_save`, `commands_export` and `commands_import` (file dialogs; import merges and
+  saves).
+- **Placeholders** (`placeholders.ts`, with tests): `<room>`, `<shard>`, `<player>`, `<x>`, `<y>`, `<pos>`, `<id>`
+  (a creep first, then a structure, roads, ramparts and flags last), `<creep>`, `<spawn>`, `<flag>`; only these names
+  are replaced, so `a < b` stays. The room view reports its room, shard, player name and the selected tile with its
+  objects (`onContext`), the Control tab keeps it in `scope.view`. `st` in the room view is declared earlier now,
+  since the context reads it.
+- **Console:** ↑/↓ walk the history (last 200, no repeats, in the UI's storage, so in the settings export's view
+  choices); under the input what will run, or which placeholder is missing (then Run is off and a run from the list
+  says why). **Commands** shows History, Yours and From STILLSUIT in place of the lines; running or inserting closes
+  it so the result shows. Save the input or a history entry under a name, remove, import, export.
+- Checked in the mock: `<room>` filled, `<creep>` missing until a creep is selected, then filled; run, ↑, history,
+  save from history, remove, import. Guide, help and changelog updated; type check, UI and core tests.

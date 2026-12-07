@@ -16,6 +16,10 @@ The first public release.
   gives each shard a colour (change them in Settings → Profiles). The console labels and filters lines by shard and
   runs commands on the shard you pick. Empire, Market, Memory, History and the room view follow the shard. A profile's
   start shard is optional: without one, the shard with the most rooms is used.
+- **Console commands** (Control tab → console → Commands): a history of what you ran (↑ ↓ in the input, run,
+  insert, save or remove an entry), your own named commands with import and export, and commands STILLSUIT ships
+  (they only read: CPU, creeps, spawns, a room's energy, controller, storage, hostiles, …). Placeholders such as
+  `<room>`, `<creep>`, `<id>` or `<pos>` fill in the room view's room and selected tile.
 - **Better voices on Linux** (Settings → Voice → Better voices): Piper and natural-sounding English and German voices,
   downloaded on request into STILLSUIT's own folder and checked; nothing is installed on the system. Listen to a voice
   before you pick it; Remove all deletes the folder.

@@ -2,7 +2,7 @@
 //!
 //! The file is JSON (`format: "stillsuit-settings"`) with the text of the setting files in the config folder and the
 //! app's view choices (`ui`, kept by the UI). What goes in: `profiles.toml` (servers, logins by name only, code
-//! folders, shard colours), `ui.toml` (tabs), `links.toml`, the voice rules (`rules.toml`, `rules/*.toml`), the
+//! folders, shard colours), `ui.toml` (tabs), `links.toml`, own console commands (`commands.toml`), the voice rules (`rules.toml`, `rules/*.toml`), the
 //! room view settings (`fishbowl/*.toml`), own scenarios (`scenarios/*.toml`, `*.js`) and benchmarks
 //! (`benchmarks/*.toml`). What never goes in: tokens, passwords and the Steam key (they live in the system keychain,
 //! not in these files), fetched bots, recorded history and logs.
@@ -22,7 +22,7 @@ pub const FORMAT: &str = "stillsuit-settings";
 pub const VERSION: u32 = 1;
 /// A setting file larger than this is not taken (setting files are a few kB).
 const MAX_FILE: usize = 512 * 1024;
-const TOP: [&str; 4] = ["profiles.toml", "ui.toml", "links.toml", "rules.toml"];
+const TOP: [&str; 5] = ["profiles.toml", "ui.toml", "links.toml", "rules.toml", "commands.toml"];
 const DIRS: [(&str, &[&str]); 4] = [("rules", &["toml"]), ("fishbowl", &["toml"]), ("scenarios", &["toml", "js"]), ("benchmarks", &["toml"])];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

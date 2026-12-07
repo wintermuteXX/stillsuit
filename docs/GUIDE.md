@@ -85,6 +85,22 @@ the right the room view's menu, the room data of a clicked tile, the local serve
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
 console. A click on a tile in the room view shows what is there in the sidebar. More in [The room view](#the-room-view).
 
+**Console commands.** `↑` and `↓` in the console's input bring back what you ran before. **Commands** next to Run
+shows instead of the lines:
+
+- **History:** the last 200 commands, newest first; ▶ runs one, ↵ puts it into the input, ★ saves it as your own,
+  × removes it.
+- **Yours:** commands you saved with a name (**Save the input…**, or ★ in the history; the same name again changes
+  it). **Export…** writes them into a file, **Import…** adds the ones of a file (same name: replaced). They are in
+  `commands.toml` in the config folder and part of the settings export.
+- **From STILLSUIT:** commands that only read, e.g. CPU and bucket, creeps per role, creeps dying soon, spawns, and
+  for the room in the room view its energy, controller, storage and terminal, hostiles and weakest walls.
+
+**Placeholders** are filled in when a command runs: `<room>` (the room in the room view), `<shard>`, `<player>`,
+and from the tile selected in the room view `<x>`, `<y>`, `<pos>` (a `RoomPosition`), `<id>` (a creep first, then a
+structure), `<creep>`, `<spawn>` and `<flag>`. Under the input you see what will run; a command whose placeholder has
+no value (no creep selected, say) does not run. For example `Memory.creeps['<creep>']` with a creep selected.
+
 ### Empire
 
 ![Empire](images/empire.png)
@@ -207,7 +223,7 @@ reference, offline, with search (`/`) and the official examples.
   finds your objects' memory.
 - **Tabs:** hide tabs, add web pages as tabs.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
-  tabs, room view settings, voice rules, own links, scenarios, benchmarks and view choices. Logins (tokens,
+  tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices. Logins (tokens,
   passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first
   which settings are new or would be replaced, lets you pick, and keeps a copy of every file it replaces.
 - **Diagnostics:** the log file, and a summary to copy into a bug report (without logins).

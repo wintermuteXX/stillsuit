@@ -814,6 +814,69 @@ fn voice_test(voice: State<'_, VoiceRuntime>, text: String) -> bool {
     voice.speaker.say(10, &text)
 }
 
+// ---- console commands: shipped ones, own ones (commands.toml), import and export ----
+
+#[derive(Serialize)]
+struct ConsoleCommands {
+    shipped: Vec<stillsuit_core::console_cmds::Command>,
+    own: Vec<stillsuit_core::console_cmds::Command>,
+}
+
+#[tauri::command]
+fn commands_get() -> CmdResult<ConsoleCommands> {
+    Ok(ConsoleCommands { shipped: stillsuit_core::console_cmds::shipped(), own: stillsuit_core::console_cmds::own().map_err(err)? })
+}
+
+#[tauri::command]
+fn commands_save(own: Vec<stillsuit_core::console_cmds::Command>) -> CmdResult<()> {
+    stillsuit_core::console_cmds::save(&own).map_err(err)
+}
+
+/// Writes the own commands to a file the user picks; returns its path (none when cancelled).
+#[tauri::command]
+async fn commands_export(app: AppHandle) -> CmdResult<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let own = stillsuit_core::console_cmds::own().map_err(err)?;
+    let text = stillsuit_core::console_cmds::export(&own).map_err(err)?;
+    let picked = async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Export console commands").set_file_name("stillsuit-commands.json").add_filter("STILLSUIT commands", &["json"]).blocking_save_file()
+    })
+    .await
+    .map_err(err)?;
+    let Some(p) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    std::fs::write(&p, text).map_err(err)?;
+    Ok(Some(p.display().to_string()))
+}
+
+#[derive(Serialize)]
+struct CommandsImported {
+    added: usize,
+    replaced: usize,
+    own: Vec<stillsuit_core::console_cmds::Command>,
+}
+
+/// Reads a commands file the user picks and adds its commands to the own ones (same name: replaced).
+#[tauri::command]
+async fn commands_import(app: AppHandle) -> CmdResult<Option<CommandsImported>> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Import console commands").add_filter("STILLSUIT commands", &["json"]).blocking_pick_file()
+    })
+    .await
+    .map_err(err)?;
+    let Some(p) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let meta = std::fs::metadata(&p).map_err(err)?;
+    if meta.len() > 2_000_000 {
+        return Err("that file is too large for a commands file".into());
+    }
+    let text = std::fs::read_to_string(&p).map_err(err)?;
+    let imported = stillsuit_core::console_cmds::import(&text).map_err(err)?;
+    let mut own = stillsuit_core::console_cmds::own().map_err(err)?;
+    let (added, replaced) = stillsuit_core::console_cmds::merge(&mut own, imported);
+    stillsuit_core::console_cmds::save(&own).map_err(err)?;
+    Ok(Some(CommandsImported { added, replaced, own }))
+}
+
 // ---- Piper voices, downloaded on request into STILLSUIT's data folder ----
 
 #[tauri::command]
@@ -1374,6 +1437,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         piper_voice_remove,
         piper_remove_all,
         piper_try,
+        commands_get,
+        commands_save,
+        commands_export,
+        commands_import,
         scenarios::scenario_list,
         scenarios::scenario_init,
         scenarios::scenario_reports,
@@ -1497,6 +1564,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
         piper_voice_remove,
         piper_remove_all,
         piper_try,
+        commands_get,
+        commands_save,
+        commands_export,
+        commands_import,
         scenarios::scenario_list,
         scenarios::scenario_init,
         scenarios::scenario_reports,

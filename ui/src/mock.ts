@@ -33,6 +33,8 @@ const demoShards = () => [
 const piperMockState = { installed: false };
 // The fishbowl's switch, mode and lock, kept while the page is open.
 const fbMock = { autopilot: true, preset: 'combat', locked: false };
+// Own console commands, kept while the page is open.
+const ownCmdsMock: { name: string; code: string; about?: string }[] = [{ name: 'Bucket', code: 'Game.cpu.bucket' }];
 const piperVoicesMock = [
   ['en_US-joe-medium', 'English (US)', 'Joe', 'medium', 63201294, 'CC0', 'https://github.com/OHF-Voice/voice-datasets'],
   ['en_GB-alba-medium', 'English (UK)', 'Alba', 'medium', 63201294, 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
@@ -182,6 +184,20 @@ export function installMock() {
         }
         case 'voice_test':
           return true;
+        case 'commands_get':
+          return { shipped: [
+            { name: 'CPU and bucket', code: 'JSON.stringify({ used: Game.cpu.getUsed().toFixed(2), limit: Game.cpu.limit, bucket: Game.cpu.bucket })' },
+            { name: 'Room: energy', code: "Game.rooms['<room>'].energyAvailable" },
+            { name: 'Selected: creep memory', about: 'Select a creep in the room view first.', code: "JSON.stringify(Memory.creeps['<creep>'])" },
+          ], own: ownCmdsMock };
+        case 'commands_save':
+          ownCmdsMock.splice(0, ownCmdsMock.length, ...(args as { own: typeof ownCmdsMock }).own);
+          return null;
+        case 'commands_export':
+          return '/home/demo/stillsuit-commands.json';
+        case 'commands_import':
+          ownCmdsMock.push({ name: 'Imported: towers', code: "Game.rooms['<room>'].find(FIND_MY_STRUCTURES, { filter: { structureType: STRUCTURE_TOWER } }).length" });
+          return { added: 1, replaced: 0, own: ownCmdsMock };
         case 'piper_status':
           return piperMock();
         case 'piper_install':

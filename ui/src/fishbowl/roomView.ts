@@ -3,6 +3,7 @@
 // chooser in Rust, so they show the same room.
 // Order matters: the renderer bundle sets window.PIXI, which the metadata bundle needs.
 import '@screeps/renderer';
+import type { ViewContext } from '../placeholders';
 import '@screeps/renderer-metadata';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -125,6 +126,8 @@ export type RoomViewOptions = {
   infoHost?: HTMLElement;
   /** Embedded: where the menu (room name, jump to, fishbowl, zoom, …) goes instead of over the room's corner. */
   menuHost?: HTMLElement;
+  /** Told the room, shard, player and selected tile whenever they change (console placeholders). */
+  onContext?: (c: ViewContext) => void;
 };
 
 /** `shard`: the MMO shard to show (none: the one it shows, or the profile's start shard). */
@@ -481,6 +484,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       }
     }
     if (selected) showInfo();
+    reportContext();
     if (s.visual !== undefined && s.visual !== lastVisual) {
       lastVisual = s.visual;
       drawRoomVisuals();
@@ -537,6 +541,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   let roomTerrain = '';
   // `follow`: the creep picked on that tile; the selection moves with it, as in the Screeps client.
   let selected: { x: number; y: number; follow?: string } | null = null;
+  // The fishbowl's state (asked by refreshPicker); declared here, as the tile panel and the context read it too.
+  let st: Status | null = null;
   const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
   let lastInfoHtml = '';
@@ -654,6 +660,20 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     form = null;
     actionsKey = '';
     showInfo();
+    reportContext();
+  }
+
+  /** The room, shard, player and the selected tile with what is on it, for the console's placeholders. */
+  function reportContext() {
+    if (!opts.onContext) return;
+    const objs = selected && lastState
+      ? (lastState.objects as { type?: string; _id?: string; name?: string; x?: number; y?: number }[])
+          .filter((o) => o.x === selected!.x && o.y === selected!.y && o.type)
+          .map((o) => ({ type: o.type!, _id: o._id, name: o.name }))
+      : [];
+    const users = (lastState?.users ?? {}) as Record<string, { username?: string }>;
+    const player = st?.player ? users[st.player]?.username ?? null : null;
+    opts.onContext({ room: shown, shard: st?.shard ?? null, player, tile: selected ? { x: selected.x, y: selected.y } : null, objects: objs });
   }
 
   // ---- acting on the tile by hand (needs a login): flags, construction sites, safe mode, unclaim, destroy, kill,
@@ -991,7 +1011,6 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   };
 
   // ---- HUD ----
-  let st: Status | null = null;
   let mapOpen = false;
   const MAP_RADIUS = 3;
 

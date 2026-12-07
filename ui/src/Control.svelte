@@ -90,6 +90,7 @@
           shard,
           infoHost: infoBox,
           menuHost: menuBox,
+          onContext: (c) => (scope.view = c),
           onPopOut: () => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true })),
         });
         viewUp = true;
@@ -105,6 +106,7 @@
 
   onDestroy(() => {
     view?.destroy();
+    scope.view = null;
     unlistenUpdate.then((u) => u());
     unlistenProgress.then((u) => u());
     clearInterval(timer);

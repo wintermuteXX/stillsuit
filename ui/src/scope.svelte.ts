@@ -1,3 +1,4 @@
+import type { ViewContext } from './placeholders';
 // What the whole app looks at: the profile picked in the sidebar and, on the MMO, the shard ('' = all shards).
 // Shards in use and their colours come from the server (shards_get) and are asked for again on change.
 import { api, type ProfileView, type ShardUse } from './api';
@@ -13,6 +14,8 @@ export const scope = $state({
   error: '',
   /** A memory path to show in the Memory tab (from the room view); taken by the Memory tab. */
   jump: null as { profile: string; shard: string | null; path: string } | null,
+  /** What the Control tab's room view shows and has selected (the console's placeholders). */
+  view: null as ViewContext | null,
 });
 
 const PICK = 'stillsuit.scope';

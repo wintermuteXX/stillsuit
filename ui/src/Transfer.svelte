@@ -84,6 +84,7 @@
     p === 'profiles.toml' ? 'Profiles: servers, user names, code folders, shard colours'
     : p === 'ui.toml' ? 'Tabs: hidden tabs and own tabs'
     : p === 'links.toml' ? 'Own links'
+    : p === 'commands.toml' ? 'Own console commands'
     : p === 'rules.toml' ? 'Voice rules for all profiles'
     : p.startsWith('rules/') ? `Voice rules of ${p.slice(6, -5)}`
     : p.startsWith('fishbowl/') ? `Room view settings of ${p.slice(9, -5)}`
@@ -101,7 +102,7 @@
     <h3>Export</h3>
     <p class="small muted">
       Writes your settings into one file, to move STILLSUIT to another computer or keep a copy: profiles (servers, user
-      names, code folders, shard colours), tabs, room view settings, voice rules, own links, scenarios and benchmarks,
+      names, code folders, shard colours), tabs, room view settings, voice rules, own links, own console commands, scenarios and benchmarks,
       and view choices such as the map layer. <b>Not in it:</b> tokens, passwords and the Steam key (they stay in this
       computer's keychain), fetched bots, recorded stats and logs.
     </p>

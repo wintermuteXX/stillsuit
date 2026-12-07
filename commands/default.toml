@@ -1,0 +1,71 @@
+# Console commands shipped with STILLSUIT (Control tab → console → Commands). They only read: none changes the game.
+# Placeholders are filled in when a command runs: <room> <shard> <player>, and from the tile selected in the room
+# view <x> <y> <pos> <id> <creep> <spawn> <flag>.
+
+[[command]]
+name = "CPU and bucket"
+code = "JSON.stringify({ used: Game.cpu.getUsed().toFixed(2), limit: Game.cpu.limit, bucket: Game.cpu.bucket })"
+
+[[command]]
+name = "GCL, GPL and credits"
+code = "JSON.stringify({ gcl: Game.gcl.level, gclProgress: Math.round(Game.gcl.progress / Game.gcl.progressTotal * 100) + ' %', gpl: Game.gpl.level, credits: Math.floor(Game.market.credits) })"
+
+[[command]]
+name = "Creeps per role"
+code = "JSON.stringify(_.countBy(Game.creeps, (c) => c.memory.role || '(none)'))"
+
+[[command]]
+name = "Creeps dying soon"
+about = "The ten creeps with the fewest ticks to live."
+code = "_.sortBy(_.filter(Game.creeps, (c) => c.ticksToLive), 'ticksToLive').slice(0, 10).map((c) => `${c.name} ${c.ticksToLive} (${c.room.name})`).join('\\n')"
+
+[[command]]
+name = "Spawns"
+code = "_.map(Game.spawns, (s) => `${s.name} (${s.room.name}): ${s.spawning ? s.spawning.name + ', ' + s.spawning.remainingTime + ' ticks left' : 'idle'}`).join('\\n')"
+
+[[command]]
+name = "Room: energy"
+code = "Game.rooms['<room>'] ? `${Game.rooms['<room>'].energyAvailable} / ${Game.rooms['<room>'].energyCapacityAvailable}` : 'no vision in <room>'"
+
+[[command]]
+name = "Room: controller"
+code = "((c) => c ? `RCL ${c.level}, ${c.progress} / ${c.progressTotal}, downgrade in ${c.ticksToDowngrade}, safe mode ${c.safeMode || 'off'} (${c.safeModeAvailable} left)` : 'no controller')(Game.rooms['<room>'] && Game.rooms['<room>'].controller)"
+
+[[command]]
+name = "Room: storage and terminal"
+code = "((r) => r ? JSON.stringify({ storage: r.storage && r.storage.store, terminal: r.terminal && r.terminal.store }) : 'no vision in <room>')(Game.rooms['<room>'])"
+
+[[command]]
+name = "Room: hostiles"
+code = "((r) => r ? r.find(FIND_HOSTILE_CREEPS).map((c) => `${c.owner.username} ${c.name} at ${c.pos.x},${c.pos.y}: ${JSON.stringify(_.countBy(c.body, 'type'))}`).join('\\n') || 'none' : 'no vision in <room>')(Game.rooms['<room>'])"
+
+[[command]]
+name = "Room: weakest ramparts and walls"
+code = "((r) => r ? _.sortBy(r.find(FIND_STRUCTURES, { filter: (s) => s.structureType === STRUCTURE_RAMPART || s.structureType === STRUCTURE_WALL }), 'hits').slice(0, 5).map((s) => `${s.structureType} ${s.pos.x},${s.pos.y}: ${s.hits}`).join('\\n') || 'none' : 'no vision in <room>')(Game.rooms['<room>'])"
+
+[[command]]
+name = "Room: memory"
+code = "JSON.stringify(Memory.rooms && Memory.rooms['<room>'])"
+
+[[command]]
+name = "Construction sites"
+code = "JSON.stringify(_.countBy(Game.constructionSites, (s) => s.pos.roomName))"
+
+[[command]]
+name = "Memory size"
+code = "`${(RawMemory.get().length / 1024).toFixed(1)} KB`"
+
+[[command]]
+name = "Selected: object"
+about = "Select a tile in the room view first."
+code = "JSON.stringify(Game.getObjectById('<id>'))"
+
+[[command]]
+name = "Selected: creep memory"
+about = "Select a creep in the room view first."
+code = "JSON.stringify(Memory.creeps['<creep>'])"
+
+[[command]]
+name = "Selected: what is on the tile"
+about = "Select a tile in the room view first."
+code = "JSON.stringify(<pos>.look().map((l) => l.type + (l[l.type] && l[l.type].structureType ? ':' + l[l.type].structureType : '')))"
