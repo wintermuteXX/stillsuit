@@ -39,10 +39,18 @@ It works with the official MMO, with any private server, and with a local test s
 
 ## Install
 
-Installers will be on the [releases page](https://github.com/wintermuteXX/stillsuit/releases); the
-[user guide](docs/GUIDE.md#install) says which file to take and what else you may need (Docker for the local test
-server, for example). Until the first release is published, build it from source as described in
-[DEVELOPMENT.md](DEVELOPMENT.md#building-and-running).
+Installers for Linux, Windows and macOS are on the [releases page](https://github.com/wintermuteXX/stillsuit/releases);
+the [user guide](docs/GUIDE.md#install) says which file to take and what else you may need (Docker for the local test
+server, for example). To build it yourself, see [DEVELOPMENT.md](DEVELOPMENT.md#building-and-running).
+
+STILLSUIT is used and tested on Linux. Windows and macOS have hardly been tried yet; reports from there are
+especially welcome: **Report a problem…** in the app's Help opens the bug form on GitHub.
+
+**Your data:** STILLSUIT sends nothing about you to its makers or anyone else; there is no tracking. It talks to the
+servers of your profiles, to GitHub for updates, and to official Screeps pages for the world map's terrain pictures
+and the API examples. Piper voices, open-source bots and Docker are downloaded only when you ask for them. Logins stay
+in your system's keychain; what STILLSUIT records stays on your computer. ("Telemetry" in the name is about your bot,
+shown to you.)
 
 On the first start a setup wizard asks what to connect: the local test server, another private server, or the MMO.
 

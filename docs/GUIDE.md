@@ -24,9 +24,17 @@ Download the installer for your system from the
 **Linux**
 
 1. Download the `.deb` (Debian, Ubuntu, Mint), the `.rpm` (Fedora, openSUSE) or the `.AppImage` (any distribution).
+   On Ubuntu and Debian take the `.deb`.
 2. Install it: double-click the `.deb` or `.rpm`, or run `sudo apt install ./STILLSUIT_*.deb`. The `.AppImage` needs
-   no installing: make it executable (`chmod +x STILLSUIT_*.AppImage`) and start it.
+   no installing: make it executable (`chmod +x STILLSUIT_*.AppImage`) and start it. It needs `libfuse2`, which newer
+   systems (Ubuntu 24.04 and later, for example) no longer bring: install it (`sudo apt install libfuse2t64` on
+   Ubuntu) or start the AppImage with `--appimage-extract-and-run`.
 3. Start STILLSUIT from the application menu.
+4. Logins are kept in the system keychain (Secret Service: GNOME Keyring or KWallet; GNOME, KDE and most desktops
+   have one). On a desktop without one, STILLSUIT cannot keep a login and says so.
+
+STILLSUIT is used and tested on Linux. The Windows and macOS builds are made the same way but have hardly been
+tried yet: if something does not work there, please report it (Help → **Report a problem…**).
 
 **Windows**
 
@@ -38,7 +46,11 @@ Download the installer for your system from the
 
 1. Download the `.dmg`: `aarch64` for Apple silicon (M1 and newer), `x64` for Intel Macs.
 2. Open it and drag STILLSUIT to Applications.
-3. The app is not signed yet: the first time, right-click it in Applications, choose "Open", then "Open" again.
+3. The app is not signed yet, so macOS refuses it the first time. Open it once, close the message, then go to
+   **System Settings → Privacy & Security**, scroll down to the note about STILLSUIT and click **Open Anyway** (on
+   macOS 14 and older, right-clicking the app and choosing **Open** also works). If macOS says the app "is damaged",
+   it is the download mark on an unsigned app; remove it in the Terminal and open it again:
+   `xattr -dr com.apple.quarantine /Applications/STILLSUIT.app`.
 
 What else you may need:
 

@@ -8,6 +8,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ## 0.4.1 — unreleased
 
+Tested on Linux. Windows and macOS have hardly been tried yet: reports from there are especially welcome
+(Help → **Report a problem…**).
+
 ### Added
 
 - **Report a problem…** in Help and in Settings → Diagnostics: opens the bug report form on GitHub with the version
