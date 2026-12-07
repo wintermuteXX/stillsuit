@@ -1920,3 +1920,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tested with a release build in a private D-Bus session with empty config folders (not touching the running app):
   the first instance owns `dev.stillsuit.app.SingleInstance`, a second start quits at once with exit code 0, the first
   keeps running. Clippy clean in debug and release. Guide and changelog (new 0.4.1 section) updated.
+- Pushed (#36), after the README change made on GitHub (rebased on it).
