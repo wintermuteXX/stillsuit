@@ -125,7 +125,11 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   const bodyEl = document.createElement('div');
   const actionsEl = document.createElement('div');
   actionsEl.className = 'rv-actions';
-  infoEl.append(bodyEl, actionsEl);
+  const memEl = document.createElement('div');
+  memEl.className = 'rv-memory';
+  infoEl.append(bodyEl, actionsEl, memEl);
+  /** Per profile: the object kinds that have memory paths (asked again on each tile click). */
+  const memKinds = new Map<string, string[]>();
   if (embedded) {
     root.tabIndex = 0;
     root.querySelector('[data-rv="full"]')!.setAttribute('title', 'Open the room view window');
@@ -556,6 +560,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       lastInfoHtml = html;
     }
     renderActions();
+    renderMemory();
     const opening = info.hidden;
     info.hidden = false;
     // Docked in the sidebar it may be below the fold: bring it into view when it opens.
@@ -602,6 +607,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const creep = tile && (lastState?.objects as { _id?: string; type?: string; x?: number; y?: number }[] | undefined)
       ?.find((o) => (o.type === 'creep' || o.type === 'powerCreep') && o.x === tile.x && o.y === tile.y);
     selected = tile && { x: tile.x, y: tile.y, ...(creep?._id ? { follow: creep._id } : {}) };
+    memKinds.clear(); // the settings or the bot may have named new paths
     lastInfoHtml = '';
     form = null;
     actionsKey = '';
@@ -753,6 +759,92 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       renderActions();
     }
   }
+
+  // ---- memory of what is on the tile (and of the room), read on request: the MMO allows few memory reads ----
+
+  type MemTarget = { key: string; kind: string; label: string; vars: Record<string, string> };
+  type MemResult = { source: 'setting' | 'bot' | 'game'; templates: string[]; entries: { path: string; value: unknown }[] };
+  const memState = new Map<string, { busy?: boolean; result?: MemResult; error?: string }>();
+  let memKey = '';
+
+  function memoryKinds(a: { profile: string }) {
+    if (!memKinds.has(a.profile)) {
+      memKinds.set(a.profile, []);
+      invoke<string[]>('memory_kinds', { name: a.profile }).then((k) => {
+        memKinds.set(a.profile, k);
+        memKey = '';
+        renderMemory();
+      }, () => {});
+    }
+    return memKinds.get(a.profile)!;
+  }
+  function memTargets(): MemTarget[] {
+    const a = actor();
+    if (!a || !selected || !lastState) return [];
+    const kinds = memoryKinds(a);
+    const out: MemTarget[] = [];
+    for (const o of lastState.objects as Obj[]) {
+      if (o.x !== selected.x || o.y !== selected.y) continue;
+      const own = o.type === 'flag' || o.user === a.player;
+      const kind = ['creep', 'powerCreep', 'spawn', 'flag'].includes(o.type) ? o.type : 'structure';
+      if (!own || !kinds.includes(kind) || (kind === 'structure' && !CAN_DESTROY.has(o.type) && o.type !== 'controller')) continue;
+      const name = typeof o.name === 'string' ? o.name : '';
+      out.push({ key: `${a.profile}|${a.shard ?? ''}|${kind}|${o._id}`, kind, label: name || words(o.type).trim(), vars: { name, id: String(o._id), room: a.room, type: o.type } });
+    }
+    if (kinds.includes('room')) out.push({ key: `${a.profile}|${a.shard ?? ''}|room|${a.room}`, kind: 'room', label: `the room ${a.room}`, vars: { room: a.room, name: a.room, type: 'room' } });
+    return out;
+  }
+  const MEM_MAX = 6000;
+  function memText(v: unknown) {
+    const t = JSON.stringify(v, null, 2) ?? 'undefined';
+    return t.length > MEM_MAX ? `${t.slice(0, MEM_MAX)}\n… (${t.length.toLocaleString()} characters; open it in the Memory tab for all)` : t;
+  }
+  function renderMemory() {
+    const targets = memTargets();
+    const key = JSON.stringify(targets.map((t) => [t.key, memState.get(t.key)]));
+    if (key === memKey) return;
+    memKey = key;
+    if (!targets.length) {
+      memEl.innerHTML = '';
+      return;
+    }
+    const where = (r: MemResult) => (r.source === 'game' ? 'the game\u2019s place' : r.source === 'bot' ? 'where your bot said' : 'your setting');
+    memEl.innerHTML = `<b>Memory</b>${targets.map((t) => {
+      const m = memState.get(t.key);
+      const head = `<div class="rv-mem-head"><span>${esc(t.label)}</span>
+        <button type="button" data-mem="${escA(t.key)}"${m?.busy ? ' disabled' : ''}>${m?.busy ? 'Reading…' : m?.result ? 'Refresh' : 'Show memory'}</button></div>`;
+      if (m?.error) return `${head}<p class="rv-warn">${esc(m.error)}</p>`;
+      if (!m?.result) return head;
+      const r = m.result;
+      const found = r.entries.filter((e) => e.value !== null && e.value !== undefined);
+      if (!found.length) {
+        return `${head}<p class="rv-note">Nothing at ${r.entries.map((e) => `<code>${esc(e.path)}</code>`).join(', ') || r.templates.map((x) => `<code>${esc(x)}</code>`).join(', ')} (${where(r)}). If your bot keeps it elsewhere, set the path in Settings → Rooms → Memory paths.</p>`;
+      }
+      return head + found.map((e) => `<div class="rv-mem-path"><code>${esc(e.path)}</code><button type="button" data-open="${escA(e.path)}">Open in the Memory tab</button></div>
+        <pre class="rv-mem">${esc(memText(e.value))}</pre>`).join('');
+    }).join('')}`;
+  }
+  on(memEl, 'click', async (e: MouseEvent) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-mem],[data-open]');
+    const a = actor();
+    if (!b || !a) return;
+    if (b.dataset.open) {
+      invoke('open_memory', { name: a.profile, shard: a.shard, path: b.dataset.open }).catch((err) => toast(String(err)));
+      return;
+    }
+    const t = memTargets().find((x) => x.key === b.dataset.mem);
+    if (!t) return;
+    const had = memState.get(t.key);
+    memState.set(t.key, { ...had, busy: true, error: undefined });
+    renderMemory();
+    try {
+      const result = await invoke<MemResult>('object_memory', { name: a.profile, shard: a.shard, kind: t.kind, vars: t.vars, fresh: !!had?.result });
+      memState.set(t.key, { result });
+    } catch (err) {
+      memState.set(t.key, { error: `Could not read the memory: ${err instanceof Error ? err.message : String(err)}` });
+    }
+    renderMemory();
+  });
 
   on(actionsEl, 'click', async (e: MouseEvent) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-act]');

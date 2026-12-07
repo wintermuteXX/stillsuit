@@ -201,7 +201,8 @@ reference, offline, with search (`/`) and the official examples.
 - **Profiles:** servers and logins, your code folder and build command, the start shard on the MMO and the shard
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.
-- **Rooms:** one table to pin, bookmark or exclude rooms, and what the autopilot looks for.
+- **Rooms:** one table to pin, bookmark or exclude rooms, what the autopilot looks for, and where the room view
+  finds your objects' memory.
 - **Tabs:** hide tabs, add web pages as tabs.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
   tabs, room view settings, voice rules, own links, scenarios, benchmarks and view choices. Logins (tokens,
@@ -229,6 +230,11 @@ a second screen.
   one of your creeps, destroy one of your structures, activate safe mode, unclaim the room, and, when you have no
   spawn, place your first spawn. Each asks first; destroying and unclaiming need the room name typed. Intents act in
   the next tick. Your flags show in the room view too.
+- **Memory:** for your creeps, power creeps, spawns, flags and the room, the panel has **Show memory**: it reads that
+  object's Memory (`Memory.creeps[name]` and so on, as the game keeps it) and shows it; **Open in the Memory tab**
+  goes there to edit it. Memory is read only on a click, since the MMO allows few memory reads a day. If your bot keeps
+  it elsewhere, set the paths in Settings → Rooms → Memory paths (e.g. `c.{name}`, or `structures.{id}` for towers and
+  other structures), or let your bot say it ([VOICE.md](VOICE.md#messages-from-your-bot)).
 - **The window:** `F` fullscreen; the STILLSUIT button (or `S`) leaves fullscreen and brings the main window back.
 - `V` switches your RoomVisuals, `D` shows the frame rate.
 

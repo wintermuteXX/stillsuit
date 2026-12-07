@@ -120,6 +120,83 @@ pub async fn segment_write(s: &Session, segment: u8, data: &str) -> Result<()> {
     s.post("/api/user/memory-segment", &body).await.map(|_| ())
 }
 
+// ---- where an object's memory is ----
+
+/// Object kinds that can have memory, in the order Settings shows them.
+pub const KINDS: [&str; 6] = ["creep", "powerCreep", "spawn", "flag", "room", "structure"];
+
+/// Where the game itself keeps an object's memory (`creep.memory` is `Memory.creeps[name]`, …). Other structures
+/// have none of their own.
+pub fn game_path(kind: &str) -> Option<&'static str> {
+    match kind {
+        "creep" => Some("creeps.{name}"),
+        "powerCreep" => Some("powerCreeps.{name}"),
+        "spawn" => Some("spawns.{name}"),
+        "flag" => Some("flags.{name}"),
+        "room" => Some("rooms.{room}"),
+        _ => None,
+    }
+}
+
+/// The memory kind of a room object's type.
+pub fn kind_of(object_type: &str) -> &'static str {
+    match object_type {
+        "creep" => "creep",
+        "powerCreep" => "powerCreep",
+        "spawn" => "spawn",
+        "flag" => "flag",
+        _ => "structure",
+    }
+}
+
+/// A template like `creeps.{name}`: dot-separated keys, placeholders `{name}`, `{id}`, `{room}`, `{type}`.
+pub fn valid_template(t: &str) -> bool {
+    let t = t.trim();
+    !t.is_empty()
+        && t.len() <= 200
+        && t.split('.').all(|k| !k.is_empty())
+        && t.chars().all(|c| !c.is_control() && c != ' ')
+        && t.matches('{').count() == t.matches('}').count()
+}
+
+/// The path templates for a kind and where they come from: the profile's setting (several separated by commas;
+/// "-" for none), else what the bot declared, else the game's place.
+pub fn templates(kind: &str, setting: Option<&str>, bot: Option<&str>) -> (Vec<String>, &'static str) {
+    let split = |s: &str| s.split(',').map(str::trim).filter(|t| valid_template(t)).map(String::from).collect::<Vec<_>>();
+    match (setting.map(str::trim).filter(|s| !s.is_empty()), bot.map(str::trim).filter(|s| !s.is_empty())) {
+        (Some("-"), _) => (vec![], "setting"),
+        (Some(s), _) => (split(s), "setting"),
+        (None, Some(b)) => (split(b), "bot"),
+        (None, None) => (game_path(kind).map(|p| vec![p.to_string()]).unwrap_or_default(), "game"),
+    }
+}
+
+/// A template filled in; none when a placeholder has no value or a value would split the path (a dot).
+pub fn fill(template: &str, vars: &std::collections::BTreeMap<String, String>) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = template;
+    while let Some(i) = rest.find('{') {
+        out.push_str(&rest[..i]);
+        let j = rest[i..].find('}')? + i;
+        let v = vars.get(&rest[i + 1..j]).filter(|v| !v.is_empty() && !v.contains('.'))?;
+        out.push_str(v);
+        rest = &rest[j + 1..];
+    }
+    out.push_str(rest);
+    valid_path(&out).then_some(out)
+}
+
+/// Paths a bot declares with `@stillsuit {"type": "memory", "creep": "c.{name}", …}` (kind → templates).
+pub fn declared_paths(ev: &crate::events::Event) -> std::collections::BTreeMap<String, String> {
+    if ev.kind != "memory" {
+        return Default::default();
+    }
+    KINDS
+        .iter()
+        .filter_map(|k| ev.fields.get(*k).filter(|v| v.split(',').all(|t| valid_template(t.trim()))).map(|v| (k.to_string(), v.clone())))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +225,35 @@ mod tests {
         assert!(!valid_path(""), "no path would replace all of Memory");
         assert!(!valid_path("a..b"));
         assert_eq!(encode("a b/ü"), "a%20b%2F%C3%BC");
+    }
+
+    #[test]
+    fn object_paths() {
+        let vars: std::collections::BTreeMap<String, String> =
+            [("name", "Harvester1"), ("id", "5f3a"), ("room", "W1N1"), ("type", "creep")].map(|(k, v)| (k.to_string(), v.to_string())).into();
+        assert_eq!(templates("creep", None, None), (vec!["creeps.{name}".to_string()], "game"));
+        assert_eq!(templates("structure", None, None).0, Vec::<String>::new());
+        assert_eq!(templates("creep", None, Some("c.{name}")), (vec!["c.{name}".to_string()], "bot"));
+        assert_eq!(templates("creep", Some("creeps.{name}, roles.{id}"), Some("c.{name}")).0, ["creeps.{name}", "roles.{id}"]);
+        assert_eq!(templates("creep", Some("-"), None), (vec![], "setting"));
+        assert_eq!(fill("creeps.{name}", &vars).as_deref(), Some("creeps.Harvester1"));
+        assert_eq!(fill("rooms.{room}.structures.{id}", &vars).as_deref(), Some("rooms.W1N1.structures.5f3a"));
+        assert_eq!(fill("creeps.{nope}", &vars), None);
+        let mut dotted = vars.clone();
+        dotted.insert("name".into(), "a.b".into());
+        assert_eq!(fill("creeps.{name}", &dotted), None, "a dot would split the path");
+        assert!(!valid_template("creeps..{name}") && !valid_template("a {b}") && !valid_template("x.{y"));
+        assert_eq!(kind_of("tower"), "structure");
+
+        let ev = crate::events::Event {
+            source: crate::events::Source::Bot,
+            kind: "memory".into(),
+            room: None,
+            text: String::new(),
+            fields: [("creep", "c.{name}"), ("structure", "s.{id}"), ("flag", "bad path")].map(|(k, v)| (k.to_string(), v.to_string())).into(),
+        };
+        let d = declared_paths(&ev);
+        assert_eq!(d.get("creep").map(String::as_str), Some("c.{name}"));
+        assert!(!d.contains_key("flag"));
     }
 }

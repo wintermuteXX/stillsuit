@@ -11,6 +11,8 @@ export const scope = $state({
   /** The profile's start shard (its own, or the one with the most rooms). */
   start: null as string | null,
   error: '',
+  /** A memory path to show in the Memory tab (from the room view); taken by the Memory tab. */
+  jump: null as { profile: string; shard: string | null; path: string } | null,
 });
 
 const PICK = 'stillsuit.scope';
@@ -45,6 +47,13 @@ export async function pickProfile(name: string) {
   scope.start = null;
   if (name) localStorage.setItem(PICK, name);
   await loadShards();
+}
+
+/** Shows a memory path in the Memory tab: picks the profile and shard, the tab takes `scope.jump`. */
+export async function jumpToMemory(j: { profile: string; shard: string | null; path: string }) {
+  if (scope.profile !== j.profile) await pickProfile(j.profile);
+  if (j.shard && j.shard !== target() && scope.shards.some((s) => s.name === j.shard && s.in_use)) scope.shard = j.shard;
+  scope.jump = j;
 }
 
 export async function loadShards() {

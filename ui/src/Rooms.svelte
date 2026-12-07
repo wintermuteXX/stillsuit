@@ -22,6 +22,15 @@
     { key: 'events', label: 'Event boosts' },
   ];
   const KINDS = ['attack', 'nuke', 'focus', 'room-lost', 'room-gained', 'rcl'];
+  // The game's own places (creep.memory is Memory.creeps[name], …); other structures have none.
+  const MEMORY_KINDS = [
+    { kind: 'creep', label: 'Creeps', game: 'creeps.{name}' },
+    { kind: 'powerCreep', label: 'Power creeps', game: 'powerCreeps.{name}' },
+    { kind: 'spawn', label: 'Spawns', game: 'spawns.{name}' },
+    { kind: 'flag', label: 'Flags', game: 'flags.{name}' },
+    { kind: 'room', label: 'Rooms', game: 'rooms.{room}' },
+    { kind: 'structure', label: 'Other structures', game: null },
+  ];
   const ROOM = /^[WE]\d{1,3}[NS]\d{1,3}$/;
 
   let profile = $state('');
@@ -56,7 +65,10 @@
   async function save() {
     if (!cfg) return;
     try {
-      await fishbowl.save(profile, $state.snapshot(cfg));
+      const out = $state.snapshot(cfg);
+      // Empty fields mean "not set": leave them out of the file.
+      out.memory_paths = Object.fromEntries(Object.entries(out.memory_paths ?? {}).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+      await fishbowl.save(profile, out);
       msg = { text: live ? 'Saved; the room view uses it now.' : 'Saved.', error: false };
       refreshStatus();
     } catch (e) {
@@ -302,6 +314,21 @@
       <button onclick={() => cfg && (cfg.rule = [...cfg.rule, { name: `rule ${cfg.rule.length + 1}`, pattern: '(?P<room>[WE]\\d+[NS]\\d+)', boost: 150 }])}>Add rule</button>
     </section>
 
+    <section>
+      <h3>Memory paths</h3>
+      <p class="muted small">Where the room view looks for the memory of what you click on (<b>Show memory</b> in its panel).
+        Empty: what your bot says with <code>@stillsuit {'{'}"type":"memory","creep":"c.{'{'}name{'}'}"{'}'}</code>, else the game's
+        own place. Placeholders: <code>{'{'}name{'}'}</code>, <code>{'{'}id{'}'}</code>, <code>{'{'}room{'}'}</code>,
+        <code>{'{'}type{'}'}</code>; several paths separated by commas; <code>-</code> for none.</p>
+      <div class="mem">
+        {#each MEMORY_KINDS as m (m.kind)}
+          <label>{m.label}
+            <input class="pattern" value={cfg.memory_paths?.[m.kind] ?? ''} placeholder={m.game ?? 'none (no place in the game)'} aria-label="Memory path for {m.label}"
+              oninput={(e) => cfg && (cfg.memory_paths = { ...(cfg.memory_paths ?? {}), [m.kind]: (e.target as HTMLInputElement).value })} /></label>
+        {/each}
+      </div>
+    </section>
+
     <div class="row sticky">
       <button class="primary" onclick={save}>Save settings</button>
       {#if msg}<span class="small {msg.error ? 'fail' : 'ok'}">{msg.text}</span>{/if}
@@ -313,6 +340,7 @@
 </div>
 
 <style>
+  .mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
   .rooms { display: flex; flex-direction: column; gap: 12px; max-width: 820px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   h3 { font-size: 13.5px; margin: 0 0 8px; }

@@ -174,6 +174,25 @@ export function installMock() {
           setInterval(send, 3000);
           return 'W7N7';
         }
+        case 'memory_kinds':
+          return ['creep', 'powerCreep', 'spawn', 'flag', 'room'];
+        case 'object_memory': {
+          // The game's places; harvester-1 and the room have memory, the spawn has none.
+          const { kind, vars } = args as { kind: string; vars: Record<string, string> };
+          const tpl = ({ creep: 'creeps.{name}', powerCreep: 'powerCreeps.{name}', spawn: 'spawns.{name}', flag: 'flags.{name}', room: 'rooms.{room}' } as Record<string, string>)[kind];
+          const path = tpl?.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+          const mem: Record<string, unknown> = {
+            'creeps.harvester-1': { role: 'harvester', home: 'W7N7', working: true, source: 'c0ffee05', trips: 412 },
+            'rooms.W7N7': { plan: { rcl: 4, extensions: [[22, 26], [23, 26]] }, lastAttack: 58300000 },
+            'flags.Flag1': { purpose: 'claim', target: 'W8N7' },
+          };
+          return { source: 'game', templates: tpl ? [tpl] : [], entries: path ? [{ path, value: mem[path] ?? null }] : [] };
+        }
+        case 'open_memory': {
+          const a = args as { name: string; shard: string | null; path: string };
+          setTimeout(() => emit('open-memory', { profile: a.name, shard: a.shard, path: a.path }), 50);
+          return null;
+        }
         case 'world_status':
           return 'normal';
         case 'flag_name':
@@ -385,7 +404,8 @@ export function installMock() {
           if ((args as { path?: string })?.path === 'creeps.Harvester1.working') return false;
           if ((args as { path?: string })?.path === 'creeps.Harvester1.role') return 'harvester';
           {
-            const mem: unknown = { creeps: { Harvester1: { role: 'harvester', home: 'W1N4', working: true }, Upgrader1: { role: 'upgrader', home: 'W1N4' } },
+            const mem: unknown = { creeps: { Harvester1: { role: 'harvester', home: 'W1N4', working: true }, Upgrader1: { role: 'upgrader', home: 'W1N4' },
+                'harvester-1': { role: 'harvester', home: 'W7N7', working: true, source: 'c0ffee05', trips: 412 } },
               rooms: { W1N4: { plan: { rcl: 5, spawns: [[25, 25]] }, 'dotted.key': 1 } }, stats: { cpu: [12.1, 11.8, 13.0], tick: 624500 } };
             // A path is looked up in the demo memory; a missing one answers null, as the server does.
             const path = String((args as { path?: string })?.path ?? '');

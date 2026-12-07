@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { emit } from '@tauri-apps/api/event';
+  import { emit, listen } from '@tauri-apps/api/event';
   import { getVersion } from '@tauri-apps/api/app';
   import { api, setup, ui, type ProfileView, type UiPrefs } from './api';
   import Control from './Control.svelte';
@@ -21,7 +21,7 @@
   import Highscores from './Highscores.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
-  import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf } from './scope.svelte';
+  import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf, jumpToMemory } from './scope.svelte';
 
   // The sidebar's groups; each fixed tab can be hidden in Settings → Tabs, own tabs (web pages) go to Reference.
   // Lab is for local test servers: shown only when there is a local profile.
@@ -101,6 +101,12 @@
     await fishbowl.pick(room).catch(() => {});
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   }
+
+  // From the room view (also its own window): a memory path to show in the Memory tab.
+  listen<{ profile: string; shard: string | null; path: string }>('open-memory', async (e) => {
+    await jumpToMemory(e.payload);
+    if (TABS.some((t) => t.id === 'memory')) tab = 'memory';
+  }).catch(() => {});
 
   let help = $state(false);
   /** Typing somewhere: keys belong to the field. */

@@ -160,3 +160,12 @@
 .rv-info .rv-row { display: flex; gap: 6px; }
 .rv-info .rv-warn { margin: 0; color: #f0b43c; }
 .rv-info .rv-note { margin: 0; color: var(--rv-muted); font-size: 11.5px; }
+/* The memory of what is on the tile, read on request. */
+.rv-info .rv-memory:not(:empty) { border-top: 1px solid var(--rv-line); margin-top: 6px; padding-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.rv-info.docked .rv-memory:not(:empty) { padding: 6px 10px 4px; }
+.rv-info .rv-mem-head, .rv-info .rv-mem-path { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rv-info .rv-mem-head button, .rv-info .rv-mem-path button { font-size: 11.5px; padding: 2px 7px; }
+.rv-info .rv-mem-path code { color: var(--rv-muted); font-size: 11px; overflow-wrap: anywhere; }
+.rv-info pre.rv-mem { margin: 0; max-height: 220px; overflow: auto; font-size: 11px; line-height: 1.35; padding: 5px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.25); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-info .rv-mem-path { flex-wrap: wrap; }
+.rv-info .rv-mem-path button, .rv-info .rv-mem-head button { white-space: nowrap; }

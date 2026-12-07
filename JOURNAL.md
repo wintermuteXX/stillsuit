@@ -1683,3 +1683,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   `powerCreeps`), path templates per profile for bots that keep it elsewhere (`{name}`, `{id}`, `{room}`), or the
   bot says it with `@stillsuit {type: "memory", …}`; read only on a click (the MMO limits memory reads), "Open in the
   Memory tab" for editing.
+
+## 2026-12-07: memory in the room view (issue #29)
+
+- **Core** (`memory.rs`): object kinds with memory (`creep`, `powerCreep`, `spawn`, `flag`, `room`, `structure`), the
+  game's places (`creeps.{name}`, …; other structures have none), `templates` (the profile's setting, several by
+  comma, "-" for none; else what the bot declared; else the game's place), `fill` (placeholders `{name}`, `{id}`,
+  `{room}`, `{type}`; none when a value is missing or has a dot, which would split the path) and `declared_paths`
+  from `@stillsuit {"type": "memory", …}`. `FishbowlConfig.memory_paths` keeps the setting per profile. Unit test.
+- **App:** the fishbowl keeps the paths the bot declared (cleared on a new start); `memory_kinds` (kinds with a path,
+  so the panel only offers memory where there is a place), `object_memory` (fills, reads, keeps a read 30 s;
+  Refresh reads again: the MMO allows few memory reads) and `open_memory` (an `open-memory` event to the main window,
+  which comes to the front).
+- **Room view:** a Memory part below the actions: per own creep/power creep/spawn, flag, own structure (if a path is
+  set) on the tile, and the room: "Show memory" → the path and the value (long ones cut, the Memory tab has all), or
+  "Nothing at … (the game's place / your setting / where your bot said)" with where to set it; "Open in the Memory
+  tab". The Shell picks profile and shard (`jumpToMemory` in `scope`), the Memory tab loads that path (on a first show
+  instead of all of Memory).
+- **Settings → Rooms → Memory paths:** a field per kind with the game's place as placeholder; empty fields are left
+  out of the file.
+- Checked in the mock (creep with memory, spawn without, the jump to the Memory tab, the settings section); 127 Rust
+  and 23 UI tests, clippy. Guide, VOICE.md, help and changelog updated.

@@ -16,6 +16,9 @@ The first public release.
   gives each shard a colour (change them in Settings → Profiles). The console labels and filters lines by shard and
   runs commands on the shard you pick. Empire, Market, Memory, History and the room view follow the shard. A profile's
   start shard is optional: without one, the shard with the most rooms is used.
+- **Memory in the room view**: for your creeps, power creeps, spawns, flags and the room, the tile panel shows its
+  Memory on request and opens it in the Memory tab. Where the bot keeps it is the game's place unless set in
+  Settings → Rooms → Memory paths or told by the bot (`@stillsuit {"type": "memory", …}`).
 - **Export and import settings** (Settings → Export / import, or `stillsuit settings`): profiles, tabs, room view
   settings, voice rules, own links, scenarios and benchmarks in one file, to move to another computer. Logins and the
   Steam key are never in it. Importing shows what changes first and keeps a copy of replaced files.

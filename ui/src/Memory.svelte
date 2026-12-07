@@ -123,10 +123,30 @@
       confirm = null;
     } else {
       data = undefined;
-      base = '';
+      base = takeJump() ?? '';
       load();
     }
   }
+
+  /** A path the room view asked to show here, if it is for what this tab shows; taken once. */
+  function takeJump(): string | null {
+    const j = scope.jump;
+    if (!j || j.profile !== profile || (j.shard ?? null) !== (shard ?? null)) return null;
+    scope.jump = null;
+    return j.path;
+  }
+  // A jump while this profile's memory is already shown: read the path (a first show takes it in showProfile).
+  $effect(() => {
+    if (!scope.jump || !key) return;
+    untrack(() => {
+      if (lastProfile !== key || !loadedFor.has(key)) return;
+      const path = takeJump();
+      if (path == null) return;
+      section = 'memory';
+      base = path;
+      load();
+    });
+  });
 
   function select(rel: string) {
     selected = rel;

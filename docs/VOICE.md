@@ -35,5 +35,6 @@ console.log('@stillsuit ' + JSON.stringify({ type: 'rooms', remote: ['W1N2'], op
 | `say` | speaks `text` (if the voice rules let bot events through) |
 | `focus` | makes `room` more interesting for the room view's autopilot (the fishbowl), by `weight` |
 | `rooms` | names the rooms the bot works in besides its own (`remote`, `operations`), so the autopilot looks there too |
+| `memory` | says where the bot keeps objects' memory, for the room view's **Show memory**: per kind (`creep`, `powerCreep`, `spawn`, `flag`, `room`, `structure`) a path with `{name}`, `{id}`, `{room}`, `{type}`, e.g. `{ type: 'memory', creep: 'c.{name}', structure: 'structures.{id}' }`. Paths set in Settings → Rooms win. |
 
 How the room view and its autopilot work is in the [user guide](GUIDE.md#the-room-view).

@@ -503,6 +503,10 @@ pub struct FishbowlConfig {
     pub boosts: BTreeMap<String, f64>,
     #[serde(rename = "rule")]
     pub rules: Vec<BoostRule>,
+    /// Where the bot keeps an object's memory, per kind (`creep`, `spawn`, `structure`, …): templates like
+    /// `creeps.{name}`, several separated by commas, "-" for none. Missing kinds: what the bot declares, else the
+    /// game's place (see `memory::templates`).
+    pub memory_paths: BTreeMap<String, String>,
 }
 
 impl Default for FishbowlConfig {
@@ -522,6 +526,7 @@ impl Default for FishbowlConfig {
             boost_for: 120,
             boosts,
             rules: vec![],
+            memory_paths: BTreeMap::new(),
         }
     }
 }

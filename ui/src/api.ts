@@ -199,6 +199,8 @@ export interface FishbowlConfig {
   boost_for: number;
   boosts: Record<string, number>;
   rule: BoostRule[];
+  /** Where the bot keeps objects' memory, per kind: templates like `creeps.{name}`, comma-separated, "-" for none. */
+  memory_paths?: Record<string, string>;
 }
 export interface FishbowlStatus {
   profile: string | null;

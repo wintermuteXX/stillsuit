@@ -2,7 +2,7 @@
 //! without a login) and streams the room state to the fishbowl window.
 
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Arc, Mutex as StdMutex},
     time::{Duration, Instant},
 };
@@ -59,6 +59,8 @@ pub struct Fishbowl {
     matcher: StdMutex<BoostMatcher>,
     /// Rooms the bot declared with the `rooms` event.
     declared: Arc<StdMutex<BTreeSet<String>>>,
+    /// Where the bot says it keeps objects' memory (`memory` event): kind → path templates.
+    declared_memory: StdMutex<BTreeMap<String, String>>,
     own: Arc<StdMutex<Vec<String>>>,
     owners: Arc<StdMutex<HashMap<String, RoomOwner>>>,
 }
@@ -76,6 +78,7 @@ impl Default for Fishbowl {
             matcher: StdMutex::new(BoostMatcher::new(&cfg)),
             config: Arc::new(StdMutex::new(cfg)),
             declared: Arc::new(StdMutex::new(BTreeSet::new())),
+            declared_memory: StdMutex::new(BTreeMap::new()),
             own: Arc::new(StdMutex::new(vec![])),
             owners: Arc::new(StdMutex::new(HashMap::new())),
         }
@@ -219,6 +222,18 @@ impl Fishbowl {
         if !declared.is_empty() {
             *self.declared.lock().unwrap() = declared.into_iter().collect();
         }
+        let paths = stillsuit_core::memory::declared_paths(ev);
+        if !paths.is_empty() {
+            self.declared_memory.lock().unwrap().extend(paths);
+        }
+    }
+
+    /// The memory paths the bot of `profile` declared, if the room view runs for it.
+    pub async fn declared_memory(&self, profile: &str) -> BTreeMap<String, String> {
+        if self.running.lock().await.as_ref().map(|r| r.profile.as_str()) != Some(profile) {
+            return BTreeMap::new();
+        }
+        self.declared_memory.lock().unwrap().clone()
     }
 
     pub fn config_of(&self, profile: &str) -> Result<FishbowlConfig, String> {
@@ -336,6 +351,7 @@ impl Fishbowl {
         *self.matcher.lock().unwrap() = BoostMatcher::new(&cfg);
         *self.config.lock().unwrap() = cfg;
         self.declared.lock().unwrap().clear();
+        self.declared_memory.lock().unwrap().clear();
         self.own.lock().unwrap().clear();
         self.owners.lock().unwrap().clear();
         self.terrain.lock().unwrap().clear();
