@@ -1677,3 +1677,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Round trip between two scratch config folders checked, backup included.
 - Checked in the mock (preview table, import, export); 126 Rust and 23 UI tests, clippy. The real dialogs were not
   opened (the user's app). Guide, CLI reference, help and changelog updated.
+- **Export and import checked in the app** by the user; pushed, which closes #12.
