@@ -40,7 +40,7 @@ body:
         do not want to be public. Logins, tokens and passwords are never in it.
       render: text
     validations:
-      required: true
+      required: false
   - type: textarea
     id: more
     attributes:
