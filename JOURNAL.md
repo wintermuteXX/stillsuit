@@ -1763,3 +1763,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   own and foreign ramparts now. Type check and 23 UI tests.
 - In between: the user checked Piper in the app (downloads and speech good) and asked where to pick the voice for the
   MMO: Settings → Voice, the MMO profile, Speech "piper", Voice, save.
+- Pushed together with Piper; #30 and #31 closed by the commits.
