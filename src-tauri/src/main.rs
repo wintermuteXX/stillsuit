@@ -4,12 +4,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bench;
+mod files;
 mod fishbowl;
 mod history;
+mod market;
+mod memory;
+mod piper;
 mod scenarios;
 mod setup;
 mod update;
 mod voice;
+mod voice_rules;
+mod world;
 
 use std::{
     collections::HashMap,
@@ -218,207 +224,6 @@ async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
 }
 
-// ---- market ----
-
-#[derive(Serialize)]
-struct MarketView {
-    index: Vec<stillsuit_core::market::IndexEntry>,
-    my_orders: serde_json::Value,
-    credits: Option<f64>,
-    money: serde_json::Value,
-    /// Older credit changes exist (see `market_money`).
-    money_more: bool,
-    /// Own rooms on this shard: the terminals a trade can use.
-    rooms: Vec<String>,
-}
-
-/// The market overview: traded resources, own orders, credits and their history. Answers are reused for a few
-/// minutes (the MMO allows 60 market requests an hour each); `fresh` asks again.
-#[tauri::command]
-async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool, shard: Option<String>) -> CmdResult<MarketView> {
-    use stillsuit_core::market;
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    let index = market::index(&s, fresh).await.map_err(err)?;
-    let my_orders = market::my_orders(&s, fresh).await.unwrap_or(serde_json::Value::Null);
-    let (credits, money, money_more) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null, false));
-    let rooms = match s.me().await {
-        Ok(me) => s.get(&format!("/api/user/rooms?id={}", me.id)).await.map(|r| stillsuit_core::empire::own_rooms(&r, s.shard.as_deref())).unwrap_or_default(),
-        Err(_) => Vec::new(),
-    };
-    Ok(MarketView { index, my_orders, credits, money, money_more, rooms })
-}
-
-/// A trade by hand (deal, new order, cancel, new price, more amount), run in the console of `shard`; the game's
-/// answer comes as a console line. Forgets the kept market answers.
-#[tauri::command]
-async fn market_trade(state: State<'_, AppState>, name: String, shard: Option<String>, trade: stillsuit_core::market::Trade) -> CmdResult<()> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::market::trade(&s, &trade).await.map_err(err)
-}
-
-/// What the player's terminal in a room holds (for the trade panel's amounts); null without a terminal.
-#[tauri::command]
-async fn market_terminal(state: State<'_, AppState>, name: String, shard: Option<String>, room: String) -> CmdResult<Option<stillsuit_core::market::Terminal>> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::market::terminal(&s, &room).await.map_err(err)
-}
-
-// ---- settings to another computer (export / import) ----
-
-#[derive(Serialize)]
-struct SettingsFile {
-    path: String,
-    app_version: String,
-    created: String,
-    changes: Vec<stillsuit_core::settings_io::Change>,
-    /// View choices to put into the UI's storage.
-    ui: std::collections::BTreeMap<String, String>,
-}
-
-fn read_settings(path: &str) -> CmdResult<stillsuit_core::settings_io::Bundle> {
-    let meta = std::fs::metadata(path).map_err(err)?;
-    if meta.len() > 16 * 1024 * 1024 {
-        return Err("this file is too large to be a STILLSUIT settings file".into());
-    }
-    stillsuit_core::settings_io::parse(&std::fs::read_to_string(path).map_err(err)?).map_err(err)
-}
-
-/// Writes the settings to a file the user picks. Returns its path, or nothing when the dialog was cancelled.
-#[tauri::command]
-async fn settings_export(app: AppHandle, ui: std::collections::BTreeMap<String, String>) -> CmdResult<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
-    let b = stillsuit_core::settings_io::export(ui).map_err(err)?;
-    let text = serde_json::to_string_pretty(&b).map_err(err)?;
-    let name = stillsuit_core::settings_io::file_name();
-    let picked = async_runtime::spawn_blocking(move || {
-        app.dialog().file().set_title("Export STILLSUIT settings").set_file_name(name).add_filter("STILLSUIT settings", &["json"]).blocking_save_file()
-    })
-    .await
-    .map_err(err)?;
-    let Some(f) = picked else { return Ok(None) };
-    let path = f.into_path().map_err(err)?;
-    std::fs::write(&path, text).map_err(err)?;
-    Ok(Some(path.display().to_string()))
-}
-
-/// Lets the user pick a settings file and tells what importing it would change (nothing is written yet).
-#[tauri::command]
-async fn settings_open(app: AppHandle) -> CmdResult<Option<SettingsFile>> {
-    use tauri_plugin_dialog::DialogExt;
-    let picked = async_runtime::spawn_blocking(move || {
-        app.dialog().file().set_title("Import STILLSUIT settings").add_filter("STILLSUIT settings", &["json"]).blocking_pick_file()
-    })
-    .await
-    .map_err(err)?;
-    let Some(f) = picked else { return Ok(None) };
-    let path = f.into_path().map_err(err)?.display().to_string();
-    let b = read_settings(&path)?;
-    let changes = stillsuit_core::settings_io::preview(&b);
-    Ok(Some(SettingsFile { path, app_version: b.app_version, created: b.created, changes, ui: b.ui }))
-}
-
-/// Imports the chosen files of a settings file (read again, checked again). Returns the backup folder of the
-/// replaced files, if any.
-#[tauri::command]
-async fn settings_import(path: String, only: Vec<String>) -> CmdResult<Option<String>> {
-    let b = read_settings(&path)?;
-    let backup = stillsuit_core::settings_io::apply(&b, &only).map_err(err)?;
-    stillsuit_core::diag::log("info", &format!("settings imported: {} file(s)", only.len()));
-    Ok(backup.map(|p| p.display().to_string()))
-}
-
-#[derive(Serialize)]
-struct MoneyPage {
-    list: serde_json::Value,
-    more: bool,
-}
-
-/// An older page of the credit history (page 0 comes with the overview). Each page is one market request.
-#[tauri::command]
-async fn market_money(state: State<'_, AppState>, name: String, page: u32) -> CmdResult<MoneyPage> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    let (list, more) = stillsuit_core::market::money_page(&s, page, false).await.map_err(err)?;
-    Ok(MoneyPage { list, more })
-}
-
-#[derive(Serialize)]
-struct MarketResource {
-    orders: serde_json::Value,
-    stats: serde_json::Value,
-}
-
-/// One resource: its open orders and daily statistics.
-#[tauri::command]
-async fn market_resource(state: State<'_, AppState>, name: String, resource: String, fresh: bool, shard: Option<String>) -> CmdResult<MarketResource> {
-    use stillsuit_core::market;
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    let orders = market::orders(&s, &resource, fresh).await.map_err(err)?;
-    let stats = market::stats(&s, &resource, fresh).await.unwrap_or(serde_json::Value::Null);
-    Ok(MarketResource { orders, stats })
-}
-
-// ---- rankings (MMO leaderboards) ----
-
-#[derive(Serialize)]
-struct RankingsView {
-    seasons: Vec<stillsuit_core::leaderboard::Season>,
-    season: String,
-    username: String,
-    /// The player's result this season; `None` when not ranked.
-    me: Option<stillsuit_core::leaderboard::Standing>,
-    /// The player's results in every season, oldest first.
-    history: Vec<stillsuit_core::leaderboard::Standing>,
-    /// Where `page` starts (counted from 0): around the player, else at the top.
-    offset: u64,
-    page: stillsuit_core::leaderboard::Page,
-    /// The first ten of the board (the bars are measured against the first).
-    top: Vec<stillsuit_core::leaderboard::Entry>,
-}
-
-/// A board as it first opens: the seasons, the player's place and history, and the page around that place.
-/// `season` `None`: the newest. Answers are reused for 5 minutes; `fresh` asks again.
-#[tauri::command]
-async fn rankings_get(state: State<'_, AppState>, name: String, mode: String, season: Option<String>, fresh: bool) -> CmdResult<RankingsView> {
-    use stillsuit_core::leaderboard as lb;
-    let (name, p) = profile(Some(&name))?;
-    if p.kind != stillsuit_core::profile::Kind::Mmo {
-        return Err("rankings exist on the official MMO only".into());
-    }
-    let s = session(&state, &name, &p, false).await?;
-    let seasons = lb::seasons(&s).await.map_err(err)?;
-    let season = match season {
-        Some(x) => x,
-        None => seasons.first().map(|x| x.id.clone()).ok_or("the server lists no seasons")?,
-    };
-    let username = s.me().await.map_err(err)?.username;
-    let me = lb::standing(&s, &mode, &season, &username, fresh).await.map_err(err)?;
-    let history = lb::history(&s, &mode, &username).await.unwrap_or_default();
-    // The count comes with a page: read the top first when the place is unknown or near it.
-    let mut offset = 0;
-    let mut page = lb::page(&s, &mode, &season, 0, fresh).await.map_err(err)?;
-    let top = page.entries.iter().take(10).cloned().collect();
-    if let Some(m) = &me {
-        let o = lb::centred_offset(m.rank, page.count);
-        if o > 0 {
-            page = lb::page(&s, &mode, &season, o, fresh).await.map_err(err)?;
-            offset = o;
-        }
-    }
-    Ok(RankingsView { seasons, season, username, me, history, offset, page, top })
-}
-
-/// Another page of a board while scrolling.
-#[tauri::command]
-async fn rankings_page(state: State<'_, AppState>, name: String, mode: String, season: String, offset: u64) -> CmdResult<stillsuit_core::leaderboard::Page> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::leaderboard::page(&s, &mode, &season, offset, false).await.map_err(err)
-}
 
 // ---- diagnostics ----
 
@@ -452,276 +257,6 @@ fn diag_log(level: String, message: String) {
 #[tauri::command]
 fn history_get(recorder: State<'_, history::Recorder>, name: String, metrics: Vec<String>, since: i64) -> std::collections::BTreeMap<String, Vec<(i64, f64)>> {
     recorder.since(&name, &metrics, since)
-}
-
-// ---- empire ----
-
-/// A summary of every own room of the profile's player, one part per shard with rooms (one part on private servers).
-#[tauri::command]
-async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<Vec<stillsuit_core::empire::Empire>> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::empire::load_all(&s).await.map_err(err)
-}
-
-/// The player's global power level and power creeps.
-#[tauri::command]
-async fn power_get(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::power::PowerView> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::power::load(&s).await.map_err(err)
-}
-
-// ---- world map ----
-
-#[derive(Serialize)]
-struct WorldInfo {
-    shard: Option<String>,
-    /// Size in rooms.
-    width: i64,
-    height: i64,
-    username: String,
-    /// The player's rooms on the shard, to start the map at.
-    own: Vec<String>,
-}
-
-/// What the world map needs to start: the world's size, who the player is and where their rooms are.
-#[tauri::command]
-async fn world_info(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<WorldInfo> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    let s = s.on_shard(shard);
-    let q = s.shard.as_deref().map(|x| format!("?shard={x}")).unwrap_or_default();
-    let size = s.get(&format!("/api/game/world-size{q}")).await.map_err(err)?;
-    let me = s.me().await.map_err(err)?;
-    let rooms = s.get(&format!("/api/user/rooms?id={}", me.id)).await.map_err(err)?;
-    Ok(WorldInfo {
-        own: stillsuit_core::empire::own_rooms(&rooms, s.shard.as_deref()),
-        shard: s.shard.clone(),
-        width: size["width"].as_i64().unwrap_or(0),
-        height: size["height"].as_i64().unwrap_or(0),
-        username: me.username,
-    })
-}
-
-/// One block of 20 × 20 rooms of the map (kept 15 minutes; `fresh` asks again).
-#[tauri::command]
-async fn world_block(state: State<'_, AppState>, name: String, shard: Option<String>, bx: i32, by: i32, fresh: bool) -> CmdResult<Vec<stillsuit_core::worldmap::MapRoom>> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    let s = s.on_shard(shard);
-    stillsuit_core::worldmap::block(&s, bx, by, fresh).await.map_err(err)
-}
-
-/// Sources and the like of one room (read once per session).
-#[tauri::command]
-async fn world_room(state: State<'_, AppState>, name: String, shard: Option<String>, room: String) -> CmdResult<stillsuit_core::worldmap::RoomFacts> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    let s = s.on_shard(shard);
-    stillsuit_core::worldmap::room_facts(&s, &room).await.map_err(err)
-}
-
-/// A player's World and Power rank this season (kept 5 minutes).
-#[tauri::command]
-async fn world_ranks(state: State<'_, AppState>, name: String, username: String) -> CmdResult<stillsuit_core::worldmap::Ranks> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::worldmap::ranks(&s, &username).await.map_err(err)
-}
-
-// ---- acting in a room ----
-
-/// A room action by hand (flag, construction site, safe mode, unclaim, destroy, suicide, first spawn, respawn).
-/// Intents act in the next tick.
-#[tauri::command]
-async fn room_action(state: State<'_, AppState>, name: String, shard: Option<String>, action: stillsuit_core::actions::RoomAction) -> CmdResult<()> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::actions::run(&s, &action).await.map(|_| ()).map_err(err)
-}
-
-/// "normal", "lost" or "empty" (no spawn yet).
-#[tauri::command]
-async fn world_status(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<String> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::actions::world_status(&s).await.map_err(err)
-}
-
-/// A free flag name from the server.
-#[tauri::command]
-async fn flag_name(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<String> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::actions::flag_name(&s).await.map_err(err)
-}
-
-// ---- official stats ----
-
-/// One of the server's own statistics per room over 8, 180 or 1440 minutes a value (kept 5 minutes; `fresh` asks again).
-#[tauri::command]
-async fn overview_get(state: State<'_, AppState>, name: String, interval: u32, stat: String, fresh: bool) -> CmdResult<stillsuit_core::overview::Overview> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::overview::load(&s, interval, &stat, fresh).await.map_err(err)
-}
-
-// ---- shards ----
-
-#[derive(Serialize)]
-struct ShardsView {
-    /// The shard things start on (the profile's, or the one with the most rooms); none on private servers.
-    start: Option<String>,
-    shards: Vec<stillsuit_core::shards::ShardUse>,
-}
-
-/// The profile's shards (MMO): rooms, CPU, whether in use, colour. Empty on private servers.
-#[tauri::command]
-async fn shards_get(state: State<'_, AppState>, name: String) -> CmdResult<ShardsView> {
-    let (name, p) = profile(Some(&name))?;
-    if p.auth == Auth::None {
-        return Ok(ShardsView { start: None, shards: vec![] });
-    }
-    let s = session(&state, &name, &p, false).await?;
-    let shards = stillsuit_core::shards::detect(&s, &p.shard_colors).await.map_err(err)?;
-    Ok(ShardsView { start: if shards.is_empty() { None } else { s.shard.clone() }, shards })
-}
-
-/// Sets a shard's colour (`#rrggbb`), or goes back to the palette's with none.
-#[tauri::command]
-fn shard_color_set(name: String, shard: String, color: Option<String>) -> CmdResult<()> {
-    let mut all = Profiles::load().map_err(err)?;
-    let p = all.profiles.get_mut(&name).ok_or_else(|| format!("no profile {name}"))?;
-    match color {
-        Some(c) if stillsuit_core::shards::valid_color(&c) => {
-            p.shard_colors.insert(shard, c.to_lowercase());
-        }
-        Some(c) => return Err(format!("not a colour: {c}")),
-        None => {
-            p.shard_colors.remove(&shard);
-        }
-    }
-    all.save().map_err(err)
-}
-
-// ---- memory ----
-
-/// Memory at `path` of the profile's player (all of it for an empty path).
-#[tauri::command]
-async fn memory_get(state: State<'_, AppState>, name: String, path: String, shard: Option<String>) -> CmdResult<serde_json::Value> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::memory::read(&s, path.trim()).await.map_err(err)
-}
-
-// ---- an object's memory, for the room view ----
-
-#[derive(Serialize)]
-struct MemoryEntry {
-    path: String,
-    value: serde_json::Value,
-}
-
-#[derive(Serialize)]
-struct ObjectMemory {
-    /// Where the paths come from: "setting", "bot" or "game".
-    source: &'static str,
-    /// The templates used (to show when nothing is there).
-    templates: Vec<String>,
-    entries: Vec<MemoryEntry>,
-}
-
-fn memory_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, serde_json::Value)>> {
-    static C: OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, serde_json::Value)>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
-/// The memory of a room object (or the room): its paths from the profile's setting, the bot or the game, filled in
-/// with `vars` (name, id, room, type) and read. The MMO allows few memory reads, so a read is kept 30 seconds
-/// (`fresh` reads again).
-#[tauri::command]
-async fn object_memory(
-    state: State<'_, AppState>,
-    fb: State<'_, Fishbowl>,
-    name: String,
-    shard: Option<String>,
-    kind: String,
-    vars: std::collections::BTreeMap<String, String>,
-    fresh: bool,
-) -> CmdResult<ObjectMemory> {
-    use stillsuit_core::{fishbowl::FishbowlConfig, memory};
-    if !memory::KINDS.contains(&kind.as_str()) {
-        return Err(format!("no memory kind {kind:?}"));
-    }
-    let (name, p) = profile(Some(&name))?;
-    let cfg = FishbowlConfig::load(&name).unwrap_or_default();
-    let bot = fb.declared_memory(&name).await;
-    let (templates, source) = memory::templates(&kind, cfg.memory_paths.get(&kind).map(String::as_str), bot.get(&kind).map(String::as_str));
-    let paths: Vec<String> = templates.iter().filter_map(|t| memory::fill(t, &vars)).collect();
-    let mut entries = Vec::new();
-    if !paths.is_empty() {
-        let s = session_on(&state, &name, &p, shard.clone()).await?;
-        for path in paths {
-            let key = format!("{name}|{}|{path}", shard.as_deref().unwrap_or(""));
-            let kept = memory_cache().lock().unwrap().get(&key).filter(|(t, _)| !fresh && t.elapsed() < Duration::from_secs(30)).map(|(_, v)| v.clone());
-            let value = match kept {
-                Some(v) => v,
-                None => {
-                    let v = memory::read(&s, &path).await.map_err(err)?;
-                    memory_cache().lock().unwrap().insert(key, (std::time::Instant::now(), v.clone()));
-                    v
-                }
-            };
-            entries.push(MemoryEntry { path, value });
-        }
-    }
-    Ok(ObjectMemory { source, templates, entries })
-}
-
-/// The object kinds that have memory paths for a profile (setting, bot or game), so the room view offers memory
-/// only where there is a place to look.
-#[tauri::command]
-async fn memory_kinds(fb: State<'_, Fishbowl>, name: String) -> CmdResult<Vec<String>> {
-    use stillsuit_core::{fishbowl::FishbowlConfig, memory};
-    let (name, _) = profile(Some(&name))?;
-    let cfg = FishbowlConfig::load(&name).unwrap_or_default();
-    let bot = fb.declared_memory(&name).await;
-    Ok(memory::KINDS
-        .iter()
-        .filter(|k| !memory::templates(k, cfg.memory_paths.get(**k).map(String::as_str), bot.get(**k).map(String::as_str)).0.is_empty())
-        .map(|k| k.to_string())
-        .collect())
-}
-
-/// Shows a memory path in the Memory tab of the main window (from the room view, also its own window).
-#[tauri::command]
-fn open_memory(app: AppHandle, name: String, shard: Option<String>, path: String) -> CmdResult<()> {
-    app.emit("open-memory", serde_json::json!({ "profile": name, "shard": shard, "path": path })).map_err(err)?;
-    show_main(&app);
-    Ok(())
-}
-
-/// Sets a memory path, or deletes it when `value` is absent. Acts in the player's next tick.
-#[tauri::command]
-async fn memory_set(state: State<'_, AppState>, name: String, path: String, value: Option<serde_json::Value>, shard: Option<String>) -> CmdResult<()> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::memory::write(&s, path.trim(), value.as_ref()).await.map_err(err)
-}
-
-#[tauri::command]
-async fn segment_get(state: State<'_, AppState>, name: String, segment: u8, shard: Option<String>) -> CmdResult<Option<String>> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::memory::segment_read(&s, segment).await.map_err(err)
-}
-
-#[tauri::command]
-async fn segment_set(state: State<'_, AppState>, name: String, segment: u8, data: String, shard: Option<String>) -> CmdResult<()> {
-    let (name, p) = profile(Some(&name))?;
-    let s = session_on(&state, &name, &p, shard).await?;
-    stillsuit_core::memory::segment_write(&s, segment, &data).await.map_err(err)
 }
 
 // ---- console ----
@@ -777,6 +312,21 @@ struct BotEvent {
     event: Event,
 }
 
+#[tauri::command]
+async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
+    if let Some(h) = state.console.lock().await.take() {
+        h.abort();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn console_exec(state: State<'_, AppState>, name: String, expression: String, shard: Option<String>) -> CmdResult<()> {
+    let (name, p) = profile(Some(&name))?;
+    let sess = session_on(&state, &name, &p, shard).await?;
+    sess.console(&expression).await.map_err(err)
+}
+
 // ---- voice ----
 
 #[tauri::command]
@@ -814,202 +364,6 @@ fn voice_test(voice: State<'_, VoiceRuntime>, text: String) -> bool {
     voice.speaker.say(10, &text)
 }
 
-// ---- console commands: shipped ones, own ones (commands.toml), import and export ----
-
-#[derive(Serialize)]
-struct ConsoleCommands {
-    shipped: Vec<stillsuit_core::console_cmds::Command>,
-    own: Vec<stillsuit_core::console_cmds::Command>,
-}
-
-#[tauri::command]
-fn commands_get() -> CmdResult<ConsoleCommands> {
-    Ok(ConsoleCommands { shipped: stillsuit_core::console_cmds::shipped(), own: stillsuit_core::console_cmds::own().map_err(err)? })
-}
-
-#[tauri::command]
-fn commands_save(own: Vec<stillsuit_core::console_cmds::Command>) -> CmdResult<()> {
-    stillsuit_core::console_cmds::save(&own).map_err(err)
-}
-
-/// Writes the own commands to a file the user picks; returns its path (none when cancelled).
-#[tauri::command]
-async fn commands_export(app: AppHandle) -> CmdResult<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
-    let own = stillsuit_core::console_cmds::own().map_err(err)?;
-    let text = stillsuit_core::console_cmds::export(&own).map_err(err)?;
-    let picked = async_runtime::spawn_blocking(move || {
-        app.dialog().file().set_title("Export console commands").set_file_name("stillsuit-commands.json").add_filter("STILLSUIT commands", &["json"]).blocking_save_file()
-    })
-    .await
-    .map_err(err)?;
-    let Some(p) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    std::fs::write(&p, text).map_err(err)?;
-    Ok(Some(p.display().to_string()))
-}
-
-#[derive(Serialize)]
-struct CommandsImported {
-    added: usize,
-    replaced: usize,
-    own: Vec<stillsuit_core::console_cmds::Command>,
-}
-
-/// Reads a commands file the user picks and adds its commands to the own ones (same name: replaced).
-#[tauri::command]
-async fn commands_import(app: AppHandle) -> CmdResult<Option<CommandsImported>> {
-    use tauri_plugin_dialog::DialogExt;
-    let picked = async_runtime::spawn_blocking(move || {
-        app.dialog().file().set_title("Import console commands").add_filter("STILLSUIT commands", &["json"]).blocking_pick_file()
-    })
-    .await
-    .map_err(err)?;
-    let Some(p) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    let meta = std::fs::metadata(&p).map_err(err)?;
-    if meta.len() > 2_000_000 {
-        return Err("that file is too large for a commands file".into());
-    }
-    let text = std::fs::read_to_string(&p).map_err(err)?;
-    let imported = stillsuit_core::console_cmds::import(&text).map_err(err)?;
-    let mut own = stillsuit_core::console_cmds::own().map_err(err)?;
-    let (added, replaced) = stillsuit_core::console_cmds::merge(&mut own, imported);
-    stillsuit_core::console_cmds::save(&own).map_err(err)?;
-    Ok(Some(CommandsImported { added, replaced, own }))
-}
-
-// ---- Piper voices, downloaded on request into STILLSUIT's data folder ----
-
-#[tauri::command]
-fn piper_status() -> stillsuit_core::piper::Status {
-    stillsuit_core::piper::status()
-}
-
-#[derive(Clone, Serialize)]
-struct PiperProgress {
-    /// "piper" or a voice id.
-    what: String,
-    done: u64,
-    total: u64,
-}
-
-/// A progress callback that sends `piper-progress` events, at most one per percent.
-fn piper_progress(app: &AppHandle, what: &str) -> impl FnMut(u64, u64) + Send {
-    let (app, what) = (app.clone(), what.to_string());
-    let mut last = u64::MAX;
-    move |done, total| {
-        let pct = done * 100 / total.max(1);
-        if pct != last {
-            last = pct;
-            let _ = app.emit("piper-progress", PiperProgress { what: what.clone(), done, total });
-        }
-    }
-}
-
-/// Downloads Piper (the program, about 26 MB) into the data folder.
-#[tauri::command]
-async fn piper_install(app: AppHandle) -> CmdResult<stillsuit_core::piper::Status> {
-    stillsuit_core::piper::install(&mut piper_progress(&app, "piper")).await.map_err(err)?;
-    stillsuit_core::diag::log("info", "piper downloaded");
-    Ok(stillsuit_core::piper::status())
-}
-
-/// Downloads a voice of the list.
-#[tauri::command]
-async fn piper_voice_install(app: AppHandle, id: String) -> CmdResult<stillsuit_core::piper::Status> {
-    stillsuit_core::piper::install_voice(&id, &mut piper_progress(&app, &id)).await.map_err(err)?;
-    stillsuit_core::diag::log("info", &format!("piper voice downloaded: {id}"));
-    Ok(stillsuit_core::piper::status())
-}
-
-#[tauri::command]
-fn piper_voice_remove(id: String) -> CmdResult<stillsuit_core::piper::Status> {
-    stillsuit_core::piper::remove_voice(&id).map_err(err)?;
-    Ok(stillsuit_core::piper::status())
-}
-
-/// Removes Piper and all its voices (the whole folder).
-#[tauri::command]
-fn piper_remove_all() -> CmdResult<stillsuit_core::piper::Status> {
-    stillsuit_core::piper::remove_all().map_err(err)?;
-    Ok(stillsuit_core::piper::status())
-}
-
-/// Says `text` with one Piper voice, and waits until it is spoken.
-#[tauri::command]
-async fn piper_try(id: String, rate: Option<i32>, text: String) -> CmdResult<()> {
-    async_runtime::spawn_blocking(move || stillsuit_core::piper::speak(Some(&id), rate, &text)).await.map_err(err)?.map_err(err)
-}
-
-// ---- voice rules, edited in the app ----
-
-/// The voice rules a profile uses, and where they come from (its own file, the shared one, or the defaults).
-#[tauri::command]
-fn rules_get(name: String) -> CmdResult<stillsuit_core::rules::Editable> {
-    let (name, _) = profile(Some(&name))?;
-    stillsuit_core::rules::editable(&name).map_err(err)
-}
-
-/// The built-in default rules, to start over from.
-#[tauri::command]
-fn rules_defaults() -> CmdResult<stillsuit_core::rules::RuleFile> {
-    stillsuit_core::rules::RuleFile::parse(stillsuit_core::rules::DEFAULT_RULES, std::path::Path::new("rules/default.toml")).map_err(err)
-}
-
-/// Checks and saves rules for the profile alone or for all profiles; voice that runs picks them up at once.
-#[tauri::command]
-async fn rules_save(app: AppHandle, voice: State<'_, VoiceRuntime>, name: String, all: bool, file: stillsuit_core::rules::RuleFile) -> CmdResult<String> {
-    let (name, _) = profile(Some(&name))?;
-    let path = stillsuit_core::rules::save(if all { None } else { Some(&name) }, &file).map_err(err)?;
-    if let Some(running) = voice.running_profile().await {
-        // The shared file only counts for a profile without its own.
-        if running == name || (all && stillsuit_core::rules::editable(&running).is_ok_and(|e| e.scope == "all")) {
-            voice.start(&app, &running).await?;
-        }
-    }
-    stillsuit_core::diag::log("info", &format!("voice rules saved: {}", path.display()));
-    Ok(path.display().to_string())
-}
-
-/// Says what a rule would say (sample values, or the groups of `line`), with the voice settings being edited.
-#[tauri::command]
-fn rules_try(voice: State<'_, VoiceRuntime>, rule: stillsuit_core::rules::Rule, line: Option<String>, config: stillsuit_core::rules::VoiceConfig) -> CmdResult<String> {
-    let text = stillsuit_core::rules::try_text(&rule, line.as_deref()).map_err(err)?;
-    voice.speaker.set_config(config);
-    voice.speaker.say(10, &text);
-    Ok(text)
-}
-
-/// Which lines a pattern matches: the last console lines of the profile (while voice runs for it) and `extra`.
-#[tauri::command]
-async fn rules_pattern(voice: State<'_, VoiceRuntime>, name: String, pattern: String, extra: Vec<String>) -> CmdResult<RulesPattern> {
-    let mut lines = voice.recent_lines(&name);
-    let recent = lines.len();
-    lines.extend(extra.into_iter().filter(|l| !l.trim().is_empty()));
-    let hits = stillsuit_core::rules::try_pattern(&pattern, &lines).map_err(err)?;
-    Ok(RulesPattern { recent, hits })
-}
-
-#[derive(Serialize)]
-struct RulesPattern {
-    /// How many recent lines were tried (0 while voice does not run for the profile).
-    recent: usize,
-    hits: Vec<stillsuit_core::rules::PatternHit>,
-}
-
-#[tauri::command]
-async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
-    if let Some(h) = state.console.lock().await.take() {
-        h.abort();
-    }
-    Ok(())
-}
-
-#[tauri::command]
-async fn console_exec(state: State<'_, AppState>, name: String, expression: String, shard: Option<String>) -> CmdResult<()> {
-    let (name, p) = profile(Some(&name))?;
-    let sess = session_on(&state, &name, &p, shard).await?;
-    sess.console(&expression).await.map_err(err)
-}
 
 // ---- fishbowl ----
 
@@ -1410,246 +764,132 @@ fn main() {
         .expect("error while running STILLSUIT");
 }
 
+/// The app's commands; debug builds add the self-test hooks (`dev_*`). One list, so the two builds cannot drift.
+macro_rules! handlers {
+    ($($extra:tt)*) => {
+        tauri::generate_handler![
+            profiles,
+            status,
+            run_doctor,
+            server_up,
+            server_down,
+            console_start,
+            console_stop,
+            console_exec,
+            voice_view,
+            voice_watch,
+            voice_stop,
+            voice_mute,
+            voice_test,
+            voice_rules::rules_get,
+            voice_rules::rules_defaults,
+            voice_rules::rules_save,
+            voice_rules::rules_try,
+            voice_rules::rules_pattern,
+            piper::piper_status,
+            piper::piper_install,
+            piper::piper_voice_install,
+            piper::piper_voice_remove,
+            piper::piper_remove_all,
+            piper::piper_try,
+            files::commands_get,
+            files::commands_save,
+            files::commands_export,
+            files::commands_import,
+            scenarios::scenario_list,
+            scenarios::scenario_init,
+            scenarios::scenario_reports,
+            scenarios::scenario_running,
+            scenarios::scenario_run,
+            update::update_check,
+            bench::bots_list,
+            bench::bot_get,
+            bench::bot_remove,
+            bench::bot_detect,
+            bench::bot_save,
+            bench::bot_delete_entry,
+            bench::bench_list,
+            bench::bench_scores,
+            bench::bench_server_status,
+            bench::bench_server,
+            bench::bench_run,
+            update::update_install,
+            setup::first_run,
+            setup::profile_details,
+            setup::profile_save,
+            setup::profile_delete,
+            setup::profile_default,
+            setup::profile_login,
+            setup::profile_logout,
+            setup::account_create,
+            setup::local_status,
+            setup::local_setup,
+            setup::docker_checks,
+            setup::build_test,
+            setup::pick_folder,
+            setup::pick_file,
+            setup::open_url,
+            setup::links_list,
+            world::empire_get,
+            world::power_get,
+            world::world_info,
+            world::world_block,
+            world::world_room,
+            world::world_ranks,
+            world::room_action,
+            world::world_status,
+            world::flag_name,
+            world::overview_get,
+            world::shards_get,
+            world::shard_color_set,
+            history_get,
+            diag_get,
+            diag_log,
+            market::market_overview,
+            market::market_resource,
+            market::market_trade,
+            market::market_terminal,
+            files::settings_export,
+            files::settings_open,
+            files::settings_import,
+            memory::object_memory,
+            memory::memory_kinds,
+            memory::open_memory,
+            market::market_money,
+            market::rankings_get,
+            market::rankings_page,
+            memory::memory_get,
+            memory::memory_set,
+            memory::segment_get,
+            memory::segment_set,
+            setup::ui_prefs_get,
+            setup::ui_prefs_save,
+            setup::open_web_window,
+            setup::api_examples,
+            fishbowl_open,
+            main_show,
+            fishbowl_start,
+            fishbowl_status,
+            fishbowl_lock,
+            fishbowl_pick,
+            fishbowl_step,
+            fishbowl_autopilot,
+            fishbowl_map,
+            fishbowl_presets,
+            fishbowl_config_get,
+            fishbowl_config_save,
+            fishbowl_terrain,
+            $($extra)*
+        ]
+    };
+}
+
 #[cfg(debug_assertions)]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
-    tauri::generate_handler![
-        profiles,
-        status,
-        run_doctor,
-        server_up,
-        server_down,
-        console_start,
-        console_stop,
-        console_exec,
-        voice_view,
-        voice_watch,
-        voice_stop,
-        voice_mute,
-        voice_test,
-        rules_get,
-        rules_defaults,
-        rules_save,
-        rules_try,
-        rules_pattern,
-        piper_status,
-        piper_install,
-        piper_voice_install,
-        piper_voice_remove,
-        piper_remove_all,
-        piper_try,
-        commands_get,
-        commands_save,
-        commands_export,
-        commands_import,
-        scenarios::scenario_list,
-        scenarios::scenario_init,
-        scenarios::scenario_reports,
-        scenarios::scenario_running,
-        scenarios::scenario_run,
-        update::update_check,
-        bench::bots_list,
-        bench::bot_get,
-        bench::bot_remove,
-        bench::bot_detect,
-        bench::bot_save,
-        bench::bot_delete_entry,
-        bench::bench_list,
-        bench::bench_scores,
-        bench::bench_server_status,
-        bench::bench_server,
-        bench::bench_run,
-        update::update_install,
-        setup::first_run,
-        setup::profile_details,
-        setup::profile_save,
-        setup::profile_delete,
-        setup::profile_default,
-        setup::profile_login,
-        setup::profile_logout,
-        setup::account_create,
-        setup::local_status,
-        setup::local_setup,
-        setup::docker_checks,
-        setup::build_test,
-        setup::pick_folder,
-        setup::pick_file,
-        setup::open_url,
-        setup::links_list,
-        empire_get,
-        power_get,
-        world_info,
-        world_block,
-        world_room,
-        world_ranks,
-        room_action,
-        world_status,
-        flag_name,
-        overview_get,
-        shards_get,
-        shard_color_set,
-        history_get,
-        diag_get,
-        diag_log,
-        market_overview,
-        market_resource,
-        market_trade,
-        market_terminal,
-        settings_export,
-        settings_open,
-        settings_import,
-        object_memory,
-        memory_kinds,
-        open_memory,
-        market_money,
-        rankings_get,
-        rankings_page,
-        memory_get,
-        memory_set,
-        segment_get,
-        segment_set,
-        setup::ui_prefs_get,
-        setup::ui_prefs_save,
-        setup::open_web_window,
-        setup::api_examples,
-        fishbowl_open,
-        main_show,
-        fishbowl_start,
-        fishbowl_status,
-        fishbowl_lock,
-        fishbowl_pick,
-        fishbowl_step,
-        fishbowl_autopilot,
-        fishbowl_map,
-        fishbowl_presets,
-        fishbowl_config_get,
-        fishbowl_config_save,
-        fishbowl_terrain,
-        dev_selftest,
-        dev_fishbowl_bench,
-        update::dev_update_download,
-        dev_update_only,
-        dev_setup_only,
-        dev_rooms_only,
-        dev_bench_only,
-        dev_snapshot,
-        dev_report,
-        dev_quit
-    ]
+    handlers!(dev_selftest, dev_fishbowl_bench, update::dev_update_download, dev_update_only, dev_setup_only, dev_rooms_only, dev_bench_only, dev_snapshot, dev_report, dev_quit)
 }
 
 #[cfg(not(debug_assertions))]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
-    tauri::generate_handler![
-        profiles,
-        status,
-        run_doctor,
-        server_up,
-        server_down,
-        console_start,
-        console_stop,
-        console_exec,
-        voice_view,
-        voice_watch,
-        voice_stop,
-        voice_mute,
-        voice_test,
-        rules_get,
-        rules_defaults,
-        rules_save,
-        rules_try,
-        rules_pattern,
-        piper_status,
-        piper_install,
-        piper_voice_install,
-        piper_voice_remove,
-        piper_remove_all,
-        piper_try,
-        commands_get,
-        commands_save,
-        commands_export,
-        commands_import,
-        scenarios::scenario_list,
-        scenarios::scenario_init,
-        scenarios::scenario_reports,
-        scenarios::scenario_running,
-        scenarios::scenario_run,
-        update::update_check,
-        bench::bots_list,
-        bench::bot_get,
-        bench::bot_remove,
-        bench::bot_detect,
-        bench::bot_save,
-        bench::bot_delete_entry,
-        bench::bench_list,
-        bench::bench_scores,
-        bench::bench_server_status,
-        bench::bench_server,
-        bench::bench_run,
-        update::update_install,
-        setup::first_run,
-        setup::profile_details,
-        setup::profile_save,
-        setup::profile_delete,
-        setup::profile_default,
-        setup::profile_login,
-        setup::profile_logout,
-        setup::account_create,
-        setup::local_status,
-        setup::local_setup,
-        setup::docker_checks,
-        setup::build_test,
-        setup::pick_folder,
-        setup::pick_file,
-        setup::open_url,
-        setup::links_list,
-        empire_get,
-        power_get,
-        world_info,
-        world_block,
-        world_room,
-        world_ranks,
-        room_action,
-        world_status,
-        flag_name,
-        overview_get,
-        shards_get,
-        shard_color_set,
-        history_get,
-        diag_get,
-        diag_log,
-        market_overview,
-        market_resource,
-        market_trade,
-        market_terminal,
-        settings_export,
-        settings_open,
-        settings_import,
-        object_memory,
-        memory_kinds,
-        open_memory,
-        market_money,
-        rankings_get,
-        rankings_page,
-        memory_get,
-        memory_set,
-        segment_get,
-        segment_set,
-        setup::ui_prefs_get,
-        setup::ui_prefs_save,
-        setup::open_web_window,
-        setup::api_examples,
-        fishbowl_open,
-        main_show,
-        fishbowl_start,
-        fishbowl_status,
-        fishbowl_lock,
-        fishbowl_pick,
-        fishbowl_step,
-        fishbowl_autopilot,
-        fishbowl_map,
-        fishbowl_presets,
-        fishbowl_config_get,
-        fishbowl_config_save,
-        fishbowl_terrain
-    ]
+    handlers!()
 }
