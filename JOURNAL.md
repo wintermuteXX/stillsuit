@@ -1648,3 +1648,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   credits variable `effect` was renamed `delta`, as Svelte read `$effect` next to it as a store. Unit test for the
   parsing; checked in the mock (two terminals with different stock and a cooldown). Guide and changelog updated.
 - **Buying and selling checked in the app** by the user: both work, the sale follows the terminal's stock.
+- **#27 and #28 closed** (user): room actions also checked in the app.
