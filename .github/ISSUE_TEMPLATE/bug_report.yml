@@ -29,12 +29,19 @@ body:
         - Not about a server
     validations:
       required: true
+  - type: input
+    id: version
+    attributes:
+      label: STILLSUIT version and system
+      description: Filled in when you use **Report a problem** in the app (Help, or Settings → Diagnostics).
+      placeholder: STILLSUIT 0.4.0 on Linux (x86_64)
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics
       description: |
-        In the app: **Settings → Diagnostics → Copy diagnostics**, then paste here.
+        **Report a problem** in the app copies them for you; or **Settings → Diagnostics → Copy diagnostics**. Paste
+        them here.
         **Look it over before posting.** It holds the app version, your system, folders, profile names and server
         addresses, and the last lines of the log, which can name your rooms or your private server. Remove what you
         do not want to be public. Logins, tokens and passwords are never in it.

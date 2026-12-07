@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
+  import ReportLinks from './ReportLinks.svelte';
 
   // For bug reports: version, system, folders, profiles and the last log lines, and the same as text to copy.
   // Passwords and tokens are never in it: they stay in the system keychain; only "login yes/no" is shown.
@@ -89,6 +90,12 @@
       {#if msg}<span class="small {msg.error ? 'fail' : 'ok'}">{msg.text}</span>{/if}
     </div>
     <p class="small muted">Passwords and tokens are never part of this: they stay in the system keychain.</p>
+    <section>
+      <h3>Report a problem</h3>
+      <p class="small muted">Problems go to GitHub as issues (you need a GitHub account). This opens the report form in your
+        browser with the version filled in and copies the diagnostics above, to paste after looking them over.</p>
+      <ReportLinks />
+    </section>
   </div>
 {:else if msg}<p class="fail small">{msg.text}</p>{/if}
 

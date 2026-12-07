@@ -1921,3 +1921,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the first instance owns `dev.stillsuit.app.SingleInstance`, a second start quits at once with exit code 0, the first
   keeps running. Clippy clean in debug and release. Guide and changelog (new 0.4.1 section) updated.
 - Pushed (#36), after the README change made on GitHub (rebased on it).
+
+## 2026-12-07: Report a problem from the app (issue #37)
+
+- No e-mail address for reports; a direct post from the app would need a token in the installer (anyone could pull it
+  out) or a relay service to run, so the reporter's own GitHub account in the browser is the way.
+- `bug_report.yml` has a new field `version` ("STILLSUIT version and system"); `report.ts` builds the form's address
+  with it filled in (`?template=bug_report.yml&version=…`, with a test) and `reportProblem()` copies the diagnostics to
+  the clipboard (not into the address: they hold profile names, servers and log lines, to be looked over first) and
+  opens the form. `ReportLinks.svelte` holds the button, in Help (a footer "Something wrong?") and in Settings →
+  Diagnostics. The mock notes opened links in the console (`open_url`).
+- Checked in the mock: the address opened is the bug form with "STILLSUIT 0.2.0 on Demo Linux 26.04 (x86_64)"; the
+  clipboard is refused in the browser pane for a click by script, and the message then says to copy by hand. Guide and
+  changelog updated; type check and UI tests.

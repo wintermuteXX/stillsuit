@@ -8,6 +8,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ## 0.4.1 — unreleased
 
+### Added
+
+- **Report a problem…** in Help and in Settings → Diagnostics: opens the bug report form on GitHub with the version
+  filled in and copies the diagnostics to paste into it after you looked them over.
+
 ### Changed
 
 - STILLSUIT runs only once: starting it again (also a development build next to an installed one) brings the running

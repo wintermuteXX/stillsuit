@@ -227,7 +227,7 @@ reference, offline, with search (`/`) and the official examples.
   tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices. Logins (tokens,
   passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first
   which settings are new or would be replaced, lets you pick, and keeps a copy of every file it replaces.
-- **Diagnostics:** the log file, and a summary to copy into a bug report (without logins).
+- **Diagnostics:** the log file, a summary to copy into a bug report (without logins), and **Report a problem**.
 - **About:** the version, the licence and the third-party licences.
 
 ## The room view
@@ -296,5 +296,7 @@ updates signed with the project's key.
    how to fix each problem.
 2. **Help** (`?`) lists every key and what each tab is for.
 3. **Settings → Diagnostics** shows the log file and copies a summary for a bug report. It leaves out your logins.
-4. Report bugs and ideas as [issues](https://github.com/wintermuteXX/stillsuit/issues); security problems please
+4. Report bugs and ideas as [issues](https://github.com/wintermuteXX/stillsuit/issues). **Report a problem…** (in Help
+   and in Settings → Diagnostics) opens the bug report form in your browser with the version filled in and copies the
+   diagnostics: look them over, then paste them into the form. You need a GitHub account. Security problems please
    privately, see [SECURITY.md](../SECURITY.md).

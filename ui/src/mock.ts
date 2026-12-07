@@ -317,6 +317,10 @@ export function installMock() {
             ui: { 'stillsuit.worldmap.layer': 'minerals', 'stillsuit.rankings.scale': 'linear' } };
         case 'settings_import':
           return (args as { only: string[] }).only.some((p) => p !== 'rules/mmo.toml' && p !== 'scenarios/towers.js') ? '/home/demo/.config/stillsuit/backup-20261207-101800' : null;
+        case 'open_url':
+          // The browser would open this; the demo only notes it.
+          console.info('open_url', (args as { url: string }).url);
+          return null;
         case 'diag_get': {
           const info = { version: '0.2.0', os: 'Demo Linux 26.04', arch: 'x86_64', config_dir: '/home/me/.config/stillsuit', data_dir: '/home/me/.local/share/stillsuit',
             log_file: '/home/me/.local/share/stillsuit/logs/stillsuit.log',

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReportLinks from './ReportLinks.svelte';
   // Help: the keyboard shortcuts and, per tab, what it is for. The open tab's entry comes first. Opens with "?" or
   // the "?" button; Esc or a click beside it closes it.
   let { current, onclose }: { current: string; onclose: () => void } = $props();
@@ -99,6 +100,10 @@
         <p class="muted small">Own tabs show a web page; use "Open in window" for pages that do not show inside the app.</p>
       </section>
     </div>
+    <footer>
+      <h3>Something wrong?</h3>
+      <ReportLinks />
+    </footer>
   </div>
 </div>
 
@@ -119,5 +124,6 @@
   .tab.current b { color: var(--accent); }
   .tab p { margin: 2px 0 0; color: var(--text); }
   .small { font-size: 12px; }
+  footer { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--line); }
   @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
 </style>
