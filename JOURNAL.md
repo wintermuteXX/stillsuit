@@ -1875,3 +1875,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   zoom buttons share their borders (`margin-left: -1px`), so + lay over the label's right edge. The highlighted button
   now lies on top (`position: relative; z-index: 1`). Checked in the mock: the label's right edge is the top element
   there, in the accent colour.
+- Pushed (#35).
