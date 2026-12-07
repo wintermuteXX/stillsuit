@@ -1963,3 +1963,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   access as the careful start), a list of what to try, what is wanted from Windows and macOS, and how to report (bug,
   idea, security, "works here"). Linked from the README. The call itself, a pinned issue pointing to it, goes up once
   0.4.1 is published, so testers get the version with Report a problem.
+
+## 2026-12-07: release 0.4.1
+
+- The user leaves the real update test (#3) for later. CHANGELOG 0.4.1 dated; tests, type check, UI build and clippy
+  passed. Tagged `v0.4.1` and pushed with the commits since 0.4.0 (single instance, report a problem, private security
+  report, install notes, TESTING.md).
