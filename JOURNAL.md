@@ -1905,3 +1905,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   view header, room data, memory line, the console's room links) replaced by made-up ones of the same letter
   shapes, the owner replaced by "player", the factory's id by a made-up one, the selected creep's name blurred, and
   the window's title bar cut off. No metadata in the file. Placed under the world map in the README.
+- Pushed (room view picture, demo room).
