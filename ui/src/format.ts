@@ -1,0 +1,11 @@
+// Numbers as the market and credit views show them.
+
+/** Short: 12.3k and 1.23M from 10,000 on, below that in full with up to `digits` decimals; — for none. */
+export const short = (v: number | undefined | null, digits = 0) =>
+  v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
+
+/** In full (no k or M) with exactly `digits` decimals, for tables. */
+export const full = (v: number, digits = 0) => v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** A market price: always three decimals. */
+export const price = (v: number) => full(v, 3);

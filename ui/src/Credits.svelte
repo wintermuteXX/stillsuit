@@ -19,6 +19,7 @@
   import { resourceName } from './fishbowl/objectInfo';
   import { multi, colorOf } from './scope.svelte';
   import LineChart from './LineChart.svelte';
+  import { short as n, full, price } from './format';
 
   // The credit history: balance over time, a summary and the deals per resource for a period, and the changes
   // themselves with filters. The server sends 20 changes a page (one market request each), so older pages are only
@@ -72,13 +73,8 @@
   const kindOf = (m: Money): Kind =>
     m.type === 'market.sell' ? 'sale' : m.type === 'market.buy' ? 'purchase' : m.type === 'market.fee' ? 'fee' : 'other';
   const t = (m: Money) => Math.floor(Date.parse(m.date) / 1000);
-  const n = (v: number | undefined | null, digits = 0) =>
-    v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
   const signed = (v: number) => `${v > 0 ? '+' : ''}${n(v, 1)}`;
-  /** Numbers in full (no k or M), for the tables. */
-  const full = (v: number, digits = 0) => v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const signedFull = (v: number) => `${v > 0 ? '+' : ''}${full(v, 1)}`;
-  const price = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const exact = (m: Money) => `${new Date(m.date).toLocaleString()}${m.tick ? ` · tick ${m.tick.toLocaleString()}` : ''}`;
 
   const all = $derived([...first, ...older]);

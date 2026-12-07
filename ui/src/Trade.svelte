@@ -4,6 +4,7 @@
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import type { ConsoleEvent } from './api';
   import { resourceName } from './fishbowl/objectInfo';
+  import { price as p } from './format';
 
   // One trade by hand, shown with what it costs before it is sent: a deal on someone's order, a new order, or a
   // change to one of yours. It runs Game.market.* in the console (the server has no other way); the game's answer
@@ -47,7 +48,6 @@
   const resource = $derived(action.kind === 'create' ? action.resource : action.order.resourceType);
   const needsRoom = $derived(resource !== 'token' && (action.kind === 'deal' || action.kind === 'create'));
   const c = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 3 });
-  const p = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
   // Room coordinates, for the energy a terminal spends to send (Game.market.calcTransactionCost; the game counts
   // around the world's edges, so far apart rooms may cost a little less than shown).

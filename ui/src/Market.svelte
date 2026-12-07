@@ -6,6 +6,7 @@
   import LineChart from './LineChart.svelte';
   import Credits from './Credits.svelte';
   import Trade, { type Action } from './Trade.svelte';
+  import { short as n, price } from './format';
 
   // The market: what is traded, one resource's prices and orders, your orders and credits; and trading by hand (a
   // deal on an order, a new order, changing or cancelling yours: Trade.svelte). The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
@@ -95,9 +96,6 @@
     } else loadResource(o.resourceType, false);
   }
 
-  const n = (v: number | undefined | null, digits = 0) =>
-    v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(1)}k` : v.toLocaleString(undefined, { maximumFractionDigits: digits });
-  const price = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
   // The index in the game's order of resources, filtered by code or name.
   const groups = $derived.by(() => {
