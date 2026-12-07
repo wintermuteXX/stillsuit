@@ -1827,3 +1827,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked in the mock: `<room>` filled, `<creep>` missing until a creep is selected, then filled; run, ↑, history,
   save from history, remove, import. Guide, help and changelog updated; type check, UI and core tests.
 - Pushed (#34).
+
+## 2026-12-07: refactoring
+
+- **App:** the debug and release builds each had their own copy of the list of commands the UI may call (110
+  entries); one `handlers!` macro now builds both, debug adds only the `dev_*` hooks. `main.rs` (1655 lines) is split
+  by area into `market.rs` (market, credits, rankings), `world.rs` (empire, world map, room actions, official stats,
+  shards), `memory.rs`, `files.rs` (settings export and import, console commands), `piper.rs` and `voice_rules.rs`;
+  `main.rs` keeps the state, sessions, profiles, status, console, voice, the room view's commands, the tray and
+  start-up (~900 lines). Settings and console commands share one save dialog, one open dialog and one size-checked
+  read. Debug and release builds checked, clippy clean.
+- **UI:** `format.ts` (with tests) holds the number formats Market, Credits and Trade each defined. The console's
+  Commands panel is `ConsoleCommands.svelte`, its history `consoleHistory.ts` (with tests); the console command calls
+  are in `api.ts`, and `fishbowl.follow` replaces three copies of "start the room view for this profile and shard
+  unless it shows them" (console room links, Credits, the Empire jump). The console's line limit is one helper.
+- **Bug found on the way (#34):** the name field for saving a command never got the focus (`autofocus` on an element
+  shown later did not take it), so the name was typed into the console input and Enter ran it. Focused by hand now.
+- Left as it is: `roomView.ts` (1362 lines, one closure sharing the renderer's state; splitting it is a risk without a
+  test of the renderer) and the CLI's `main.rs` (one subcommand per function already). About 80 direct `invoke`
+  calls in other tabs could move into `api.ts` too.
+- Checked: core tests, UI tests (31), type check, clippy; in the mock: placeholder run, ↑, history, save from
+  history, import, export.
