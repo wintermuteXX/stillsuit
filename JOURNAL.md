@@ -1883,3 +1883,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   release notes checked with `scripts/release-notes.mjs`. Versions were 0.4.0 already. Tests, type check and the UI
   build passed, CI on main green. Tagged `v0.4.0` and pushed; the Release workflow builds the installers into a draft
   release, which is then published.
+- The Release run: Linux, Windows and macOS (Apple chip) built; the Intel macOS job was cancelled after 15 minutes
+  without running a step (no runner), re-run, built. Draft checked (17 files, `latest.json` with all 11 platforms),
+  then published as the latest release.
+- Open: the repository is private, so the release and the update feed
+  (`releases/latest/download/latest.json`) answer 404 to anyone not signed in; installed apps see no update and
+  nobody else can download it until the repository is made public.
