@@ -1804,3 +1804,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   The "Room view window" button above the tiles is gone (⧉ in the menu; the tray menu keeps its entry). The mock's
   fishbowl keeps switch, mode and lock now. Checked in the mock (Control tab and window): switch off, mode to
   empire, jump icon, window button. Guide, help and changelog updated; type check.
+- Pushed (user); closes #33.
