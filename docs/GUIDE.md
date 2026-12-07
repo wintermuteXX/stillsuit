@@ -203,7 +203,7 @@ reference, offline, with search (`/`) and the official examples.
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.
 - **Voice:** the voice rules (see [Voice](#voice)).
-- **Rooms:** one table to pin, bookmark or exclude rooms, what the autopilot looks for, and where the room view
+- **Rooms:** one table to pin, bookmark or exclude rooms, what the fishbowl looks for, and where the room view
   finds your objects' memory.
 - **Tabs:** hide tabs, add web pages as tabs.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
@@ -216,10 +216,10 @@ reference, offline, with search (`/`) and the official examples.
 ## The room view
 
 The room view shows a room live, drawn as in the game's client, with your bot's RoomVisuals on top. It sits in the
-Control tab and also opens as a window of its own (the Fishbowl button, the tray menu, or `F` in the Control tab), for
+Control tab and also opens as a window of its own (the Room view window button, the tray menu, or `F` in the Control tab), for
 a second screen.
 
-- **Autopilot (the fishbowl):** picks the room where most is going on (fights, new rooms, events your bot reports)
+- **Fishbowl:** picks the room where most is going on (fights, new rooms, events your bot reports)
   and moves on by itself. Choose what it looks for in Settings → Rooms, or switch it off with `A`.
 - **Moving around:** the arrow keys or the edge buttons go to the neighbour room; `G` types a room name; "Jump to"
   lists your rooms, bookmarks and the liveliest rooms; `M` shows a map of the rooms around; `L` stays in this room;
@@ -243,7 +243,7 @@ a second screen.
 In the Control tab, click into the room view first so it gets the keys. Every key also has a button in the view's
 menu: in the Control tab in the sidebar on the right ("Room view"), in the room view window at the top left.
 
-Your bot can steer the autopilot and speak through STILLSUIT with console lines like
+Your bot can steer the fishbowl and speak through STILLSUIT with console lines like
 `console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 }))`; see the
 [VOICE.md](VOICE.md).
 

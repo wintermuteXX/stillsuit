@@ -138,8 +138,8 @@
     </span>
     {#if loadError}<span class="fail">{loadError}</span>{/if}
     <span class="grow"></span>
-    <button onclick={() => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true }))} disabled={!selected}>
-      Fishbowl
+    <button onclick={() => api.fishbowlOpen(selected).catch((e) => (message = { text: String(e), error: true }))} disabled={!selected} title="The room view in a window of its own, e.g. for a second screen">
+      Room view window
     </button>
   </header>
 

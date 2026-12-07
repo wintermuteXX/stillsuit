@@ -1790,3 +1790,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   data. Guide, help and changelog updated; type check.
 - The line saying why a room is shown ("current", "rotation: 4 creeps") is left out of the sidebar's Room view
   section (user); the room view window still shows it.
+- **One name: Fishbowl** (user). The room view's automatic room choice was "Autopilot" on its button and in Settings →
+  Rooms, but "the fishbowl" in the docs. It is "Fishbowl" everywhere now: the button ("Fishbowl · combat",
+  "Fishbowl paused — resume"), Settings → Rooms ("What the fishbowl looks for", "Pause the fishbowl"), help, guide,
+  VOICE.md, README and changelog. The button that opens the separate window (Control tab, tray menu) was also called
+  "Fishbowl"; it is "Room view window" now, so the name means one thing. Internal names (`autopilot` in the API and
+  config) stay. Checked in the mock; type check and `cargo check`.

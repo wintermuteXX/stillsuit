@@ -72,7 +72,7 @@ const MARKUP = `
     <div data-rv="reason" class="muted reason"></div>
     <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
     <div class="controls">
-      <button data-rv="autopilot" title="Autopilot: pick rooms by itself (A)" aria-pressed="true">Autopilot</button>
+      <button data-rv="autopilot" title="Fishbowl: pick rooms by itself (A)" aria-pressed="true">Fishbowl</button>
       <span class="zoom" role="group" aria-label="Zoom">
         <button data-rv="zoomout" title="Zoom out (-)" aria-label="Zoom out">−</button>
         <button data-rv="zoomfit" title="Show the whole room (0)">1×</button>
@@ -107,7 +107,7 @@ export type RoomViewOptions = {
   onPopOut?: () => void;
   /** Embedded: where the panel for a clicked tile goes (e.g. the Control tab's sidebar) instead of over the room. */
   infoHost?: HTMLElement;
-  /** Embedded: where the menu (room name, jump to, autopilot, zoom, …) goes instead of over the room's corner. */
+  /** Embedded: where the menu (room name, jump to, fishbowl, zoom, …) goes instead of over the room's corner. */
   menuHost?: HTMLElement;
 };
 
@@ -1004,7 +1004,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     $('lockmark').hidden = !st.locked;
     const auto = $('autopilot');
     auto.setAttribute('aria-pressed', String(st.autopilot));
-    auto.textContent = st.autopilot ? `Autopilot · ${st.preset}` : 'Autopilot paused — resume';
+    auto.textContent = st.autopilot ? `Fishbowl · ${st.preset}` : 'Fishbowl paused — resume';
     auto.classList.toggle('paused', !st.autopilot);
     const marked = !!shown && st.bookmarks.includes(shown);
     $('bookmark').textContent = marked ? '★' : '☆';

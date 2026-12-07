@@ -61,7 +61,7 @@ The first public release.
     flags are drawn.
   - the room view window has a STILLSUIT button (key S) back to the main window, also from fullscreen.
 - **Respawn** from Settings → Profiles (type RESPAWN to confirm).
-- **Settings**: profiles, rooms (one table to pin, bookmark or exclude rooms, with how the autopilot scores them),
+- **Settings**: profiles, rooms (one table to pin, bookmark or exclude rooms, with how the fishbowl scores them),
   tabs (hide any tab, add web pages as tabs), diagnostics (log file, copy for bug reports) and About.
 - **Help**: the keys and what each tab is for; press `?`.
 - **User guide** with pictures: installing, the first start and a tour of every tab ([docs/GUIDE.md](docs/GUIDE.md)).

@@ -12,7 +12,7 @@ It works with the official MMO, with any private server, and with a local test s
 
 ## What it does
 
-- **Room view** with an autopilot (the *fishbowl*) that picks the liveliest room by itself; move around with the
+- **Room view** with the *fishbowl*, which picks the liveliest room by itself; move around with the
   keyboard, look at any object, and act by hand: flags, construction sites, safe mode, killing a creep, destroying a
   structure, giving up a room, placing the first spawn.
 - **Control:** status tiles, the live console, starting and stopping the local server, and a doctor that checks

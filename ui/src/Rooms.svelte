@@ -84,7 +84,7 @@
   const ownRooms = $derived(live?.own_rooms ?? []);
   const scoreOf = (room: string) => live?.ranking.find((r) => r.room === room);
 
-  // One table for every room that matters here: marked ones, your own, and those the autopilot scores now.
+  // One table for every room that matters here: marked ones, your own, and those the fishbowl scores now.
   type Row = { room: string; pinned: boolean; bookmarks: boolean; excluded: boolean; own: boolean; score: number | null; reasons: string[]; current: boolean };
   type SortKey = 'room' | 'score' | 'pinned' | 'bookmarks' | 'excluded';
   let sort = $state<{ key: SortKey; desc: boolean }>({ key: 'score', desc: true });
@@ -165,17 +165,17 @@
         Open room view
       </button>
       {#if live}
-        <button onclick={() => fishbowl.autopilot(!live.autopilot).then(refreshStatus)}>{live.autopilot ? 'Pause autopilot' : 'Resume autopilot'}</button>
+        <button onclick={() => fishbowl.autopilot(!live.autopilot).then(refreshStatus)}>{live.autopilot ? 'Pause the fishbowl' : 'Resume the fishbowl'}</button>
         <span class="muted small">Showing {live.current ?? '…'}{live.locked ? ' (locked)' : ''}</span>
       {/if}
     </div>
     <p class="muted small">The room view shows one room; move with the arrow keys, the edge buttons, the map (M) or by typing a room name.
-      The <b>autopilot</b> picks rooms by itself; any manual move pauses it until you resume it (A).</p>
+      The <b>fishbowl</b> picks rooms by itself; any manual move pauses it until you resume it (A).</p>
   </section>
 
   {#if cfg && shown}
     <section>
-      <h3>What the autopilot looks for</h3>
+      <h3>What the fishbowl looks for</h3>
       <div class="presets" role="radiogroup" aria-label="Preset">
         {#each PRESETS as p (p.id)}
           <label class="preset" class:on={cfg.preset === p.id}>
@@ -201,7 +201,7 @@
       <details class="how">
         <summary>How rooms are scored</summary>
         <p>
-          Every 30 seconds the autopilot reads the rooms it knows and gives each points. On the MMO these are your own rooms,
+          Every 30 seconds the fishbowl reads the rooms it knows and gives each points. On the MMO these are your own rooms,
           the rooms your bot declares with the <code>rooms</code> event, and pinned rooms; on a private server all rooms of
           the map. "Jump to → Most going on" lists the 15 rooms with the most points, with their two main reasons.
         </p>
@@ -220,7 +220,7 @@
           <li><b>Events</b> (attack, nuke, RCL up, room lost or gained, your console rules, the bot's <code>focus</code> event) add a bonus
             that fades out evenly over "An event boost lasts" below; it is multiplied by the Event boosts weight.</li>
           <li><b>Pinned</b> rooms have at least 10 points; <b>excluded</b> rooms always 0 and never show.</li>
-          <li>A room shown in the last 2 minutes loses a third of its points, so the autopilot moves on (not the one on screen).</li>
+          <li>A room shown in the last 2 minutes loses a third of its points, so the fishbowl moves on (not the one on screen).</li>
           <li><b>Tour</b> gives every known room the same points and only follows events.</li>
         </ul>
         <p class="muted">Example with Balanced: two players fighting with 20 creeps in a room of someone else: 30 + 2 × 20 for the
@@ -231,7 +231,7 @@
     <section>
       <h3>Rooms</h3>
       <p class="small muted">
-        Your rooms, the rooms the autopilot scores now and the ones you marked. <b>Pin</b>: always in the rotation.
+        Your rooms, the rooms the fishbowl scores now and the ones you marked. <b>Pin</b>: always in the rotation.
         <b>Bookmark</b>: in the room view's Jump-to list and starred. <b>Exclude</b>: never shown. Click a column to sort;
         changes are saved at once. A room without marks stays listed while it is yours or has a score.
       </p>
@@ -252,7 +252,7 @@
           <thead>
             <tr>
               <th><button class="sort" onclick={() => sortBy('room')}>Room{arrow('room')}</button></th>
-              <th><button class="sort" onclick={() => sortBy('score')} title="Points the autopilot gives now">Score{arrow('score')}</button></th>
+              <th><button class="sort" onclick={() => sortBy('score')} title="Points the fishbowl gives now">Score{arrow('score')}</button></th>
               <th class="c"><button class="sort" onclick={() => sortBy('pinned')}>Pin{arrow('pinned')}</button></th>
               <th class="c"><button class="sort" onclick={() => sortBy('bookmarks')}>Bookmark{arrow('bookmarks')}</button></th>
               <th class="c"><button class="sort" onclick={() => sortBy('excluded')}>Exclude{arrow('excluded')}</button></th>
@@ -279,7 +279,7 @@
         {#if !live}<p class="small muted">Scores appear while the room view runs for this profile (Open room view above).</p>{/if}
       {:else}
         <p class="small muted">No rooms yet. Add one above, or bookmark a room in the room view (B); with the room view running,
-          your rooms and those the autopilot scores show here too.</p>
+          your rooms and those the fishbowl scores show here too.</p>
       {/if}
     </section>
 

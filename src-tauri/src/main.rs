@@ -1220,7 +1220,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         app,
         &[
             &MenuItem::with_id(app, "show", "Show STILLSUIT", true, None::<&str>)?,
-            &MenuItem::with_id(app, "fishbowl", "Fishbowl", true, None::<&str>)?,
+            &MenuItem::with_id(app, "fishbowl", "Room view window", true, None::<&str>)?,
             &MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "up", "Start server", true, None::<&str>)?,
