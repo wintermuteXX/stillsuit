@@ -15,7 +15,6 @@
   import Market from './Market.svelte';
   import Rankings from './Rankings.svelte';
   import Help from './Help.svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
@@ -96,8 +95,7 @@
 
   /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to Control. */
   async function showRoom(profile: string, room: string, shard: string | null = null) {
-    const st = await fishbowl.status().catch(() => null);
-    if (st?.profile !== profile || (shard && st?.shard !== shard)) await invoke('fishbowl_start', { name: profile, shard }).catch(() => {});
+    await fishbowl.follow(profile, shard).catch(() => {});
     await fishbowl.pick(room).catch(() => {});
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   }

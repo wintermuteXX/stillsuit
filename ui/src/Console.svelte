@@ -3,9 +3,10 @@
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import { api, fishbowl, openExternal, type ConsoleEvent } from './api';
   import { consoleHtml } from './consoleHtml';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, inUse, multi, colorOf, target } from './scope.svelte';
-  import { fill, hint, PLACEHOLDERS } from './placeholders';
+  import { fill, hint } from './placeholders';
+  import { readHistory, step, withEntry, writeHistory } from './consoleHistory';
+  import ConsoleCommands from './ConsoleCommands.svelte';
 
   let { profile, canLogin, oncpu }: { profile: string; canLogin: boolean; oncpu: (cpu: number, memory: number) => void } =
     $props();
@@ -46,16 +47,22 @@
     const made = texts.map((t) => ({ id: nextId++, time, kind, text: t, shard, html: kind === 'log' || kind === 'result' ? consoleHtml(t) : undefined }));
     // While paused, the bot's log lines wait; your own input, results, errors and notes still show.
     if (paused && kind === 'log') {
-      held.push(...made);
-      if (held.length > MAX_LINES) held.splice(0, held.length - MAX_LINES);
+      append(held, made);
       return;
     }
-    lines.push(...made);
-    if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
-    if (follow) {
-      await tick();
-      box?.scrollTo({ top: box.scrollHeight });
-    }
+    append(lines, made);
+    if (follow) await toBottom();
+  }
+
+  /** Adds lines, dropping the oldest beyond MAX_LINES. */
+  function append(to: Line[], more: Line[]) {
+    to.push(...more);
+    if (to.length > MAX_LINES) to.splice(0, to.length - MAX_LINES);
+  }
+
+  async function toBottom() {
+    await tick();
+    box?.scrollTo({ top: box.scrollHeight });
   }
 
   async function connect(name: string) {
@@ -118,105 +125,26 @@
     api.consoleStop();
   });
 
-  // ---- history, own and shipped commands, placeholders ----
-  type Cmd = { name: string; code: string; about?: string };
-  const HISTORY_KEY = 'stillsuit.console.history';
-  const HISTORY_MAX = 200;
-  const readHistory = (): string[] => {
-    try {
-      const h = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
-      return Array.isArray(h) ? h.filter((x) => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
-  };
+  // ---- history (↑/↓ in the input walk it), the Commands panel, placeholders ----
   let history = $state<string[]>(readHistory());
-  const keepHistory = () => localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-  function remember(expr: string) {
-    history = [expr, ...history.filter((h) => h !== expr)].slice(0, HISTORY_MAX);
-    keepHistory();
+  function setHistory(h: string[]) {
+    history = h;
+    writeHistory(h);
   }
-  function forget(expr: string) {
-    history = history.filter((h) => h !== expr);
-    keepHistory();
-  }
-  // ↑/↓ in the input walk the history; -1 is what was being typed.
+  // Where ↑/↓ are in the history; -1 is what was being typed (kept in `typed`).
   let histPos = -1;
   let typed = '';
   async function onKey(e: KeyboardEvent) {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    if (!history.length) return;
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !history.length) return;
     e.preventDefault();
     if (histPos === -1) typed = expression;
-    histPos = e.key === 'ArrowUp' ? Math.min(history.length - 1, histPos + 1) : Math.max(-1, histPos - 1);
+    histPos = step(histPos, e.key === 'ArrowUp' ? 1 : -1, history.length);
     expression = histPos === -1 ? typed : history[histPos];
     await tick();
     input?.setSelectionRange(expression.length, expression.length);
   }
 
-  let shipped = $state<Cmd[]>([]);
-  let own = $state<Cmd[]>([]);
   let panel = $state(false);
-  let panelMsg = $state<{ text: string; error: boolean } | null>(null);
-  let saveName = $state<string | null>(null);
-  async function loadCommands() {
-    try {
-      const c = await invoke<{ shipped: Cmd[]; own: Cmd[] }>('commands_get');
-      shipped = c.shipped;
-      own = c.own;
-    } catch (e) {
-      panelMsg = { text: String(e), error: true };
-    }
-  }
-  loadCommands();
-  async function saveOwn(next: Cmd[], done: string) {
-    try {
-      await invoke('commands_save', { own: next });
-      own = next;
-      panelMsg = { text: done, error: false };
-    } catch (e) {
-      panelMsg = { text: String(e), error: true };
-    }
-  }
-  function startSave(code: string) {
-    expression = code;
-    saveName = own.find((c) => c.code === code)?.name ?? '';
-    panel = true;
-  }
-  function saveCommand(ev: SubmitEvent) {
-    ev.preventDefault();
-    const name = (saveName ?? '').trim();
-    const code = expression.trim();
-    if (!name || !code) return;
-    const exists = own.some((c) => c.name === name);
-    const next = exists ? own.map((c) => (c.name === name ? { ...c, code } : c)) : [...own, { name, code }];
-    saveName = null;
-    saveOwn(next, exists ? `"${name}" changed.` : `"${name}" saved.`);
-  }
-  function removeOwn(c: Cmd) {
-    if (!confirm(`Remove your command "${c.name}"?`)) return;
-    saveOwn(own.filter((o) => o !== c), `"${c.name}" removed.`);
-  }
-  async function exportCommands() {
-    panelMsg = null;
-    try {
-      const path = await invoke<string | null>('commands_export');
-      if (path) panelMsg = { text: `${own.length} command${own.length === 1 ? '' : 's'} saved to ${path}.`, error: false };
-    } catch (e) {
-      panelMsg = { text: String(e), error: true };
-    }
-  }
-  async function importCommands() {
-    panelMsg = null;
-    try {
-      const r = await invoke<{ added: number; replaced: number; own: Cmd[] } | null>('commands_import');
-      if (!r) return;
-      own = r.own;
-      panelMsg = { text: `Imported: ${r.added} new, ${r.replaced} replaced (same name).`, error: false };
-    } catch (e) {
-      panelMsg = { text: String(e), error: true };
-    }
-  }
   async function insert(code: string) {
     expression = code;
     histPos = -1;
@@ -226,15 +154,16 @@
   }
 
   // What will run: the placeholders filled in from the room view and the shard picked here.
-  const filled = $derived(fill(expression.trim(), scope.view, multi() ? runOn || null : null));
+  const filledIn = (code: string) => fill(code.trim(), scope.view, multi() ? runOn || null : null);
+  const filled = $derived(filledIn(expression));
 
   async function runCode(code: string) {
-    const f = fill(code.trim(), scope.view, multi() ? runOn || null : null);
+    const f = filledIn(code);
     if (f.missing.length) {
       push('error', [`Not run: ${f.missing.map((m) => `<${m}>: ${hint(m)}`).join('; ')}`]);
       return;
     }
-    remember(code.trim());
+    setHistory(withEntry(history, code.trim()));
     panel = false; // show the result
     await execute(f.code);
   }
@@ -251,12 +180,10 @@
   async function togglePause() {
     paused = !paused;
     if (!paused && held.length) {
-      lines.push(...held);
+      append(lines, held);
       held = [];
-      if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
       follow = true;
-      await tick();
-      box?.scrollTo({ top: box.scrollHeight });
+      await toBottom();
     }
   }
 
@@ -285,8 +212,7 @@
       input?.focus();
     } else if (d.room) {
       try {
-        const st = await fishbowl.status().catch(() => null);
-        if (lineShard && (st?.profile !== profile || st?.shard !== lineShard)) await invoke('fishbowl_start', { name: profile, shard: lineShard });
+        await fishbowl.follow(profile, lineShard);
         await api.fishbowlOpen(profile);
         await fishbowl.pick(d.room);
       } catch (e) {
@@ -328,59 +254,8 @@
     {#if paused}<div class="paused">Paused{held.length ? ` · ${held.length} new line${held.length === 1 ? '' : 's'} waiting` : ''}</div>{/if}
   </div>
   {#if panel}
-    <div class="cmds">
-      <div class="cmd-bar">
-        {#if saveName === null}
-          <button onclick={() => startSave(expression.trim())} disabled={!expression.trim()} title="Save what is in the input as your own command">Save the input…</button>
-        {:else}
-          <form class="save" onsubmit={saveCommand}>
-            <!-- svelte-ignore a11y_autofocus -->
-            <input bind:value={saveName} placeholder="Name" maxlength="80" autofocus aria-label="Command name" />
-            <button type="submit" disabled={!saveName?.trim() || !expression.trim()}>Save</button>
-            <button type="button" onclick={() => (saveName = null)}>Cancel</button>
-          </form>
-        {/if}
-        <span class="spacer"></span>
-        <button onclick={importCommands} title="Add commands from a file (same name: replaced)">Import…</button>
-        <button onclick={exportCommands} disabled={!own.length} title="Your commands into a file">Export…</button>
-      </div>
-      {#if panelMsg}<p class="small {panelMsg.error ? 'fail' : 'ok'}">{panelMsg.text}</p>{/if}
-      <div class="cmd-cols">
-        <section>
-          <h3>History <span class="muted">{history.length}</span>
-            {#if history.length}<button class="link" onclick={() => confirm('Forget the whole history?') && ((history = []), keepHistory())}>clear</button>{/if}</h3>
-          {#each history as h (h)}
-            <div class="cmd">
-              <code title={h}>{h}</code>
-              <button onclick={() => runCode(h)} disabled={conn !== 'live'} title="Run">▶</button>
-              <button onclick={() => insert(h)} title="Into the input">↵</button>
-              <button onclick={() => startSave(h)} title="Save as your own command">★</button>
-              <button onclick={() => forget(h)} title="Remove from the history">×</button>
-            </div>
-          {:else}<p class="small muted">Commands you run show here.</p>{/each}
-        </section>
-        <section>
-          <h3>Yours <span class="muted">{own.length}</span></h3>
-          {#each own as c (c.name)}
-            <div class="cmd">
-              <span class="name" title={c.code}>{c.name}</span>
-              <button onclick={() => runCode(c.code)} disabled={conn !== 'live'} title="Run">▶</button>
-              <button onclick={() => insert(c.code)} title="Into the input (to change it, save it again under the same name)">↵</button>
-              <button onclick={() => removeOwn(c)} title="Remove">×</button>
-            </div>
-          {:else}<p class="small muted">Save a command from the input or the history (★).</p>{/each}
-          <h3>From STILLSUIT <span class="muted">read only</span></h3>
-          {#each shipped as c (c.name)}
-            <div class="cmd">
-              <span class="name" title={(c.about ? c.about + '\n' : '') + c.code}>{c.name}</span>
-              <button onclick={() => runCode(c.code)} disabled={conn !== 'live'} title="Run">▶</button>
-              <button onclick={() => insert(c.code)} title="Into the input">↵</button>
-            </div>
-          {/each}
-          <p class="small muted">Placeholders: {#each PLACEHOLDERS as p, i (p.name)}<code title={p.what}>&lt;{p.name}&gt;</code>{i < PLACEHOLDERS.length - 1 ? ' ' : ''}{/each}</p>
-        </section>
-      </div>
-    </div>
+    <ConsoleCommands {history} bind:expression live={conn === 'live'} run={runCode} {insert}
+      forget={(h) => setHistory(history.filter((x) => x !== h))} clear={() => setHistory([])} />
   {/if}
   <form onsubmit={run}>
     {#if multi()}
@@ -427,20 +302,8 @@
   form input { flex: 1; font-family: var(--mono); }
   .preview { margin: -4px 12px 6px; font: 12px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .preview.fail { color: var(--fail); font-family: inherit; }
-  /* The commands take the place of the lines while open (running or inserting one closes them). */
-  .cmds { flex: 1; min-height: 0; border-top: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+  /* The Commands panel takes the place of the lines while open. */
   .lines[hidden] { display: none; }
-  .cmd-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  form.save { padding: 0; border: none; gap: 6px; }
-  form.save input { font-family: inherit; width: 200px; flex: none; }
-  .cmd-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-  .cmd-cols h3 { font-size: 12.5px; margin: 4px 0; display: flex; gap: 6px; align-items: baseline; }
-  .cmd { display: flex; gap: 4px; align-items: center; padding: 1px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
-  .cmd code, .cmd .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cmd code { font: 12px var(--mono); }
-  .cmd button { padding: 0 6px; font-size: 12px; line-height: 1.6; }
-  .small { font-size: 12px; margin: 0; }
-  .link { background: none; border: none; padding: 0; color: var(--muted); font-size: 11.5px; text-decoration: underline; cursor: pointer; }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; }
   .chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: none; display: inline-flex; align-items: center; gap: 5px; }
   .chip.on { border-color: var(--c, var(--accent)); color: var(--text); background: var(--panel-2); }

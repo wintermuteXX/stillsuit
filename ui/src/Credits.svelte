@@ -158,8 +158,7 @@
   /** The other player's room (or yours) in the room view, on the deal's shard. */
   async function showRoom(room: string, shard: string | undefined) {
     try {
-      const st = await fishbowl.status().catch(() => null);
-      if (shard && (st?.profile !== profile || st?.shard !== shard)) await invoke('fishbowl_start', { name: profile, shard });
+      await fishbowl.follow(profile, shard ?? null);
       await api.fishbowlOpen(profile);
       await fishbowl.pick(room);
     } catch (e) {

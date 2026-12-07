@@ -217,6 +217,13 @@ export const fishbowl = {
   presets: () => invoke<[Preset, Weights | null][]>('fishbowl_presets'),
   config: (profile: string) => invoke<FishbowlConfig>('fishbowl_config_get', { profile }),
   save: (profile: string, config: FishbowlConfig) => invoke<void>('fishbowl_config_save', { profile, config }),
+  /** Starts the room choice for a profile (default: the default profile) and shard; returns the room. */
+  start: (name: string | null, shard: string | null = null) => invoke<string>('fishbowl_start', { name, shard }),
+  /** Makes the room view follow `profile` (and `shard`, if given) unless it already does. */
+  async follow(profile: string, shard: string | null = null) {
+    const st = await fishbowl.status().catch(() => null);
+    if (st?.profile !== profile || (shard && st?.shard !== shard)) await fishbowl.start(profile, shard);
+  },
   status: () => invoke<FishbowlStatus>('fishbowl_status'),
   autopilot: (on: boolean) => invoke<void>('fishbowl_autopilot', { on }),
   pick: (room: string) => invoke<void>('fishbowl_pick', { room }),
@@ -299,6 +306,18 @@ export const api = {
   consoleStart: (name: string) => invoke<string>('console_start', { name }),
   consoleStop: () => invoke<void>('console_stop'),
   consoleExec: (name: string, expression: string, shard: string | null = null) => invoke<void>('console_exec', { name, expression, shard }),
+};
+
+/** A console command: shipped with STILLSUIT or the user's own. */
+export type ConsoleCommand = { name: string; code: string; about?: string };
+
+export const commands = {
+  get: () => invoke<{ shipped: ConsoleCommand[]; own: ConsoleCommand[] }>('commands_get'),
+  save: (own: ConsoleCommand[]) => invoke<void>('commands_save', { own }),
+  /** The file written, or null when cancelled. */
+  export: () => invoke<string | null>('commands_export'),
+  /** Null when cancelled. */
+  import: () => invoke<{ added: number; replaced: number; own: ConsoleCommand[] } | null>('commands_import'),
 };
 
 export function ago(unixSeconds: number): string {
