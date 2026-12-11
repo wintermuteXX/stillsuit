@@ -2077,3 +2077,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Issues tidied at the user's request: #2 and #3 lose the milestone v0.3.0 and "before release", get "later".
   Roadmap #13 rewritten: the release items (#1, #4–#8) as done for 0.4.x, #2/#3 under Later with #9, #10 and the
   closed #18, #11, #12. Milestone v0.3.0 now has no open issues (6 closed); closed it at the user's OK.
+
+## 2026-12-11: test world, scenarios — issues #45, #46, #47
+
+- The user's older bot test environment (own compose project, its own volume since 2026-10-23, server 4.3.0) is
+  intact (checked read only); only its container was gone, and it shares port 21025 with STILLSUIT's server.
+  Discussion: a lasting test world belongs with servers/profiles, scenarios are repeatable experiments on top.
+- #45 several local servers (own name, port, world; take over or move in an existing one), #46 scenarios created and
+  edited in the app, #47 ship keeper-gap and raid-drain. Added to roadmap #13 under Later. The first body of #45
+  named the bot project in an example volume name; replaced with a generic one (GitHub keeps the edit history).
