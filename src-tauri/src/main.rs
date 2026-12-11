@@ -7,6 +7,7 @@ mod bench;
 mod files;
 mod fishbowl;
 mod history;
+mod local_servers;
 mod market;
 mod memory;
 mod piper;
@@ -867,6 +868,15 @@ macro_rules! handlers {
             server_down,
             server_latest,
             server_update,
+            local_servers::servers_list,
+            local_servers::server_create,
+            local_servers::server_start,
+            local_servers::server_stop,
+            local_servers::server_update_named,
+            local_servers::server_remove,
+            local_servers::server_inspect,
+            local_servers::server_take_over,
+            local_servers::server_move_in,
             console_start,
             console_stop,
             console_exec,

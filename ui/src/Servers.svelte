@@ -1,0 +1,223 @@
+<script lang="ts">
+  // Settings → Servers: the local servers STILLSUIT runs, new ones, and taking in an existing one.
+  import { onDestroy } from 'svelte';
+  import { listen } from '@tauri-apps/api/event';
+  import { servers, setup, type ExistingServer, type LocalServer } from './api';
+
+  let { onprofiles }: { onprofiles: () => void } = $props();
+
+  let list = $state<LocalServer[] | null>(null);
+  let busy = $state('');
+  let msg = $state<{ text: string; error: boolean } | null>(null);
+  let steamStored = $state<boolean | null>(null);
+  let log = $state<string[]>([]);
+
+  async function load() {
+    try {
+      list = await servers.list();
+    } catch (e) {
+      msg = { text: String(e), error: true };
+    }
+  }
+  load();
+  setup.localStatus().then((s) => (steamStored = s.steam_key)).catch(() => {});
+
+  const unlisten = [
+    listen<{ line: string }>('server-update', (e) => (log = [...log.slice(-400), e.payload.line])),
+    listen<string>('server-import', (e) => (log = [...log.slice(-400), e.payload])),
+  ];
+  onDestroy(() => unlisten.forEach((u) => u.then((f) => f())));
+
+  async function act(label: string, fn: () => Promise<string>, changesProfiles = false) {
+    busy = label;
+    msg = null;
+    try {
+      msg = { text: await fn(), error: false };
+      if (changesProfiles) onprofiles();
+    } catch (e) {
+      msg = { text: String(e), error: true };
+    } finally {
+      busy = '';
+      load();
+    }
+  }
+
+  // ---- a new server ----
+  let newName = $state('');
+  const create = () =>
+    act('create', async () => {
+      const r = await servers.create(newName.trim());
+      newName = '';
+      return `Server ${r.server.name} made (port ${r.server.port}) with profile ${r.profile}. Start it, then create an account on it (Profiles → ${r.profile} → Login).`;
+    }, true);
+
+  function update(s: LocalServer) {
+    if (!confirm(`Update server ${s.name}? It stops for a few minutes: the newest launcher image, server package and mods, then it starts again. Its world is kept.`)) return;
+    log = [];
+    act(`update ${s.name}`, () => servers.update(s.name));
+  }
+  function remove(s: LocalServer) {
+    if (!confirm(`Remove server ${s.name}? It is stopped and its folder removed. Its world stays in the Docker volume ${s.project}_screeps-data unless you choose to delete it next.`)) return;
+    const world = confirm(`Also delete the world of ${s.name} (Docker volume ${s.project}_screeps-data)? This cannot be undone.\n\nOK: delete the world too. Cancel: keep it.`);
+    act(`remove ${s.name}`, () => servers.remove(s.name, world));
+  }
+
+  // ---- taking in an existing server ----
+  let existing = $state<ExistingServer | null>(null);
+  let importName = $state('');
+  async function pick() {
+    msg = null;
+    existing = null;
+    const file = await setup.pickFile('docker-compose.yml of the existing server');
+    if (!file) return;
+    busy = 'inspect';
+    try {
+      existing = await servers.inspect(file);
+      importName = existing.project.replace(/[^A-Za-z0-9_-]/g, '-') || 'imported';
+    } catch (e) {
+      msg = { text: String(e), error: true };
+    } finally {
+      busy = '';
+    }
+  }
+  const takeOver = () =>
+    act('takeover', async () => {
+      const t = await servers.takeOver(existing!.compose_file, importName);
+      existing = null;
+      return t;
+    }, true);
+  function moveIn() {
+    if (!existing) return;
+    log = [];
+    act('movein', async () => {
+      const r = await servers.moveIn(existing!.compose_file, importName.trim());
+      existing = null;
+      return `Moved in as server ${r.server.name} (port ${r.server.port}) with profile ${r.profile}. Its old setup is untouched. Log in with the account you had there (Profiles → ${r.profile} → Login).`;
+    }, true);
+  }
+
+  async function copyLog() {
+    await navigator.clipboard.writeText(log.join('\n')).catch(() => {});
+  }
+</script>
+
+<div class="servers">
+  {#if msg}
+    <div class="message {msg.error ? 'fail' : 'ok'}" role="status"><span>{msg.text}</span>
+      <button class="close" onclick={() => (msg = null)} aria-label="Close this message">✕</button></div>
+  {/if}
+
+  <section>
+    <h3>Servers STILLSUIT runs</h3>
+    <p class="small muted">Each has its own world and port, so several can run at once. A local profile picks one (Profiles → Local server).
+      {#if steamStored === false}<span class="fail">They need a Steam Web API key: Profiles → a local profile → Local server.</span>{/if}</p>
+    {#if list == null}<p class="small muted">Asking Docker…</p>
+    {:else if !list.length}<p class="small muted">None yet: make one below, or take in an existing one.</p>
+    {:else}
+      <table>
+        <thead><tr><th>Server</th><th>Address</th><th>State</th><th>Profiles</th><th></th></tr></thead>
+        <tbody>
+          {#each list as s (s.name)}
+            <tr>
+              <td><b>{s.name}</b>{#if s.imported_from}<div class="small muted">moved in from {s.imported_from}</div>{/if}</td>
+              <td class="mono small">{s.url}</td>
+              <td class={s.state === 'running' ? 'ok' : 'muted'}>{s.state ?? 'stopped'}</td>
+              <td class="small">{s.profiles.join(', ') || '—'}</td>
+              <td class="actions">
+                {#if s.state === 'running'}
+                  <button onclick={() => act(`stop ${s.name}`, () => servers.stop(s.name))} disabled={!!busy}>{busy === `stop ${s.name}` ? 'Stopping…' : 'Stop'}</button>
+                {:else}
+                  <button onclick={() => act(`start ${s.name}`, () => servers.start(s.name))} disabled={!!busy}>{busy === `start ${s.name}` ? 'Starting…' : 'Start'}</button>
+                {/if}
+                <button onclick={() => update(s)} disabled={!!busy}>{busy === `update ${s.name}` ? 'Updating…' : 'Update'}</button>
+                {#if s.name !== 'default'}<button class="danger" onclick={() => remove(s)} disabled={!!busy || s.profiles.length > 0}
+                  title={s.profiles.length ? 'A profile uses it' : 'Remove this server'}>Remove</button>{/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <button class="small" onclick={load} disabled={!!busy}>Refresh</button>
+    {/if}
+  </section>
+
+  <section>
+    <h3>New server</h3>
+    <p class="small muted">An empty world, e.g. for scenarios, with a profile of the same name.</p>
+    <div class="row">
+      <input bind:value={newName} placeholder="Name, e.g. scratch" aria-label="Name of the new server" onkeydown={(e) => e.key === 'Enter' && newName.trim() && create()} />
+      <button class="primary" onclick={create} disabled={!!busy || !newName.trim()}>{busy === 'create' ? 'Making…' : 'Make server'}</button>
+    </div>
+  </section>
+
+  <section>
+    <h3>Take in an existing server</h3>
+    <p class="small muted">A screeps-launcher server you set up before (its docker-compose.yml). STILLSUIT only reads it.</p>
+    <button onclick={pick} disabled={!!busy}>{busy === 'inspect' ? 'Reading…' : 'Choose its docker-compose.yml…'}</button>
+    {#if existing}
+      <dl class="small">
+        <dt>File</dt><dd class="mono">{existing.compose_file}</dd>
+        <dt>Project</dt><dd>{existing.project}{existing.running ? ' · running' : ' · stopped'}</dd>
+        <dt>World</dt><dd class="mono">{existing.volume ?? '—'}</dd>
+        <dt>Config</dt><dd class="mono">{existing.config ?? '— (the launcher’s default)'}</dd>
+        <dt>Port</dt><dd>{existing.port ?? '—'}</dd>
+      </dl>
+      <label class="name">Name <input bind:value={importName} aria-label="Name for the profile or server" /></label>
+      <div class="choice">
+        <div>
+          <button onclick={takeOver} disabled={!!busy || !importName.trim()}>Take over</button>
+          <span class="small muted">A profile keeps using this compose file and its folder as they are. Start, stop and the version
+            work; updates you do there.</span>
+        </div>
+        <div>
+          <button class="primary" onclick={moveIn} disabled={!!busy || !importName.trim() || !!existing.problem || existing.running}>
+            {busy === 'movein' ? 'Moving in…' : 'Move in'}</button>
+          <span class="small muted">Copies its world and launcher config (without a Steam key) into a new server of STILLSUIT's, with
+            its own port, Update and the rest. The old volume stays untouched as a backup.</span>
+          {#if existing.problem}<p class="small fail">Cannot move in: {existing.problem}. Take it over instead.</p>
+          {:else if existing.running}<p class="small warn">Stop it first, so its world is not copied while it changes (in its folder: <code>docker compose down</code>).</p>{/if}
+        </div>
+      </div>
+    {/if}
+  </section>
+
+  {#if log.length}
+    <section>
+      <div class="log-bar"><h3>Output</h3><span class="grow"></span>
+        <button class="small" onclick={copyLog} disabled={!!busy}>Copy</button>
+        <button class="small" onclick={() => (log = [])} disabled={!!busy}>Close</button></div>
+      <pre class="log">{log.join('\n')}</pre>
+    </section>
+  {/if}
+</div>
+
+<style>
+  .servers { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  h3 { margin: 0 0 6px; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-bottom: 8px; }
+  th, td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .small { font-size: 12.5px; }
+  .mono { font-family: var(--mono); }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .fail { color: var(--fail); }
+  .danger { color: #ef8a80; border-color: rgba(239, 138, 128, 0.5); }
+  dl { display: grid; grid-template-columns: 70px 1fr; gap: 2px 10px; margin: 10px 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; word-break: break-all; }
+  .name { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .choice { display: flex; flex-direction: column; gap: 8px; }
+  .choice > div { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .choice button { min-width: 100px; }
+  .choice span { flex: 1; min-width: 240px; }
+  .message { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; }
+  .message span { flex: 1; }
+  .close { background: none; border: none; padding: 0 2px; color: var(--muted); cursor: pointer; }
+  .log-bar { display: flex; align-items: center; gap: 6px; }
+  .grow { flex: 1; }
+  .log { max-height: 280px; overflow: auto; margin: 6px 0 0; padding: 6px 8px; font: 11px/1.35 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+</style>

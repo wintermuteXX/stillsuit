@@ -10,6 +10,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **Settings → Servers:** STILLSUIT can run several local servers, each with its own world and port, side by side
+  (e.g. an empty one for scenarios and a test world for your bot). Start, stop, update and remove them there; a new
+  one comes with a profile. **An existing server you set up before** can be taken in: either a profile keeps using
+  its compose file, or its world is moved into a server of STILLSUIT's (copied; the old one is left as it is).
 - **Settings → Appearance:** light or dark, or Auto (the default), which follows your system's setting and switches
   along with it; the window frame follows too where the system allows. And the **highlight colour**: one of the
   presets or any colour. In light mode a darker shade of it is used where it would be hard to read, and text on it

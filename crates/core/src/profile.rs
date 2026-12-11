@@ -49,9 +49,12 @@ pub struct Profile {
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
-    /// Local only: an existing compose file. Without it, the server from `stillsuit setup` is used.
+    /// Local only: an existing compose file. Without it, a server STILLSUIT runs is used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compose_file: Option<PathBuf>,
+    /// Local only, without `compose_file`: which of STILLSUIT's servers (see [`crate::servers`]); none: "default".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<String>,
     /// Folder with the built bot code (`main.js` and other modules) that deploy uploads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_dir: Option<PathBuf>,
@@ -75,6 +78,7 @@ impl Profile {
             auth: Auth::None,
             username: None,
             compose_file: None,
+            server: None,
             code_dir: None,
             build_command: None,
         }
@@ -84,9 +88,9 @@ impl Profile {
     pub fn compose_file(&self) -> Option<PathBuf> {
         match self.kind {
             Kind::Local => Some(
-                self.compose_file
-                    .clone()
-                    .unwrap_or_else(|| paths::managed_server_dir().join("docker-compose.yml")),
+                self.compose_file.clone().unwrap_or_else(|| {
+                    crate::servers::dir_of(self.server.as_deref().unwrap_or(crate::servers::DEFAULT)).join("docker-compose.yml")
+                }),
             ),
             _ => None,
         }
@@ -120,6 +124,14 @@ impl Profile {
         }
         if self.compose_file.is_some() && self.kind != Kind::Local {
             return Err(Error::Profile("only local profiles have a compose file".into()));
+        }
+        if let Some(s) = &self.server {
+            if self.kind != Kind::Local || self.compose_file.is_some() {
+                return Err(Error::Profile("only a local profile without its own compose file uses one of STILLSUIT's servers".into()));
+            }
+            if !valid_name(s) {
+                return Err(Error::Profile(format!("server name {s:?}: letters, digits, - and _")));
+            }
         }
         Ok(())
     }

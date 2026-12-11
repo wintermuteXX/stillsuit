@@ -99,6 +99,10 @@ function demoRankings(mode: string, season: string | null) {
   return { seasons, season: s, username: 'stillsuit-test', me: { season: s, rank: b.me, score: demoEntry(mode, b.me).score }, history, offset, page: demoBoardPage(mode, offset), top: demoBoardPage(mode, 0).entries.slice(0, 10) };
 }
 
+let mockServers: { name: string; port: number; imported_from: string | null; state: string | null; profiles: string[] }[] = [
+  { name: 'default', port: 21025, imported_from: null, state: 'running', profiles: ['local'] },
+];
+
 export function installMock() {
   mockIPC(
     (cmd, args) => {
@@ -124,6 +128,50 @@ export function installMock() {
           return new Promise((resolve) => {
             lines.forEach((line, i) => setTimeout(() => emit('server-update', { profile: name, line }), 150 * i));
             setTimeout(() => { mockServer.version = '4.3.4'; resolve(`Server of ${name} updated and starting.`); }, 150 * lines.length + 100);
+          });
+        }
+        case 'pick_file':
+          return '/home/me/mybot/docker-compose.yml';
+        case 'servers_list':
+          return mockServers.map((s) => ({ ...s, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, url: `http://127.0.0.1:${s.port}` }));
+        case 'server_create': {
+          const name = (args as { name: string }).name;
+          if (mockServers.some((s) => s.name === name)) throw `a server ${name} exists already`;
+          const s = { name, port: 21045 + 10 * (mockServers.length - 1), imported_from: null, state: null, profiles: [name] };
+          mockServers.push(s);
+          return { server: { ...s, dir: '', project: `stillsuit-${name}`, url: `http://127.0.0.1:${s.port}` }, profile: name };
+        }
+        case 'server_start':
+        case 'server_stop': {
+          const s = mockServers.find((x) => x.name === (args as { name: string }).name)!;
+          s.state = cmd === 'server_start' ? 'running' : null;
+          return cmd === 'server_start' ? `Server ${s.name} is starting (port ${s.port}).` : `Server ${s.name} stopped; its world is kept.`;
+        }
+        case 'server_remove': {
+          const name = (args as { name: string }).name;
+          mockServers = mockServers.filter((s) => s.name !== name);
+          return `Server ${name} removed.`;
+        }
+        case 'server_update_named':
+          return new Promise((resolve) => {
+            ['Stopping the server…', 'Fetching the newest launcher image…', 'Upgrading the server package and mods…', 'Starting the server…'].forEach((line, i) =>
+              setTimeout(() => emit('server-update', { server: (args as { name: string }).name, line }), 200 * i));
+            setTimeout(() => resolve(`Server ${(args as { name: string }).name} updated and starting.`), 900);
+          });
+        case 'server_inspect':
+          return { compose_file: (args as { file: string }).file, project: 'mybot', service: 'screeps', volume: 'mybot_screeps-data', config: '/home/me/mybot/config.yml', port: 21025, running: false, problem: null };
+        case 'server_take_over':
+          return `Profile ${(args as { profile: string }).profile} uses ${(args as { file: string }).file}.`;
+        case 'server_move_in': {
+          const name = (args as { name: string }).name;
+          return new Promise((resolve) => {
+            const lines = [`Creating server ${name}…`, `Creating its volume stillsuit-${name}_screeps-data…`, 'Copying the world from mybot_screeps-data (read only)…', 'Copied: 19.4M\t/to', `Done: server ${name} on port 21055.`];
+            lines.forEach((line, i) => setTimeout(() => emit('server-import', line), 250 * i));
+            setTimeout(() => {
+              const s = { name, port: 21055, imported_from: 'mybot_screeps-data', state: null, profiles: [name] };
+              mockServers.push(s);
+              resolve({ server: { ...s, dir: '', project: `stillsuit-${name}`, url: 'http://127.0.0.1:21055' }, profile: name });
+            }, 250 * lines.length);
           });
         }
         case 'run_doctor':

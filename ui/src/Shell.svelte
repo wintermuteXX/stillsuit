@@ -59,7 +59,7 @@
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
 
   let tab = $state('control');
-  let settingsSection = $state<'profiles' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
+  let settingsSection = $state<'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
   $effect(() => {
     if (!TABS.some((t) => t.id === tab)) tab = TABS[0].id;

@@ -32,6 +32,7 @@ pub mod profile;
 pub mod ratelimit;
 pub mod secrets;
 pub mod server;
+pub mod servers;
 pub mod session;
 pub mod setup;
 pub mod settings_io;

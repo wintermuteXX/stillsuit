@@ -734,6 +734,7 @@ async fn profile_cmd(action: ProfileCmd) -> Result<ExitCode> {
                 },
                 username: a.username,
                 compose_file: a.compose_file.map(|f| f.canonicalize().unwrap_or(f)),
+                server: None,
                 code_dir: a.code_dir.map(|f| f.canonicalize().unwrap_or(f)),
                 build_command: a.build_command,
             };

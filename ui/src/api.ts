@@ -142,6 +142,8 @@ export interface Profile {
   auth: Auth;
   username?: string | null;
   compose_file?: string | null;
+  /** One of STILLSUIT's servers (local, without its own compose file); none: "default". */
+  server?: string | null;
   code_dir?: string | null;
   build_command?: string | null;
 }
@@ -353,3 +355,43 @@ export function isNewer(latest: string, installed: string): boolean {
   }
   return i.pre && !l.pre;
 }
+
+/** A local server STILLSUIT runs (Settings → Servers). */
+export interface LocalServer {
+  name: string;
+  dir: string;
+  project: string;
+  port: number;
+  imported_from: string | null;
+  url: string;
+  /** The container's state (`running`, …); null when stopped. */
+  state: string | null;
+  profiles: string[];
+}
+
+/** An existing compose setup, as far as taking it in goes. */
+export interface ExistingServer {
+  compose_file: string;
+  project: string;
+  service: string;
+  volume: string | null;
+  config: string | null;
+  port: number | null;
+  running: boolean;
+  /** Why it cannot be moved in (it can still be taken over). */
+  problem: string | null;
+}
+
+export const servers = {
+  list: () => invoke<LocalServer[]>('servers_list'),
+  create: (name: string) => invoke<{ server: LocalServer; profile: string }>('server_create', { name }),
+  start: (name: string) => invoke<string>('server_start', { name }),
+  stop: (name: string) => invoke<string>('server_stop', { name }),
+  /** Output as `server-update` events. */
+  update: (name: string) => invoke<string>('server_update_named', { name }),
+  remove: (name: string, deleteWorld: boolean) => invoke<string>('server_remove', { name, deleteWorld }),
+  inspect: (file: string) => invoke<ExistingServer>('server_inspect', { file }),
+  takeOver: (file: string, profile: string) => invoke<string>('server_take_over', { file, profile }),
+  /** Output as `server-import` events. */
+  moveIn: (file: string, name: string) => invoke<{ server: LocalServer; profile: string }>('server_move_in', { file, name }),
+};

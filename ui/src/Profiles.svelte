@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
-  import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type ProfileDetail } from './api';
+  import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type LocalServer, type ProfileDetail, servers } from './api';
   import ShardColors from './ShardColors.svelte';
   import Doctor from './Doctor.svelte';
 
@@ -15,6 +15,7 @@
     auth: Auth;
     username: string;
     compose_file: string;
+    server: string;
     code_dir: string;
     build_command: string;
   };
@@ -22,7 +23,7 @@
   const DEFAULT_URL: Record<Kind, string> = { local: 'http://127.0.0.1:21025', private: 'http://', mmo: 'https://screeps.com' };
   const blank = (): Form => ({
     name: '', kind: 'local', url: DEFAULT_URL.local, shard: '', branch: 'default', auth: 'password', username: '',
-    compose_file: '', code_dir: '', build_command: '',
+    compose_file: '', server: 'default', code_dir: '', build_command: '',
   });
 
   let list = $state<ProfileDetail[]>([]);
@@ -36,6 +37,14 @@
   let docker = $state<Check[]>([]);
   let build = $state<BuildResult | null>(null);
   let busy = $state('');
+  let ours = $state<LocalServer[]>([]);
+  servers.list().then((l) => (ours = l)).catch(() => {});
+
+  function pickServer(name: string) {
+    form.server = name;
+    const s = ours.find((o) => o.name === name);
+    if (s) form.url = s.url;
+  }
 
   const current = $derived(list.find((p) => p.name === original));
 
@@ -61,7 +70,7 @@
     const q = p.profile;
     form = {
       name: p.name, kind: q.kind, url: q.url, shard: q.shard ?? '', branch: q.branch, auth: q.auth,
-      username: q.username ?? '', compose_file: q.compose_file ?? '', code_dir: q.code_dir ?? '', build_command: q.build_command ?? '',
+      username: q.username ?? '', compose_file: q.compose_file ?? '', server: q.server ?? 'default', code_dir: q.code_dir ?? '', build_command: q.build_command ?? '',
     };
   }
 
@@ -99,7 +108,7 @@
     await act('save', async () => {
       await setup.save(original, f.name, {
         kind: f.kind, url: f.url, shard: f.kind === 'mmo' ? f.shard : null, branch: f.branch, auth: f.auth,
-        username: f.auth === 'password' ? f.username : null, compose_file: f.compose_file || null,
+        username: f.auth === 'password' ? f.username : null, compose_file: f.compose_file || null, server: f.kind === 'local' && !f.compose_file ? f.server : null,
         code_dir: f.code_dir || null, build_command: f.build_command || null,
       });
       await reload(f.name.trim());
@@ -272,6 +281,13 @@
           <label class="radio"><input type="radio" checked={!form.compose_file} onchange={() => (form.compose_file = '')} /> STILLSUIT runs the server (files in its data folder)</label>
           <label class="radio"><input type="radio" checked={!!form.compose_file} onchange={() => pick('compose_file')} /> Use my own docker-compose.yml</label>
           {#if form.compose_file}<p class="small mono">{form.compose_file} <button class="link" onclick={() => pick('compose_file')}>change</button></p>{/if}
+          {#if !form.compose_file && ours.length > 1}
+            <label class="radio">Server
+              <select value={form.server} onchange={(e) => pickServer(e.currentTarget.value)}>
+                {#each ours as o (o.name)}<option value={o.name}>{o.name} (port {o.port})</option>{/each}
+              </select>
+              <span class="small muted">more under Settings → Servers</span></label>
+          {/if}
           {#if !form.compose_file}
             <p class="small {steamStored ? 'ok' : 'muted'}">Steam Web API key: {steamStored ? 'stored in the keychain' : 'not set (the server needs it)'}
               <button class="link" onclick={() => openExternal('https://steamcommunity.com/dev/apikey')}>get one</button></p>

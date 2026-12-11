@@ -8,8 +8,9 @@
   import VoiceRules from './VoiceRules.svelte';
   import Piper from './Piper.svelte';
   import Appearance from './Appearance.svelte';
+  import Servers from './Servers.svelte';
 
-  type Section = 'profiles' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about';
+  type Section = 'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about';
   let {
     section = $bindable<Section>('profiles'),
     profiles,
@@ -20,6 +21,7 @@
 
   const SECTIONS: { id: Section; label: string }[] = [
     { id: 'profiles', label: 'Profiles' },
+    { id: 'servers', label: 'Servers' },
     { id: 'rooms', label: 'Rooms' },
     { id: 'voice', label: 'Voice' },
     { id: 'tabs', label: 'Tabs' },
@@ -104,6 +106,8 @@
     <Rooms {profiles} />
   {:else if section === 'voice'}
     <div class="voice"><Piper /><VoiceRules {profiles} /></div>
+  {:else if section === 'servers'}
+    <Servers {onprofiles} />
   {:else if section === 'appearance'}
     <Appearance {profiles} {onprofiles} />
   {:else if section === 'transfer'}

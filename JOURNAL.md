@@ -2086,3 +2086,22 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - #45 several local servers (own name, port, world; take over or move in an existing one), #46 scenarios created and
   edited in the app, #47 ship keeper-gap and raid-drain. Added to roadmap #13 under Later. The first body of #45
   named the bot project in an example volume name; replaced with a generic one (GitHub keeps the edit history).
+
+## 2026-12-11: several local servers (#45)
+
+- Core `servers` module: "default" stays `<data>/server` (project `stillsuit`, 21025); more in
+  `<data>/servers/<name>/` with `server.toml` (port, where it came from), project `stillsuit-<name>`, ports from 21045
+  in steps of 10 (skipping the bench server's 21035 and ports in use). Create, list, start, stop, state, remove (world
+  only on request). Profiles get `server` (none: default); `compose_file()` follows it.
+- `server::update_file` so Update works per server; `steam_key()` helper.
+- Taking in: `inspect` reads `docker compose config --format json` (STEAM_KEY set to a dummy so a required key does
+  not stop it; only project, launcher service, /screeps volume, config bind, port are kept — never the environment).
+  Refuses moving in setups with more services (MongoDB/Redis) or a bind-mounted world; those can be taken over.
+  `move_in`: the old one must be stopped; new server with the old config minus steamKey lines; new volume labelled
+  for compose; `cp -a` as root in the launcher image, old volume mounted read only; top folder owner copied; on
+  failure the half-made server is removed.
+- App: `local_servers.rs` commands; Settings → Servers (table, new server, take in with Take over / Move in, output
+  with Copy/Close); Profiles → Local server gets a server picker (when there is more than one). Mock covers all.
+- Tests: compose text, steam key stripping, config parsing and refusals, create/list/names; an ignored live test moved
+  a throwaway volume in for real (data and owner kept, config without key, cleaned up). Not yet tried: starting a
+  second real server next to the first (needs the Steam key), moving in the user's real test world.

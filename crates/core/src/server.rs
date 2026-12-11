@@ -260,11 +260,13 @@ pub fn update(name: &str, profile: &crate::profile::Profile, secrets: &dyn crate
             "profile {name} uses its own compose file; update it there (e.g. `screeps-launcher upgrade` in the server's folder)"
         )));
     }
-    let file = profile.compose_file().expect("managed profiles are local");
-    let key = secrets
-        .get(crate::secrets::STEAM_KEY)?
-        .ok_or_else(|| Error::Secret("no Steam key in the keychain; run `stillsuit setup`".into()))?;
-    let compose = Compose::new(&file);
+    update_file(&profile.compose_file().expect("managed profiles are local"), secrets, log)
+}
+
+/// [`update`] for the server whose compose file is `file` (one STILLSUIT runs).
+pub fn update_file(file: &Path, secrets: &dyn crate::secrets::SecretStore, log: &mut dyn FnMut(&str)) -> Result<()> {
+    let key = steam_key(secrets)?;
+    let compose = Compose::new(file);
     let step = |what: &str, r: Result<()>| r.map_err(|e| Error::Command(format!("{what} failed: {e}")));
     log("Stopping the server…");
     step("stopping the server", compose.streamed(&["down"], &key, log))?;
@@ -282,6 +284,11 @@ pub fn update(name: &str, profile: &crate::profile::Profile, secrets: &dyn crate
     let started = step("starting the server", compose.streamed(&["up", "-d"], &key, log));
     steps?;
     started
+}
+
+/// The Steam key the servers STILLSUIT runs need (from the keychain).
+pub fn steam_key(secrets: &dyn crate::secrets::SecretStore) -> Result<String> {
+    secrets.get(crate::secrets::STEAM_KEY)?.ok_or_else(|| Error::Secret("no Steam key in the keychain; run `stillsuit setup`".into()))
 }
 
 /// The server's own CLI (JavaScript, port 21026 inside the container), reached through `docker compose exec`.

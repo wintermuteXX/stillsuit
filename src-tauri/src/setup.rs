@@ -42,6 +42,9 @@ pub struct ProfileInput {
     pub auth: Auth,
     pub username: Option<String>,
     pub compose_file: Option<String>,
+    /// One of STILLSUIT's servers (local profiles without their own compose file); none: "default".
+    #[serde(default)]
+    pub server: Option<String>,
     pub code_dir: Option<String>,
     pub build_command: Option<String>,
 }
@@ -97,7 +100,12 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
         branch: some(input.branch).unwrap_or_else(|| "default".into()),
         auth: input.auth,
         username: some(input.username),
-        compose_file: if input.kind == Kind::Local { some(input.compose_file).map(PathBuf::from) } else { None },
+        compose_file: if input.kind == Kind::Local { some(input.compose_file.clone()).map(PathBuf::from) } else { None },
+        server: if input.kind == Kind::Local && some(input.compose_file).is_none() {
+            some(input.server).filter(|s| s != stillsuit_core::servers::DEFAULT)
+        } else {
+            None
+        },
         code_dir: some(input.code_dir).map(PathBuf::from),
         build_command: some(input.build_command),
     };
