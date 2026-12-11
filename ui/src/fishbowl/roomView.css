@@ -1,6 +1,7 @@
 /* The room view, scoped to its root so it can live inside the main window too. */
 .roomview {
-  --rv-accent: #f0b43c; --rv-muted: #9aa1ab; --rv-fail: #ef6461; --rv-line: rgba(255, 255, 255, 0.12);
+  /* The room view is dark in both themes: the highlight's shade for dark surfaces (theme.ts). */
+  --rv-accent: var(--accent-dark, #f0b43c); --rv-muted: #9aa1ab; --rv-fail: #ef6461; --rv-line: rgba(255, 255, 255, 0.12);
   position: relative; overflow: hidden; background: #0d0e10; color: #e3e5e8; font: 13px/1.4 system-ui, sans-serif;
 }
 .roomview.standalone { height: 100%; }
@@ -107,9 +108,9 @@
 /* Clicked tile: a frame on the room and a panel on the right, like the client's side panel. */
 /* The bot's RoomVisuals, over the room and under the HUD; clicks go through to the room. */
 .roomview .rv-visuals { position: absolute; z-index: 1; pointer-events: none; }
-.roomview .tile-mark { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--rv-accent); border-radius: 2px; pointer-events: none; box-shadow: 0 0 6px rgba(240, 180, 60, 0.6); }
+.roomview .tile-mark { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--rv-accent); border-radius: 2px; pointer-events: none; box-shadow: 0 0 6px color-mix(in srgb, var(--rv-accent) 60%, transparent); }
 /* The panel works on its own (it can be docked outside the room view, in the Control tab's sidebar). */
-.rv-info { --rv-accent: #f0b43c; --rv-muted: #9aa1ab; --rv-line: rgba(255, 255, 255, 0.12); color: #e3e5e8; font-size: 12px; }
+.rv-info { --rv-accent: var(--accent-dark, #f0b43c); --rv-muted: #9aa1ab; --rv-line: rgba(255, 255, 255, 0.12); color: #e3e5e8; font-size: 12px; }
 .rv-info[hidden], .rv-toast[hidden] { display: none !important; }
 /* Over the room (the room view window): on the right, leaving the east arrow free. */
 .roomview > .rv-info {
@@ -163,7 +164,7 @@
 .rv-info dd.id { font: 11px ui-monospace, monospace; color: var(--rv-muted); user-select: all; cursor: copy; }
 .rv-info dd.id:hover { color: var(--rv-accent); }
 /* Short notice, e.g. "ID copied". */
-.rv-toast { margin-top: 6px; --rv-accent: #f0b43c; }
+.rv-toast { margin-top: 6px; --rv-accent: var(--accent-dark, #f0b43c); }
 .roomview > .rv-toast { position: absolute; z-index: 6; right: 54px; bottom: 16px; max-width: min(280px, calc(100% - 64px)); margin: 0; }
 .rv-toast {
   background: #1d2026; color: #e3e5e8; border: 1px solid var(--rv-accent); border-radius: 6px; padding: 5px 10px;

@@ -206,13 +206,11 @@
   .code :global(.hljs-built_in), .code :global(.hljs-variable.constant_) { color: var(--accent); }
   .code :global(.hljs-attr), .code :global(.hljs-property) { color: #7fdbca; }
   .code :global(.hljs-params) { color: var(--text); }
-  @media (prefers-color-scheme: light) {
-    .code :global(.hljs-keyword), .code :global(.hljs-literal) { color: #7c3aed; }
-    .code :global(.hljs-string), .code :global(.hljs-regexp) { color: #2e7d32; }
-    .code :global(.hljs-number) { color: #c2410c; }
-    .code :global(.hljs-title), .code :global(.hljs-title.function_) { color: #1d4ed8; }
-    .code :global(.hljs-attr), .code :global(.hljs-property) { color: #0f766e; }
-  }
+  :global([data-theme='light']) .code :global(.hljs-keyword), :global([data-theme='light']) .code :global(.hljs-literal) { color: #7c3aed; }
+  :global([data-theme='light']) .code :global(.hljs-string), :global([data-theme='light']) .code :global(.hljs-regexp) { color: #2e7d32; }
+  :global([data-theme='light']) .code :global(.hljs-number) { color: #c2410c; }
+  :global([data-theme='light']) .code :global(.hljs-title), :global([data-theme='light']) .code :global(.hljs-title.function_) { color: #1d4ed8; }
+  :global([data-theme='light']) .code :global(.hljs-attr), :global([data-theme='light']) .code :global(.hljs-property) { color: #0f766e; }
   .members li { display: grid; grid-template-columns: 180px 1fr; gap: 8px; padding: 2px 0; border-top: 1px solid var(--line); }
   .members .link { font-family: var(--mono); font-size: 12.5px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-align: left; }

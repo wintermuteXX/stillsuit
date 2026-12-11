@@ -1994,3 +1994,24 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Today the UI already follows `prefers-color-scheme` but cannot be overridden; the room view is always dark.
 - Issue #42: the user wants a choosable highlight colour (today everything is yellow/orange). Most of the UI uses
   `var(--accent)`; a few places hard-code `#f0b43c` and need to move to the variable.
+
+## 2026-12-11: Appearance — light/dark and highlight colour (#41, #42)
+
+- `ui/src/theme.ts`: `stillsuit.theme` (auto/light/dark, Auto = no key) and `stillsuit.accent` in the UI's storage,
+  so they go along with settings export/import with no extra code. `watchAppearance()` runs first in both windows
+  (main, room view window): sets `data-theme` on <html> and `--accent`, `--accent-text`, `--accent-dark`; follows
+  the system's setting (matchMedia) under Auto and changes from the other window (`storage` event). The window frame
+  follows via `setTheme` (new capability `core:window:allow-set-theme`).
+- app.css: light mode is now `:root[data-theme='light']` instead of the media query; ApiRef's code colours likewise.
+  Primary button and the Rankings badge use `--accent-text`.
+- Chosen colours: the dark shade is lightened until 4.5:1 on the dark background, the light shade darkened until 3:1
+  on white (like the default's #b97a00); text on it is #1a1a1a or white by contrast. The default keeps its
+  hand-picked shades. A hint when a chosen colour is close to the warning colour (not for the default yellow, which
+  is close by design; found in the mock).
+- The room view stays dark (open question of #41 decided that way); its accent comes from `--accent-dark`, also the
+  tile mark's glow. The world map's picked-room frame reads `--accent-dark`. Shard colours, game colours and chart
+  colours stay fixed.
+- Settings → Appearance (Appearance.svelte): Auto/Light/Dark, eight presets, a colour picker, Reset, a sample. Guide,
+  Help and CHANGELOG (0.4.2 unreleased) updated. Tests: theme.test.ts (contrast, shades, text colour, warning).
+- Checked in the mock: light + blue, dark + pink, Reset and Auto; Auto follows an emulated system switch; the room
+  view window (second tab) picks up a colour changed in the main window. vitest 38, svelte-check, build, clippy pass.

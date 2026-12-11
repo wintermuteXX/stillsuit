@@ -346,7 +346,9 @@
       }
       ctx.stroke();
     }
-    for (const [room, color] of [[hover?.room, 'rgba(255,255,255,0.8)'], [picked, '#f0b43c']] as const) {
+    // The map is dark in both themes: the highlight's shade for dark surfaces.
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent-dark').trim() || '#f0b43c';
+    for (const [room, color] of [[hover?.room, 'rgba(255,255,255,0.8)'], [picked, accent]] as const) {
       const p = room ? parse(room) : null;
       if (!p) continue;
       ctx.strokeStyle = color;

@@ -6,6 +6,16 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## 0.4.2 — unreleased
+
+### Added
+
+- **Settings → Appearance:** light or dark, or Auto (the default), which follows your system's setting and switches
+  along with it; the window frame follows too where the system allows. And the **highlight colour**: one of the
+  presets or any colour. In light mode a darker shade of it is used where it would be hard to read, and text on it
+  turns white or black as needed. It applies at once in every window and goes along with settings export/import. The
+  room view stays dark, like the game.
+
 ## 0.4.1 — 2026-12-07
 
 Tested on Linux. Windows and macOS have hardly been tried yet: reports from there are especially welcome

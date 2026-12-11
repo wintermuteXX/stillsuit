@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Control and fishbowl windows: core events, notifications, fullscreen. App commands are the fixed list in main.rs; no shell access.",
+  "description": "Control and fishbowl windows: core events, notifications, fullscreen, the frame's light/dark theme. App commands are the fixed list in main.rs; no shell access.",
   "windows": [
     "main",
     "fishbowl"
@@ -10,6 +10,7 @@
     "core:default",
     "notification:default",
     "core:window:allow-set-fullscreen",
-    "core:window:allow-is-fullscreen"
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-theme"
   ]
 }

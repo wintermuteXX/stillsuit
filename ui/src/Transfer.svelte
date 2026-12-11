@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
+  import { applyAppearance } from './theme';
 
   // Moving STILLSUIT to another computer: the settings into one file, and back. Logins (tokens, passwords) and the
   // Steam key are never in the file: they stay in this computer's keychain, so on the new one each profile logs in
@@ -65,6 +66,7 @@
     try {
       const backup = await invoke<string | null>('settings_import', { path: opened.path, only: picked });
       if (views) for (const [k, v] of Object.entries(opened.ui)) localStorage.setItem(k, v);
+      if (views) applyAppearance();
       done = true;
       msg = {
         text: `Imported ${picked.length} file${picked.length === 1 ? '' : 's'}${views && Object.keys(opened.ui).length ? ' and the view choices' : ''}.` +

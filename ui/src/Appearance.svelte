@@ -1,0 +1,75 @@
+<script lang="ts">
+  // Settings → Appearance: light or dark and the highlight colour. Takes effect at once, in every window.
+  import { DEFAULT_ACCENT, PRESETS, nearWarning, setAccent, setTheme, storedAccent, storedTheme, type Theme } from './theme';
+
+  const THEMES: { id: Theme; label: string; hint: string }[] = [
+    { id: 'auto', label: 'Auto', hint: 'follows the system and switches along with it' },
+    { id: 'light', label: 'Light', hint: '' },
+    { id: 'dark', label: 'Dark', hint: '' },
+  ];
+
+  let theme = $state<Theme>(storedTheme());
+  let accent = $state<string>(storedAccent() ?? DEFAULT_ACCENT);
+
+  function pickTheme(t: Theme) {
+    theme = t;
+    setTheme(t);
+  }
+  function pickAccent(c: string) {
+    accent = c.toLowerCase();
+    setAccent(accent);
+  }
+</script>
+
+<div class="appearance">
+  <section>
+    <h3>Light or dark</h3>
+    <div class="choices" role="radiogroup" aria-label="Light or dark">
+      {#each THEMES as t (t.id)}
+        <label class="check">
+          <input type="radio" name="theme" checked={theme === t.id} onchange={() => pickTheme(t.id)} />
+          {t.label}{#if t.hint}<span class="small muted"> — {t.hint}</span>{/if}
+        </label>
+      {/each}
+    </div>
+    <p class="small muted">The room view stays dark, like the game.</p>
+  </section>
+
+  <section>
+    <h3>Highlight colour</h3>
+    <p class="small muted">Buttons, the active tab, links and marks. In light mode a darker shade of it is used where needed, so it stays readable.</p>
+    <div class="row">
+      {#each PRESETS as c (c)}
+        <button class="swatch" class:on={accent === c} style:background={c} aria-label="Highlight {c}" aria-pressed={accent === c} onclick={() => pickAccent(c)}></button>
+      {/each}
+      <label class="own">Own colour <input type="color" value={accent} oninput={(e) => pickAccent((e.target as HTMLInputElement).value)} /></label>
+      <button onclick={() => pickAccent(DEFAULT_ACCENT)} disabled={accent === DEFAULT_ACCENT}>Reset</button>
+    </div>
+    {#if nearWarning(accent)}
+      <p class="small warn">This colour is close to the warning colour, so warnings stand out less.</p>
+    {/if}
+    <div class="row sample">
+      <button class="primary">Primary button</button>
+      <button>Button</button>
+      <span class="link-sample">A link</span>
+    </div>
+  </section>
+  <p class="small muted">Stored with the view choices; goes along with Export / import.</p>
+</div>
+
+<style>
+  .appearance { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  h3 { margin: 0 0 6px; font-size: 14px; }
+  .choices { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+  .swatch.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
+  .own { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+  .own input { width: 36px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
+  .sample { margin-top: 10px; }
+  .link-sample { color: var(--accent); text-decoration: underline; }
+  .warn { color: var(--warn); }
+  .check { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .small { font-size: 12.5px; }
+</style>

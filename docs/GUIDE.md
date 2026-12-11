@@ -235,8 +235,11 @@ reference, offline, with search (`/`) and the official examples.
 - **Rooms:** one table to pin, bookmark or exclude rooms, what the fishbowl looks for, and where the room view
   finds your objects' memory.
 - **Tabs:** hide tabs, add web pages as tabs.
+- **Appearance:** light or dark, or **Auto** (the default: follows your system's setting and switches along with
+  it), and the highlight colour (presets or any colour; in light mode a darker shade is used where it would be hard
+  to read). Takes effect at once in every window; the room view stays dark.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
-  tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices. Logins (tokens,
+  tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices (appearance among them). Logins (tokens,
   passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first
   which settings are new or would be replaced, lets you pick, and keeps a copy of every file it replaces.
 - **Diagnostics:** the log file, a summary to copy into a bug report (without logins), and **Report a problem**.

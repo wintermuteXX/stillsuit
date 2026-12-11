@@ -391,7 +391,7 @@
   .badge.dot { display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 1px #0008; }
   .who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .name small { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--accent); color: #1b1e23; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .name small { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--accent); color: var(--accent-text); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
   .bar { height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
   .bar i { display: block; height: 100%; background: color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 2px; }
   .row.me .bar i { background: var(--accent); }

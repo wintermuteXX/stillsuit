@@ -7,8 +7,9 @@
   import Transfer from './Transfer.svelte';
   import VoiceRules from './VoiceRules.svelte';
   import Piper from './Piper.svelte';
+  import Appearance from './Appearance.svelte';
 
-  type Section = 'profiles' | 'rooms' | 'voice' | 'tabs' | 'transfer' | 'diagnostics' | 'about';
+  type Section = 'profiles' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about';
   let {
     section = $bindable<Section>('profiles'),
     profiles,
@@ -22,6 +23,7 @@
     { id: 'rooms', label: 'Rooms' },
     { id: 'voice', label: 'Voice' },
     { id: 'tabs', label: 'Tabs' },
+    { id: 'appearance', label: 'Appearance' },
     { id: 'transfer', label: 'Export / import' },
     { id: 'diagnostics', label: 'Diagnostics' },
     { id: 'about', label: 'About' },
@@ -102,6 +104,8 @@
     <Rooms {profiles} />
   {:else if section === 'voice'}
     <div class="voice"><Piper /><VoiceRules {profiles} /></div>
+  {:else if section === 'appearance'}
+    <Appearance />
   {:else if section === 'transfer'}
     <Transfer />
   {:else if section === 'diagnostics'}
