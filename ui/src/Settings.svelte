@@ -105,7 +105,7 @@
   {:else if section === 'voice'}
     <div class="voice"><Piper /><VoiceRules {profiles} /></div>
   {:else if section === 'appearance'}
-    <Appearance />
+    <Appearance {profiles} {onprofiles} />
   {:else if section === 'transfer'}
     <Transfer />
   {:else if section === 'diagnostics'}

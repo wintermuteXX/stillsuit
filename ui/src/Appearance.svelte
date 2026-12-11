@@ -1,6 +1,17 @@
 <script lang="ts">
   // Settings → Appearance: light or dark and the highlight colour. Takes effect at once, in every window.
   import { DEFAULT_ACCENT, PRESETS, nearWarning, setAccent, setTheme, storedAccent, storedTheme, type Theme } from './theme';
+  import type { ProfileView } from './api';
+  import ShardColors from './ShardColors.svelte';
+
+  let { profiles, onprofiles }: { profiles: ProfileView[]; onprofiles: () => void } = $props();
+  // Shard colours belong to an MMO profile; with several, pick which.
+  const mmo = $derived(profiles.filter((p) => p.kind === 'mmo'));
+  let shardProfile = $state('');
+  $effect(() => {
+    if (!mmo.some((p) => p.name === shardProfile)) shardProfile = mmo[0]?.name ?? '';
+  });
+  const picked = $derived(mmo.find((p) => p.name === shardProfile));
 
   const THEMES: { id: Theme; label: string; hint: string }[] = [
     { id: 'auto', label: 'Auto', hint: 'follows the system and switches along with it' },
@@ -54,7 +65,30 @@
       <span class="link-sample">A link</span>
     </div>
   </section>
-  <p class="small muted">Stored with the view choices; goes along with Export / import.</p>
+
+  <section>
+    <h3>Shard colours</h3>
+    <p class="small muted">Each MMO shard you use has a colour, shown wherever shards are told apart (sidebar, console, Empire, Market,
+      room view, Stats). ↺ goes back to the colour STILLSUIT picks.</p>
+    {#if !mmo.length}
+      <p class="small muted">No MMO profile yet (Settings → Profiles).</p>
+    {:else}
+      {#if mmo.length > 1}
+        <label class="pick">Profile
+          <select bind:value={shardProfile}>
+            {#each mmo as p (p.name)}<option value={p.name}>{p.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if picked && !picked.login}
+        <p class="small muted">Profile {picked.name} is not logged in, so its shards are unknown (Settings → Profiles → Login).</p>
+      {:else if picked}
+        <ShardColors profile={picked.name} start={picked.shard} onchange={onprofiles} />
+      {/if}
+    {/if}
+  </section>
+  <p class="small muted">Light or dark and the highlight colour are stored with the view choices; shard colours with the profile. Both go
+    along with Export / import.</p>
 </div>
 
 <style>
@@ -72,4 +106,5 @@
   .warn { color: var(--warn); }
   .check { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
   .small { font-size: 12.5px; }
+  .pick { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 </style>

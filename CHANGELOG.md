@@ -15,6 +15,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   presets or any colour. In light mode a darker shade of it is used where it would be hard to read, and text on it
   turns white or black as needed. It applies at once in every window and goes along with settings export/import. The
   room view stays dark, like the game.
+- **Shard colours** are also in Settings → Appearance (still in Profiles too), and each has ↺ to go back to the
+  colour STILLSUIT picks.
 
 ## 0.4.1 — 2026-12-07
 

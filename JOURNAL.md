@@ -2017,3 +2017,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   view window (second tab) picks up a colour changed in the main window. vitest 38, svelte-check, build, clippy pass.
 - After the commit svelte-check failed: the apostrophe in "system's" ended Help.svelte's single-quoted string (the
   build itself had passed before that edit). Reworded; svelte-check, build and tests pass again.
+- Shard colours in Appearance too (the user's wish): they were already settable in Profiles → Shards (per MMO
+  profile, `profiles.toml`). The table is now `ShardColors.svelte`, used in Profiles and in Appearance (with a profile
+  choice when there are several MMO profiles, a hint when not logged in); new ↺ per shard back to the picked colour
+  (`shard_color_set` with null). Checked in the mock: set purple, ↺, Profiles table unchanged.
