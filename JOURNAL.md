@@ -2067,3 +2067,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   with the launcher's Node and `deps/yarn/bin/yarn.js upgrade` (package.json asks for `*`, so newest versions, pinned
   `resolutions` kept). Errors now name the step. Checked the path read-only in the user's container with
   `yarn outdated`: screeps and mods current, only the pinned packages listed (Wanted = Current).
+- Second real Update by the user: `apply`, then `yarn upgrade` (29 s): screeps@4.3.4, screepsmod-auth 2.10.1,
+  screepsmod-admin-utils 1.37.1; the pinned packages stayed (cacache 15.3.0, ssri 8.0.1, passport-steam 1.0.17,
+  minipass-fetch 2.1.2). Server started; afterwards (read only) `docker compose ps` running and `stillsuit server
+  version -p local` → "screeps 4.3.4, up to date". #44 done.
