@@ -1992,3 +1992,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 
 - The user wants a choice of Auto / Light / Dark for the whole program, Auto (follow the system) as default. Issue #41.
   Today the UI already follows `prefers-color-scheme` but cannot be overridden; the room view is always dark.
+- Issue #42: the user wants a choosable highlight colour (today everything is yellow/orange). Most of the UI uses
+  `var(--accent)`; a few places hard-code `#f0b43c` and need to move to the variable.
