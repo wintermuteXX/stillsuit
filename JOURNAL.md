@@ -2027,3 +2027,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   veil so the old room does not jump; re-showing the same room (renderer rebuilt) keeps the zoom. The mock gained
   `fishbowl_pick` and `fishbowl_step` (they send `fishbowl-room` as the app does). Checked in the mock: 2.3× → arrow
   north (W7N8) → 1×; zoomed again → jump to W1N4 → 1×.
+
+## 2026-12-11: issue #44, private server version and update
+
+- The user asked how the private server is updated after its security update (Discord: 4.3.4 is current). Found:
+  npm `screeps` latest = 4.3.4 (2026-12-09); `/api/version` reports the installed `packageVersion`; the launcher keeps
+  installed versions across restarts (yarn.lock) and updates only with `screeps-launcher upgrade`; `compose up -d`
+  does not pull. Issue #44: show the version, check against npm, an Update button for the managed server.
