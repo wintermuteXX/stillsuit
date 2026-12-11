@@ -683,7 +683,11 @@ fn server_cmd(action: ServerCmd, profile: Option<&str>) -> Result<ExitCode> {
 async fn server_version(profile: Option<&str>) -> Result<ExitCode> {
     let profiles = Profiles::load()?;
     let (name, p) = profiles.resolve(profile)?;
-    let installed = stillsuit_core::api::Api::new(&p.url).version().await?.package;
+    let installed = match stillsuit_core::api::Api::new(&p.url).version().await?.package {
+        Some(v) => Some(v),
+        // screepsmod-admin-utils leaves the version out of /api/version: ask the container.
+        None => server::installed_version(p),
+    };
     let latest = server::latest_release().await;
     match (&installed, &latest) {
         (Some(i), Ok(l)) if server::is_newer(l, i) => println!("{name}: screeps {i}; {l} is out (stillsuit server update)"),

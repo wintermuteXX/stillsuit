@@ -172,10 +172,30 @@ async fn public_status(p: &Profile) -> Status {
     s
 }
 
+/// Installed server package versions read from local containers (profile → when, version), for a few minutes:
+/// the status is asked every 10 seconds and `docker compose exec` is not free.
+static LOCAL_VERSIONS: std::sync::Mutex<std::collections::BTreeMap<String, (std::time::Instant, Option<String>)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// The local server's package version when its `/api/version` leaves it out (screepsmod-admin-utils does).
+async fn local_version(name: &str, p: &Profile) -> Option<String> {
+    if let Some((at, v)) = LOCAL_VERSIONS.lock().unwrap().get(name) {
+        if at.elapsed() < std::time::Duration::from_secs(600) {
+            return v.clone();
+        }
+    }
+    let q = p.clone();
+    let v = async_runtime::spawn_blocking(move || server::installed_version(&q)).await.ok().flatten();
+    LOCAL_VERSIONS.lock().unwrap().insert(name.to_string(), (std::time::Instant::now(), v.clone()));
+    v
+}
+
 #[tauri::command]
 async fn status(state: State<'_, AppState>, name: String) -> CmdResult<Status> {
     let (name, p) = profile(Some(&name))?;
     let mut s = public_status(&p).await;
+    if s.reachable && s.package_version.is_none() && p.kind == Kind::Local {
+        s.package_version = local_version(&name, &p).await;
+    }
     if s.reachable && p.auth != Auth::None {
         // One retry with a fresh login: tokens of private servers expire.
         for fresh in [false, true] {
@@ -208,6 +228,7 @@ async fn run_doctor(name: String) -> CmdResult<Vec<Check>> {
 
 async fn server_action(name: &str, up: bool) -> CmdResult<String> {
     let (name, p) = profile(Some(name))?;
+    LOCAL_VERSIONS.lock().unwrap().remove(&name);
     async_runtime::spawn_blocking(move || {
         if up {
             server::start(&name, &p, &Keyring).map(|_| format!("Server of {name} is starting."))
@@ -274,6 +295,7 @@ async fn server_update(app: AppHandle, name: String) -> CmdResult<String> {
     })
     .await;
     UPDATING_SERVER.store(false, Ordering::SeqCst);
+    LOCAL_VERSIONS.lock().unwrap().remove(&name);
     let result = result.map_err(err)?;
     stillsuit_core::diag::log(if result.is_ok() { "info" } else { "error" }, &format!("server update of {name}: {}", result.as_ref().map(|_| "done".to_string()).unwrap_or_else(|e| e.to_string())));
     result.map(|_| format!("Server of {name} updated and starting.")).map_err(err)

@@ -181,6 +181,21 @@ pub fn is_newer(latest: &str, installed: &str) -> bool {
     }
 }
 
+/// The installed version of the server package, read inside the running container (`node_modules/screeps/
+/// package.json` in the launcher's folder). For servers whose `/api/version` does not say it: screepsmod-admin-utils
+/// replaces that answer and leaves `packageVersion` out. `None` when the server is not running or laid out otherwise.
+pub fn installed_version(profile: &crate::profile::Profile) -> Option<String> {
+    let file = profile.compose_file()?;
+    let mut cmd = Compose::new(&file).command(&["exec", "-T", "screeps", "cat", "node_modules/screeps/package.json"]).ok()?;
+    cmd.env("STEAM_KEY", std::env::var("STEAM_KEY").unwrap_or_else(|_| "unused".into()));
+    let out = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+    v["version"].as_str().map(String::from)
+}
+
 impl Compose {
     /// Runs a command and hands every line it prints (stdout and stderr) to `log` as it comes.
     fn run_streamed(mut cmd: Command, log: &mut dyn FnMut(&str)) -> Result<()> {

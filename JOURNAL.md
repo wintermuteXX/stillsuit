@@ -2052,3 +2052,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   tile, hint, confirm text, 14 lines, then "4.3.4 · up to date". Fixed two missing spaces Svelte dropped at block
   edges. Workspace tests, clippy, vitest (39), svelte-check, build pass.
 - Not yet run against a real server (needs downloads or the user's own server; asked the user).
+- Real test by the user: "Version not reported". Asked the user's local server (read only): `/api/version` has no
+  `packageVersion`. The backend has set it since 2018 and `require('screeps')` resolves fine in the container
+  (4.3.4, backend 3.3.3: the user's server is already current). Cause: screepsmod-admin-utils (in our template)
+  replaces the `/api/version` route with its own answer and has `packageVersion` commented out. Fix:
+  `server::installed_version()` reads `node_modules/screeps/package.json` in the container (`docker compose exec`)
+  for local profiles when the API leaves it out; the app caches it 10 minutes per profile (status is asked every 10 s)
+  and forgets it on start/stop/update; the CLI uses it too. `stillsuit server version -p local` → "screeps 4.3.4, up
+  to date" (0.25 s). Guide says where the version comes from.
