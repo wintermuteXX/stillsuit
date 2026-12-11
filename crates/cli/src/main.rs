@@ -156,6 +156,10 @@ enum ServerCmd {
     Down,
     /// Show the containers
     Ps,
+    /// Show the server's version and whether a newer one is out (npm)
+    Version,
+    /// Update the server STILLSUIT runs: newest launcher image, server package and mods (data is kept)
+    Update,
 }
 
 #[derive(Subcommand)]
@@ -334,6 +338,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Doctor { profile, json } => doctor_cmd(profile.as_deref(), json).await,
         Cmd::Status { profile } => status_cmd(profile.as_deref()).await,
         Cmd::Setup { force, steam_key_stdin } => setup_cmd(force, steam_key_stdin),
+        Cmd::Server { action: ServerCmd::Version, profile } => server_version(profile.as_deref()).await,
         Cmd::Server { action, profile } => server_cmd(action, profile.as_deref()),
         Cmd::Profile { action } => profile_cmd(action).await,
         Cmd::Console { expression, profile, seconds } => {
@@ -657,6 +662,11 @@ fn server_cmd(action: ServerCmd, profile: Option<&str>) -> Result<ExitCode> {
             server::stop(&name, p)?;
             println!("Server stopped; data is kept.");
         }
+        ServerCmd::Version => unreachable!("handled in main"),
+        ServerCmd::Update => {
+            server::update(&name, p, &Keyring, &mut |line| println!("{line}"))?;
+            println!("Updated; the server is starting. Check the version with `stillsuit server version`.");
+        }
         ServerCmd::Ps => {
             let states = compose.ps()?;
             if states.is_empty() {
@@ -666,6 +676,20 @@ fn server_cmd(action: ServerCmd, profile: Option<&str>) -> Result<ExitCode> {
                 println!("{:12} {:10} {}", s.service, s.state, s.status);
             }
         }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn server_version(profile: Option<&str>) -> Result<ExitCode> {
+    let profiles = Profiles::load()?;
+    let (name, p) = profiles.resolve(profile)?;
+    let installed = stillsuit_core::api::Api::new(&p.url).version().await?.package;
+    let latest = server::latest_release().await;
+    match (&installed, &latest) {
+        (Some(i), Ok(l)) if server::is_newer(l, i) => println!("{name}: screeps {i}; {l} is out (stillsuit server update)"),
+        (Some(i), Ok(_)) => println!("{name}: screeps {i}, up to date"),
+        (Some(i), Err(e)) => println!("{name}: screeps {i} (could not check npm: {e})"),
+        (None, _) => println!("{name}: the server does not report its version"),
     }
     Ok(ExitCode::SUCCESS)
 }

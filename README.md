@@ -17,7 +17,7 @@ It works with the official MMO, with any private server, and with a local test s
 - **Room view** with the *fishbowl*, which picks the liveliest room by itself; move around with the
   keyboard, look at any object, and act by hand: flags, construction sites, safe mode, killing a creep, destroying a
   structure, giving up a room, placing the first spawn.
-- **Control:** status tiles, the live console, starting and stopping the local server, and a doctor that checks
+- **Control:** status tiles, the live console, starting, stopping and updating the local server, and a doctor that checks
   everything and says how to fix it.
 - **Empire** and **Power creeps:** all your rooms and power creeps across the shards at a glance.
 - **World map:** who owns which room, minerals, player badges, sources, ranks; double-click opens the room.
@@ -48,7 +48,8 @@ especially welcome: **Report a problem…** in the app's Help opens the bug form
 [docs/TESTING.md](docs/TESTING.md).
 
 **Your data:** STILLSUIT sends nothing about you to its makers or anyone else; there is no tracking. It talks to the
-servers of your profiles, to GitHub for updates, and to official Screeps pages for the world map's terrain pictures
+servers of your profiles, to GitHub for updates, to npm once a day for the newest private server version (only
+when a private server is shown), and to official Screeps pages for the world map's terrain pictures
 and the API examples. Piper voices, open-source bots and Docker are downloaded only when you ask for them. Logins stay
 in your system's keychain; what STILLSUIT records stays on your computer. ("Telemetry" in the name is about your bot,
 shown to you.)

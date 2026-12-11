@@ -139,6 +139,124 @@ pub fn stop(name: &str, profile: &crate::profile::Profile) -> Result<PathBuf> {
     Ok(file)
 }
 
+// ---- version and update ----
+
+/// Where the newest release of the server package is announced in machine-readable form: the `latest` dist-tag of
+/// the `screeps` package on npm (the developers announce releases on Discord; GitHub releases are not kept up).
+pub const NPM_LATEST: &str = "https://registry.npmjs.org/screeps/latest";
+
+/// The newest released version of the `screeps` server package. One request to npm; nothing about the user is sent.
+pub async fn latest_release() -> Result<String> {
+    let http_err = |e: reqwest::Error| Error::Http { url: NPM_LATEST.into(), message: e.to_string() };
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("stillsuit/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(http_err)?;
+    let v: Value = client.get(NPM_LATEST).send().await.map_err(http_err)?.error_for_status().map_err(http_err)?.json().await.map_err(http_err)?;
+    parse_npm_latest(&v).ok_or_else(|| Error::Http { url: NPM_LATEST.into(), message: "no version in the answer".into() })
+}
+
+pub fn parse_npm_latest(v: &Value) -> Option<String> {
+    v["version"].as_str().filter(|s| !s.is_empty()).map(String::from)
+}
+
+/// Whether `latest` is a newer version than `installed` (`x.y.z`, a pre-release such as `4.3.0-beta` is older than
+/// its release). Unreadable versions count as not newer.
+pub fn is_newer(latest: &str, installed: &str) -> bool {
+    fn parse(v: &str) -> Option<(Vec<u64>, bool)> {
+        let v = v.trim().trim_start_matches('v');
+        let (core, pre) = match v.split_once('-') {
+            Some((c, _)) => (c, true),
+            None => (v, false),
+        };
+        let nums = core.split('.').map(|n| n.parse().ok()).collect::<Option<Vec<u64>>>()?;
+        Some((nums, pre))
+    }
+    let (Some((l, lpre)), Some((i, ipre))) = (parse(latest), parse(installed)) else { return false };
+    match l.cmp(&i) {
+        std::cmp::Ordering::Greater => true,
+        std::cmp::Ordering::Less => false,
+        std::cmp::Ordering::Equal => ipre && !lpre,
+    }
+}
+
+impl Compose {
+    /// Runs a command and hands every line it prints (stdout and stderr) to `log` as it comes.
+    fn run_streamed(mut cmd: Command, log: &mut dyn FnMut(&str)) -> Result<()> {
+        let mut child = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| Error::Command(format!("docker: {e}")))?;
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let mut readers = Vec::new();
+        let out: Box<dyn std::io::Read + Send> = Box::new(child.stdout.take().expect("piped"));
+        let err: Box<dyn std::io::Read + Send> = Box::new(child.stderr.take().expect("piped"));
+        for pipe in [out, err] {
+            let tx = tx.clone();
+            readers.push(std::thread::spawn(move || {
+                use std::io::BufRead;
+                for line in std::io::BufReader::new(pipe).lines().map_while(|l| l.ok()) {
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+            }));
+        }
+        drop(tx);
+        for line in rx {
+            log(&line);
+        }
+        for r in readers {
+            let _ = r.join();
+        }
+        let status = child.wait().map_err(|e| Error::Command(e.to_string()))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(Error::Command(format!("docker compose failed ({status})")))
+        }
+    }
+
+    fn streamed(&self, args: &[&str], steam_key: &str, log: &mut dyn FnMut(&str)) -> Result<()> {
+        log(&format!("$ docker compose {}", args.join(" ")));
+        let mut cmd = self.command(args)?;
+        cmd.env("STEAM_KEY", steam_key);
+        Self::run_streamed(cmd, log)
+    }
+}
+
+/// Updates the server STILLSUIT runs: stops it, pulls the newest launcher image, lets the launcher upgrade the
+/// server package, mods and bots (`screeps-launcher upgrade`; a restart alone keeps the installed versions, they are
+/// locked in its `yarn.lock`), and starts it again. Every line of output goes to `log`. On a failure the server is
+/// started again as it was. The data (world, users, code) stays in its volume.
+pub fn update(name: &str, profile: &crate::profile::Profile, secrets: &dyn crate::secrets::SecretStore, log: &mut dyn FnMut(&str)) -> Result<()> {
+    if !profile.is_managed() {
+        return Err(Error::Profile(format!(
+            "profile {name} uses its own compose file; update it there (e.g. `screeps-launcher upgrade` in the server's folder)"
+        )));
+    }
+    let file = profile.compose_file().expect("managed profiles are local");
+    let key = secrets
+        .get(crate::secrets::STEAM_KEY)?
+        .ok_or_else(|| Error::Secret("no Steam key in the keychain; run `stillsuit setup`".into()))?;
+    let compose = Compose::new(&file);
+    log("Stopping the server…");
+    compose.streamed(&["down"], &key, log)?;
+    let steps = (|| -> Result<()> {
+        log("Fetching the newest launcher image…");
+        compose.streamed(&["pull"], &key, log)?;
+        log("Upgrading the server package and mods (this can take a few minutes)…");
+        compose.streamed(&["run", "--rm", "--no-deps", "screeps", "upgrade"], &key, log)
+    })();
+    log("Starting the server…");
+    let started = compose.streamed(&["up", "-d"], &key, log);
+    steps?;
+    started
+}
+
 /// The server's own CLI (JavaScript, port 21026 inside the container), reached through `docker compose exec`.
 /// It changes the world directly, so it is only used for local profiles.
 pub struct ServerCli {
@@ -243,6 +361,19 @@ mod tests {
         let array = r#"[{"Service":"screeps","State":"running","Status":"Up"}]"#;
         assert_eq!(parse_ps(array)[0].service, "screeps");
         assert!(parse_ps("").is_empty());
+    }
+
+    #[test]
+    fn newer_versions() {
+        assert!(is_newer("4.3.4", "4.3.2"));
+        assert!(is_newer("4.10.0", "4.9.9"));
+        assert!(is_newer("4.3.0", "4.3.0-beta.11"));
+        assert!(!is_newer("4.3.4", "4.3.4"));
+        assert!(!is_newer("4.3.2", "4.3.4"));
+        assert!(!is_newer("4.3.0-beta", "4.3.0"));
+        assert!(!is_newer("garbage", "4.3.4"));
+        assert_eq!(parse_npm_latest(&serde_json::json!({"name":"screeps","version":"4.3.4"})).as_deref(), Some("4.3.4"));
+        assert_eq!(parse_npm_latest(&serde_json::json!({"error":"Not found"})), None);
     }
 
     #[test]

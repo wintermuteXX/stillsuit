@@ -98,6 +98,14 @@ the right the room view's menu, the room data of a clicked tile, the local serve
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
 console. A click on a tile in the room view shows what is there in the sidebar. More in [The room view](#the-room-view).
 
+**Private server version:** a private server reports which version of the server package (`screeps`) it runs; the
+Server tile shows it, and STILLSUIT compares it once a day with the newest release on npm (where the developers
+publish it). When a newer one is out, the tile says so. For the local server STILLSUIT runs itself, **Local server →
+Update** brings it up to date: after you confirm, it stops the server, fetches the newest launcher image, lets the
+launcher upgrade the server package and mods (`screeps-launcher upgrade`), and starts it again, showing the output as
+it goes. The world, users and code are kept. A restart alone does not update: the launcher keeps the installed
+versions. With your own compose file, update it there.
+
 **Console commands.** `↑` and `↓` in the console's input bring back what you ran before. **Commands** next to Run
 shows instead of the lines:
 

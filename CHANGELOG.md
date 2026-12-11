@@ -15,6 +15,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   presets or any colour. In light mode a darker shade of it is used where it would be hard to read, and text on it
   turns white or black as needed. It applies at once in every window and goes along with settings export/import. The
   room view stays dark, like the game.
+- **Private server version:** the Server tile shows which version of the server package a private server runs and
+  says when a newer one is out (checked against npm once a day). The local server STILLSUIT runs gets an **Update**
+  button (Control → Local server): newest launcher image, server package and mods, with the output shown; the world,
+  users and code are kept. Also `stillsuit server version` and `stillsuit server update`.
 - **Shard colours** are also in Settings → Appearance (still in Profiles too), and each has ↺ to go back to the
   colour STILLSUIT picks.
 

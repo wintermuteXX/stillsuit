@@ -3,7 +3,7 @@
   import { getVersion } from '@tauri-apps/api/app';
   import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
-  import { api, type UpdateInfo, type ProfileView, type Status } from './api';
+  import { api, isNewer, type UpdateInfo, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
   import Fold from './Fold.svelte';
   import Voice from './Voice.svelte';
@@ -114,6 +114,7 @@
     unlistenProgress.then((u) => u());
     clearInterval(timer);
     unlistenRefresh.then((u) => u());
+    unlistenServerUpdate.then((u) => u());
   });
 
   async function act(label: string, fn: () => Promise<string>) {
@@ -127,6 +128,36 @@
       busy = '';
       refresh();
     }
+  }
+
+  // The server package: which version runs (private servers report it) and the newest release (npm, once a day).
+  let latest = $state<string | null>(null);
+  let latestError = $state('');
+  async function checkLatest(force = false) {
+    latestError = '';
+    try {
+      latest = await api.serverLatest(force);
+    } catch (e) {
+      latestError = String(e);
+    }
+  }
+  $effect(() => {
+    if (status?.package_version && current?.kind !== 'mmo' && latest == null) untrack(() => checkLatest());
+  });
+  const outdated = $derived(!!(latest && status?.package_version && current?.kind !== 'mmo' && isNewer(latest, status.package_version)));
+
+  // Updating the server STILLSUIT runs: its output, line by line.
+  let updateLog = $state<string[]>([]);
+  let logBox = $state<HTMLPreElement>();
+  const unlistenServerUpdate = listen<{ profile: string; line: string }>('server-update', (e) => {
+    updateLog = [...updateLog.slice(-400), e.payload.line];
+    requestAnimationFrame(() => logBox?.scrollTo(0, logBox.scrollHeight));
+  });
+  function serverUpdate() {
+    const to = latest ? ` to ${latest}` : '';
+    if (!confirm(`Update the server of ${selected}${to}? It stops for a few minutes: the newest launcher image is fetched and the server package and mods are upgraded, then it starts again. The world, users and code are kept.`)) return;
+    updateLog = [];
+    act('update', () => api.serverUpdate(selected));
   }
 
   const serverUp = () => act('up', () => api.serverUp(selected));
@@ -162,7 +193,9 @@
     <div class="tile">
       <div class="label">Server</div>
       <div class="value {status?.reachable ? 'ok' : status ? 'fail' : ''}">{status == null ? '…' : status.reachable ? 'Up' : 'Down'}</div>
-      <div class="sub">{status?.reachable ? `protocol ${status.protocol ?? '?'} · ${status.users ?? '?'} users` : (status?.error ?? '')}</div>
+      <div class="sub" title={status?.package_version ? `Server package screeps ${status.package_version}${latest ? `; newest release ${latest}` : ''}` : ''}>
+        {#if status?.reachable}{#if status.package_version}<span class:warn={outdated}>v{status.package_version}</span>{' · '}{/if}protocol {status.protocol ?? '?'} · {status.users ?? '?'} users{:else}{status?.error ?? ''}{/if}</div>
+      {#if outdated}<div class="sub warn">{latest} is out{current?.managed ? ' (Local server → Update)' : ''}</div>{/if}
     </div>
     <div class="tile">
       <div class="label">Tick</div>
@@ -205,7 +238,18 @@
           <div class="row">
             <button onclick={serverUp} disabled={!!busy || status?.reachable}>{busy === 'up' ? 'Starting…' : 'Start'}</button>
             <button onclick={serverDown} disabled={!!busy || !status?.reachable}>{busy === 'down' ? 'Stopping…' : 'Stop'}</button>
+            {#if current.managed}
+              <button class:primary={outdated} onclick={serverUpdate} disabled={!!busy} title="Newest launcher image, server package and mods; the data stays">{busy === 'update' ? 'Updating…' : 'Update'}</button>
+            {/if}
           </div>
+          <p class="small muted version-line">
+            {#if status?.package_version}Version {status.package_version}{:else if status?.reachable}Version not reported{:else}Version shown while it runs{/if}{#if latest}{` · newest ${latest}`}{/if}
+            {#if outdated}<span class="warn"> · update available</span>{:else if latest && status?.package_version}<span class="ok"> · up to date</span>{/if}
+            <button class="link" onclick={() => checkLatest(true)} title="Ask npm for the newest release now">check</button>
+          </p>
+          {#if latestError}<p class="small fail">Could not check: {latestError}</p>{/if}
+          {#if !current.managed}<p class="small muted">Your own compose file: update it there (in the launcher: <code>screeps-launcher upgrade</code>).</p>{/if}
+          {#if updateLog.length}<pre class="update-log" bind:this={logBox}>{updateLog.join('\n')}</pre>{/if}
         </Fold>
       {/if}
 
@@ -236,6 +280,12 @@
   .dot::before { content: '●'; margin-right: 4px; }
   .dot.ok { color: var(--ok); }
   .dot.fail { color: var(--fail); }
+  .warn { color: var(--warn); }
+  .ok { color: var(--ok); }
+  .small { font-size: 12px; }
+  .version-line { margin: 6px 0 0; }
+  .link { background: none; border: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
+  .update-log { max-height: 220px; overflow: auto; margin: 8px 0 0; padding: 6px 8px; font: 11px/1.35 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
   .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }

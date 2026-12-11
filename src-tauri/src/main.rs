@@ -105,6 +105,8 @@ struct ProfileView {
     branch: String,
     login: bool,
     local: bool,
+    /// A local server STILLSUIT runs itself (its own compose file in the data folder).
+    managed: bool,
     is_default: bool,
 }
 
@@ -122,6 +124,7 @@ fn profiles() -> CmdResult<Vec<ProfileView>> {
             branch: p.branch.clone(),
             login: p.auth != Auth::None,
             local: p.kind == Kind::Local,
+            managed: p.is_managed(),
             is_default: all.default.as_deref() == Some(name),
         })
         .collect())
@@ -135,6 +138,8 @@ struct Status {
     error: Option<String>,
     protocol: Option<u64>,
     users: Option<u64>,
+    /// The server package's version (private servers report it).
+    package_version: Option<String>,
     mods: Vec<String>,
     tick_ms: Option<f64>,
     user: Option<UserInfo>,
@@ -149,6 +154,7 @@ async fn public_status(p: &Profile) -> Status {
             s.reachable = true;
             s.protocol = v.protocol;
             s.users = v.users;
+            s.package_version = v.package;
             s.mods = v.features.into_iter().filter(|f| f.starts_with("screepsmod-")).collect();
         }
         Err(e) => {
@@ -222,6 +228,55 @@ async fn server_up(name: String) -> CmdResult<String> {
 #[tauri::command]
 async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
+}
+
+/// The newest release of the server package (npm), asked at most once a day unless `force`.
+static LATEST_SERVER: std::sync::Mutex<Option<(std::time::Instant, String)>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+async fn server_latest(force: bool) -> CmdResult<String> {
+    const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+    if !force {
+        if let Some((at, v)) = LATEST_SERVER.lock().unwrap().as_ref() {
+            if at.elapsed() < DAY {
+                return Ok(v.clone());
+            }
+        }
+    }
+    let v = server::latest_release().await.map_err(err)?;
+    *LATEST_SERVER.lock().unwrap() = Some((std::time::Instant::now(), v.clone()));
+    Ok(v)
+}
+
+/// One server update at a time.
+static UPDATING_SERVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Serialize, Clone)]
+struct ServerUpdateLine {
+    profile: String,
+    line: String,
+}
+
+/// Updates the server STILLSUIT runs (see `server::update`); its output comes as `server-update` events.
+#[tauri::command]
+async fn server_update(app: AppHandle, name: String) -> CmdResult<String> {
+    use std::sync::atomic::Ordering;
+    let (name, p) = profile(Some(&name))?;
+    if UPDATING_SERVER.swap(true, Ordering::SeqCst) {
+        return Err("an update is already running".into());
+    }
+    stillsuit_core::diag::log("info", &format!("server update of {name} started"));
+    let who = name.clone();
+    let result = async_runtime::spawn_blocking(move || {
+        server::update(&who, &p, &Keyring, &mut |line| {
+            let _ = app.emit("server-update", ServerUpdateLine { profile: who.clone(), line: line.to_string() });
+        })
+    })
+    .await;
+    UPDATING_SERVER.store(false, Ordering::SeqCst);
+    let result = result.map_err(err)?;
+    stillsuit_core::diag::log(if result.is_ok() { "info" } else { "error" }, &format!("server update of {name}: {}", result.as_ref().map(|_| "done".to_string()).unwrap_or_else(|e| e.to_string())));
+    result.map(|_| format!("Server of {name} updated and starting.")).map_err(err)
 }
 
 
@@ -788,6 +843,8 @@ macro_rules! handlers {
             run_doctor,
             server_up,
             server_down,
+            server_latest,
+            server_update,
             console_start,
             console_stop,
             console_exec,

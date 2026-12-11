@@ -6,6 +6,8 @@ import { DEMO_ROOM, demoState, demoTerrain } from './demoRoom';
 const now = Math.floor(Date.now() / 1000);
 // Demo shards of the made-up MMO account; colours set in Settings are kept while the page is open.
 const shardColors: Record<string, string> = {};
+// The local server's package version (the update raises it).
+const mockServer = { version: '4.3.2' };
 const PALETTE = ['#f0b43c', '#5aa9e6', '#b18cf0'];
 // Made-up credit history: sales, purchases and fees on two shards, 20 a page, newest first.
 function demoMoney(page: number) {
@@ -103,14 +105,27 @@ export function installMock() {
       switch (cmd) {
         case 'profiles':
           return [
-            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, is_default: true },
-            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, is_default: false },
+            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, managed: true, is_default: true },
+            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, managed: false, is_default: false },
           ];
         case 'status':
           return {
-            reachable: true, error: null, protocol: 14, users: 3, mods: ['screepsmod-auth', 'screepsmod-admin-utils'], tick_ms: 723.5,
+            reachable: true, error: null, protocol: 14, users: 3, package_version: (args as { name: string }).name === 'mmo' ? null : mockServer.version, mods: ['screepsmod-auth', 'screepsmod-admin-utils'], tick_ms: 723.5,
             user: { id: 'abc', username: 'stillsuit-test', cpu: 100, gcl_level: 3, gcl_progress: 0.42 }, login_error: null,
           };
+        case 'server_latest':
+          return '4.3.4';
+        case 'server_update': {
+          // A short version of what the real update prints; the server then reports the new version.
+          const name = (args as { name: string }).name;
+          const lines = ['Stopping the server…', '$ docker compose down', 'Container stillsuit-screeps-1 Stopped', 'Fetching the newest launcher image…', '$ docker compose pull',
+            'screeps Pulled', 'Upgrading the server package and mods (this can take a few minutes)…', '$ docker compose run --rm --no-deps screeps upgrade',
+            'Running yarn', 'success Saved lockfile.', '└─ screeps@4.3.4', 'Starting the server…', '$ docker compose up -d', 'Container stillsuit-screeps-1 Started'];
+          return new Promise((resolve) => {
+            lines.forEach((line, i) => setTimeout(() => emit('server-update', { profile: name, line }), 150 * i));
+            setTimeout(() => { mockServer.version = '4.3.4'; resolve(`Server of ${name} updated and starting.`); }, 150 * lines.length + 100);
+          });
+        }
         case 'run_doctor':
           return [
             { id: 'docker', name: 'Docker', level: 'ok', detail: 'Docker version 29.1.3' },

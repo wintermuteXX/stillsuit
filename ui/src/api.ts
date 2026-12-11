@@ -11,6 +11,8 @@ export interface ProfileView {
   branch: string;
   login: boolean;
   local: boolean;
+  /** A local server STILLSUIT runs itself (it can update it). */
+  managed: boolean;
   is_default: boolean;
 }
 
@@ -27,6 +29,8 @@ export interface Status {
   error: string | null;
   protocol: number | null;
   users: number | null;
+  /** The server package's version (private servers), e.g. "4.3.4". */
+  package_version: string | null;
   mods: string[];
   tick_ms: number | null;
   user: UserInfo | null;
@@ -303,6 +307,10 @@ export const api = {
   doctor: (name: string) => invoke<Check[]>('run_doctor', { name }),
   serverUp: (name: string) => invoke<string>('server_up', { name }),
   serverDown: (name: string) => invoke<string>('server_down', { name }),
+  /** The newest release of the server package (npm); cached for a day unless `force`. */
+  serverLatest: (force = false) => invoke<string>('server_latest', { force }),
+  /** Updates the server STILLSUIT runs; its output comes as `server-update` events. */
+  serverUpdate: (name: string) => invoke<string>('server_update', { name }),
   consoleStart: (name: string) => invoke<string>('console_start', { name }),
   consoleStop: () => invoke<void>('console_stop'),
   consoleExec: (name: string, expression: string, shard: string | null = null) => invoke<void>('console_exec', { name, expression, shard }),
@@ -327,4 +335,21 @@ export function ago(unixSeconds: number): string {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   const d = Math.floor(s / 86400);
   return `${d} day${d === 1 ? '' : 's'} ago`;
+}
+
+/** Whether `latest` is newer than `installed` (x.y.z; a pre-release is older than its release), as in core's server.rs. */
+export function isNewer(latest: string, installed: string): boolean {
+  const parse = (v: string) => {
+    const [core, pre] = v.trim().replace(/^v/, '').split('-', 2);
+    const nums = core.split('.').map(Number);
+    return nums.some((n) => !Number.isInteger(n)) ? null : { nums, pre: pre !== undefined };
+  };
+  const l = parse(latest);
+  const i = parse(installed);
+  if (!l || !i) return false;
+  for (let k = 0; k < Math.max(l.nums.length, i.nums.length); k++) {
+    const d = (l.nums[k] ?? 0) - (i.nums[k] ?? 0);
+    if (d) return d > 0;
+  }
+  return i.pre && !l.pre;
 }

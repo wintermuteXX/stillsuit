@@ -2034,3 +2034,21 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   npm `screeps` latest = 4.3.4 (2026-12-09); `/api/version` reports the installed `packageVersion`; the launcher keeps
   installed versions across restarts (yarn.lock) and updates only with `screeps-launcher upgrade`; `compose up -d`
   does not pull. Issue #44: show the version, check against npm, an Update button for the managed server.
+
+## 2026-12-11: #44 private server version, check, Update button
+
+- Core: `ServerVersion.package` from `/api/version` → `packageVersion`. `server::latest_release()` asks
+  `registry.npmjs.org/screeps/latest`; `server::is_newer()` (x.y.z, pre-release older). `server::update()` for the
+  managed server: `down`, `pull`, `run --rm --no-deps screeps upgrade`, `up -d`, every output line to a callback (stdout
+  and stderr read on two threads); on a failure the server is started again and the error returned.
+- App: `Status.package_version`, `ProfileView.managed`; `server_latest(force)` cached a day in memory;
+  `server_update` (one at a time, lines as `server-update` events, logged to the diagnostics log).
+  CLI: `stillsuit server version`, `stillsuit server update`.
+- UI: the Server tile shows `v4.3.2 · protocol 14 · 3 users` and "4.3.4 is out"; Control → Local server has Update
+  (primary when outdated; confirm first), a version line with "check" (force), the output in a scrolling box. Own
+  compose file: version and check, a hint instead of the button. `isNewer` in api.ts, tested like the core's.
+- README "Your data" names the npm request; Guide (Control), CHANGELOG.
+- Mock: the local server reports 4.3.2, npm 4.3.4, the update prints a short run and raises it to 4.3.4. Checked:
+  tile, hint, confirm text, 14 lines, then "4.3.4 · up to date". Fixed two missing spaces Svelte dropped at block
+  edges. Workspace tests, clippy, vitest (39), svelte-check, build pass.
+- Not yet run against a real server (needs downloads or the user's own server; asked the user).

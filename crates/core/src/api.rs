@@ -18,6 +18,8 @@ pub struct ServerVersion {
     pub users: Option<u64>,
     /// Feature names the server reports, e.g. `screepsmod-auth`.
     pub features: Vec<String>,
+    /// Version of the server's `screeps` package (`packageVersion`, private servers), e.g. `4.3.4`.
+    pub package: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -198,7 +200,8 @@ pub fn parse_version(v: &Value) -> ServerVersion {
         .as_array()
         .map(|a| a.iter().filter_map(|f| f["name"].as_str().map(String::from)).collect())
         .unwrap_or_default();
-    ServerVersion { protocol: v["protocol"].as_u64(), users: v["users"].as_u64(), features }
+    let package = v["packageVersion"].as_str().map(String::from);
+    ServerVersion { protocol: v["protocol"].as_u64(), users: v["users"].as_u64(), features, package }
 }
 
 pub fn parse_shard_ticks(v: &Value) -> Vec<ShardTick> {
@@ -231,6 +234,9 @@ mod tests {
         assert_eq!(p.protocol, Some(14));
         assert_eq!(p.users, Some(1));
         assert_eq!(p.features, vec!["auth", "screepsmod-auth"]);
+        assert_eq!(p.package, None);
+        let v = json!({"ok":1,"protocol":14,"packageVersion":"4.3.2"});
+        assert_eq!(parse_version(&v).package.as_deref(), Some("4.3.2"));
     }
 
     #[test]
