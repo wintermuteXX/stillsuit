@@ -2015,3 +2015,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Help and CHANGELOG (0.4.2 unreleased) updated. Tests: theme.test.ts (contrast, shades, text colour, warning).
 - Checked in the mock: light + blue, dark + pink, Reset and Auto; Auto follows an emulated system switch; the room
   view window (second tab) picks up a colour changed in the main window. vitest 38, svelte-check, build, clippy pass.
+- After the commit svelte-check failed: the apostrophe in "system's" ended Help.svelte's single-quoted string (the
+  build itself had passed before that edit). Reworded; svelte-check, build and tests pass again.
