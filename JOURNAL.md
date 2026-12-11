@@ -2021,3 +2021,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   profile, `profiles.toml`). The table is now `ShardColors.svelte`, used in Profiles and in Appearance (with a profile
   choice when there are several MMO profiles, a hint when not logged in); new ↺ per shard back to the picked colour
   (`shard_color_set` with null). Checked in the mock: set purple, ↺, Profiles table unchanged.
+- Issue #43: the zoom stays when the room view changes room (fishbowl or by hand); the user wants the whole room
+  again. `switchTo()` in roomView.ts does not reset zoom/pan.
