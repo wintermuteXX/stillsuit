@@ -18,6 +18,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **Shard colours** are also in Settings → Appearance (still in Profiles too), and each has ↺ to go back to the
   colour STILLSUIT picks.
 
+### Fixed
+
+- The room view shows the whole room again when it changes room (the fishbowl's choice or your own); the zoom of
+  the last room no longer carries over.
+
 ## 0.4.1 — 2026-12-07
 
 Tested on Linux. Windows and macOS have hardly been tried yet: reports from there are especially welcome

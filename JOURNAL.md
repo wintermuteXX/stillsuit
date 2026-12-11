@@ -2023,3 +2023,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   (`shard_color_set` with null). Checked in the mock: set purple, ↺, Profiles table unchanged.
 - Issue #43: the zoom stays when the room view changes room (fishbowl or by hand); the user wants the whole room
   again. `switchTo()` in roomView.ts does not reset zoom/pan.
+- #43 fixed: `switchTo()` resets zoom and pan (1×, whole room) when the room is another one than before, under the
+  veil so the old room does not jump; re-showing the same room (renderer rebuilt) keeps the zoom. The mock gained
+  `fishbowl_pick` and `fishbowl_step` (they send `fishbowl-room` as the app does). Checked in the mock: 2.3× → arrow
+  north (W7N8) → 1×; zoomed again → jump to W1N4 → 1×.

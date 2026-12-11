@@ -450,10 +450,18 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     $('reason').textContent = plainReason(reason);
     // A short fade hides the 0.2–0.3 s hitch of building the new scene.
     $('veil').classList.remove('open');
+    const before = shown;
     shown = room;
     waitingFirst = true;
     const [terrain] = await Promise.all([invoke<string>('fishbowl_terrain', { room }), new Promise((r) => setTimeout(r, 220))]);
     if (shown !== room) return;
+    // Another room: the whole of it again (a zoom on a spot of the last room says nothing about this one). Done
+    // under the veil, so the old room does not jump first.
+    if (room !== before) {
+      zoom = 1;
+      pan.x = pan.y = 0;
+      applyView();
+    }
     roomTerrain = terrain;
     lastVisual = '';
     drawRoomVisuals();

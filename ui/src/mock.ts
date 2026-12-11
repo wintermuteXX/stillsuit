@@ -292,6 +292,19 @@ export function installMock() {
           return 'Flag2';
         case 'room_action':
           return null;
+        case 'fishbowl_pick': {
+          // Going to a room by hand: the room view hears of it as from the app (the demo room's objects stay).
+          const room = (args as { room: string }).room;
+          setTimeout(() => emit('fishbowl-room', { profile: 'local', room, reason: 'picked' }), 50);
+          return null;
+        }
+        case 'fishbowl_step': {
+          // The arrows: the neighbouring room of the demo room (W7N7; W counts up to the west, N to the north).
+          const d = (args as { dir: string }).dir;
+          const [x, y] = [7 + (d === 'west' ? 1 : d === 'east' ? -1 : 0), 7 + (d === 'north' ? 1 : d === 'south' ? -1 : 0)];
+          setTimeout(() => emit('fishbowl-room', { profile: 'local', room: `W${x}N${y}`, reason: 'step' }), 50);
+          return null;
+        }
         case 'fishbowl_autopilot':
           fbMock.autopilot = (args as { on: boolean }).on;
           return null;
