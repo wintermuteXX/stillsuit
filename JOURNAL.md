@@ -2060,3 +2060,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   for local profiles when the API leaves it out; the app caches it 10 minutes per profile (status is asked every 10 s)
   and forgets it on start/stop/update; the CLI uses it too. `stillsuit server version -p local` → "screeps 4.3.4, up
   to date" (0.25 s). Guide says where the version comes from.
+- Real Update by the user: down, pull and up worked, the upgrade step failed: launcher v1.17.0 (the newest release
+  and the user's image) runs `yarn up *`, a Yarn 2+ command, with Yarn 1.22.21 ("Command "up" not found"). Fixed on
+  the launcher's main branch (c7b596e, 2026-05-21: `yarn upgrade --latest`), not released. STILLSUIT now does it
+  itself: `run --rm screeps apply` (sets up Node, Yarn, package.json), then `run --rm --entrypoint sh screeps -c`
+  with the launcher's Node and `deps/yarn/bin/yarn.js upgrade` (package.json asks for `*`, so newest versions, pinned
+  `resolutions` kept). Errors now name the step. Checked the path read-only in the user's container with
+  `yarn outdated`: screeps and mods current, only the pinned packages listed (Wanted = Current).

@@ -102,8 +102,8 @@ console. A click on a tile in the room view shows what is there in the sidebar. 
 runs (the server says it, or, for a local server, STILLSUIT reads it in the container: screepsmod-admin-utils leaves it
 out of the server's answer), and STILLSUIT compares it once a day with the newest release on npm (where the developers
 publish it). When a newer one is out, the tile says so. For the local server STILLSUIT runs itself, **Local server →
-Update** brings it up to date: after you confirm, it stops the server, fetches the newest launcher image, lets the
-launcher upgrade the server package and mods (`screeps-launcher upgrade`), and starts it again, showing the output as
+Update** brings it up to date: after you confirm, it stops the server, fetches the newest launcher image, upgrades the server package and mods with the launcher's own Yarn (what
+`screeps-launcher upgrade` is meant to do; its current release has a bug there), and starts it again, showing the output as
 it goes. The world, users and code are kept. A restart alone does not update: the launcher keeps the installed
 versions. With your own compose file, update it there.
 

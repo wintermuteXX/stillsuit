@@ -243,10 +243,17 @@ impl Compose {
     }
 }
 
-/// Updates the server STILLSUIT runs: stops it, pulls the newest launcher image, lets the launcher upgrade the
-/// server package, mods and bots (`screeps-launcher upgrade`; a restart alone keeps the installed versions, they are
-/// locked in its `yarn.lock`), and starts it again. Every line of output goes to `log`. On a failure the server is
-/// started again as it was. The data (world, users, code) stays in its volume.
+/// Upgrades the server package, mods and bots inside the launcher's folder with Yarn Classic, as
+/// `screeps-launcher upgrade` means to. Its release v1.17.0 (May 2026) runs `yarn up *`, which Yarn 1 does not know
+/// ("Command "up" not found"; fixed on its main branch, not released), so we run `yarn upgrade` ourselves with the
+/// launcher's own Node and Yarn. `package.json` asks for `*`, so this takes the newest versions and keeps the
+/// launcher's pinned `resolutions`. `apply` first sets up Node, Yarn and package.json if they are missing.
+const UPGRADE_SCRIPT: &str = "PATH=\"$PWD/deps/node/bin:$PATH\" exec deps/node/bin/node deps/yarn/bin/yarn.js upgrade --non-interactive";
+
+/// Updates the server STILLSUIT runs: stops it, pulls the newest launcher image, upgrades the server package, mods
+/// and bots (a restart alone keeps the installed versions, they are locked in the launcher's `yarn.lock`), and
+/// starts it again. Every line of output goes to `log`. On a failure the server is started again as it was and the
+/// error names the step. The data (world, users, code) stays in its volume.
 pub fn update(name: &str, profile: &crate::profile::Profile, secrets: &dyn crate::secrets::SecretStore, log: &mut dyn FnMut(&str)) -> Result<()> {
     if !profile.is_managed() {
         return Err(Error::Profile(format!(
@@ -258,16 +265,21 @@ pub fn update(name: &str, profile: &crate::profile::Profile, secrets: &dyn crate
         .get(crate::secrets::STEAM_KEY)?
         .ok_or_else(|| Error::Secret("no Steam key in the keychain; run `stillsuit setup`".into()))?;
     let compose = Compose::new(&file);
+    let step = |what: &str, r: Result<()>| r.map_err(|e| Error::Command(format!("{what} failed: {e}")));
     log("Stopping the server…");
-    compose.streamed(&["down"], &key, log)?;
+    step("stopping the server", compose.streamed(&["down"], &key, log))?;
     let steps = (|| -> Result<()> {
         log("Fetching the newest launcher image…");
-        compose.streamed(&["pull"], &key, log)?;
+        step("fetching the launcher image", compose.streamed(&["pull"], &key, log))?;
         log("Upgrading the server package and mods (this can take a few minutes)…");
-        compose.streamed(&["run", "--rm", "--no-deps", "screeps", "upgrade"], &key, log)
+        step("preparing the upgrade", compose.streamed(&["run", "--rm", "--no-deps", "screeps", "apply"], &key, log))?;
+        step(
+            "upgrading the packages",
+            compose.streamed(&["run", "--rm", "--no-deps", "--entrypoint", "sh", "screeps", "-c", UPGRADE_SCRIPT], &key, log),
+        )
     })();
     log("Starting the server…");
-    let started = compose.streamed(&["up", "-d"], &key, log);
+    let started = step("starting the server", compose.streamed(&["up", "-d"], &key, log));
     steps?;
     started
 }
