@@ -1987,3 +1987,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   updater endpoint answers 0.4.1.
 - Issue #40 "Testers wanted": what STILLSUIT is, where to get it, a link to docs/TESTING.md, Windows and macOS reports
   wanted most, where bugs, ideas and security problems go, "it works for me" as a comment. Label help wanted; pinned.
+
+## 2026-12-11: issue #41, light/dark mode
+
+- The user wants a choice of Auto / Light / Dark for the whole program, Auto (follow the system) as default. Issue #41.
+  Today the UI already follows `prefers-color-scheme` but cannot be overridden; the room view is always dark.
