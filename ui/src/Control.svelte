@@ -153,6 +153,16 @@
     updateLog = [...updateLog.slice(-400), e.payload.line];
     requestAnimationFrame(() => logBox?.scrollTo(0, logBox.scrollHeight));
   });
+  let copied = $state(false);
+  async function copyLog() {
+    try {
+      await navigator.clipboard.writeText(updateLog.join('\n'));
+      copied = true;
+      setTimeout(() => (copied = false), 1500);
+    } catch (e) {
+      message = { text: `Could not copy: ${e}`, error: true };
+    }
+  }
   function serverUpdate() {
     const to = latest ? ` to ${latest}` : '';
     if (!confirm(`Update the server of ${selected}${to}? It stops for a few minutes: the newest launcher image is fetched and the server package and mods are upgraded, then it starts again. The world, users and code are kept.`)) return;
@@ -231,7 +241,12 @@
     </div>
 
     <aside>
-      {#if message}<p class="message {message.error ? 'fail' : 'ok'}">{message.text}</p>{/if}
+      {#if message}
+        <div class="message {message.error ? 'fail' : 'ok'}" role="status">
+          <span>{message.text}</span>
+          <button class="close" onclick={() => (message = null)} aria-label="Close this message" title="Close">✕</button>
+        </div>
+      {/if}
 
       {#if current?.local}
         <Fold id="control.server" title="Local server">
@@ -249,7 +264,14 @@
           </p>
           {#if latestError}<p class="small fail">Could not check: {latestError}</p>{/if}
           {#if !current.managed}<p class="small muted">Your own compose file: update it there (in the launcher: <code>screeps-launcher upgrade</code>).</p>{/if}
-          {#if updateLog.length}<pre class="update-log" bind:this={logBox}>{updateLog.join('\n')}</pre>{/if}
+          {#if updateLog.length}
+            <div class="log-bar">
+              <span class="small muted">Update output</span>
+              <button class="small" onclick={copyLog} disabled={busy === 'update'} title="Copy the whole output, e.g. for a bug report">{copied ? 'Copied' : 'Copy'}</button>
+              <button class="small" onclick={() => (updateLog = [])} disabled={busy === 'update'} title="Close the output">Close</button>
+            </div>
+            <pre class="update-log" bind:this={logBox}>{updateLog.join('\n')}</pre>
+          {/if}
         </Fold>
       {/if}
 
@@ -285,7 +307,7 @@
   .small { font-size: 12px; }
   .version-line { margin: 6px 0 0; }
   .link { background: none; border: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
-  .update-log { max-height: 220px; overflow: auto; margin: 8px 0 0; padding: 6px 8px; font: 11px/1.35 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+  .update-log { max-height: 220px; overflow: auto; margin: 4px 0 0; padding: 6px 8px; font: 11px/1.35 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
   .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
@@ -310,6 +332,13 @@
   aside { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; }
   aside :global(section) { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .message { display: flex; align-items: flex-start; gap: 8px; }
+  .message span { flex: 1; }
+  .message .close { flex: none; background: none; border: none; padding: 0 2px; color: var(--muted); cursor: pointer; line-height: 1.2; }
+  .message .close:hover { color: var(--text); }
+  .log-bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .log-bar span { flex: 1; }
+  .log-bar button { padding: 2px 8px; }
   .message { margin: 0; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; word-break: break-word; white-space: pre-wrap; }
   @media (max-width: 860px) {
     main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 1fr) auto; }

@@ -2071,3 +2071,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   screepsmod-admin-utils 1.37.1; the pinned packages stayed (cacache 15.3.0, ssri 8.0.1, passport-steam 1.0.17,
   minipass-fetch 2.1.2). Server started; afterwards (read only) `docker compose ps` running and `stillsuit server
   version -p local` → "screeps 4.3.4, up to date". #44 done.
+- The user asked for a way to copy the update output and to close messages (they stayed forever). Control: the
+  output has a bar with Copy (whole text to the clipboard, "Copied" for 1.5 s) and Close, both off while it runs;
+  the message line above the sidebar got ✕. Mock shows the new upgrade steps. Checked in the mock.

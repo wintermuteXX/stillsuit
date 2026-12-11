@@ -119,8 +119,8 @@ export function installMock() {
           // A short version of what the real update prints; the server then reports the new version.
           const name = (args as { name: string }).name;
           const lines = ['Stopping the server…', '$ docker compose down', 'Container stillsuit-screeps-1 Stopped', 'Fetching the newest launcher image…', '$ docker compose pull',
-            'screeps Pulled', 'Upgrading the server package and mods (this can take a few minutes)…', '$ docker compose run --rm --no-deps screeps upgrade',
-            'Running yarn', 'success Saved lockfile.', '└─ screeps@4.3.4', 'Starting the server…', '$ docker compose up -d', 'Container stillsuit-screeps-1 Started'];
+            'screeps Pulled', 'Upgrading the server package and mods (this can take a few minutes)…', '$ docker compose run --rm --no-deps screeps apply', 'Running yarn', 'success Already up-to-date.',
+            '$ docker compose run --rm --no-deps --entrypoint sh screeps -c …', 'yarn upgrade v1.22.21', 'success Saved lockfile.', '└─ screeps@4.3.4', 'Starting the server…', '$ docker compose up -d', 'Container stillsuit-screeps-1 Started'];
           return new Promise((resolve) => {
             lines.forEach((line, i) => setTimeout(() => emit('server-update', { profile: name, line }), 150 * i));
             setTimeout(() => { mockServer.version = '4.3.4'; resolve(`Server of ${name} updated and starting.`); }, 150 * lines.length + 100);
