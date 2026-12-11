@@ -2074,3 +2074,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - The user asked for a way to copy the update output and to close messages (they stayed forever). Control: the
   output has a bar with Copy (whole text to the clipboard, "Copied" for 1.5 s) and Close, both off while it runs;
   the message line above the sidebar got ✕. Mock shows the new upgrade steps. Checked in the mock.
+- Issues tidied at the user's request: #2 and #3 lose the milestone v0.3.0 and "before release", get "later".
+  Roadmap #13 rewritten: the release items (#1, #4–#8) as done for 0.4.x, #2/#3 under Later with #9, #10 and the
+  closed #18, #11, #12. Milestone v0.3.0 now has no open issues (6 closed); closed it at the user's OK.
