@@ -182,6 +182,20 @@
     if (p) form[field] = p;
   }
 
+  /** Local: STILLSUIT logs in on its own, after a question. */
+  async function autoLogin() {
+    const p = current;
+    if (!p) return;
+    const user = p.profile.username || 'me';
+    if (!(await ask(`Log ${p.name} in as "${user}" on its local server? STILLSUIT sets a random password for that player through the server's console (making the player if there is none) and keeps it in the keychain.`, 'Log in', 'Cancel'))) return;
+    await act('login', async () => {
+      const u = await setup.autoLogin(p.name);
+      await reload();
+      onchange();
+      return u;
+    }, 'Logged in as');
+  }
+
   /** Uploads the chosen bot to this profile's branch, after a question that says what gets replaced. */
   async function deploy() {
     const p = current;
@@ -302,6 +316,7 @@
           </div>
           {/if}
           {#if current.profile.kind === 'local'}
+            {#if !current.has_login}<button class="link small" onclick={autoLogin} disabled={!!busy}>Log in automatically</button> ·{/if}
             <button class="link small" onclick={openReset}>Forgot the password? Set a new one</button>
             {#if reset.open}
               {#if reset.players == null}<p class="small muted">Asking the server…</p>

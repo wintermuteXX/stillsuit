@@ -2236,3 +2236,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   server, branch, build command and on the MMO that rooms run it next tick; "Remember for this profile".
   Highscores contenders from My bots. Mock: all of it; checked in the browser (test build, picker passes
   mine:mybot, deploy question text and result).
+
+## 2026-12-12: log in on local servers without a password
+
+- User asked whether the local test server needs a login at all. It does (a run plays as your player: uploads its
+  code, reads its console), but nothing secret is needed there.
+- `local_auto_login(name)`: local profiles only; player = profile's username or "me"; random password
+  (`scenario::random_password`, now pub) set through the server CLI if the player exists (`local_set_password`),
+  else registered (`account_create`); kept in the keychain like any login.
+- Scenarios: no login on a local profile no longer disables Run; Run asks ("Log in as … on this local server?")
+  and then runs; the hint has "Log in as … automatically". Profiles → Login: "Log in automatically" link when not
+  logged in. Checked in the mock (question text, run goes on with mine:mybot).

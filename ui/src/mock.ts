@@ -687,6 +687,8 @@ export function installMock() {
           return (args as { username: string }).username;
         case 'local_players':
           return ['mybot', 'Neighbour'];
+        case 'local_auto_login':
+          return 'me';
         case 'local_set_password':
           return (args as { username: string }).username;
         case 'profile_delete':

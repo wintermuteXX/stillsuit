@@ -612,7 +612,8 @@ pub(crate) fn js(v: impl Serialize) -> String {
     serde_json::to_string(&v).expect("serialisable")
 }
 
-fn random_password() -> String {
+/// A random password (30 hex digits) for players STILLSUIT logs in on its own.
+pub fn random_password() -> String {
     let mut b = [0u8; 15];
     getrandom::fill(&mut b).expect("random");
     b.iter().map(|x| format!("{x:02x}")).collect()

@@ -15,6 +15,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   open-source bot), and **Settings → Profiles → Deploy** uploads one to a server's branch, after a question that
   says what gets replaced. Profiles are only server and login now; the code folder a profile had becomes one of
   your bots by itself.
+- **No password needed on local servers:** a scenario on a local profile without login asks once whether STILLSUIT
+  should log in on its own; it then sets a random password for your player there (or makes the player "me") and
+  keeps it in the keychain. Also in Settings → Profiles → Login → Log in automatically.
 - **Scenarios made and edited in the app:** New… (empty, from an example or as a copy), an editor with the test
   code in tabs, checked as you type and with the format beside it, Duplicate, Delete and Open folder.
 - **Settings → Servers:** STILLSUIT can run several local servers, each with its own world and port, side by side

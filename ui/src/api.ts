@@ -229,6 +229,8 @@ export const setup = {
   /** Local servers: the players on it, and a new password for one (then logged in with it). */
   localPlayers: (name: string) => invoke<string[]>('local_players', { name }),
   setPassword: (name: string, username: string, password: string) => invoke<string>('local_set_password', { name, username, password }),
+  /** Local servers: STILLSUIT logs in on its own (a random password for the profile's player or "me", made if needed). */
+  autoLogin: (name: string) => invoke<string>('local_auto_login', { name }),
   localStatus: () => invoke<LocalSetup>('local_status'),
   localSetup: (steamKey: string | null) => invoke<LocalSetup>('local_setup', { steamKey }),
   dockerChecks: () => invoke<Check[]>('docker_checks'),

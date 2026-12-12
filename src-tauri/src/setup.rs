@@ -243,6 +243,32 @@ pub async fn local_set_password(name: String, username: String, password: String
     profile_login_as(name, user, password).await
 }
 
+/// The player a local profile logs in as when STILLSUIT does it on its own: the profile's username, else "me".
+fn auto_player(p: &Profile) -> String {
+    p.username.clone().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "me".into())
+}
+
+/// Logs a local profile in without asking for a password: STILLSUIT sets a random one for the player (the
+/// profile's username, else "me") through the server's CLI, creating the player first if there is none, and keeps
+/// it in the keychain. Only for local servers; the UI asks first.
+#[tauri::command]
+pub async fn local_auto_login(name: String) -> R<String> {
+    let all = load()?;
+    let (name, p) = all.resolve(Some(&name)).map(|(n, p)| (n, p.clone())).map_err(err)?;
+    if p.kind != Kind::Local {
+        return Err("only on local servers".into());
+    }
+    let user = auto_player(&p);
+    let password = stillsuit_core::scenario::random_password();
+    let exists = local_players(name.clone()).await?.iter().any(|u| u.eq_ignore_ascii_case(&user));
+    if exists {
+        local_set_password(name, user, password).await
+    } else {
+        stillsuit_core::diag::log("info", &format!("profile {name}: created a player on its local server and logged in"));
+        account_create(name, user, password).await
+    }
+}
+
 /// Creates a player account on the profile's server (screepsmod-auth), then logs the profile in with it.
 #[tauri::command]
 pub async fn account_create(name: String, username: String, password: String) -> R<String> {

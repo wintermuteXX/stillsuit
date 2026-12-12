@@ -16,8 +16,10 @@
 
   // What the chosen profile lacks for a run: a login (a run plays as its player and reads its console).
   let detail = $state<ProfileDetail | null>(null);
+  let loginTick = $state(0);
   $effect(() => {
     const name = profile;
+    void loginTick;
     Promise.all([setup.details(), mybots.list().catch(() => []), bench.bots().catch(() => [])])
       .then(([all, mine, catalogue]) => {
         detail = all.find((p) => p.name === name) ?? null;
@@ -33,7 +35,28 @@
       .catch(() => (detail = null));
   });
   const noLogin = $derived(!!detail && !detail.has_login);
-  const blocker = (s: ScenarioItem) => (noLogin ? `Profile ${profile} has no login` : s.needs_bot && !bot ? 'Pick a bot first' : '');
+  // A local server lets STILLSUIT log in on its own, so no login is only a question at Run, not a stop.
+  const blocker = (s: ScenarioItem) => (noLogin && !local ? `Profile ${profile} has no login` : s.needs_bot && !bot ? 'Pick a bot first' : '');
+  const player = $derived(detail?.profile.username || 'me');
+
+  /** Logs the profile in on its own after a question; true when it is logged in. */
+  async function autoLogin(): Promise<boolean> {
+    const ok = await ask(
+      `Profile ${profile} has no login, and a run plays as your player.\n\nLog in as "${player}" on this local server? ` +
+        `STILLSUIT sets a random password for that player through the server's console (making the player if there is none) and keeps it in the keychain.`,
+      'Log in',
+      'Cancel',
+    );
+    if (!ok) return false;
+    try {
+      await setup.autoLogin(profile);
+      loginTick++;
+      return true;
+    } catch (e) {
+      error = String(e);
+      return false;
+    }
+  }
   /** The scenario the last error belongs to. */
   let errorFor = $state<string | null>(null);
 
@@ -56,6 +79,7 @@
   async function run(item: ScenarioItem) {
     error = '';
     errorFor = item.name;
+    if (noLogin && !(await autoLogin())) return;
     log = [];
     running = item.name;
     open = item.name;
@@ -173,8 +197,8 @@
   </div>
   {#if noLogin}
     <p class="warn small">Profile {profile} has no login: a run plays as its player.
-      <button class="link" onclick={() => onprofile(profile)}>Log in under Settings → Profiles → {profile}</button>
-      (no player there yet? "Create one" is there too)</p>
+      <button class="link" onclick={autoLogin}>Log in as "{player}" automatically</button> (also offered at Run), or
+      <button class="link" onclick={() => onprofile(profile)}>log in yourself under Settings → Profiles → {profile}</button></p>
   {/if}
   {#if items.length === 0}<p class="muted small">No scenarios yet: make one with New….</p>{/if}
   <ul>

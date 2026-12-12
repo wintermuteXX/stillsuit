@@ -874,6 +874,7 @@ macro_rules! handlers {
             setup::confirm_dialog,
             setup::local_players,
             setup::local_set_password,
+            setup::local_auto_login,
             local_servers::servers_taken_over,
             local_servers::server_create,
             local_servers::server_start,
