@@ -2133,3 +2133,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - After Move in, the message has **Log in to <profile>**, which opens Settings → Profiles on that profile (Settings
   passes `select`, Profiles keyed on it).
 - Taken over list: **Remove** deletes the profile and its stored login only (confirm); server, files, world stay.
+- Room view "More" showed `$loki` on the private server: LokiJS's record number (the default server's storage),
+  passed through by the server like `meta` (already hidden). Now hidden too.

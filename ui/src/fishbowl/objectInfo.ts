@@ -69,8 +69,9 @@ const NAMES: Record<string, string> = {
   powerCreep: 'Power creep', invaderCore: 'Invader core', keeperLair: 'Keeper lair', resource: 'Dropped resource',
 };
 const NPC: Record<string, string> = { '2': 'Invader', '3': 'Source Keeper' };
-// Fields shown in their own rows (or not at all); everything else simple goes into "more".
-const HANDLED = new Set(['_id', 'type', 'x', 'y', 'room', 'user', 'name', 'hits', 'hitsMax', 'store', 'storeCapacity',
+// Fields shown in their own rows (or not at all); everything else simple goes into "more". `$loki` and `meta` are the
+// private server's database (LokiJS) bookkeeping, not game data.
+const HANDLED = new Set(['_id', '$loki', 'type', 'x', 'y', 'room', 'user', 'name', 'hits', 'hitsMax', 'store', 'storeCapacity',
   'storeCapacityResource', 'body', 'ageTime', 'fatigue', 'spawning', 'level', 'progress', 'progressTotal', 'downgradeTime',
   'reservation', 'safeMode', 'safeModeAvailable', 'safeModeCooldown', 'sign', 'energy', 'energyCapacity',
   'nextRegenerationTime', 'mineralType', 'mineralAmount', 'density', 'decayTime', 'nextDecayTime', 'cooldownTime',
