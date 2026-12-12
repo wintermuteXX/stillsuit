@@ -22,11 +22,6 @@
     }
   }
 
-  async function init() {
-    await api.scenarioInit();
-    load();
-  }
-
   async function run(item: ScenarioItem) {
     error = '';
     log = [];
@@ -134,15 +129,13 @@
   {/if}
 
   {#if !local}<p class="muted small">Scenarios change the world; they run only on local profiles.</p>{/if}
-  {#if items.length === 0}
-    <p class="muted small">No scenarios yet.</p>
-    <button onclick={init}>Add examples</button>
-  {/if}
+  {#if items.length === 0}<p class="muted small">No scenarios yet: make one with New….</p>{/if}
   <ul>
     {#each items as s (s.path)}
       <li>
         <div class="row">
           <button class="link" onclick={() => toggle(s.name)} aria-expanded={open === s.name}>{s.name}</button>
+          {#if s.shipped}<span class="tag" title="Shipped with STILLSUIT, read only. Copy to edit makes one of yours; one of yours with the same name replaces it.">shipped</span>{/if}
           {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{s.last.ok ? 'PASS' : 'FAIL'}</span><span class="muted small">{ago(s.last.started)}</span>{/if}
           <span class="spacer"></span>
           <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
@@ -208,6 +201,7 @@
   .make { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .make input { flex: 1; min-width: 140px; }
   .danger { color: #ef8a80; }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }
   .small { font-size: 12px; margin: 2px 0 0; word-break: break-word; }

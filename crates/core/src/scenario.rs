@@ -268,19 +268,63 @@ pub fn init_examples() -> Result<Vec<PathBuf>> {
     Ok(written)
 }
 
-/// Scenario files: `scenarios/*.toml` in the config folder and in the given extra folders.
-pub fn list(extra: &[PathBuf]) -> Vec<(PathBuf, Result<Scenario>)> {
-    let mut dirs = vec![paths::config_dir().join("scenarios")];
-    dirs.extend(extra.iter().cloned());
-    let mut out = Vec::new();
-    for d in dirs {
-        let Ok(entries) = std::fs::read_dir(&d) else { continue };
-        let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
-        files.sort();
-        out.extend(files.into_iter().map(|p| {
-            let s = Scenario::load(&p);
-            (p, s)
-        }));
+/// Where the shipped examples are written to be run and read (they live in the program; this is a copy that is
+/// refreshed on every listing, never edited).
+pub fn shipped_dir() -> PathBuf {
+    paths::data_dir().join("scenarios-shipped")
+}
+
+/// Writes the shipped examples to [`shipped_dir`] (only files that differ).
+pub fn write_shipped() -> Result<PathBuf> {
+    let dir = shipped_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    for (name, text) in EXAMPLES {
+        let p = dir.join(name);
+        if std::fs::read_to_string(&p).ok().as_deref() != Some(*text) {
+            std::fs::write(&p, text).map_err(|e| Error::io(&p, e))?;
+        }
+    }
+    Ok(dir)
+}
+
+/// A scenario file in the list.
+#[derive(Debug)]
+pub struct Listed {
+    pub path: PathBuf,
+    pub scenario: Result<Scenario>,
+    /// One of the examples shipped with STILLSUIT (read only).
+    pub shipped: bool,
+}
+
+fn toml_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
+    let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "toml")).collect();
+    files.sort();
+    files
+}
+
+/// The scenarios: yours (`scenarios/` in the config folder), those in the given extra folders, then the shipped
+/// examples, except those one of yours replaces (same name or file name).
+pub fn list(extra: &[PathBuf]) -> Vec<Listed> {
+    let mut out: Vec<Listed> = std::iter::once(own_dir())
+        .chain(extra.iter().cloned())
+        .flat_map(|d| toml_files(&d))
+        .map(|p| Listed { scenario: Scenario::load(&p), path: p, shipped: false })
+        .collect();
+    let taken: std::collections::HashSet<String> = out
+        .iter()
+        .flat_map(|l| [l.scenario.as_ref().ok().map(|s| s.name.clone()), l.path.file_stem().map(|f| f.to_string_lossy().into_owned())])
+        .flatten()
+        .collect();
+    if let Ok(dir) = write_shipped() {
+        for p in toml_files(&dir) {
+            let sc = Scenario::load(&p);
+            let stem = p.file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+            if taken.contains(&stem) || sc.as_ref().is_ok_and(|s| taken.contains(&s.name)) {
+                continue;
+            }
+            out.push(Listed { path: p, scenario: sc, shipped: true });
+        }
     }
     out
 }
@@ -963,6 +1007,24 @@ mod editing_tests {
         delete_file("raid.toml").unwrap();
         assert!(!p.exists());
         std::env::remove_var("STILLSUIT_CONFIG_DIR");
+    }
+
+    #[test]
+    fn shipped_unless_replaced() {
+        let cfg = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("STILLSUIT_CONFIG_DIR", cfg.path());
+        std::env::set_var("STILLSUIT_DATA_DIR", data.path());
+        let names = |l: &[Listed]| l.iter().map(|x| (x.scenario.as_ref().unwrap().name.clone(), x.shipped)).collect::<Vec<_>>();
+        let all = list(&[]);
+        assert_eq!(names(&all), [("fresh-start".into(), true), ("smoke".into(), true), ("tower-target".into(), true)]);
+        create("smoke", template("smoke").unwrap(), None).unwrap();
+        create("mine", EMPTY, None).unwrap();
+        let all = list(&[]);
+        assert_eq!(names(&all), [("mine".into(), false), ("smoke".into(), false), ("fresh-start".into(), true), ("tower-target".into(), true)]);
+        std::env::remove_var("STILLSUIT_CONFIG_DIR");
+        std::env::remove_var("STILLSUIT_DATA_DIR");
     }
 }
 

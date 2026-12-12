@@ -310,9 +310,9 @@ export function installMock() {
           return new Promise((r) => setTimeout(() => r(null), 1200));
         case 'scenario_list':
           return [
-            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, editable: true, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
-            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, editable: false, error: null, last: null },
-            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, editable: true, error: 'check "x": needs a room', last: null },
+            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
+            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, editable: false, shipped: true, error: null, last: null },
+            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
           ];
         case 'scenario_read': {
           const path = (args as { path: string }).path;

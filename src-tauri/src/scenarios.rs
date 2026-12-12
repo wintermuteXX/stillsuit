@@ -22,8 +22,10 @@ pub struct ScenarioItem {
     pub about: String,
     pub path: String,
     pub ticks: u64,
-    /// In your own folder (the app may change it); others (the working copy's examples) are read only.
+    /// In your own folder (the app may change it).
     pub editable: bool,
+    /// One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it).
+    pub shipped: bool,
     pub error: Option<String>,
     pub last: Option<Report>,
 }
@@ -34,11 +36,6 @@ struct LogLine {
     line: String,
 }
 
-/// The config folder, plus `scenarios/` of the working copy when the app runs from it (development).
-fn extra_dirs() -> Vec<PathBuf> {
-    ["scenarios", "../scenarios"].into_iter().map(PathBuf::from).filter(|p| p.is_dir()).collect()
-}
-
 fn is_own(path: &std::path::Path) -> bool {
     let own = scenario::own_dir();
     let own = own.canonicalize().unwrap_or(own);
@@ -47,13 +44,15 @@ fn is_own(path: &std::path::Path) -> bool {
 
 fn items() -> Vec<ScenarioItem> {
     let mut seen = std::collections::HashSet::new();
-    scenario::list(&extra_dirs())
+    scenario::list(&[])
         .into_iter()
-        .filter_map(|(path, s)| {
-            let path_text = path.canonicalize().unwrap_or(path.clone()).display().to_string();
-            match s {
+        .filter_map(|l| {
+            let path_text = l.path.canonicalize().unwrap_or(l.path.clone()).display().to_string();
+            let editable = is_own(&l.path);
+            match l.scenario {
                 Ok(s) => seen.insert(s.name.clone()).then(|| ScenarioItem {
-                    editable: is_own(&path),
+                    editable,
+                    shipped: l.shipped,
                     last: scenario::load_reports(&s.name).pop(),
                     name: s.name,
                     about: s.about,
@@ -62,11 +61,12 @@ fn items() -> Vec<ScenarioItem> {
                     error: None,
                 }),
                 Err(e) => Some(ScenarioItem {
-                    name: path.file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
+                    name: l.path.file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
                     about: String::new(),
                     path: path_text,
                     ticks: 0,
-                    editable: is_own(&path),
+                    editable,
+                    shipped: l.shipped,
                     error: Some(e.to_string()),
                     last: None,
                 }),
@@ -78,11 +78,6 @@ fn items() -> Vec<ScenarioItem> {
 #[tauri::command]
 pub fn scenario_list() -> Vec<ScenarioItem> {
     items()
-}
-
-#[tauri::command]
-pub fn scenario_init() -> Result<usize, String> {
-    scenario::init_examples().map(|w| w.len()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -139,7 +134,7 @@ fn err(e: impl std::fmt::Display) -> String {
 /// A listed scenario file, or a file next to one (its test code); nothing else is read.
 fn readable(path: &str) -> R<PathBuf> {
     let p = PathBuf::from(path).canonicalize().map_err(|e| format!("{path}: {e}"))?;
-    let dirs: Vec<PathBuf> = std::iter::once(scenario::own_dir()).chain(extra_dirs()).filter_map(|d| d.canonicalize().ok()).collect();
+    let dirs: Vec<PathBuf> = [scenario::own_dir(), scenario::shipped_dir()].into_iter().filter_map(|d| d.canonicalize().ok()).collect();
     let ext_ok = p.extension().is_some_and(|e| e == "toml" || e == "js");
     if ext_ok && p.parent().is_some_and(|d| dirs.iter().any(|x| x == d)) {
         Ok(p)

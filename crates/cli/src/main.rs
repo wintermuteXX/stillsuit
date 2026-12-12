@@ -932,8 +932,8 @@ fn find_scenario(arg: &str) -> Result<PathBuf> {
     }
     scenario::list(&scenario_dirs())
         .into_iter()
-        .find(|(path, s)| s.as_ref().map(|s| s.name == arg).unwrap_or(false) || path.file_stem().is_some_and(|f| f == arg))
-        .map(|(p, _)| p)
+        .find(|l| l.scenario.as_ref().map(|s| s.name == arg).unwrap_or(false) || l.path.file_stem().is_some_and(|f| f == arg))
+        .map(|l| l.path)
         .ok_or_else(|| anyhow::anyhow!("no scenario {arg:?} (try `stillsuit scenario list`)"))
 }
 
@@ -963,13 +963,14 @@ fn print_report(r: &scenario::Report) {
 async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
     match action {
         ScenarioCmd::List => {
-            for (path, s) in scenario::list(&scenario_dirs()) {
-                match s {
+            for l in scenario::list(&scenario_dirs()) {
+                let path = if l.shipped { "(shipped with STILLSUIT)".to_string() } else { l.path.display().to_string() };
+                match l.scenario {
                     Ok(s) => {
                         let last = scenario::load_reports(&s.name).pop().map(|r| format!("last: {} {}", if r.ok { "PASS" } else { "FAIL" }, ago(r.started))).unwrap_or_default();
-                        println!("{:18} {:50} {last}\n{:18} {}", s.name, s.about, "", path.display());
+                        println!("{:18} {:50} {last}\n{:18} {path}", s.name, s.about, "");
                     }
-                    Err(e) => println!("{:18} invalid: {e}", path.display()),
+                    Err(e) => println!("{path:18} invalid: {e}"),
                 }
             }
         }

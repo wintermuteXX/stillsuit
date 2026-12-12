@@ -2150,3 +2150,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   ScenarioEditor with tabs for the TOML and its test code (missing code files start empty), check as you type
   (350 ms), Save (Ctrl+S; saving an invalid one is allowed, with the problem shown), Esc closes (asks when unsaved),
   Tab inserts two spaces, reference beside it; read-only ones offer Copy to edit. Mock covers it; checked there.
+- User asked why the three scenarios were not in their scenario folder: the dev app also listed the working copy's
+  `scenarios/` (read only), while an installed app showed none until "Add examples". Now the shipped examples are
+  always listed, from the program itself (written to `<data>/scenarios-shipped/` to be read and run, refreshed when
+  they differ), marked *shipped*, read only; one of yours with the same name or file name replaces one. The app no
+  longer reads the working copy; "Add examples" is gone (`stillsuit scenario init` stays). `scenario::list` returns
+  `Listed { path, scenario, shipped }`; the CLI still adds `./scenarios` and shows shipped ones as such. Test:
+  shipped listed, own ones replace them.

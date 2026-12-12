@@ -19,8 +19,9 @@ expect = "== 0"
 ```
 
 Every option is explained in the comment at the top of
-[crates/core/src/scenario.rs](../crates/core/src/scenario.rs). The examples in [scenarios/](../scenarios) are a good
-start; this copies them into the config folder for editing:
+[crates/core/src/scenario.rs](../crates/core/src/scenario.rs). The examples in [scenarios/](../scenarios) ship with
+STILLSUIT and are always in the list (read only); one of yours with the same name replaces one. To copy them into
+your folder for editing:
 
 ```bash
 stillsuit scenario init
@@ -35,8 +36,7 @@ The Scenarios tab makes and edits them too:
 - **Edit** opens the scenario with its test code files in tabs. It is checked as you type, with the same parser the
   runner uses (unknown keys, wrong types, room names, `expect`), and the format in short stands beside it. Ctrl+S
   saves, Esc closes.
-- Scenarios outside your folder (the examples of a working copy) open read only; **Copy to edit** makes one of
-  yours. **Duplicate**, **Delete** (its reports stay) and **Open folder** do what they say.
+- The shipped examples (marked *shipped*) open read only; **Copy to edit** makes one of yours. **Duplicate**, **Delete** (its reports stay) and **Open folder** do what they say.
 
 Your scenarios are the files in `scenarios/` of the config folder; settings export/import carries them.
 

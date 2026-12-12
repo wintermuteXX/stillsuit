@@ -133,6 +133,8 @@ export interface ScenarioItem {
   ticks: number;
   /** In your own folder (editable); others are read only. */
   editable: boolean;
+  /** Shipped with STILLSUIT (read only; one of yours with its name replaces it). */
+  shipped: boolean;
   error: string | null;
   last: ScenarioReport | null;
 }
@@ -311,7 +313,6 @@ export const api = {
   updateCheck: () => invoke<UpdateInfo | null>('update_check'),
   updateInstall: () => invoke<void>('update_install'),
   scenarioList: () => invoke<ScenarioItem[]>('scenario_list'),
-  scenarioInit: () => invoke<number>('scenario_init'),
   scenarioReports: (name: string) => invoke<ScenarioReport[]>('scenario_reports', { name }),
   scenarioRunning: () => invoke<string | null>('scenario_running'),
   scenarioRun: (path: string, profile: string) => invoke<ScenarioReport>('scenario_run', { path, profile }),

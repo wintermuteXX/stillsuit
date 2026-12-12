@@ -905,7 +905,6 @@ macro_rules! handlers {
             files::commands_export,
             files::commands_import,
             scenarios::scenario_list,
-            scenarios::scenario_init,
             scenarios::scenario_reports,
             scenarios::scenario_running,
             scenarios::scenario_run,
