@@ -391,6 +391,8 @@ export interface LocalServer {
   project: string;
   port: number;
   imported_from: string | null;
+  /** The Docker volume with its world. */
+  volume: string;
   url: string;
   /** `running` (answers), `starting` (container up, still installing or loading), other container states; null: stopped. */
   state: string | null;
@@ -431,7 +433,8 @@ export const servers = {
   stop: (name: string) => invoke<string>('server_stop', { name }),
   /** Output as `server-update` events. */
   update: (name: string) => invoke<string>('server_update_named', { name }),
-  remove: (name: string, deleteWorld: boolean) => invoke<string>('server_remove', { name, deleteWorld }),
+  /** With `withProfiles`, the profiles that use it are deleted too (else they block it). */
+  remove: (name: string, deleteWorld: boolean, withProfiles: boolean) => invoke<string>('server_remove', { name, deleteWorld, withProfiles }),
   inspect: (file: string) => invoke<ExistingServer>('server_inspect', { file }),
   takeOver: (file: string, profile: string) => invoke<string>('server_take_over', { file, profile }),
   /** Output as `server-import` events. */

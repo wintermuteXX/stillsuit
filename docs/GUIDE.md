@@ -247,7 +247,7 @@ reference, offline, with search (`/`) and the official examples.
   from the room view.
 - **Servers:** the local servers STILLSUIT runs. Each has its own world and port (the first on 21025, more on
   21045, 21055, …; "bench", the benchmark server, on 21035), so several can run at once, e.g. an empty one for scenarios beside a test world where your bot
-  keeps living. Start, stop, **Update** and remove (the world is deleted only if you say so). **New server** makes an
+  keeps living. Start, stop, **Update** and remove (profiles that use it go with it, after a question; the world is deleted only if you say so). **New server** makes an
   empty one with a profile of the same name; a local profile picks its server in Profiles → Local server.
   **Import server** reads a screeps-launcher server you set up before (its docker-compose.yml):
   *Take over* makes a profile that keeps using that file as it is (listed under **Taken over** with its path and

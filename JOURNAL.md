@@ -2176,3 +2176,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   from 2026-11-29 (a test); left alone.
 - Orphan volume `stillsuit-bench_bench-data` (2026-11-29, test leftover) deleted on the user's request.
 - #48 closed.
+- User could not remove "scratch": Remove was greyed out because its profile (made with it) used it; the reason was
+  only a tooltip. Now Remove is always active; the question names the profiles that use the server, and they are
+  deleted with it (and their stored logins) after the server is gone (`server_remove(…, with_profiles)`). The world
+  question follows as before and names the real volume (`ServerInfo.volume` now in the UI). Checked in the mock.

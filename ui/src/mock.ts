@@ -136,7 +136,7 @@ export function installMock() {
         case 'servers_taken_over':
           return [{ profile: 'mybot', compose_file: '/home/me/projects/mybot/docker-compose.yml', url: 'http://127.0.0.1:21025', state: null, activity: null, exists: true }];
         case 'servers_list':
-          return mockServers.map((s) => ({ ...s, activity: s.state === 'starting' ? '[4/4] Building fresh packages...' : null, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, url: `http://127.0.0.1:${s.port}` }));
+          return mockServers.map((s) => ({ ...s, activity: s.state === 'starting' ? '[4/4] Building fresh packages...' : null, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, volume: `${s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`}_screeps-data`, url: `http://127.0.0.1:${s.port}` }));
         case 'server_create': {
           const name = (args as { name: string }).name;
           if (mockServers.some((s) => s.name === name)) throw `a server ${name} exists already`;

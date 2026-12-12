@@ -64,9 +64,12 @@
     act(`update ${s.name}`, () => servers.update(s.name));
   }
   function remove(s: LocalServer) {
-    if (!confirm(`Remove server ${s.name}? It is stopped and its folder removed. Its world stays in the Docker volume ${s.project}_screeps-data unless you choose to delete it next.`)) return;
-    const world = confirm(`Also delete the world of ${s.name} (Docker volume ${s.project}_screeps-data)? This cannot be undone.\n\nOK: delete the world too. Cancel: keep it.`);
-    act(`remove ${s.name}`, () => servers.remove(s.name, world));
+    const profiles = s.profiles.length
+      ? `\n\nThe profile${s.profiles.length > 1 ? 's' : ''} ${s.profiles.join(', ')} ${s.profiles.length > 1 ? 'use' : 'uses'} it and ${s.profiles.length > 1 ? 'are' : 'is'} deleted too, with ${s.profiles.length > 1 ? 'their' : 'its'} stored login.`
+      : '';
+    if (!confirm(`Remove server ${s.name}? It is stopped and its folder removed.${profiles}\n\nIts world stays in the Docker volume ${s.volume} unless you choose to delete it next.`)) return;
+    const world = confirm(`Also delete the world of ${s.name} (Docker volume ${s.volume})? This cannot be undone.\n\nOK: delete the world too. Cancel: keep it.`);
+    act(`remove ${s.name}`, () => servers.remove(s.name, world, true), s.profiles.length > 0);
   }
 
   // ---- taking in an existing server ----
@@ -156,8 +159,8 @@
                   <button onclick={() => act(`start ${s.name}`, () => servers.start(s.name))} disabled={!!busy}>{busy === `start ${s.name}` ? 'Starting…' : 'Start'}</button>
                 {/if}
                 <button onclick={() => update(s)} disabled={!!busy}>{busy === `update ${s.name}` ? 'Updating…' : 'Update'}</button>
-                {#if s.name !== 'default'}<button class="danger" onclick={() => remove(s)} disabled={!!busy || s.profiles.length > 0}
-                  title={s.profiles.length ? 'A profile uses it' : 'Remove this server'}>Remove</button>{/if}
+                {#if s.name !== 'default'}<button class="danger" onclick={() => remove(s)} disabled={!!busy}
+                  title={s.profiles.length ? `Remove this server and its profile ${s.profiles.join(', ')}` : 'Remove this server'}>Remove</button>{/if}
               </td>
             </tr>
           {/each}

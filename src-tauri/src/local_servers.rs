@@ -173,18 +173,33 @@ pub async fn server_update_named(app: AppHandle, name: String) -> R<String> {
     res.map(|_| format!("Server {name} updated and starting.")).map_err(err)
 }
 
-/// Removes a server of ours. With `delete_world` its world (volume) goes too, for good. Not while a profile uses it.
+/// Removes a server of ours. With `delete_world` its world (volume) goes too, for good. Profiles that use it are
+/// deleted with it (and their stored logins) when `with_profiles` is set; otherwise they block the removal.
 #[tauri::command]
-pub async fn server_remove(name: String, delete_world: bool) -> R<String> {
+pub async fn server_remove(name: String, delete_world: bool, with_profiles: bool) -> R<String> {
     let all = Profiles::load().map_err(err)?;
     let users = users_of(&all, &name);
-    if !users.is_empty() {
+    if !users.is_empty() && !with_profiles {
         return Err(format!("profile {} uses it; delete that profile or give it another server first", users.join(", ")));
     }
     let n = name.clone();
     async_runtime::spawn_blocking(move || servers::remove(&n, delete_world)).await.map_err(err)?.map_err(err)?;
-    stillsuit_core::diag::log("info", &format!("server {name} removed{}", if delete_world { " with its world" } else { "" }));
-    Ok(if delete_world { format!("Server {name} and its world removed.") } else { format!("Server {name} removed; its world is kept in its Docker volume.") })
+    // The server is gone; now its profiles, so none points at nothing.
+    if !users.is_empty() {
+        let mut all = Profiles::load().map_err(err)?;
+        for u in &users {
+            all.remove(u).map_err(err)?;
+            stillsuit_core::setup::logout(u, &Keyring).map_err(err)?;
+        }
+        all.save().map_err(err)?;
+    }
+    let profiles = if users.is_empty() { String::new() } else { format!(" Profile {} deleted.", users.join(", ")) };
+    stillsuit_core::diag::log("info", &format!("server {name} removed{}{profiles}", if delete_world { " with its world" } else { "" }));
+    Ok(if delete_world {
+        format!("Server {name} and its world removed.{profiles}")
+    } else {
+        format!("Server {name} removed; its world is kept in its Docker volume.{profiles}")
+    })
 }
 
 /// What an existing compose setup is (read only).
