@@ -2249,3 +2249,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   logged in. Checked in the mock (question text, run goes on with mine:mybot).
 - User's first try: "profile: username: 3–20 letters, digits, - or _" — the default player "me" is too short.
   Now "player".
+- User confirmed in the app: automatic login, scenario run with a picked bot, My bots and deploy all work.
