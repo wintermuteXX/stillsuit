@@ -13,14 +13,14 @@
   type Section = 'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about';
   let {
     section = $bindable<Section>('profiles'),
+    openProfile = $bindable<string | null>(null),
     profiles,
     onprofiles,
     prefs,
     onprefs,
-  }: { section?: Section; profiles: ProfileView[]; onprofiles: () => void; prefs: UiPrefs; onprefs: (p: UiPrefs) => void } = $props();
+  }: { section?: Section; openProfile?: string | null; profiles: ProfileView[]; onprofiles: () => void; prefs: UiPrefs; onprefs: (p: UiPrefs) => void } = $props();
 
-  // A profile to open in Profiles (Servers sends you there after moving a server in).
-  let openProfile = $state<string | null>(null);
+  // openProfile: a profile to open in Profiles (Servers after moving a server in, Scenarios when one lacks a login).
 
   const SECTIONS: { id: Section; label: string }[] = [
     { id: 'profiles', label: 'Profiles' },

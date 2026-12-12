@@ -131,6 +131,8 @@ export interface ScenarioItem {
   about: string;
   path: string;
   ticks: number;
+  /** Uploads the profile's code (the profile needs a code folder). */
+  deploy: boolean;
   /** In your own folder (editable); others are read only. */
   editable: boolean;
   /** Shipped with STILLSUIT (read only; one of yours with its name replaces it). */

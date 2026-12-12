@@ -700,7 +700,7 @@ impl Ctx<'_> {
 
         if let Some(code) = &p.code {
             let modules = if code == "@profile" {
-                let dir = profile.code_dir.as_deref().ok_or_else(|| Error::Profile("code = \"@profile\" needs a code_dir in the profile".into()))?;
+                let dir = profile.code_dir.as_deref().ok_or_else(|| Error::Profile("code = \"@profile\" needs a code folder in the profile (Settings → Profiles)".into()))?;
                 deploy::collect(dir)?.modules
             } else if let Some(id) = code.strip_prefix("@bot:") {
                 crate::bots::load_modules(id)?

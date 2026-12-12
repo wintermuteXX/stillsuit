@@ -2,10 +2,23 @@
   import { ask } from './ask';
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { api, ago, type ScenarioItem, type ScenarioReport } from './api';
+  import { api, ago, setup, type ProfileDetail, type ScenarioItem, type ScenarioReport } from './api';
   import ScenarioEditor from './ScenarioEditor.svelte';
 
-  let { profile, local }: { profile: string; local: boolean } = $props();
+  let { profile, local, onprofile }: { profile: string; local: boolean; onprofile: (name: string) => void } = $props();
+
+  // What the chosen profile lacks for a run: a login always (the run reads the console and events), a code folder
+  // when the scenario uploads the profile's code.
+  let detail = $state<ProfileDetail | null>(null);
+  $effect(() => {
+    const name = profile;
+    setup.details().then((all) => (detail = all.find((p) => p.name === name) ?? null)).catch(() => (detail = null));
+  });
+  const noLogin = $derived(!!detail && !detail.has_login);
+  const noCode = $derived(!!detail && !detail.profile.code_dir);
+  const blocker = (s: ScenarioItem) => (noLogin ? `Profile ${profile} has no login` : s.deploy && noCode ? `Profile ${profile} has no code folder` : '');
+  /** The scenario the last error belongs to. */
+  let errorFor = $state<string | null>(null);
 
   let items = $state<ScenarioItem[]>([]);
   let running = $state<string | null>(null);
@@ -25,6 +38,7 @@
 
   async function run(item: ScenarioItem) {
     error = '';
+    errorFor = item.name;
     log = [];
     running = item.name;
     open = item.name;
@@ -130,6 +144,12 @@
   {/if}
 
   {#if !local}<p class="muted small">Scenarios change the world; they run only on local profiles.</p>{/if}
+  {#if noLogin || noCode}
+    <p class="warn small">Profile {profile} has {noLogin && noCode ? 'no login and no code folder' : noLogin ? 'no login' : 'no code folder'}:
+      a run plays as its player{noCode ? ' and uploads its code' : ''}.
+      <button class="link" onclick={() => onprofile(profile)}>Set it up in Settings → Profiles → {profile}</button>
+      {#if noLogin}(no player there yet? "Create one" is there too){/if}</p>
+  {/if}
   {#if items.length === 0}<p class="muted small">No scenarios yet: make one with New….</p>{/if}
   <ul>
     {#each items as s (s.path)}
@@ -142,10 +162,11 @@
           <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
           <button onclick={() => copyOf(s.path, s.name)} title="A new scenario of yours from this one">Duplicate</button>
           {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
-          <button onclick={() => run(s)} disabled={!local || !!running || !!s.error}>{running === s.name ? 'Running…' : 'Run'}</button>
+          <button onclick={() => run(s)} disabled={!local || !!running || !!s.error || !!blocker(s)} title={blocker(s) || 'Run on ' + profile}>{running === s.name ? 'Running…' : 'Run'}</button>
         </div>
         {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks} ticks</div>{/if}
 
+        {#if error && errorFor === s.name}<p class="fail small">{error}</p>{/if}
         {#if running === s.name && log.length}
           <pre class="log">{log.join('\n')}</pre>
         {/if}
@@ -183,7 +204,7 @@
       </li>
     {/each}
   </ul>
-  {#if error}<p class="fail small">{error}</p>{/if}
+  {#if error && !items.some((i) => i.name === errorFor)}<p class="fail small">{error}</p>{/if}
 </section>
 
 {#if editing}
@@ -202,6 +223,7 @@
   .make { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .make input { flex: 1; min-width: 140px; }
   .danger { color: #ef8a80; }
+  .warn { color: var(--warn); }
   .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }

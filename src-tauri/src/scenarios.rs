@@ -22,6 +22,8 @@ pub struct ScenarioItem {
     pub about: String,
     pub path: String,
     pub ticks: u64,
+    /// Uploads the profile's code first (then the profile needs a code folder).
+    pub deploy: bool,
     /// In your own folder (the app may change it).
     pub editable: bool,
     /// One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it).
@@ -58,6 +60,7 @@ fn items() -> Vec<ScenarioItem> {
                     about: s.about,
                     path: path_text,
                     ticks: s.ticks,
+                    deploy: s.deploy || s.players.iter().any(|p| p.code.as_deref() == Some("@profile")),
                     error: None,
                 }),
                 Err(e) => Some(ScenarioItem {
@@ -65,6 +68,7 @@ fn items() -> Vec<ScenarioItem> {
                     about: String::new(),
                     path: path_text,
                     ticks: 0,
+                    deploy: false,
                     editable,
                     shipped: l.shipped,
                     error: Some(e.to_string()),

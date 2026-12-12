@@ -2195,3 +2195,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   mock answers `confirm_dialog` with the browser's confirm. New test noConfirm.test.ts fails on any `confirm(` /
   `window.confirm(` in the UI. Checked in the mock: Cancel now stops Remove.
 - User confirmed in the real app: the native questions appear and work.
+- CI failed on 4604eca: noConfirm.test.ts used node:fs/__dirname, which the UI's type check does not know. Now it
+  reads the sources with `import.meta.glob(…, { query: '?raw' })`; shown to catch a planted confirm().
+
+## 2026-12-12: scenario run on a profile without login
+
+- User's run of "Mein_Test" on profile local failed with "profile local has no login; stillsuit profile add …",
+  shown under the last scenario in the list (tower-target), not the one run. The local profile (server "default")
+  had no login and no code folder.
+- Scenarios tab now checks the chosen profile (profile_details): without login, or without code folder for a
+  scenario that uploads code (`ScenarioItem.deploy`: deploy or a player with code "@profile"), a hint with a link
+  that opens Settings → Profiles on that profile (Settings `openProfile` bindable from Shell), and Run is disabled
+  with the reason as its tooltip. A run's error shows under that scenario. Session's no-login message names the
+  app's way first. Checked in the mock (hint, disabled Run, link opens the profile).

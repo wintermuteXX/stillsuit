@@ -56,7 +56,7 @@ impl Session {
         let token = match profile.auth {
             Auth::None => {
                 return Err(Error::Profile(format!(
-                    "profile {name} has no login; stillsuit profile add … --auth password|token, then stillsuit profile login"
+                    "profile {name} has no login: log in under Settings → Profiles → {name} (or `stillsuit profile login {name}`)"
                 )))
             }
             Auth::Password => {
