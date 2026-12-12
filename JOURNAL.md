@@ -2174,3 +2174,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   folders: `stillsuit bench up` made servers/bench (21035), the profile, started and answered; `bench down`; test
   volume removed. The user has no old bench folder or profile, only an orphan volume `stillsuit-bench_bench-data`
   from 2026-11-29 (a test); left alone.
+- Orphan volume `stillsuit-bench_bench-data` (2026-11-29, test leftover) deleted on the user's request.
