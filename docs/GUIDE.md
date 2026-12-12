@@ -248,7 +248,7 @@ reference, offline, with search (`/`) and the official examples.
 ![Settings](images/settings.png)
 
 - **Profiles:** servers and logins (on a local server, **Log in automatically** needs no password: STILLSUIT sets a random one for the
-  profile's player, or makes the player "me"; **Forgot the password? Set a new one** sets one you choose, both through the server's own CLI), **Deploy** (uploads one of your bots to the profile's
+  profile's player, or makes the player "player"; **Forgot the password? Set a new one** sets one you choose, both through the server's own CLI), **Deploy** (uploads one of your bots to the profile's
   branch, after a question that says what is replaced; never on its own, also not on the MMO), the start shard on the MMO and the shard
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.

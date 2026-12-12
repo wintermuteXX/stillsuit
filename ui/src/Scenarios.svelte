@@ -37,7 +37,7 @@
   const noLogin = $derived(!!detail && !detail.has_login);
   // A local server lets STILLSUIT log in on its own, so no login is only a question at Run, not a stop.
   const blocker = (s: ScenarioItem) => (noLogin && !local ? `Profile ${profile} has no login` : s.needs_bot && !bot ? 'Pick a bot first' : '');
-  const player = $derived(detail?.profile.username || 'me');
+  const player = $derived(detail?.profile.username || 'player');
 
   /** Logs the profile in on its own after a question; true when it is logged in. */
   async function autoLogin(): Promise<boolean> {

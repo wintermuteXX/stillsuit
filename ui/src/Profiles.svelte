@@ -186,7 +186,7 @@
   async function autoLogin() {
     const p = current;
     if (!p) return;
-    const user = p.profile.username || 'me';
+    const user = p.profile.username || 'player';
     if (!(await ask(`Log ${p.name} in as "${user}" on its local server? STILLSUIT sets a random password for that player through the server's console (making the player if there is none) and keeps it in the keychain.`, 'Log in', 'Cancel'))) return;
     await act('login', async () => {
       const u = await setup.autoLogin(p.name);

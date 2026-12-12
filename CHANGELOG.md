@@ -16,7 +16,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   says what gets replaced. Profiles are only server and login now; the code folder a profile had becomes one of
   your bots by itself.
 - **No password needed on local servers:** a scenario on a local profile without login asks once whether STILLSUIT
-  should log in on its own; it then sets a random password for your player there (or makes the player "me") and
+  should log in on its own; it then sets a random password for your player there (or makes the player "player") and
   keeps it in the keychain. Also in Settings → Profiles → Login → Log in automatically.
 - **Scenarios made and edited in the app:** New… (empty, from an example or as a copy), an editor with the test
   code in tabs, checked as you type and with the format beside it, Duplicate, Delete and Open folder.

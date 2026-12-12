@@ -2247,3 +2247,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Scenarios: no login on a local profile no longer disables Run; Run asks ("Log in as … on this local server?")
   and then runs; the hint has "Log in as … automatically". Profiles → Login: "Log in automatically" link when not
   logged in. Checked in the mock (question text, run goes on with mine:mybot).
+- User's first try: "profile: username: 3–20 letters, digits, - or _" — the default player "me" is too short.
+  Now "player".
