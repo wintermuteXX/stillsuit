@@ -2194,3 +2194,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   that awaits it; every confirm() replaced, with clear button labels ("Delete the world" / "Keep the world"). The
   mock answers `confirm_dialog` with the browser's confirm. New test noConfirm.test.ts fails on any `confirm(` /
   `window.confirm(` in the UI. Checked in the mock: Cancel now stops Remove.
+- User confirmed in the real app: the native questions appear and work.
