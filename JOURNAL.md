@@ -2135,3 +2135,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Taken over list: **Remove** deletes the profile and its stored login only (confirm); server, files, world stay.
 - Room view "More" showed `$loki` on the private server: LokiJS's record number (the default server's storage),
   passed through by the server like `meta` (already hidden). Now hidden too.
+- Real test 2 done: the test world moved in, login works, room view shows it. #45 closed.
