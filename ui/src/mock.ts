@@ -99,6 +99,9 @@ function demoRankings(mode: string, season: string | null) {
   return { seasons, season: s, username: 'stillsuit-test', me: { season: s, rank: b.me, score: demoEntry(mode, b.me).score }, history, offset, page: demoBoardPage(mode, offset), top: demoBoardPage(mode, 0).entries.slice(0, 10) };
 }
 
+let mockBots: { name: string; dir: string; build?: string | null; found: boolean; git: { commit: string; subject: string; dirty: boolean } | null; profiles: string[] }[] = [
+  { name: 'mybot', dir: '/home/me/bot/dist', build: 'npm run build', found: true, git: { commit: 'c09a182', subject: 'v3', dirty: true }, profiles: ['local'] },
+];
 let mockServers: { name: string; port: number; imported_from: string | null; state: string | null; profiles: string[] }[] = [
   { name: 'default', port: 21025, imported_from: null, state: 'running', profiles: ['local'] },
   { name: 'bench', port: 21035, imported_from: null, state: null, profiles: ['bench'] },
@@ -106,7 +109,7 @@ let mockServers: { name: string; port: number; imported_from: string | null; sta
 
 export function installMock() {
   mockIPC(
-    (cmd, args) => {
+    async (cmd, args) => {
       switch (cmd) {
         case 'profiles':
           return [
@@ -314,9 +317,9 @@ export function installMock() {
           return new Promise((r) => setTimeout(() => r(null), 1200));
         case 'scenario_list':
           return [
-            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
-            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, editable: false, shipped: true, error: null, last: null },
-            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
+            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
+            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, editable: false, shipped: true, error: null, last: null },
+            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
           ];
         case 'scenario_read': {
           const path = (args as { path: string }).path;
@@ -674,7 +677,7 @@ export function installMock() {
         case 'profile_details':
           return [
             { name: 'local', is_default: true, has_login: true, managed: false, compose_in_use: '/home/me/screeps/docker-compose.yml',
-              profile: { kind: 'local', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'password', username: 'me', compose_file: '/home/me/screeps/docker-compose.yml', code_dir: '/home/me/bot/dist', build_command: 'npm run build' } },
+              profile: { kind: 'local', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'password', username: 'me', compose_file: '/home/me/screeps/docker-compose.yml', bot: 'mybot' } },
             { name: 'mmo', is_default: false, has_login: true, managed: false, compose_in_use: null,
               profile: { kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', auth: 'token' } },
             ...mockServers.filter((m) => m.imported_from).map((m) => ({ name: m.name, is_default: false, has_login: false, managed: true, compose_in_use: null,
@@ -702,6 +705,27 @@ export function installMock() {
           return null;
         case 'scenario_running':
           return null;
+        case 'mybots_list':
+          return mockBots;
+        case 'mybot_save': {
+          const a = args as { original: string | null; input: { name: string; dir: string; build: string | null } };
+          const i = mockBots.findIndex((b) => b.name === (a.original ?? a.input.name));
+          const b = { ...a.input, found: true, git: null, profiles: [] as string[] };
+          if (i >= 0) mockBots[i] = { ...mockBots[i], ...b, profiles: mockBots[i].profiles };
+          else mockBots.push(b);
+          return null;
+        }
+        case 'mybot_remove':
+          mockBots = mockBots.filter((b) => b.name !== (args as { name: string }).name);
+          return null;
+        case 'mybot_build':
+          return { modules: ['main', 'utils'], bytes: 48213, git: { commit: 'c09a182', subject: 'v3', dirty: false } };
+        case 'bot_deploy':
+          await new Promise((r) => setTimeout(r, 600));
+          return { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot c09a182' };
+        case 'scenario_run':
+          await new Promise((r) => setTimeout(r, 400));
+          throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}`;
         case 'scenario_reports':
           return [
             { scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },

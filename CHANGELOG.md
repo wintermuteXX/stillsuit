@@ -10,6 +10,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **My bots (Bots tab):** your own bots are their own thing now, each the folder with its built code and the command
+  that builds it; several are fine. **Scenarios** and **benchmarks** pick which bot plays (one of yours or a fetched
+  open-source bot), and **Settings → Profiles → Deploy** uploads one to a server's branch, after a question that
+  says what gets replaced. Profiles are only server and login now; the code folder a profile had becomes one of
+  your bots by itself.
 - **Scenarios made and edited in the app:** New… (empty, from an example or as a copy), an editor with the test
   code in tabs, checked as you type and with the format beside it, Duplicate, Delete and Open folder.
 - **Settings → Servers:** STILLSUIT can run several local servers, each with its own world and port, side by side

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, setup, openExternal, type BuildResult, type Check, type Kind } from './api';
+  import { api, setup, mybots, openExternal, type BuildResult, type Check, type Kind } from './api';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -126,7 +126,9 @@
 
   const testBuild = () => run('build', async () => {
     await saveProfile(loggedIn ? (kind === 'mmo' ? 'token' : 'password') : 'none');
-    build = await setup.buildTest(name);
+    const bot = (await setup.details()).find((p) => p.name === name)?.profile.bot;
+    if (!bot) throw new Error('no code folder set');
+    build = await mybots.build(bot);
   });
 
   const codeNext = () => run('code', async () => {
@@ -200,7 +202,7 @@
       </footer>
     {:else if step === 'code'}
       {#if loggedIn}<p class="small ok">Logged in as {loggedIn}.</p>{/if}
-      <p class="small muted">Where is your bot's code? Point to the built folder with <code>main.js</code>; scenarios and benchmarks upload it to the test server. A build command runs first. You can skip this.</p>
+      <p class="small muted">Where is your bot's code? Point to the built folder with <code>main.js</code>; it becomes one of your bots (Bots → My bots), which scenarios and benchmarks can pick. A build command runs first. You can skip this.</p>
       <div class="row"><input bind:value={codeDir} placeholder="/path/to/bot/dist" /><button onclick={pickCode}>Choose…</button></div>
       <input bind:value={buildCommand} placeholder="Build command, e.g. npm run build (optional)" />
       {#if codeDir}<div class="row"><button onclick={testBuild} disabled={!!busy}>{busy === 'build' ? 'Building…' : 'Test build'}</button></div>{/if}

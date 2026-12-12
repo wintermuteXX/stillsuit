@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::{
     api::Api,
-    bots, deploy, paths,
+    paths,
     profile::{valid_name, valid_room_name, Auth, Kind, Profile, Profiles},
     scenario::{cli_json, cli_run, js, paused, Ctx, PlayerSpec},
     secrets::SecretStore,
@@ -99,32 +99,53 @@ pub fn find(name: &str) -> Result<BenchmarkSpec> {
 pub enum Contender {
     /// A fetched bot from the catalogue.
     Bot(String),
-    /// A profile's own code folder.
+    /// One of your bots (Bots → My bots).
+    Mine(String),
+    /// Before bots were their own thing: a profile's code folder (now the bot that profile suggests). Kept so older
+    /// highscores still read.
     Profile(String),
 }
 
 impl Contender {
+    /// A catalogue id (or `bot:<id>`), `mine:<name>`, or the older `@profile:<name>`.
     pub fn parse(s: &str) -> Result<Self> {
-        match s.strip_prefix("@profile:") {
-            Some(p) if valid_name(p) => Ok(Contender::Profile(p.into())),
-            Some(_) => Err(Error::Profile("@profile:<name>".into())),
-            None if bots::valid_id(s) => Ok(Contender::Bot(s.into())),
-            None => Err(Error::Profile(format!("not a bot id or @profile:<name>: {s:?}"))),
+        if let Some(p) = s.strip_prefix("@profile:") {
+            return if valid_name(p) { Ok(Contender::Profile(p.into())) } else { Err(Error::Profile("@profile:<name>".into())) };
         }
+        Ok(match crate::mybots::BotRef::parse(s)? {
+            crate::mybots::BotRef::Mine(n) => Contender::Mine(n),
+            crate::mybots::BotRef::Catalogue(id) => Contender::Bot(id),
+        })
     }
 
     pub fn key(&self) -> String {
         match self {
             Contender::Bot(id) => id.clone(),
+            Contender::Mine(n) => format!("mine:{n}"),
             Contender::Profile(p) => format!("@profile:{p}"),
         }
+    }
+
+    /// What plays: a profile of before stands for the bot it suggests.
+    fn bot(&self) -> Result<crate::mybots::BotRef> {
+        use crate::mybots::BotRef;
+        Ok(match self {
+            Contender::Bot(id) => BotRef::Catalogue(id.clone()),
+            Contender::Mine(n) => BotRef::Mine(n.clone()),
+            Contender::Profile(p) => {
+                crate::mybots::adopt_from_profiles();
+                let profiles = Profiles::load()?;
+                let (_, prof) = profiles.resolve(Some(p))?;
+                BotRef::Mine(prof.bot.clone().ok_or_else(|| Error::Profile(format!("profile {p} has no bot; pick one of yours")))?)
+            }
+        })
     }
 
     /// Player name on the server: letters and digits only.
     fn player_name(&self) -> String {
         let raw = match self {
             Contender::Bot(id) => id.clone(),
-            Contender::Profile(p) => format!("own{p}"),
+            Contender::Mine(p) | Contender::Profile(p) => format!("own{p}"),
         };
         let clean: String = raw.chars().filter(|c| c.is_ascii_alphanumeric()).take(14).collect();
         format!("Bench{clean}")
@@ -335,26 +356,13 @@ fn now_unix() -> u64 {
 
 /// Runs a benchmark for one contender on the benchmark server. `log` gets progress lines.
 pub async fn run(spec: &BenchmarkSpec, contender: &Contender, secrets: Arc<dyn SecretStore>, mut log: impl FnMut(&str) + Send) -> Result<Score> {
-    // What runs: the bot's fetched modules, or a profile's code folder.
-    let (label, version, own_profile) = match contender {
-        Contender::Bot(id) => {
-            let entry = bots::find(id)?;
-            let inst = bots::installed(id).ok_or_else(|| Error::Profile(format!("bot {id} is not fetched yet; get it first")))?;
-            (entry.name, inst.version, None)
-        }
-        Contender::Profile(p) => {
-            let profiles = Profiles::load()?;
-            let (_, prof) = profiles.resolve(Some(p))?;
-            let dir = prof.code_dir.clone().ok_or_else(|| Error::Profile(format!("profile {p} has no code folder")))?;
-            if let Some(cmd) = &prof.build_command {
-                log(&format!("building own code: {cmd}"));
-                let (d, c) = (dir.clone(), cmd.clone());
-                tokio::task::spawn_blocking(move || deploy::build(&d, &c)).await.map_err(|e| Error::Command(e.to_string()))??;
-            }
-            let git = deploy::git_info(&dir);
-            (format!("own code ({p})"), git.map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_else(|| "no git".into()), Some(prof.clone()))
-        }
+    // What runs: a catalogue bot's fetched modules, or one of your bots (built first when it has a build command).
+    let code = {
+        let mut l = |m: &str| log(m);
+        crate::mybots::code(&contender.bot()?, &mut l).await?
     };
+    let label = if code.mine { format!("own code ({})", code.label) } else { code.label.clone() };
+    let version = code.version.clone();
     let bench = ensure_running(secrets.as_ref(), &mut log).await?;
     let ctx = Ctx {
         api: Api::new(&bench.url),
@@ -373,20 +381,16 @@ pub async fn run(spec: &BenchmarkSpec, contender: &Contender, secrets: Arc<dyn S
         name: contender.player_name(),
         room: room.clone(),
         bot: "zeswarm".into(),
-        code: Some(match contender {
-            Contender::Bot(id) => format!("@bot:{id}"),
-            Contender::Profile(_) => "@profile".into(),
-        }),
+        code: Some("@profile".into()),
         rcl: None,
         towers: None,
         keep: false,
     };
-    let profile_for_code = own_profile.unwrap_or_else(Profile::local_default);
 
     let mut runs = Vec::new();
     for n in 1..=spec.runs {
         log(&format!("run {n}/{}: resetting {room}", spec.runs));
-        let result = one_run(&ctx, spec, &player, &profile_for_code, &room, &mut log).await;
+        let result = one_run(&ctx, spec, &player, &code.modules, &room, &mut log).await;
         let _ = ctx.remove_player(&player).await;
         let r = result.unwrap_or_else(|e| RunResult { ticks_to: BTreeMap::new(), reached: false, ticks_run: 0, seconds: 0, error: Some(e.to_string()) });
         log(&format!(
@@ -416,9 +420,16 @@ pub async fn run(spec: &BenchmarkSpec, contender: &Contender, secrets: Arc<dyn S
     Ok(score)
 }
 
-async fn one_run(ctx: &Ctx<'_>, spec: &BenchmarkSpec, player: &PlayerSpec, profile: &Profile, room: &str, log: &mut (impl FnMut(&str) + Send)) -> Result<RunResult> {
+async fn one_run(
+    ctx: &Ctx<'_>,
+    spec: &BenchmarkSpec,
+    player: &PlayerSpec,
+    modules: &serde_json::Map<String, Value>,
+    room: &str,
+    log: &mut (impl FnMut(&str) + Send),
+) -> Result<RunResult> {
     reset_room(ctx, room).await?;
-    let id = ctx.create_player(player, Path::new("."), profile, log).await?;
+    let id = ctx.create_player(player, Path::new("."), Some(modules), log).await?;
     let clock = Instant::now();
     let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
     let t0 = game_time().await?;
@@ -479,5 +490,7 @@ mod tests {
         assert!(Contender::parse("Bad Bot").is_err());
         assert_eq!(Contender::Bot("tooangel".into()).player_name(), "Benchtooangel");
         assert_eq!(Contender::Profile("my-bot".into()).player_name(), "Benchownmybot");
+        assert_eq!(Contender::parse("mine:screeps-ts").unwrap(), Contender::Mine("screeps-ts".into()));
+        assert_eq!(Contender::parse("bot:zeswarm").unwrap(), Contender::Bot("zeswarm".into()));
     }
 }

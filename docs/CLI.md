@@ -30,7 +30,9 @@ target/release/stillsuit doctor
 | `stillsuit room ROOM [-p NAME] [--dump]` | follows one room over the websocket and prints the changes (`--dump`: every frame as JSON), for debugging |
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
-| `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel @profile:local` |
+| `stillsuit mybot list\|add\|remove` | your own bots: a name, the folder with the built code, `--build "npm run build"` |
+| `stillsuit deploy [-p NAME] [--bot mine:<name>\|bot:<id>] [--yes]` | uploads a bot to the profile's branch (asks first; default: the bot the profile suggests) |
+| `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel mine:mybot` |
 | `stillsuit settings export [FILE]` | writes the settings into one file, for another computer (no logins in it) |
 | `stillsuit settings import FILE [--yes]` | shows what importing the file would change; with `--yes` imports it, keeping a copy of replaced files |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |
@@ -45,7 +47,8 @@ passwords and tokens go into the system keychain); without that file there is on
 To use an existing server setup instead of the managed one:
 
 ```bash
-stillsuit profile add mine --kind local --url http://127.0.0.1:21025 --compose-file ~/screeps/docker-compose.yml --auth password --username me --code-dir ~/screeps-bot/dist --build-command "npm run build"
+stillsuit profile add mine --kind local --url http://127.0.0.1:21025 --compose-file ~/screeps/docker-compose.yml --auth password --username me
+stillsuit mybot add mybot ~/screeps-bot/dist --build "npm run build"
 ```
 
 ```bash

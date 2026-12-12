@@ -2,7 +2,7 @@
 // app's stdout. Runs only when the debug build is started with STILLSUIT_SELFTEST=1.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { api, type ConsoleEvent } from './api';
+import { api, mybots, type ConsoleEvent } from './api';
 
 const report = (data: unknown) => invoke('dev_report', { line: JSON.stringify(data) });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -90,7 +90,7 @@ export async function maybeSelftest() {
   if (smoke) {
     const lines: string[] = [];
     const un4 = await listen<{ line: string }>('scenario-log', (e) => lines.push(e.payload.line));
-    await step('scenario_run', () => api.scenarioRun(smoke.path, name), (r) => ({ ok: r.ok, ticks: r.ticks_run, ended: r.ended_by, checks: r.checks.map((c) => `${c.name}=${JSON.stringify(c.value)} ${c.ok}`), commit: r.git?.commit }));
+    await step('scenario_run', () => api.scenarioRun(smoke.path, name, null), (r) => ({ ok: r.ok, ticks: r.ticks_run, ended: r.ended_by, checks: r.checks.map((c) => `${c.name}=${JSON.stringify(c.value)} ${c.ok}`), commit: r.git?.commit }));
     un4();
     await report({ step: 'scenario_log', lines: lines.length, first: lines.slice(0, 3) });
     await step('scenario_reports', () => api.scenarioReports('smoke'), (r) => r.map((x) => `${x.git?.commit}:${x.ok}`));
@@ -125,7 +125,8 @@ async function setupTest(step: <T>(name: string, fn: () => Promise<T>, summarise
   await step('make test default again', () => setup.makeDefault('test'));
   await step('delete wiz (and its login)', () => setup.remove('wiz'));
   await step('profiles left', setup.details, (d) => d.map((p) => p.name));
-  await step('build_test', () => setup.buildTest('test'), (b) => b);
+  const mine = await step('mybots_list', mybots.list, (l) => l.map((b) => `${b.name}:${b.found}`));
+  if (mine?.[0]) await step('mybot_build', () => mybots.build(mine[0].name), (b) => b);
   await step('local_status', setup.localStatus);
   await step('docker_checks', setup.dockerChecks, (c) => c.map((x) => `${x.id}=${x.level}`));
 }

@@ -55,10 +55,14 @@ pub struct Profile {
     /// Local only, without `compose_file`: which of STILLSUIT's servers (see [`crate::servers`]); none: "default".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub server: Option<String>,
-    /// Folder with the built bot code (`main.js` and other modules) that deploy uploads.
+    /// The bot suggested for deploy to this profile (one of [`crate::mybots`]); none: pick one each time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<String>,
+    /// Before bots were their own thing: the code folder. Read from older files only, then moved into a bot by
+    /// [`crate::mybots::adopt_from_profiles`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_dir: Option<PathBuf>,
-    /// Run before each deploy, in the repository root of `code_dir` (e.g. `npm run build`).
+    /// Before bots were their own thing: the build command (see `code_dir`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build_command: Option<String>,
 }
@@ -79,6 +83,7 @@ impl Profile {
             username: None,
             compose_file: None,
             server: None,
+            bot: None,
             code_dir: None,
             build_command: None,
         }

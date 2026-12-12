@@ -115,6 +115,21 @@ enum Cmd {
         #[command(subcommand)]
         action: BotsCmd,
     },
+    /// Your own bots (a code folder and build command): list, add, remove
+    Mybot {
+        #[command(subcommand)]
+        action: MybotCmd,
+    },
+    /// Upload a bot (mine:<name> or bot:<id>) to a profile's branch; without --bot, the bot the profile suggests
+    Deploy {
+        #[arg(short, long)]
+        profile: Option<String>,
+        #[arg(short, long)]
+        bot: Option<String>,
+        /// Do it without asking (the code in the profile's branch is replaced)
+        #[arg(long)]
+        yes: bool,
+    },
     /// Benchmarks on a separate benchmark server: run, show highscores, start or stop the server
     Bench {
         #[command(subcommand)]
@@ -183,10 +198,27 @@ enum BotsCmd {
 }
 
 #[derive(Subcommand)]
+enum MybotCmd {
+    /// Your bots
+    List,
+    /// Add or change a bot
+    Add {
+        name: String,
+        /// Folder with the built code (main.js and other modules)
+        dir: PathBuf,
+        /// Command run before each upload, in the folder's repository root (e.g. "npm run build")
+        #[arg(long)]
+        build: Option<String>,
+    },
+    /// Remove a bot (its folder stays)
+    Remove { name: String },
+}
+
+#[derive(Subcommand)]
 enum BenchCmd {
     /// Benchmarks and their best result
     List,
-    /// Run a benchmark for bots (ids) and/or own code (@profile:<name>)
+    /// Run a benchmark for catalogue bots (ids) and/or your bots (mine:<name>)
     Run {
         benchmark: String,
         #[arg(required = true)]
@@ -211,6 +243,9 @@ enum ScenarioCmd {
         scenario: String,
         #[arg(short, long)]
         profile: Option<String>,
+        /// What plays: mine:<name> or bot:<id>; default: the bot the profile suggests
+        #[arg(short, long)]
+        bot: Option<String>,
     },
     /// Show the last report of a scenario
     Report { scenario: String },
@@ -314,10 +349,13 @@ struct AddArgs {
     /// Local only: use an existing docker-compose.yml instead of the one from `stillsuit setup`
     #[arg(long)]
     compose_file: Option<PathBuf>,
-    /// Folder with the built code that scenarios and benchmarks upload (main.js and other modules)
+    /// The bot (stillsuit mybot) suggested for deploy to this profile
+    #[arg(long)]
+    bot: Option<String>,
+    /// A code folder to make a bot of (named after its repository) and suggest for this profile
     #[arg(long)]
     code_dir: Option<PathBuf>,
-    /// Command run before the code is uploaded, in the code folder's repository root
+    /// Build command for --code-dir
     #[arg(long)]
     build_command: Option<String>,
 }
@@ -470,6 +508,31 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Scenario { action } => scenario_cmd(action).await,
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
+        Cmd::Mybot { action } => mybot_cmd(action),
+        Cmd::Deploy { profile, bot, yes } => {
+            use stillsuit_core::mybots::{self, BotRef};
+            stillsuit_core::mybots::adopt_from_profiles();
+            let profiles = Profiles::load()?;
+            let (name, p) = profiles.resolve(profile.as_deref())?;
+            let bot = match bot {
+                Some(b) => BotRef::parse(&b)?,
+                None => BotRef::Mine(p.bot.clone().ok_or_else(|| anyhow::anyhow!("profile {name} suggests no bot; pass --bot mine:<name> or bot:<id>"))?),
+            };
+            if !yes {
+                eprint!("replace the code in branch {} on {name} ({}) with {}? [y/N] ", p.branch, p.url, bot.key());
+                let mut answer = String::new();
+                std::io::stdin().read_line(&mut answer)?;
+                if !matches!(answer.trim(), "y" | "Y" | "yes") {
+                    println!("not deployed");
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
+            let session = stillsuit_core::session::Session::open(&name, p, &Keyring).await?;
+            let code = mybots::code(&bot, &mut |l| println!("  {l}")).await?;
+            let r = stillsuit_core::deploy::deploy(&name, p, &session, &code, |l| println!("  {l}")).await?;
+            println!("deployed {} {} to {name}, branch {}", code.label, code.version, r.branch);
+            Ok(ExitCode::SUCCESS)
+        }
         Cmd::Room { room, profile, seconds, dump } => {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
@@ -735,11 +798,13 @@ async fn profile_cmd(action: ProfileCmd) -> Result<ExitCode> {
                 username: a.username,
                 compose_file: a.compose_file.map(|f| f.canonicalize().unwrap_or(f)),
                 server: None,
+                bot: a.bot,
                 code_dir: a.code_dir.map(|f| f.canonicalize().unwrap_or(f)),
                 build_command: a.build_command,
             };
             profiles.insert(&a.name, p)?;
             profiles.save()?;
+            stillsuit_core::mybots::adopt_from_profiles();
             println!("saved profile {} in {}", a.name, Profiles::path().display());
         }
         ProfileCmd::Remove { name } => {
@@ -825,6 +890,32 @@ async fn watch_cmd(profile: Option<&str>, silent: bool, seconds: Option<u64>, ro
         None => announcer.await,
     }
     monitor.abort();
+    Ok(ExitCode::SUCCESS)
+}
+
+fn mybot_cmd(action: MybotCmd) -> Result<ExitCode> {
+    use stillsuit_core::mybots::{self, MyBot};
+    match action {
+        MybotCmd::List => {
+            let all = mybots::list();
+            if all.is_empty() {
+                println!("no bots yet; stillsuit mybot add <name> <folder> [--build \"npm run build\"]");
+            }
+            for b in all {
+                println!("{:16} {}{}", b.name, b.dir.display(), b.build.map(|c| format!("  (build: {c})")).unwrap_or_default());
+            }
+        }
+        MybotCmd::Add { name, dir, build } => {
+            let dir = dir.canonicalize().unwrap_or(dir);
+            let original = mybots::get(&name).map(|b| b.name);
+            mybots::save(original.as_deref(), MyBot { name: name.clone(), dir, build })?;
+            println!("saved bot {name} in {}", mybots::path().display());
+        }
+        MybotCmd::Remove { name } => {
+            mybots::remove(&name)?;
+            println!("removed bot {name} (its folder is untouched)");
+        }
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -983,13 +1074,14 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("examples already there: {}", paths::config_dir().join("scenarios").display());
             }
         }
-        ScenarioCmd::Run { scenario: arg, profile } => {
+        ScenarioCmd::Run { scenario: arg, profile, bot } => {
+            let bot = bot.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let path = find_scenario(&arg)?;
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
             let s = scenario::Scenario::load(&path)?;
             println!("scenario {} on {name}: {}", s.name, s.about);
-            let r = scenario::run(&path, &name, p, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            let r = scenario::run(&path, &name, p, bot, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });

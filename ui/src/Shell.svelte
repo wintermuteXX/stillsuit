@@ -184,7 +184,7 @@
               {#each locals as p (p.name)}<option value={p.name}>{p.name} · {p.url}</option>{/each}
             </select>
           </label>
-          <Scenarios profile={scenarioProfile} local={true} onprofile={showProfile} />
+          <Scenarios profile={scenarioProfile} local={true} onprofile={showProfile} onbots={() => (tab = 'bots')} />
         {:else}
           <p class="muted">Scenarios change the world, so they run only on local test servers. Add a local profile in
             <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
@@ -213,7 +213,7 @@
     {:else if tab === 'api'}
       <div class="pane fill"><ApiRef /></div>
     {:else if tab === 'settings'}
-      <div class="pane"><Settings bind:section={settingsSection} bind:openProfile {profiles} onprofiles={changed} {prefs} onprefs={(p) => (prefs = p)} /></div>
+      <div class="pane"><Settings bind:section={settingsSection} bind:openProfile onbots={() => (tab = 'bots')} {profiles} onprofiles={changed} {prefs} onprefs={(p) => (prefs = p)} /></div>
     {:else if webTab(tab)}
       <div class="pane fill"><WebTab tab={webTab(tab)!} /></div>
     {/if}

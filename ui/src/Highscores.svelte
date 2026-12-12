@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { ago, bench, setup, type BenchServer, type BenchView, type BotView, type ProfileDetail, type Score } from './api';
+  import { ago, bench, mybots, type BenchServer, type BenchView, type BotView, type MyBot, type Score } from './api';
 
   let benches = $state<BenchView[]>([]);
   let selected = $state('');
   let scores = $state<Score[]>([]);
   let server = $state<BenchServer | null>(null);
   let bots = $state<BotView[]>([]);
-  let own = $state<ProfileDetail[]>([]);
+  let own = $state<MyBot[]>([]);
   let chosen = $state<Record<string, boolean>>({});
   let log = $state<string[]>([]);
   let running = $state(false);
@@ -17,7 +17,7 @@
   const spec = $derived(benches.find((b) => b.spec.name === selected)?.spec);
   const contenders = $derived([
     ...bots.filter((b) => b.installed).map((b) => ({ key: b.entry.id, label: `${b.entry.name} ${b.installed!.version}` })),
-    ...own.filter((p) => p.profile.code_dir).map((p) => ({ key: `@profile:${p.name}`, label: `Own code (${p.name})` })),
+    ...own.map((b) => ({ key: `mine:${b.name}`, label: `${b.name} (yours${b.git ? `, ${b.git.commit}${b.git.dirty ? '+' : ''}` : ''})` })),
   ]);
 
   async function load() {
@@ -25,7 +25,7 @@
     if (!benches.some((b) => b.spec.name === selected)) selected = benches[0]?.spec.name ?? '';
     server = await bench.server().catch(() => null);
     bots = await bench.bots().catch(() => []);
-    own = await setup.details().catch(() => []);
+    own = await mybots.list().catch(() => []);
     running = !!server?.running;
   }
 
@@ -89,7 +89,7 @@
       <thead><tr><th>#</th><th>Contender</th><th>Version</th><th class="num">Median ticks</th><th>Runs</th><th>Levels (best run)</th><th>When</th></tr></thead>
       <tbody>
         {#each scores as s, i (s.date + s.label)}
-          <tr class:own={s.contender.kind === 'profile'}>
+          <tr class:own={s.contender.kind !== 'bot'}>
             <td>{s.median != null ? i + 1 : ''}</td>
             <td>{s.label}</td>
             <td class="mono">{s.version}</td>

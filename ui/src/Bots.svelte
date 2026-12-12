@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { ago, bench, openExternal, setup, type BotEntry, type BotView } from './api';
+  import MyBots from './MyBots.svelte';
 
   let bots = $state<BotView[]>([]);
   let busy = $state('');
@@ -114,12 +115,13 @@
 </script>
 
 <div class="bots">
+  <MyBots />
   <section class="intro">
     <h2>Open-source bots</h2>
     <p class="muted small">
       Fetched on request from their original source, never shipped with STILLSUIT. Bot code only ever runs inside a
       Screeps server's sandbox; bots from Git are built in a throwaway Docker container, not on this computer.
-      Fetched bots can play in scenarios (<code>code = "@bot:&lt;id&gt;"</code>) and in benchmarks.
+      Fetched bots can play in scenarios (as the bot of a run, or <code>code = "@bot:&lt;id&gt;"</code>) and in benchmarks.
     </p>
   </section>
 

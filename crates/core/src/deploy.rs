@@ -80,6 +80,12 @@ pub fn git_info(dir: &Path) -> Option<GitInfo> {
     })
 }
 
+/// The git repository root of a folder (or of its nearest existing ancestor), if it is in one.
+pub fn repo_root(dir: &Path) -> Option<PathBuf> {
+    let existing = dir.ancestors().find(|p| p.is_dir())?;
+    git(existing, &["rev-parse", "--show-toplevel"]).map(PathBuf::from)
+}
+
 /// Runs the profile's build command in the repository root of the code folder (or the folder itself).
 pub fn build(code_dir: &Path, command: &str) -> Result<()> {
     // Before the first build the code folder (e.g. `dist`) may not exist yet: start from the nearest folder that does.
@@ -116,6 +122,9 @@ pub struct DeployRecord {
     pub modules: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git: Option<GitInfo>,
+    /// Which bot went up (its name, or the catalogue entry's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<String>,
 }
 
 pub fn records_path() -> PathBuf {
@@ -143,36 +152,29 @@ fn save_record(profile: &str, record: &DeployRecord) -> Result<()> {
     std::fs::write(&path, text).map_err(|e| Error::io(path, e))
 }
 
-/// Build (if configured), upload and record. `on_step` reports progress for the UI.
+/// Uploads a bot's code (see [`crate::mybots::code`]) to the profile's branch and records it. `on_step` reports
+/// progress for the UI.
 pub async fn deploy(
     name: &str,
     profile: &Profile,
     session: &Session,
+    code: &crate::mybots::Code,
     mut on_step: impl FnMut(&str),
 ) -> Result<DeployRecord> {
-    let code_dir = profile
-        .code_dir
-        .as_deref()
-        .ok_or_else(|| Error::Profile(format!("profile {name} has no code_dir; set one with stillsuit profile add … --code-dir")))?;
-    if let Some(cmd) = &profile.build_command {
-        on_step(&format!("building: {cmd}"));
-        let (dir, cmd) = (code_dir.to_path_buf(), cmd.clone());
-        tokio::task::spawn_blocking(move || build(&dir, &cmd))
-            .await
-            .map_err(|e| Error::Command(e.to_string()))??;
+    if code.bytes > MAX_BYTES {
+        return Err(Error::Command(format!("{} is {} bytes; servers take at most {MAX_BYTES}", code.label, code.bytes)));
     }
-    let bundle = collect(code_dir)?;
-    let git = git_info(code_dir);
-    on_step(&format!("uploading {} modules, {} bytes, branch {}", bundle.modules.len(), bundle.bytes, profile.branch));
+    on_step(&format!("uploading {} ({}): {} modules, {} bytes, branch {}", code.label, code.version, code.modules.len(), code.bytes, profile.branch));
     session
-        .post("/api/user/code", &serde_json::json!({ "branch": profile.branch, "modules": bundle.modules }))
+        .post("/api/user/code", &serde_json::json!({ "branch": profile.branch, "modules": code.modules }))
         .await?;
     let record = DeployRecord {
         branch: profile.branch.clone(),
         at: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
-        bytes: bundle.bytes,
-        modules: bundle.modules.keys().cloned().collect(),
-        git,
+        bytes: code.bytes,
+        modules: code.modules.keys().cloned().collect(),
+        git: code.git.clone(),
+        bot: Some(format!("{} {}", code.label, code.version)),
     };
     save_record(name, &record)?;
     Ok(record)

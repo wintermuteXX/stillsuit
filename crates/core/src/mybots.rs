@@ -1,0 +1,290 @@
+//! Your own bots: a name, the folder with the built code (`main.js` and other modules) and an optional build
+//! command. Apart from profiles (server and login): scenarios, benchmarks and deploy pick a bot, one of these or a
+//! fetched catalogue bot ([`BotRef`]). Stored in `<config>/mybots.toml`.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::{
+    bots,
+    deploy::{self, GitInfo},
+    paths,
+    profile::{valid_name, Profiles},
+    Error, Result,
+};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MyBot {
+    pub name: String,
+    /// Folder with the built code that goes up.
+    pub dir: PathBuf,
+    /// Run before each upload, in the git repository root of `dir` (e.g. `npm run build`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct File {
+    #[serde(default, rename = "bot")]
+    bots: Vec<MyBot>,
+}
+
+pub fn path() -> PathBuf {
+    paths::config_dir().join("mybots.toml")
+}
+
+/// Your bots, by name. Code folders that profiles had before are taken over first (see [`adopt_from_profiles`]).
+pub fn list() -> Vec<MyBot> {
+    adopt_from_profiles();
+    read()
+}
+
+fn read() -> Vec<MyBot> {
+    let mut v = std::fs::read_to_string(path()).ok().and_then(|t| toml::from_str::<File>(&t).ok()).map(|f| f.bots).unwrap_or_default();
+    v.sort_by_key(|b| b.name.to_lowercase());
+    v
+}
+
+fn write(bots: &[MyBot]) -> Result<()> {
+    let p = path();
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
+    }
+    let text = toml::to_string(&File { bots: bots.to_vec() }).map_err(|e| Error::Command(e.to_string()))?;
+    std::fs::write(&p, text).map_err(|e| Error::io(&p, e))
+}
+
+pub fn get(name: &str) -> Option<MyBot> {
+    list().into_iter().find(|b| b.name == name)
+}
+
+/// Adds or changes a bot; with `original` set to another name, renames it (profiles pointing at it follow).
+pub fn save(original: Option<&str>, bot: MyBot) -> Result<()> {
+    if !valid_name(&bot.name) {
+        return Err(Error::Profile(format!("bot name {:?}: letters, digits, - and _", bot.name)));
+    }
+    if bot.dir.as_os_str().is_empty() {
+        return Err(Error::Profile("a bot needs its code folder".into()));
+    }
+    let mut all = list();
+    let old = original.unwrap_or(&bot.name).to_string();
+    if old != bot.name && all.iter().any(|b| b.name == bot.name) {
+        return Err(Error::Profile(format!("a bot {} exists already", bot.name)));
+    }
+    all.retain(|b| b.name != old && b.name != bot.name);
+    all.push(bot.clone());
+    write(&all)?;
+    if old != bot.name {
+        let mut profiles = Profiles::load()?;
+        let mut changed = false;
+        for p in profiles.profiles.values_mut().filter(|p| p.bot.as_deref() == Some(&old)) {
+            p.bot = Some(bot.name.clone());
+            changed = true;
+        }
+        if changed {
+            profiles.save()?;
+        }
+    }
+    Ok(())
+}
+
+/// Removes a bot (its folder is not touched); profiles that suggested it for deploy suggest none.
+pub fn remove(name: &str) -> Result<()> {
+    let mut all = list();
+    let before = all.len();
+    all.retain(|b| b.name != name);
+    if all.len() == before {
+        return Err(Error::Profile(format!("no bot {name}")));
+    }
+    write(&all)?;
+    let mut profiles = Profiles::load()?;
+    let mut changed = false;
+    for p in profiles.profiles.values_mut().filter(|p| p.bot.as_deref() == Some(name)) {
+        p.bot = None;
+        changed = true;
+    }
+    if changed {
+        profiles.save()?;
+    }
+    Ok(())
+}
+
+/// A name for a bot from its folder: the git repository's folder name (`~/projects/mybot/dist` → `mybot`).
+fn name_for(dir: &Path) -> String {
+    // Outside git: a build folder's parent (`…/mybot/dist` → `mybot`), else the folder.
+    let built = dir.file_name().is_some_and(|f| ["dist", "build", "out", "lib", "bundle"].contains(&f.to_string_lossy().as_ref()));
+    let fallback = if built { dir.parent().unwrap_or(dir) } else { dir };
+    let root = deploy::repo_root(dir).unwrap_or_else(|| fallback.to_path_buf());
+    let raw = root.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let clean: String = raw.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
+    if valid_name(&clean) {
+        clean
+    } else {
+        "my-bot".into()
+    }
+}
+
+/// Before bots were their own thing, a profile had a code folder and build command. Each such profile gets a bot
+/// for it (the same folder and command make one bot, named after the repository), suggested for its deploy; the
+/// profile's own fields are cleared. Runs on every listing; does nothing once done.
+pub fn adopt_from_profiles() {
+    let Ok(mut profiles) = Profiles::load() else { return };
+    if !profiles.profiles.values().any(|p| p.code_dir.is_some()) {
+        return;
+    }
+    let mut bots = read();
+    for p in profiles.profiles.values_mut() {
+        let Some(dir) = p.code_dir.take() else { continue };
+        let build = p.build_command.take();
+        // The profile's own bot with this folder (the wizard saving again, maybe with another build command).
+        if let Some(b) = bots.iter_mut().find(|b| p.bot.as_deref() == Some(b.name.as_str()) && b.dir == dir) {
+            b.build = build;
+            continue;
+        }
+        let name = match bots.iter().find(|b| b.dir == dir && b.build == build) {
+            Some(b) => b.name.clone(),
+            None => {
+                let base = name_for(&dir);
+                let name = (1..100).map(|i| if i == 1 { base.clone() } else { format!("{base}-{i}") }).find(|n| !bots.iter().any(|b| &b.name == n)).unwrap_or(base);
+                bots.push(MyBot { name: name.clone(), dir, build });
+                name
+            }
+        };
+        p.bot.get_or_insert(name);
+    }
+    // Bots first: if saving them fails, the profiles keep their folders and this runs again next time.
+    if write(&bots).is_ok() {
+        if let Err(e) = profiles.save() {
+            crate::diag::log("error", &format!("taking over code folders from profiles: {e}"));
+        }
+    }
+}
+
+/// What plays: one of your bots, or a fetched bot from the catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum BotRef {
+    Mine(String),
+    Catalogue(String),
+}
+
+impl BotRef {
+    /// `mine:<name>` or `bot:<id>`; the older `@profile:<name>` and a bare catalogue id are read too.
+    pub fn parse(s: &str) -> Result<Self> {
+        if let Some(n) = s.strip_prefix("mine:").or_else(|| s.strip_prefix("@mine:")) {
+            return if valid_name(n) { Ok(BotRef::Mine(n.into())) } else { Err(Error::Profile(format!("bot name {n:?}"))) };
+        }
+        let id = s.strip_prefix("bot:").or_else(|| s.strip_prefix("@bot:")).unwrap_or(s);
+        if bots::valid_id(id) {
+            Ok(BotRef::Catalogue(id.into()))
+        } else {
+            Err(Error::Profile(format!("not a bot: {s:?} (mine:<name> or bot:<id>)")))
+        }
+    }
+
+    pub fn key(&self) -> String {
+        match self {
+            BotRef::Mine(n) => format!("mine:{n}"),
+            BotRef::Catalogue(id) => format!("bot:{id}"),
+        }
+    }
+}
+
+/// A bot's code, ready to upload.
+pub struct Code {
+    pub modules: Map<String, Value>,
+    pub bytes: usize,
+    /// How it is shown: the bot's name, or the catalogue entry's name.
+    pub label: String,
+    /// What version: the git commit of your bot (`abc1234`, `+` when changed), or the catalogue bot's version.
+    pub version: String,
+    pub git: Option<GitInfo>,
+    /// Your bot (its own code), not one from the catalogue.
+    pub mine: bool,
+}
+
+/// Builds (your bot, when it has a build command) and collects a bot's code. `log` gets the build step.
+pub async fn code(bot: &BotRef, log: &mut (dyn FnMut(&str) + Send)) -> Result<Code> {
+    match bot {
+        BotRef::Mine(name) => {
+            let b = get(name).ok_or_else(|| Error::Profile(format!("no bot {name} (Bots → My bots)")))?;
+            if let Some(cmd) = &b.build {
+                log(&format!("building {name}: {cmd}"));
+                let (d, c) = (b.dir.clone(), cmd.clone());
+                tokio::task::spawn_blocking(move || deploy::build(&d, &c)).await.map_err(|e| Error::Command(e.to_string()))??;
+            }
+            let bundle = deploy::collect(&b.dir)?;
+            let git = deploy::git_info(&b.dir);
+            let version = git.as_ref().map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_else(|| "no git".into());
+            Ok(Code { modules: bundle.modules, bytes: bundle.bytes, label: name.clone(), version, git, mine: true })
+        }
+        BotRef::Catalogue(id) => {
+            let entry = bots::find(id)?;
+            let inst = bots::installed(id).ok_or_else(|| Error::Profile(format!("bot {id} is not fetched yet; get it in the Bots tab")))?;
+            let modules = bots::load_modules(id)?;
+            Ok(Code { bytes: inst.bytes, modules, label: entry.name, version: inst.version, git: None, mine: false })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profile::{Kind, Profile};
+
+    #[test]
+    fn refs() {
+        assert_eq!(BotRef::parse("mine:screeps-ts").unwrap(), BotRef::Mine("screeps-ts".into()));
+        assert_eq!(BotRef::parse("bot:overmind").unwrap(), BotRef::Catalogue("overmind".into()));
+        assert_eq!(BotRef::parse("overmind").unwrap(), BotRef::Catalogue("overmind".into()));
+        assert!(BotRef::parse("mine:bad name").is_err());
+        assert_eq!(BotRef::Mine("x".into()).key(), "mine:x");
+    }
+
+    #[test]
+    fn adopt_save_rename_remove() {
+        let cfg = tempfile::tempdir().unwrap();
+        let code = tempfile::tempdir().unwrap();
+        let dist = code.path().join("my bot").join("dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("STILLSUIT_CONFIG_DIR", cfg.path());
+        let mut profiles = Profiles::default();
+        let with_code = Profile { code_dir: Some(dist.clone()), build_command: Some("npm run build".into()), ..Profile::local_default() };
+        profiles.insert("local", with_code.clone()).unwrap();
+        profiles.insert("other", with_code).unwrap();
+        profiles.insert("mmo", Profile { kind: Kind::Mmo, url: "https://screeps.com".into(), ..Profile::local_default() }).unwrap();
+        profiles.save().unwrap();
+
+        // Both profiles had the same folder and command: one bot, named after the folder above dist (no git here).
+        let all = list();
+        assert_eq!(all.len(), 1, "{all:?}");
+        if deploy::repo_root(&dist).is_none() {
+            assert_eq!(all[0].name, "my-bot");
+        }
+        let name = all[0].name.clone();
+        assert_eq!(all[0].build.as_deref(), Some("npm run build"));
+        let p = Profiles::load().unwrap();
+        assert!(p.profiles.values().all(|p| p.code_dir.is_none() && p.build_command.is_none()));
+        assert_eq!(p.profiles["local"].bot.as_deref(), Some(name.as_str()));
+        assert_eq!(p.profiles["mmo"].bot, None);
+
+        // Saved again with another build command (the wizard does that): the same bot changes.
+        let mut profiles = Profiles::load().unwrap();
+        profiles.profiles.get_mut("local").unwrap().code_dir = Some(dist.clone());
+        profiles.profiles.get_mut("local").unwrap().build_command = Some("make".into());
+        profiles.save().unwrap();
+        let all = list();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].build.as_deref(), Some("make"));
+
+        save(Some(&name), MyBot { name: "renamed".into(), dir: dist.clone(), build: None }).unwrap();
+        assert_eq!(Profiles::load().unwrap().profiles["other"].bot.as_deref(), Some("renamed"));
+        assert!(save(None, MyBot { name: "bad name".into(), dir: dist.clone(), build: None }).is_err());
+        remove("renamed").unwrap();
+        assert!(list().is_empty());
+        assert_eq!(Profiles::load().unwrap().profiles["local"].bot, None);
+        std::env::remove_var("STILLSUIT_CONFIG_DIR");
+    }
+}

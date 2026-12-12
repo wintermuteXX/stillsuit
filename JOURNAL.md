@@ -2208,3 +2208,31 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   that opens Settings → Profiles on that profile (Settings `openProfile` bindable from Shell), and Run is disabled
   with the reason as its tooltip. A run's error shows under that scenario. Session's no-login message names the
   app's way first. Checked in the mock (hint, disabled Run, link opens the profile).
+
+## 2026-12-12: #49 My bots
+
+- User: the code folder in the profile is confusing; a bot should be picked. The in-app code editor idea is dropped
+  (bots are edited in their own project). On the MMO no bot set by default, but uploading local code there is
+  useful as a deliberate action. Issue #49.
+- core `mybots`: `<config>/mybots.toml` with `[[bot]] name, dir, build`; `list/get/save(rename follows into
+  profiles)/remove`; `BotRef` (`mine:<name>` / `bot:<id>`, older `@profile:`/bare ids read); `code()` builds and
+  collects (catalogue: fetched modules) into `Code{modules, bytes, label, version, git, mine}`.
+  `adopt_from_profiles()` turns a profile's `code_dir`/`build_command` into a bot (named after the git repository,
+  outside git the folder above dist/build/…; same folder+command → one bot; the profile's own bot with that folder
+  just takes the new command) and sets `profile.bot`; runs on listing, after profile save and in the CLI.
+- Profile: new `bot` (suggested for deploy); `code_dir`/`build_command` only read from older files.
+- deploy::deploy takes a `Code`; record has `bot`. Scenario run takes `Option<BotRef>` (else the profile's bot);
+  `needs_bot()` = deploy or a `@profile` player; report has `bot`. Benchmarks: `Contender::Mine`, the old
+  `Profile` variant maps to that profile's bot; one `create_player(under_test modules)`.
+- App: `mybots_list/mybot_save/mybot_remove/mybot_build/bot_deploy` (deploy-log events); `build_test` gone;
+  ProfileInput `bot` (wizard's code_dir still accepted, adopted on save); `scenario_run(…, bot)`;
+  ScenarioItem `needs_bot`.
+- CLI: `stillsuit mybot list|add|remove`, `stillsuit deploy [-p] [--bot] [--yes]` (asks y/N), `scenario run --bot`,
+  `profile add --bot` (`--code-dir` makes a bot). Checked in a throwaway config: adoption, list, deploy question.
+- UI: Bots → My bots (MyBots.svelte: add with folder picker and name from the folder, edit, remove after a
+  question, Test build). Scenarios: Bot picker (yours + fetched catalogue bots, remembered; default the profile's
+  suggestion), Run disabled without login or without a bot where needed; report column shows the bot.
+  Profiles: "Your code" → "Deploy": bot select, Deploy… with a question naming bot, commit (+ uncommitted),
+  server, branch, build command and on the MMO that rooms run it next tick; "Remember for this profile".
+  Highscores contenders from My bots. Mock: all of it; checked in the browser (test build, picker passes
+  mine:mybot, deploy question text and result).

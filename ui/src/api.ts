@@ -107,6 +107,8 @@ export interface ScenarioReport {
   profile: string;
   started: number;
   git: { commit: string; subject: string; dirty: boolean } | null;
+  /** The bot that played (name and version). */
+  bot?: string | null;
   ticks_run: number;
   seconds: number;
   ended_by: string;
@@ -131,7 +133,9 @@ export interface ScenarioItem {
   about: string;
   path: string;
   ticks: number;
-  /** Uploads the profile's code (the profile needs a code folder). */
+  /** A bot plays (your player, or players with code "@profile"): pick one for the run. */
+  needs_bot: boolean;
+  /** Uploads that bot as your player's code first. */
   deploy: boolean;
   /** In your own folder (editable); others are read only. */
   editable: boolean;
@@ -160,9 +164,35 @@ export interface Profile {
   compose_file?: string | null;
   /** One of STILLSUIT's servers (local, without its own compose file); none: "default". */
   server?: string | null;
+  /** The bot suggested for deploy (one of My bots). */
+  bot?: string | null;
+  /** Setup wizard only: a code folder that becomes one of My bots for this profile. */
   code_dir?: string | null;
   build_command?: string | null;
 }
+
+/** One of your bots: a code folder and an optional build command. */
+export interface MyBot {
+  name: string;
+  dir: string;
+  build?: string | null;
+  /** The folder exists. */
+  found: boolean;
+  git: { commit: string; subject: string; dirty: boolean } | null;
+  /** Profiles that suggest it for deploy. */
+  profiles: string[];
+}
+
+export interface DeployRecord { branch: string; at: number; bytes: number; modules: string[]; bot?: string | null }
+
+export const mybots = {
+  list: () => invoke<MyBot[]>('mybots_list'),
+  save: (original: string | null, input: { name: string; dir: string; build: string | null }) => invoke<void>('mybot_save', { original, input }),
+  remove: (name: string) => invoke<void>('mybot_remove', { name }),
+  build: (name: string) => invoke<BuildResult>('mybot_build', { name }),
+  /** Uploads a bot (`mine:<name>` or `bot:<id>`) to a profile's branch. Progress as `deploy-log` events. */
+  deploy: (bot: string, profile: string) => invoke<DeployRecord>('bot_deploy', { bot, profile }),
+};
 
 export interface ProfileDetail {
   name: string;
@@ -202,7 +232,6 @@ export const setup = {
   localStatus: () => invoke<LocalSetup>('local_status'),
   localSetup: (steamKey: string | null) => invoke<LocalSetup>('local_setup', { steamKey }),
   dockerChecks: () => invoke<Check[]>('docker_checks'),
-  buildTest: (name: string) => invoke<BuildResult>('build_test', { name }),
   pickFolder: (title: string) => invoke<string | null>('pick_folder', { title }),
   pickFile: (title: string) => invoke<string | null>('pick_file', { title }),
 };
@@ -268,7 +297,7 @@ export interface BenchmarkSpec { name: string; about: string; room: string; targ
 export interface RunResult { ticks_to: Record<string, number>; reached: boolean; ticks_run: number; seconds: number; error: string | null }
 export interface Score {
   benchmark: string;
-  contender: { kind: 'bot' | 'profile'; id: string };
+  contender: { kind: 'bot' | 'mine' | 'profile'; id: string };
   label: string;
   version: string;
   room: string;
@@ -317,7 +346,7 @@ export const api = {
   scenarioList: () => invoke<ScenarioItem[]>('scenario_list'),
   scenarioReports: (name: string) => invoke<ScenarioReport[]>('scenario_reports', { name }),
   scenarioRunning: () => invoke<string | null>('scenario_running'),
-  scenarioRun: (path: string, profile: string) => invoke<ScenarioReport>('scenario_run', { path, profile }),
+  scenarioRun: (path: string, profile: string, bot: string | null) => invoke<ScenarioReport>('scenario_run', { path, profile, bot }),
   scenarioRead: (path: string) => invoke<ScenarioFile>('scenario_read', { path }),
   /** null when the text is a valid scenario, else what is wrong. */
   scenarioCheck: (text: string) => invoke<string | null>('scenario_check', { text }),

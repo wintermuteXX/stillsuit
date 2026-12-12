@@ -72,7 +72,8 @@ A setup wizard asks what to connect:
 3. **Login:** for the MMO an API token: create one on screeps.com under Account → Auth tokens (full access) and
    paste it; the wizard has a button that opens the page. For private servers your username and password.
    STILLSUIT checks the login with the server and keeps it in the system keychain, never in a file.
-4. **Your code** (optional): the folder with your built code and a build command, for scenarios and benchmarks.
+4. **Your code** (optional): the folder with your built code and a build command. It becomes one of your bots
+   (Bots → My bots), for scenarios, benchmarks and deploy.
 
 Everything can be changed later in Settings → Profiles. You can have several profiles, e.g. the MMO and a local
 server, and switch between them in the sidebar. Run the wizard again with the button at the bottom of the sidebar.
@@ -209,7 +210,8 @@ compare each player with the leader, on a log scale (default) or a linear one. S
 
 ![Scenarios](images/scenarios.png)
 
-Repeatable tests on a local server: a scenario sets up a situation, uploads your code, runs a number of ticks,
+Repeatable tests on a local server: a scenario sets up a situation, uploads the bot you pick above the list (one of
+yours or a fetched open-source bot), runs a number of ticks,
 watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
 again and compare the two runs. **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
 it with its test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open
@@ -228,7 +230,11 @@ Each run is kept, so you see whether a change made your bot faster.
 
 ![Bots](images/bots.png)
 
-Open-source bots to fetch for scenarios and benchmarks, with where they come from. Add your own from a folder, an
+**My bots** at the top: your own bots, each the folder with its built code and the command that builds it (several
+are fine, e.g. two versions to compare); **Test build** builds and counts the modules. Scenarios and benchmarks pick
+from them, and Settings → Profiles → **Deploy** uploads one to a server.
+
+Below, open-source bots to fetch for scenarios and benchmarks, with where they come from. Add your own from a folder, an
 npm page, a GitHub repository or a `.tar.gz` address. Fetched bots are checked against their recorded version and
 only ever run inside the local server.
 
@@ -242,7 +248,8 @@ reference, offline, with search (`/`) and the official examples.
 ![Settings](images/settings.png)
 
 - **Profiles:** servers and logins (on a local server, **Forgot the password? Set a new one** sets a new password
-  for one of its players through the server's own CLI), your code folder and build command, the start shard on the MMO and the shard
+  for one of its players through the server's own CLI), **Deploy** (uploads one of your bots to the profile's
+  branch, after a question that says what is replaced; never on its own, also not on the MMO), the start shard on the MMO and the shard
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.
 - **Servers:** the local servers STILLSUIT runs. Each has its own world and port (the first on 21025, more on

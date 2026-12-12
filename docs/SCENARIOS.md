@@ -1,10 +1,13 @@
 # Test scenarios
 
-A scenario sets up a situation on the local private server, uploads your code, runs a number of ticks, watches
+A scenario sets up a situation on the local private server, uploads your bot, runs a number of ticks, watches
 checks and saves a report. Run one, change your code, run it again and compare: did it get better or worse?
 
 In the app this is the Scenarios tab ([user guide](GUIDE.md#scenarios)); on the command line it is
-`stillsuit scenario` ([CLI.md](CLI.md)). Scenarios need a profile with a local server and a code folder.
+`stillsuit scenario` ([CLI.md](CLI.md)). Scenarios need a profile with a local server that is logged in (a run plays
+as its player), and a bot: pick one above the list, one of yours (Bots → My bots: its folder and build command) or a
+fetched open-source bot. On the command line `--bot mine:<name>` or `--bot bot:<id>`; without it the bot the profile
+suggests for deploy. Players with `code = "@profile"` play that bot too.
 
 ## A scenario
 

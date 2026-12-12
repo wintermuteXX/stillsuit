@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use stillsuit_core::{
-    deploy::{self, GitInfo},
     doctor::{self, Check, RealSystem},
     paths,
     profile::{valid_name, Auth, Kind, Profile, Profiles},
@@ -45,7 +44,13 @@ pub struct ProfileInput {
     /// One of STILLSUIT's servers (local profiles without their own compose file); none: "default".
     #[serde(default)]
     pub server: Option<String>,
+    /// The bot suggested for deploy (one of My bots).
+    #[serde(default)]
+    pub bot: Option<String>,
+    /// The setup wizard's code step: a folder (and build command) that becomes one of My bots for this profile.
+    #[serde(default)]
     pub code_dir: Option<String>,
+    #[serde(default)]
     pub build_command: Option<String>,
 }
 
@@ -67,6 +72,7 @@ pub fn first_run() -> bool {
 
 #[tauri::command]
 pub fn profile_details() -> R<Vec<ProfileDetail>> {
+    stillsuit_core::mybots::adopt_from_profiles();
     let all = load()?;
     Ok(all
         .profiles
@@ -106,6 +112,7 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
         } else {
             None
         },
+        bot: some(input.bot),
         code_dir: some(input.code_dir).map(PathBuf::from),
         build_command: some(input.build_command),
     };
@@ -127,7 +134,10 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
         }
     }
     all.insert(&name, p).map_err(err)?;
-    all.save().map_err(err)
+    all.save().map_err(err)?;
+    // A code folder from the wizard becomes one of My bots, suggested for this profile.
+    stillsuit_core::mybots::adopt_from_profiles();
+    Ok(())
 }
 
 #[tauri::command]
@@ -285,31 +295,6 @@ pub fn local_setup(steam_key: Option<String>) -> R<LocalSetup> {
 #[tauri::command]
 pub fn docker_checks() -> Vec<Check> {
     doctor::docker_checks(&RealSystem)
-}
-
-#[derive(Serialize)]
-pub struct BuildResult {
-    pub modules: Vec<String>,
-    pub bytes: usize,
-    pub git: Option<GitInfo>,
-}
-
-/// Runs the profile's build command (if any) and collects its code folder, without uploading.
-#[tauri::command]
-pub async fn build_test(name: String) -> R<BuildResult> {
-    let all = load()?;
-    let (_, p) = all.resolve(Some(&name)).map_err(err)?;
-    let dir = p.code_dir.clone().ok_or("no code folder set")?;
-    let cmd = p.build_command.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        if let Some(c) = cmd {
-            deploy::build(&dir, &c).map_err(err)?;
-        }
-        let b = deploy::collect(&dir).map_err(err)?;
-        Ok(BuildResult { modules: b.modules.keys().cloned().collect(), bytes: b.bytes, git: deploy::git_info(&dir) })
-    })
-    .await
-    .map_err(err)?
 }
 
 /// A question with OK and Cancel (or own labels) in a native dialog; true for OK. The webview's `window.confirm` is

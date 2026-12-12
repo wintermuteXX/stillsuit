@@ -2,21 +2,38 @@
   import { ask } from './ask';
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { api, ago, setup, type ProfileDetail, type ScenarioItem, type ScenarioReport } from './api';
+  import { api, ago, bench, mybots, setup, type ProfileDetail, type ScenarioItem, type ScenarioReport } from './api';
   import ScenarioEditor from './ScenarioEditor.svelte';
 
-  let { profile, local, onprofile }: { profile: string; local: boolean; onprofile: (name: string) => void } = $props();
+  let { profile, local, onprofile, onbots }: { profile: string; local: boolean; onprofile: (name: string) => void; onbots: () => void } = $props();
 
-  // What the chosen profile lacks for a run: a login always (the run reads the console and events), a code folder
-  // when the scenario uploads the profile's code.
+  // What plays: one of your bots or a fetched catalogue bot (`mine:<name>` / `bot:<id>`), remembered here.
+  let choices = $state<{ key: string; label: string }[]>([]);
+  let bot = $state(localStorage.getItem('stillsuit.scenarioBot') ?? '');
+  $effect(() => {
+    if (bot) localStorage.setItem('stillsuit.scenarioBot', bot);
+  });
+
+  // What the chosen profile lacks for a run: a login (a run plays as its player and reads its console).
   let detail = $state<ProfileDetail | null>(null);
   $effect(() => {
     const name = profile;
-    setup.details().then((all) => (detail = all.find((p) => p.name === name) ?? null)).catch(() => (detail = null));
+    Promise.all([setup.details(), mybots.list().catch(() => []), bench.bots().catch(() => [])])
+      .then(([all, mine, catalogue]) => {
+        detail = all.find((p) => p.name === name) ?? null;
+        choices = [
+          ...mine.map((b) => ({ key: `mine:${b.name}`, label: b.name })),
+          ...catalogue.filter((b) => b.installed).map((b) => ({ key: `bot:${b.entry.id}`, label: `${b.entry.name} (catalogue)` })),
+        ];
+        if (!choices.some((c) => c.key === bot)) {
+          const suggested = detail?.profile.bot ? `mine:${detail.profile.bot}` : '';
+          bot = choices.find((c) => c.key === suggested)?.key ?? choices[0]?.key ?? '';
+        }
+      })
+      .catch(() => (detail = null));
   });
   const noLogin = $derived(!!detail && !detail.has_login);
-  const noCode = $derived(!!detail && !detail.profile.code_dir);
-  const blocker = (s: ScenarioItem) => (noLogin ? `Profile ${profile} has no login` : s.deploy && noCode ? `Profile ${profile} has no code folder` : '');
+  const blocker = (s: ScenarioItem) => (noLogin ? `Profile ${profile} has no login` : s.needs_bot && !bot ? 'Pick a bot first' : '');
   /** The scenario the last error belongs to. */
   let errorFor = $state<string | null>(null);
 
@@ -43,7 +60,7 @@
     running = item.name;
     open = item.name;
     try {
-      await api.scenarioRun(item.path, profile);
+      await api.scenarioRun(item.path, profile, item.needs_bot ? bot : null);
     } catch (e) {
       error = String(e);
     } finally {
@@ -105,7 +122,7 @@
   }
 
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
-  const commit = (r: ScenarioReport) => (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—');
+  const commit = (r: ScenarioReport) => r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—');
   const errorCount = (r: ScenarioReport) => r.events.filter((e) => e.kind === 'error').length;
 
   const sub = listen<{ scenario: string; line: string }>('scenario-log', (e) => {
@@ -144,11 +161,20 @@
   {/if}
 
   {#if !local}<p class="muted small">Scenarios change the world; they run only on local profiles.</p>{/if}
-  {#if noLogin || noCode}
-    <p class="warn small">Profile {profile} has {noLogin && noCode ? 'no login and no code folder' : noLogin ? 'no login' : 'no code folder'}:
-      a run plays as its player{noCode ? ' and uploads its code' : ''}.
-      <button class="link" onclick={() => onprofile(profile)}>Set it up in Settings → Profiles → {profile}</button>
-      {#if noLogin}(no player there yet? "Create one" is there too){/if}</p>
+  <div class="botpick">
+    <label>Bot
+      <select bind:value={bot} disabled={!choices.length}>
+        {#if !choices.length}<option value="">none yet</option>{/if}
+        {#each choices as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
+      </select>
+    </label>
+    <span class="muted small">plays as your player in scenarios that need one</span>
+    <button class="link small" onclick={onbots}>{choices.length ? 'My bots' : 'Add your bot under Bots → My bots'}</button>
+  </div>
+  {#if noLogin}
+    <p class="warn small">Profile {profile} has no login: a run plays as its player.
+      <button class="link" onclick={() => onprofile(profile)}>Log in under Settings → Profiles → {profile}</button>
+      (no player there yet? "Create one" is there too)</p>
   {/if}
   {#if items.length === 0}<p class="muted small">No scenarios yet: make one with New….</p>{/if}
   <ul>
@@ -224,6 +250,8 @@
   .make input { flex: 1; min-width: 140px; }
   .danger { color: #ef8a80; }
   .warn { color: var(--warn); }
+  .botpick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 2px 0 6px; }
+  .botpick label { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
   .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }

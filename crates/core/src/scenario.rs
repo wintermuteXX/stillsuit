@@ -9,13 +9,13 @@
 //! ticks = 300                # how long to watch
 //! sample_every = 10          # seconds between checks
 //! tick_duration = 200        # ms per tick during the run (restored afterwards)
-//! deploy = true              # upload the profile's code first
+//! deploy = true              # upload the bot picked for the run first
 //!
 //! [[player]]
 //! name = "Target"
 //! room = "W1N3"
 //! bot = "zeswarm"            # a bot AI the server has (places the spawn)
-//! code = "towers.js"         # optional: replace the AI (path relative to this file, or "@profile")
+//! code = "towers.js"         # optional: replace the AI (path relative to this file, "@profile": the bot picked for the run, "@bot:<id>")
 //! rcl = 5                    # optional
 //! towers = 2                 # optional: towers with energy next to the spawn
 //! keep = false               # remove the player afterwards (default)
@@ -337,14 +337,14 @@ about = "One line on what it tests"
 ticks = 300                  # how long to watch
 sample_every = 10            # seconds between checks
 tick_duration = 200          # ms per tick during the run
-deploy = true                # upload the profile's code first
+deploy = true                # upload the bot picked for the run first
 
 [[player]]                   # another player, any number
 name = "Target"
 room = "W1N3"
 bot = "zeswarm"              # a bot AI the server has
 code = "towers.js"           # optional: test code instead (file next
-                             #   to this one, or "@profile")
+                             #   to this one, "@profile": the bot picked for the run, or "@bot:<id>")
 rcl = 5                      # optional
 towers = 2                   # optional: towers with energy
 keep = false                 # keep the player afterwards
@@ -382,7 +382,7 @@ name = "NAME"
 about = "Deploy, run 100 ticks, no code errors"
 ticks = 100              # how long to watch
 sample_every = 5         # seconds between checks
-deploy = true            # upload the profile's code first
+deploy = true            # upload the bot picked for the run first
 
 # Players with a bot next to you (optional):
 # [[player]]
@@ -535,6 +535,9 @@ pub struct Report {
     /// Unix seconds.
     pub started: u64,
     pub git: Option<GitInfo>,
+    /// The bot that played (`name version`).
+    #[serde(default)]
+    pub bot: Option<String>,
     pub ticks_run: u64,
     pub seconds: u64,
     pub ended_by: String,
@@ -678,9 +681,9 @@ impl Ctx<'_> {
         unreachable!("validated")
     }
 
-    /// Creates a test player; returns its user id. `code`: a file next to the scenario, `@profile` (the given
-    /// profile's code folder) or `@bot:<id>` (a fetched bot from the catalogue).
-    pub(crate) async fn create_player(&self, p: &PlayerSpec, base: &Path, profile: &Profile, log: &mut impl FnMut(&str)) -> Result<String> {
+    /// Creates a test player; returns its user id. `code`: a file next to the scenario, `@profile` (the bot under
+    /// test, `under_test`) or `@bot:<id>` (a fetched bot from the catalogue).
+    pub(crate) async fn create_player(&self, p: &PlayerSpec, base: &Path, under_test: Option<&serde_json::Map<String, Value>>, log: &mut impl FnMut(&str)) -> Result<String> {
         let objects = self.objects(&p.room).await?;
         let ctl = objects.iter().find(|o| o["type"] == "controller").ok_or_else(|| Error::Command(format!("{} has no controller", p.room)))?;
         if ctl["user"].is_string() || ctl["reservation"].is_object() {
@@ -700,8 +703,7 @@ impl Ctx<'_> {
 
         if let Some(code) = &p.code {
             let modules = if code == "@profile" {
-                let dir = profile.code_dir.as_deref().ok_or_else(|| Error::Profile("code = \"@profile\" needs a code folder in the profile (Settings → Profiles)".into()))?;
-                deploy::collect(dir)?.modules
+                under_test.cloned().ok_or_else(|| Error::Profile("code = \"@profile\": pick a bot for the run".into()))?
             } else if let Some(id) = code.strip_prefix("@bot:") {
                 crate::bots::load_modules(id)?
             } else {
@@ -794,10 +796,18 @@ fn first_number(s: &str) -> Option<u64> {
 }
 
 /// Runs a scenario file against a local profile. `log` gets progress lines. The report is saved and returned.
+/// Whether a scenario needs a bot (it uploads one, or a player plays the bot under test).
+pub fn needs_bot(sc: &Scenario) -> bool {
+    sc.deploy || sc.players.iter().any(|p| p.code.as_deref() == Some("@profile"))
+}
+
+/// Runs a scenario on a local profile. `bot`: what plays as your player (and as players with `code = "@profile"`);
+/// without one, the bot the profile suggests for deploy.
 pub async fn run(
     path: &Path,
     name: &str,
     profile: &Profile,
+    bot: Option<crate::mybots::BotRef>,
     secrets: Arc<dyn SecretStore>,
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
@@ -838,16 +848,25 @@ pub async fn run(
     let old_duration = first_number(&cli_run(&ctx.cli, "system.getTickDuration()".into()).await?);
     let mut created: Vec<&PlayerSpec> = Vec::new();
     let mut git = None;
+    let mut bot_label = None;
 
     let body = async {
-        if sc.deploy {
-            let r = deploy::deploy(name, profile, &session, |s| log(s)).await?;
-            git = r.git;
+        let code = if needs_bot(&sc) {
+            let bot = bot.clone().or_else(|| profile.bot.clone().map(crate::mybots::BotRef::Mine)).ok_or_else(|| Error::Profile("pick a bot for the run".into()))?;
+            let mut l = |s: &str| log(s);
+            Some(crate::mybots::code(&bot, &mut l).await?)
         } else {
-            git = profile.code_dir.as_deref().and_then(deploy::git_info);
+            None
+        };
+        if let Some(c) = &code {
+            git = c.git.clone();
+            bot_label = Some(format!("{} {}", c.label, c.version));
+            if sc.deploy {
+                deploy::deploy(name, profile, &session, c, |s| log(s)).await?;
+            }
         }
         for p in &sc.players {
-            ctx.create_player(p, &base, profile, &mut log).await?;
+            ctx.create_player(p, &base, code.as_ref().map(|c| &c.modules), &mut log).await?;
             created.push(p);
         }
         if let Some(d) = sc.tick_duration {
@@ -959,6 +978,7 @@ pub async fn run(
         profile: name.into(),
         started,
         git,
+        bot: bot_label,
         ticks_run,
         seconds: clock.elapsed().as_secs(),
         ended_by,
@@ -1112,6 +1132,7 @@ expect = "== 0"
             profile: "p".into(),
             started: 1,
             git: None,
+            bot: None,
             ticks_run: 10,
             seconds: 3,
             ended_by: "ticks".into(),

@@ -8,6 +8,7 @@ mod files;
 mod fishbowl;
 mod history;
 mod local_servers;
+mod mybots_cmd;
 mod market;
 mod memory;
 mod piper;
@@ -940,7 +941,11 @@ macro_rules! handlers {
             setup::local_status,
             setup::local_setup,
             setup::docker_checks,
-            setup::build_test,
+            mybots_cmd::mybots_list,
+            mybots_cmd::mybot_save,
+            mybots_cmd::mybot_remove,
+            mybots_cmd::mybot_build,
+            mybots_cmd::bot_deploy,
             setup::pick_folder,
             setup::pick_file,
             setup::open_url,
