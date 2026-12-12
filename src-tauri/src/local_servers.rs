@@ -22,8 +22,10 @@ pub struct ServerView {
     #[serde(flatten)]
     info: ServerInfo,
     url: String,
-    /// The container's state (`running`, …); none when stopped.
+    /// `running` (answers), `starting` (container up, installing or loading), other container states, none: stopped.
     state: Option<String>,
+    /// While starting: the last line it printed.
+    activity: Option<String>,
     /// Profiles that use this server.
     profiles: Vec<String>,
 }
@@ -47,7 +49,15 @@ pub async fn servers_list() -> R<Vec<ServerView>> {
     async_runtime::spawn_blocking(move || {
         servers::list()
             .into_iter()
-            .map(|info| ServerView { url: info.url(), state: servers::state(&info), profiles: users_of(&all, &info.name), info })
+            .map(|info| {
+                let mut state = servers::state(&info);
+                let mut activity = None;
+                if state.as_deref() == Some("running") && !servers::ready(&info) {
+                    state = Some("starting".into());
+                    activity = servers::last_log_line(&info);
+                }
+                ServerView { url: info.url(), state, activity, profiles: users_of(&all, &info.name), info }
+            })
             .collect()
     })
     .await

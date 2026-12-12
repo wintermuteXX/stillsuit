@@ -2105,3 +2105,12 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: compose text, steam key stripping, config parsing and refusals, create/list/names; an ignored live test moved
   a throwaway volume in for real (data and owner kept, config without key, cleaned up). Not yet tried: starting a
   second real server next to the first (needs the Steam key), moving in the user's real test world.
+
+## 2026-12-12: #45 real test 1; "starting" state
+
+- Real test by the user: a second server "scratch" made and started next to "default" (21045 and 21025, both
+  containers up). Its first start took about 130 s (Yarn installs server and mods) before /api/version answered.
+- User found: the list said "running" during that time. Now a running container that does not answer
+  `/api/version` with 200 shows as **starting** (Docker's port proxy accepts connections while nothing listens
+  inside, so a plain TCP check is not enough; a raw HTTP/1.0 GET is used), with the last log line (colour codes
+  stripped) and a hint; the list refreshes every 4 s while one is starting. Mock follows (starting, then running).

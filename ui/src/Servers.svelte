@@ -12,14 +12,19 @@
   let steamStored = $state<boolean | null>(null);
   let log = $state<string[]>([]);
 
+  // While a server starts (the first start installs for minutes), the list follows it on its own.
+  let timer: ReturnType<typeof setTimeout> | undefined;
   async function load() {
+    clearTimeout(timer);
     try {
       list = await servers.list();
     } catch (e) {
       msg = { text: String(e), error: true };
     }
+    if (list?.some((s) => s.state === 'starting')) timer = setTimeout(load, 4000);
   }
   load();
+  onDestroy(() => clearTimeout(timer));
   setup.localStatus().then((s) => (steamStored = s.steam_key)).catch(() => {});
 
   const unlisten = [
@@ -121,10 +126,12 @@
             <tr>
               <td><b>{s.name}</b>{#if s.imported_from}<div class="small muted">moved in from {s.imported_from}</div>{/if}</td>
               <td class="mono small">{s.url}</td>
-              <td class={s.state === 'running' ? 'ok' : 'muted'}>{s.state ?? 'stopped'}</td>
+              <td class={s.state === 'running' ? 'ok' : s.state === 'starting' ? 'warn' : 'muted'}>{s.state ?? 'stopped'}
+                {#if s.state === 'starting'}<div class="small muted activity" title={s.activity ?? ''}>{s.activity ?? 'loading…'}</div>
+                  <div class="small muted">The first start installs the server and mods, a few minutes.</div>{/if}</td>
               <td class="small">{s.profiles.join(', ') || '—'}</td>
               <td class="actions">
-                {#if s.state === 'running'}
+                {#if s.state === 'running' || s.state === 'starting'}
                   <button onclick={() => act(`stop ${s.name}`, () => servers.stop(s.name))} disabled={!!busy}>{busy === `stop ${s.name}` ? 'Stopping…' : 'Stop'}</button>
                 {:else}
                   <button onclick={() => act(`start ${s.name}`, () => servers.start(s.name))} disabled={!!busy}>{busy === `start ${s.name}` ? 'Starting…' : 'Start'}</button>
@@ -198,6 +205,7 @@
   table { border-collapse: collapse; width: 100%; font-size: 13px; margin-bottom: 8px; }
   th, td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; }
   th { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .activity { font-family: var(--mono); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { display: flex; gap: 6px; justify-content: flex-end; }
   .row { display: flex; gap: 8px; align-items: center; }
   .small { font-size: 12.5px; }

@@ -364,8 +364,10 @@ export interface LocalServer {
   port: number;
   imported_from: string | null;
   url: string;
-  /** The container's state (`running`, …); null when stopped. */
+  /** `running` (answers), `starting` (container up, still installing or loading), other container states; null: stopped. */
   state: string | null;
+  /** While starting: the last line it printed. */
+  activity: string | null;
   profiles: string[];
 }
 

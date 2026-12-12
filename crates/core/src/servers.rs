@@ -208,6 +208,52 @@ pub fn state(info: &ServerInfo) -> Option<String> {
     server::Compose::new(info.compose_file()).ps().ok()?.into_iter().find(|s| s.service == "screeps").map(|s| s.state)
 }
 
+/// Whether the server answers on its port (`/api/version`). A running container alone is not enough: on its first
+/// start, and after an update, the launcher installs the server and mods for minutes before it listens.
+pub fn ready(info: &ServerInfo) -> bool {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let Ok(addr) = format!("127.0.0.1:{}", info.port).parse() else { return false };
+    let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(800)) else { return false };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(1500)));
+    let _ = s.set_write_timeout(Some(Duration::from_millis(800)));
+    if s.write_all(b"GET /api/version HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").is_err() {
+        return false;
+    }
+    let mut buf = [0u8; 64];
+    // Docker's port proxy accepts connections even while nothing listens inside; then it closes without an answer.
+    matches!(s.read(&mut buf), Ok(n) if n > 0 && buf[..n].starts_with(b"HTTP/1.") && buf[..n].windows(3).any(|w| w == b"200"))
+}
+
+/// The last line the server printed (what it is doing while it starts), without colour codes.
+pub fn last_log_line(info: &ServerInfo) -> Option<String> {
+    let mut cmd = server::Compose::new(info.compose_file()).command(&["logs", "--tail", "5", "--no-log-prefix", "screeps"]).ok()?;
+    cmd.env("STEAM_KEY", "unused");
+    let out = cmd.stdin(Stdio::null()).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    text.lines().rev().map(strip_ansi).map(|l| l.trim().to_string()).find(|l| !l.is_empty()).map(|l| l.chars().take(200).collect())
+}
+
+fn strip_ansi(s: &str) -> String {
+    let mut out = String::new();
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '\u{1b}' {
+            if it.peek() == Some(&'[') {
+                it.next();
+                for d in it.by_ref() {
+                    if d.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 // ---- taking in an existing server ----
 
 /// What an existing compose setup is made of, as far as moving it in goes.
@@ -372,6 +418,11 @@ mod tests {
         // The template still has the lines this replaces.
         assert!(server::COMPOSE_TEMPLATE.contains("name: stillsuit\n"));
         assert!(server::COMPOSE_TEMPLATE.contains("\"127.0.0.1:21025:21025\""));
+    }
+
+    #[test]
+    fn colour_codes_go() {
+        assert_eq!(strip_ansi("\u{1b}[32m[4/4]\u{1b}[0m Building fresh packages..."), "[4/4] Building fresh packages...");
     }
 
     #[test]

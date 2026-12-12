@@ -133,7 +133,7 @@ export function installMock() {
         case 'pick_file':
           return '/home/me/mybot/docker-compose.yml';
         case 'servers_list':
-          return mockServers.map((s) => ({ ...s, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, url: `http://127.0.0.1:${s.port}` }));
+          return mockServers.map((s) => ({ ...s, activity: s.state === 'starting' ? '[4/4] Building fresh packages...' : null, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, url: `http://127.0.0.1:${s.port}` }));
         case 'server_create': {
           const name = (args as { name: string }).name;
           if (mockServers.some((s) => s.name === name)) throw `a server ${name} exists already`;
@@ -144,7 +144,8 @@ export function installMock() {
         case 'server_start':
         case 'server_stop': {
           const s = mockServers.find((x) => x.name === (args as { name: string }).name)!;
-          s.state = cmd === 'server_start' ? 'running' : null;
+          s.state = cmd === 'server_start' ? 'starting' : null;
+          if (cmd === 'server_start') setTimeout(() => (s.state = 'running'), 9000);
           return cmd === 'server_start' ? `Server ${s.name} is starting (port ${s.port}).` : `Server ${s.name} stopped; its world is kept.`;
         }
         case 'server_remove': {
