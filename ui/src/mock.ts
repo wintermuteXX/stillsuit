@@ -131,6 +131,9 @@ export function installMock() {
             setTimeout(() => { mockServer.version = '4.3.4'; resolve(`Server of ${name} updated and starting.`); }, 150 * lines.length + 100);
           });
         }
+        case 'confirm_dialog':
+          // The browser's own (synchronous) confirm stands in for the native dialog.
+          return window.confirm((args as { message: string }).message);
         case 'pick_file':
           return '/home/me/mybot/docker-compose.yml';
         case 'servers_taken_over':

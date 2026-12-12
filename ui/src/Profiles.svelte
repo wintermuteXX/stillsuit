@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from './ask';
   import { untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type LocalServer, type ProfileDetail, servers } from './api';
@@ -119,7 +120,7 @@
   }
 
   async function remove() {
-    if (!original || !confirm(`Delete profile ${original} and its stored login? The server itself is not touched.`)) return;
+    if (!original || !(await ask(`Delete profile ${original} and its stored login? The server itself is not touched.`, 'Delete'))) return;
     await act('delete', async () => {
       await setup.remove(original!);
       original = null;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from './ask';
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { api, ago, type ScenarioItem, type ScenarioReport } from './api';
@@ -72,7 +73,7 @@
     openNew(`copy:${path}`).then(() => making && (making.name = `${name}-copy`));
   }
   async function remove(s: ScenarioItem) {
-    if (!confirm(`Delete the scenario ${s.name} (${s.path})? Its reports and test code files stay.`)) return;
+    if (!(await ask(`Delete the scenario ${s.name} (${s.path})? Its reports and test code files stay.`, 'Delete'))) return;
     try {
       await api.scenarioDelete(s.path.split(/[\\/]/).pop()!);
       if (open === s.name) open = null;

@@ -870,6 +870,7 @@ macro_rules! handlers {
             server_update,
             local_servers::servers_list,
             setup::profile_login_as,
+            setup::confirm_dialog,
             setup::local_players,
             setup::local_set_password,
             local_servers::servers_taken_over,

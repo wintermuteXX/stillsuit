@@ -312,6 +312,22 @@ pub async fn build_test(name: String) -> R<BuildResult> {
     .map_err(err)?
 }
 
+/// A question with OK and Cancel (or own labels) in a native dialog; true for OK. The webview's `window.confirm` is
+/// replaced by the dialog plugin with one that returns a promise, so `if (!confirm(…))` never stops; the UI asks here.
+#[tauri::command]
+pub async fn confirm_dialog(app: AppHandle, message: String, ok: Option<String>, cancel: Option<String>) -> bool {
+    use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
+    let buttons = match (ok, cancel) {
+        (None, None) => MessageDialogButtons::OkCancel,
+        (o, c) => MessageDialogButtons::OkCancelCustom(o.unwrap_or_else(|| "OK".into()), c.unwrap_or_else(|| "Cancel".into())),
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().message(message).title("STILLSUIT").kind(MessageDialogKind::Warning).buttons(buttons).blocking_show()
+    })
+    .await
+    .unwrap_or(false)
+}
+
 #[tauri::command]
 pub async fn pick_folder(app: AppHandle, title: String) -> R<Option<String>> {
     tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title(title).blocking_pick_folder())

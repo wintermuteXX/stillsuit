@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from './ask';
   import { tick } from 'svelte';
   import { commands, type ConsoleCommand } from './api';
   import { PLACEHOLDERS } from './placeholders';
@@ -68,8 +69,8 @@
     saveOwn(exists ? own.map((c) => (c.name === name ? { ...c, code } : c)) : [...own, { name, code }], `"${name}" ${exists ? 'changed' : 'saved'}.`);
   }
 
-  function remove(c: ConsoleCommand) {
-    if (confirm(`Remove your command "${c.name}"?`)) saveOwn(own.filter((o) => o !== c), `"${c.name}" removed.`);
+  async function remove(c: ConsoleCommand) {
+    if (await ask(`Remove your command "${c.name}"?`, 'Remove')) saveOwn(own.filter((o) => o !== c), `"${c.name}" removed.`);
   }
 
   const exportFile = () =>
@@ -106,7 +107,7 @@
   <div class="cols">
     <section>
       <h3>History <span class="muted">{history.length}</span>
-        {#if history.length}<button class="link" onclick={() => confirm('Forget the whole history?') && clear()}>clear</button>{/if}</h3>
+        {#if history.length}<button class="link" onclick={async () => (await ask('Forget the whole history?', 'Forget')) && clear()}>clear</button>{/if}</h3>
       {#each history as h (h)}
         <div class="cmd">
           <code title={h}>{h}</code>

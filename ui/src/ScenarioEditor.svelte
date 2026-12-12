@@ -1,5 +1,6 @@
 <script lang="ts">
   // Edits one scenario (TOML) and its test code files, checked as you type; read only for scenarios outside your folder.
+  import { ask } from './ask';
   import { onDestroy } from 'svelte';
   import { api, type ScenarioFile } from './api';
 
@@ -75,8 +76,8 @@
     }
   }
 
-  function close() {
-    if (dirty && !confirm('Close without saving your changes?')) return;
+  async function close() {
+    if (dirty && !(await ask('Close without saving your changes?', 'Close without saving'))) return;
     onclose(changed);
   }
 

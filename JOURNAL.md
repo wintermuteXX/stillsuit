@@ -2180,3 +2180,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   only a tooltip. Now Remove is always active; the question names the profiles that use the server, and they are
   deleted with it (and their stored logins) after the server is gone (`server_remove(…, with_profiles)`). The world
   question follows as before and names the real volume (`ServerInfo.volume` now in the UI). Checked in the mock.
+
+## 2026-12-12: questions never stopped anything in the app (bug)
+
+- User: Remove (scratch) failed with "invalid args `deleteWorld` … invalid type: map, expected a boolean". Cause:
+  tauri-plugin-dialog's init script replaces `window.confirm` with an async function, so `confirm()` returns a
+  promise: `if (!confirm(…)) return` never returned, and the world answer was a promise (sent as `{}`). That one call
+  failed before anything happened, but every other question in the real app was skipped, whatever was clicked:
+  delete profile, delete scenario, remove Piper and its voices, server update (Control and Servers), remove a
+  taken-over server, remove an own console command, forget the console history, close the editor unsaved. The mock
+  (plain browser) has a real synchronous confirm, so it never showed.
+- Fix: `confirm_dialog` command (native dialog, OK/Cancel or own labels, blocking in a worker) and `ask()` (ask.ts)
+  that awaits it; every confirm() replaced, with clear button labels ("Delete the world" / "Keep the world"). The
+  mock answers `confirm_dialog` with the browser's confirm. New test noConfirm.test.ts fails on any `confirm(` /
+  `window.confirm(` in the UI. Checked in the mock: Cancel now stops Remove.

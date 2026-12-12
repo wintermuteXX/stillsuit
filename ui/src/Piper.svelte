@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from './ask';
   import { onDestroy } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -59,8 +60,8 @@
     }
   }
 
-  function removeAll() {
-    if (!st || !confirm(`Remove Piper and all its voices (${mb(st.used)})? This deletes ${st.folder}. Speech falls back to the system's voice.`)) return;
+  async function removeAll() {
+    if (!st || !(await ask(`Remove Piper and all its voices (${mb(st.used)})? This deletes ${st.folder}. Speech falls back to the system's voice.`, 'Remove'))) return;
     run('remove', 'piper_remove_all', {}, 'Piper and its voices are removed.');
   }
 

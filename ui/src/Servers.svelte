@@ -1,5 +1,6 @@
 <script lang="ts">
   // Settings → Servers: the local servers STILLSUIT runs, new ones, and taking in an existing one.
+  import { ask } from './ask';
   import { onDestroy, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { api, servers, setup, type ExistingServer, type LocalServer, type TakenOverServer } from './api';
@@ -58,17 +59,17 @@
       return `Server ${r.server.name} made (port ${r.server.port}) with profile ${r.profile}. Start it, then create an account on it (Profiles → ${r.profile} → Login).`;
     }, true);
 
-  function update(s: LocalServer) {
-    if (!confirm(`Update server ${s.name}? It stops for a few minutes: the newest launcher image, server package and mods, then it starts again. Its world is kept.`)) return;
+  async function update(s: LocalServer) {
+    if (!(await ask(`Update server ${s.name}? It stops for a few minutes: the newest launcher image, server package and mods, then it starts again. Its world is kept.`, 'Update'))) return;
     log = [];
     act(`update ${s.name}`, () => servers.update(s.name));
   }
-  function remove(s: LocalServer) {
+  async function remove(s: LocalServer) {
     const profiles = s.profiles.length
       ? `\n\nThe profile${s.profiles.length > 1 ? 's' : ''} ${s.profiles.join(', ')} ${s.profiles.length > 1 ? 'use' : 'uses'} it and ${s.profiles.length > 1 ? 'are' : 'is'} deleted too, with ${s.profiles.length > 1 ? 'their' : 'its'} stored login.`
       : '';
-    if (!confirm(`Remove server ${s.name}? It is stopped and its folder removed.${profiles}\n\nIts world stays in the Docker volume ${s.volume} unless you choose to delete it next.`)) return;
-    const world = confirm(`Also delete the world of ${s.name} (Docker volume ${s.volume})? This cannot be undone.\n\nOK: delete the world too. Cancel: keep it.`);
+    if (!(await ask(`Remove server ${s.name}? It is stopped and its folder removed.${profiles}\n\nIts world stays in the Docker volume ${s.volume} unless you choose to delete it next.`, 'Remove'))) return;
+    const world = await ask(`Also delete the world of ${s.name} (Docker volume ${s.volume})? This cannot be undone.`, 'Delete the world', 'Keep the world');
     act(`remove ${s.name}`, () => servers.remove(s.name, world, true), s.profiles.length > 0);
   }
 
@@ -114,8 +115,8 @@
 
   // A taken-over server is only a profile pointing at its compose file: removing it deletes that profile and its stored
   // login; the server, its folder and its world stay as they are.
-  function release(t: TakenOverServer) {
-    if (!confirm(`Remove ${t.profile} from STILLSUIT? This deletes the profile ${t.profile} and its stored login. The server itself, ${t.compose_file} and its world stay as they are.`)) return;
+  async function release(t: TakenOverServer) {
+    if (!(await ask(`Remove ${t.profile} from STILLSUIT? This deletes the profile ${t.profile} and its stored login. The server itself, ${t.compose_file} and its world stay as they are.`, 'Remove'))) return;
     act(`release ${t.profile}`, async () => {
       await setup.remove(t.profile);
       return `Profile ${t.profile} deleted; the server and its files are untouched.`;

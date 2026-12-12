@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from './ask';
   import { onDestroy, untrack } from 'svelte';
   import { getVersion } from '@tauri-apps/api/app';
   import type { RoomView } from './fishbowl/roomView';
@@ -163,9 +164,9 @@
       message = { text: `Could not copy: ${e}`, error: true };
     }
   }
-  function serverUpdate() {
+  async function serverUpdate() {
     const to = latest ? ` to ${latest}` : '';
-    if (!confirm(`Update the server of ${selected}${to}? It stops for a few minutes: the newest launcher image is fetched and the server package and mods are upgraded, then it starts again. The world, users and code are kept.`)) return;
+    if (!(await ask(`Update the server of ${selected}${to}? It stops for a few minutes: the newest launcher image is fetched and the server package and mods are upgraded, then it starts again. The world, users and code are kept.`, 'Update'))) return;
     updateLog = [];
     act('update', () => api.serverUpdate(selected));
   }
