@@ -19,8 +19,8 @@ pub const DEFAULT: &str = "default";
 /// Its port; further servers get the next free one from [`FIRST_EXTRA_PORT`] in steps of 10.
 pub const DEFAULT_PORT: u16 = 21025;
 const FIRST_EXTRA_PORT: u16 = 21045;
-/// The benchmark server's port (templates/bench-compose.yml).
-const BENCH_PORT: u16 = 21035;
+/// The benchmark server's port (see [`crate::benchmark`]).
+const BENCH_PORT: u16 = crate::benchmark::BENCH_PORT;
 const META: &str = "server.toml";
 const LAUNCHER: &str = "screepers/screeps-launcher:latest";
 
@@ -34,6 +34,8 @@ pub struct ServerInfo {
     pub port: u16,
     /// Where its world came from when it was moved in (a volume name).
     pub imported_from: Option<String>,
+    /// The Docker volume with its world (`<project>_screeps-data`, or as an adopted server had it).
+    pub volume: String,
 }
 
 impl ServerInfo {
@@ -45,7 +47,7 @@ impl ServerInfo {
     }
     /// The Docker volume with its world.
     pub fn volume(&self) -> String {
-        format!("{}_screeps-data", self.project)
+        self.volume.clone()
     }
 }
 
@@ -54,6 +56,12 @@ struct Meta {
     port: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     imported_from: Option<String>,
+    /// Project and volume when they are not `stillsuit-<name>` and `<project>_screeps-data` (servers adopted as they
+    /// were, e.g. the benchmark server of before).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    volume: Option<String>,
 }
 
 fn extra_root() -> PathBuf {
@@ -74,18 +82,57 @@ fn info_in(name: &str, dir: &Path) -> Option<ServerInfo> {
         return None;
     }
     if name == DEFAULT {
-        return Some(ServerInfo { name: DEFAULT.into(), dir: dir.to_path_buf(), project: "stillsuit".into(), port: DEFAULT_PORT, imported_from: None });
+        return Some(ServerInfo {
+            name: DEFAULT.into(),
+            dir: dir.to_path_buf(),
+            project: "stillsuit".into(),
+            port: DEFAULT_PORT,
+            imported_from: None,
+            volume: "stillsuit_screeps-data".into(),
+        });
     }
     let meta: Meta = std::fs::read_to_string(dir.join(META)).ok().and_then(|t| toml::from_str(&t).ok())?;
-    Some(ServerInfo { name: name.into(), dir: dir.to_path_buf(), project: format!("stillsuit-{name}"), port: meta.port, imported_from: meta.imported_from })
+    let project = meta.project.unwrap_or_else(|| format!("stillsuit-{name}"));
+    let volume = meta.volume.unwrap_or_else(|| format!("{project}_screeps-data"));
+    Some(ServerInfo { name: name.into(), dir: dir.to_path_buf(), project, port: meta.port, imported_from: meta.imported_from, volume })
 }
 
 pub fn get(name: &str) -> Option<ServerInfo> {
     info_in(name, &dir_of(name))
 }
 
+/// The benchmark server's name among the servers.
+pub const BENCH: &str = "bench";
+
+/// Before servers were managed alike, the benchmark server had its own folder `<data>/bench` (project
+/// `stillsuit-bench`, port 21035, volume `stillsuit-bench_bench-data`). Moves that folder to `<data>/servers/bench`
+/// as it is, so it becomes the server "bench" with its world; nothing is copied or deleted. Once only.
+pub fn adopt_old_bench() {
+    let old = paths::data_dir().join("bench");
+    let new = dir_of(BENCH);
+    if !old.join("docker-compose.yml").exists() || new.exists() {
+        return;
+    }
+    let moved = std::fs::create_dir_all(extra_root()).and_then(|_| std::fs::rename(&old, &new));
+    if let Err(e) = moved {
+        crate::diag::log("error", &format!("adopting the old benchmark server folder: {e}"));
+        return;
+    }
+    let meta = Meta {
+        port: BENCH_PORT,
+        imported_from: None,
+        project: Some("stillsuit-bench".into()),
+        volume: Some("stillsuit-bench_bench-data".into()),
+    };
+    if let Err(e) = std::fs::write(new.join(META), toml::to_string(&meta).expect("meta serializes")) {
+        crate::diag::log("error", &format!("adopting the old benchmark server: {e}"));
+    }
+    crate::diag::log("info", "the benchmark server's folder moved to servers/bench; it is the server \"bench\" now");
+}
+
 /// The managed servers there are: "default" first (if it was set up), then the others by name.
 pub fn list() -> Vec<ServerInfo> {
+    adopt_old_bench();
     let mut out: Vec<ServerInfo> = get(DEFAULT).into_iter().collect();
     let mut extra: Vec<ServerInfo> = std::fs::read_dir(extra_root())
         .into_iter()
@@ -125,10 +172,11 @@ fn port_free(port: u16) -> bool {
 }
 
 /// The next port for a new server: not one of ours, not the benchmark server's, and free right now.
-fn next_port(taken: &[u16]) -> Result<u16> {
-    (0..100)
-        .map(|i| FIRST_EXTRA_PORT + i * 10)
-        .find(|p| !taken.contains(p) && *p != BENCH_PORT && port_free(*p))
+fn next_port(taken: &[u16], wanted: Option<u16>) -> Result<u16> {
+    wanted
+        .into_iter()
+        .chain((0..100).map(|i| FIRST_EXTRA_PORT + i * 10))
+        .find(|p| !taken.contains(p) && (Some(*p) == wanted || *p != BENCH_PORT) && port_free(*p))
         .ok_or_else(|| Error::Command("no free port for another server".into()))
 }
 
@@ -144,22 +192,28 @@ fn check_new_name(name: &str) -> Result<()> {
 
 /// Makes a new server's folder: compose file, launcher config (`config`, or the template) and its port.
 pub fn create(name: &str, config: Option<&str>, imported_from: Option<String>) -> Result<ServerInfo> {
+    create_on(name, config, imported_from, None)
+}
+
+/// [`create`], on port `wanted` when it is free (else the next one).
+pub fn create_on(name: &str, config: Option<&str>, imported_from: Option<String>, wanted: Option<u16>) -> Result<ServerInfo> {
     check_new_name(name)?;
     let taken: Vec<u16> = list().iter().map(|s| s.port).collect();
-    let port = next_port(&taken)?;
+    let port = next_port(&taken, wanted)?;
     let dir = dir_of(name);
     std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
     let project = format!("stillsuit-{name}");
     let files = [
         ("docker-compose.yml", compose_text(&project, port)),
         ("config.yml", config.map(String::from).unwrap_or_else(|| server::CONFIG_TEMPLATE.to_string())),
-        (META, toml::to_string(&Meta { port, imported_from: imported_from.clone() }).expect("meta serializes")),
+        (META, toml::to_string(&Meta { port, imported_from: imported_from.clone(), ..Meta::default() }).expect("meta serializes")),
     ];
     for (file, text) in files {
         let path = dir.join(file);
         std::fs::write(&path, text).map_err(|e| Error::io(&path, e))?;
     }
-    Ok(ServerInfo { name: name.into(), dir, project, port, imported_from })
+    let volume = format!("{project}_screeps-data");
+    Ok(ServerInfo { name: name.into(), dir, project, port, imported_from, volume })
 }
 
 fn docker(args: &[&str]) -> Result<std::process::Output> {
@@ -497,12 +551,20 @@ mod tests {
         assert_eq!(a.project, "stillsuit-scratch");
         assert_eq!(a.volume(), "stillsuit-scratch_screeps-data");
         assert!(a.port >= FIRST_EXTRA_PORT && a.port != BENCH_PORT);
+        // The benchmark server of before: its folder becomes the server "bench", project and volume kept.
+        let old = tmp.path().join("bench");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("docker-compose.yml"), "name: stillsuit-bench\n").unwrap();
+        std::fs::write(old.join("rooms.json"), "{}").unwrap();
+        let bench = list().into_iter().find(|s| s.name == BENCH).unwrap();
+        assert_eq!((bench.port, bench.project.as_str(), bench.volume.as_str()), (BENCH_PORT, "stillsuit-bench", "stillsuit-bench_bench-data"));
+        assert!(bench.dir.join("rooms.json").exists() && !old.exists());
         assert!(create("scratch", None, None).is_err());
         let b = create("world", Some("mods: []\n"), Some("old_screeps-data".into())).unwrap();
         assert_ne!(a.port, b.port);
         assert_eq!(std::fs::read_to_string(b.dir.join("config.yml")).unwrap(), "mods: []\n");
         let names: Vec<String> = list().into_iter().map(|s| s.name).collect();
-        assert_eq!(names, ["scratch", "world"]);
+        assert_eq!(names, ["bench", "scratch", "world"]);
         assert_eq!(get("world").unwrap().imported_from.as_deref(), Some("old_screeps-data"));
         std::env::remove_var("STILLSUIT_DATA_DIR");
     }

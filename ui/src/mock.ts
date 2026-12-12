@@ -101,6 +101,7 @@ function demoRankings(mode: string, season: string | null) {
 
 let mockServers: { name: string; port: number; imported_from: string | null; state: string | null; profiles: string[] }[] = [
   { name: 'default', port: 21025, imported_from: null, state: 'running', profiles: ['local'] },
+  { name: 'bench', port: 21035, imported_from: null, state: null, profiles: ['bench'] },
 ];
 
 export function installMock() {

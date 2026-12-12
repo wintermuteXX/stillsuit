@@ -2157,3 +2157,20 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   longer reads the working copy; "Add examples" is gone (`stillsuit scenario init` stays). `scenario::list` returns
   `Listed { path, scenario, shipped }`; the CLI still adds `./scenarios` and shows shipped ones as such. Test:
   shipped listed, own ones replace them.
+
+## 2026-12-12: benchmark server as a normal local server (#48)
+
+- User asked whether scenarios and the benchmark server should be merged. Advice: the server yes (it predated #45:
+  own template, port code, no Update/version/starting), the features no (pass/fail tests vs rankings). #48 made.
+- servers: `server.toml` may carry `project` and `volume` (servers adopted as they were); `ServerInfo.volume`;
+  `create_on` with a wanted port (21035 for bench, otherwise skipped as before); `adopt_old_bench` moves an old
+  `<data>/bench` folder (compose, config, rooms.json) to `<data>/servers/bench` with project `stillsuit-bench`, port
+  21035, volume `stillsuit-bench_bench-data` — nothing copied or deleted; runs on every listing (once).
+- benchmark: `ensure_files` makes the server "bench" from the bench config when missing, and the `bench` profile with
+  `server = "bench"` (an old profile with the old compose file is switched over); `bench_url()`; start/stop through
+  the server. `templates/bench-compose.yml` removed. "Run on" other servers left out on purpose: highscores are only
+  comparable on the same world.
+- Tests: adoption of an old folder (project, volume, port, rooms.json kept). Real test with throwaway config/data
+  folders: `stillsuit bench up` made servers/bench (21035), the profile, started and answered; `bench down`; test
+  volume removed. The user has no old bench folder or profile, only an orphan volume `stillsuit-bench_bench-data`
+  from 2026-11-29 (a test); left alone.

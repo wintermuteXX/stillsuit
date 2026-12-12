@@ -902,7 +902,7 @@ async fn bench_cmd(action: BenchCmd) -> Result<ExitCode> {
         BenchCmd::Scores { benchmark: name } => print_scores(&name),
         BenchCmd::Up => {
             benchmark::ensure_running(&Keyring, |l| println!("{l}")).await?;
-            println!("benchmark server up at {}", benchmark::BENCH_URL);
+            println!("benchmark server up at {}", benchmark::bench_url());
         }
         BenchCmd::Down => {
             benchmark::stop_server()?;

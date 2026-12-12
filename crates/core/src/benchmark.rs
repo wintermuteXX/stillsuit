@@ -17,14 +17,16 @@ use crate::{
     bots, deploy, paths,
     profile::{valid_name, valid_room_name, Auth, Kind, Profile, Profiles},
     scenario::{cli_json, cli_run, js, paused, Ctx, PlayerSpec},
-    secrets::{self, SecretStore},
-    server::{self, Compose, ServerCli},
+    secrets::SecretStore,
+    server::{self, ServerCli},
+    servers,
     Error, Result,
 };
 
+/// The profile benchmarks use; it points at the server "bench" in Settings → Servers.
 pub const BENCH_PROFILE: &str = "bench";
-pub const BENCH_URL: &str = "http://127.0.0.1:21035";
-pub const COMPOSE_TEMPLATE: &str = include_str!("../../../templates/bench-compose.yml");
+/// The benchmark server's preferred port (as before #48).
+pub const BENCH_PORT: u16 = 21035;
 pub const CONFIG_TEMPLATE: &str = include_str!("../../../templates/bench-config.yml");
 pub const SHIPPED: &[&str] = &[include_str!("../../../benchmarks/rcl4.toml"), include_str!("../../../benchmarks/rcl2.toml")];
 
@@ -189,28 +191,43 @@ fn save_score(s: &Score) -> Result<()> {
 // ---- the benchmark server ----
 
 pub fn server_dir() -> PathBuf {
-    paths::data_dir().join("bench")
+    servers::dir_of(servers::BENCH)
 }
 
-/// Writes the benchmark server's files and adds the `bench` profile if they are missing.
+/// The benchmark server: one of the local servers (Settings → Servers), named "bench", made with the benchmark
+/// config (zeswarm places the spawns, fast ticks) when missing, and the `bench` profile that points at it.
 pub fn ensure_files() -> Result<Profile> {
-    let dir = server_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
-    for (name, text) in [("docker-compose.yml", COMPOSE_TEMPLATE), ("config.yml", CONFIG_TEMPLATE)] {
-        let p = dir.join(name);
-        if !p.exists() {
-            std::fs::write(&p, text).map_err(|e| Error::io(&p, e))?;
+    servers::adopt_old_bench();
+    let info = match servers::get(servers::BENCH) {
+        Some(i) => i,
+        None => servers::create_on(servers::BENCH, Some(CONFIG_TEMPLATE), None, Some(BENCH_PORT))?,
+    };
+    let mut profiles = Profiles::load()?;
+    let wanted = Profile { kind: Kind::Local, url: info.url(), auth: Auth::None, server: Some(servers::BENCH.into()), ..Profile::local_default() };
+    match profiles.profiles.get(BENCH_PROFILE) {
+        // A bench profile of before (its own compose file in the old folder) now uses the server.
+        Some(p) if p.server.as_deref() != Some(servers::BENCH) || p.compose_file.is_some() || p.url != info.url() => {
+            let mut p = p.clone();
+            p.compose_file = None;
+            p.server = Some(servers::BENCH.into());
+            p.url = info.url();
+            profiles.insert(BENCH_PROFILE, p)?;
+            profiles.save()?;
+        }
+        Some(_) => {}
+        None => {
+            let default = profiles.default.clone();
+            profiles.insert(BENCH_PROFILE, wanted)?;
+            profiles.default = default.or(Some(BENCH_PROFILE.into()));
+            profiles.save()?;
         }
     }
-    let mut profiles = Profiles::load()?;
-    if !profiles.profiles.contains_key(BENCH_PROFILE) {
-        let p = Profile { kind: Kind::Local, url: BENCH_URL.into(), auth: Auth::None, compose_file: Some(dir.join("docker-compose.yml")), ..Profile::local_default() };
-        let default = profiles.default.clone();
-        profiles.insert(BENCH_PROFILE, p)?;
-        profiles.default = default.or(Some(BENCH_PROFILE.into()));
-        profiles.save()?;
-    }
     Ok(profiles.profiles[BENCH_PROFILE].clone())
+}
+
+/// The benchmark server's address (after [`ensure_files`]).
+pub fn bench_url() -> String {
+    servers::get(servers::BENCH).map(|i| i.url()).unwrap_or_else(|| format!("http://127.0.0.1:{BENCH_PORT}"))
 }
 
 /// Starts the benchmark server (Steam key from the keychain) and waits until it answers.
@@ -220,10 +237,12 @@ pub async fn ensure_running(secrets: &dyn SecretStore, mut log: impl FnMut(&str)
     if api.version().await.is_ok() {
         return Ok(p);
     }
-    let key = secrets.get(secrets::STEAM_KEY)?.ok_or_else(|| Error::Secret("no Steam key in the keychain; run stillsuit setup".into()))?;
+    let info = servers::get(servers::BENCH).ok_or_else(|| Error::Command("the benchmark server is missing".into()))?;
+    let key = server::steam_key(secrets)?;
     log("starting the benchmark server (the first start installs the server, a few minutes)");
-    let file = p.compose_file.clone().expect("set");
-    tokio::task::spawn_blocking(move || Compose::new(file).up(Some(&key))).await.map_err(|e| Error::Command(e.to_string()))??;
+    tokio::task::spawn_blocking(move || server::Compose::new(info.compose_file()).up(Some(&key)))
+        .await
+        .map_err(|e| Error::Command(e.to_string()))??;
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(900) {
         if api.version().await.is_ok() {
@@ -238,7 +257,9 @@ pub async fn ensure_running(secrets: &dyn SecretStore, mut log: impl FnMut(&str)
 }
 
 pub fn stop_server() -> Result<()> {
-    server::stop(BENCH_PROFILE, &ensure_files()?).map(|_| ())
+    ensure_files()?;
+    let info = servers::get(servers::BENCH).ok_or_else(|| Error::Command("the benchmark server is missing".into()))?;
+    servers::stop(&info)
 }
 
 fn rooms_path() -> PathBuf {

@@ -113,8 +113,8 @@
       Benchmark server: {server?.up ? 'running' : 'stopped'} ({server?.url ?? ''})
       {#if server?.up}<button onclick={() => toggleServer(false)} disabled={running}>Stop</button>{:else}<button onclick={() => toggleServer(true)} disabled={running}>Start</button>{/if}
     </p>
-    <p class="muted small">A separate server (Docker, its own data), so your play server is never touched. Each run resets the start room;
-      the contender plays alone.</p>
+    <p class="muted small">A separate server (the server "bench" in Settings → Servers, with its own world, where it is also updated), so your
+      play server is never touched. Each run resets the start room; the contender plays alone.</p>
     {#if contenders.length}
       <div class="choices">
         {#each contenders as c (c.key)}<label><input type="checkbox" bind:checked={chosen[c.key]} /> {c.label}</label>{/each}

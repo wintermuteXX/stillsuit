@@ -141,8 +141,8 @@ pub struct ServerView {
 #[tauri::command]
 pub async fn bench_server_status(st: State<'_, BenchState>) -> R<ServerView> {
     Ok(ServerView {
-        url: benchmark::BENCH_URL.into(),
-        up: Api::new(benchmark::BENCH_URL).version().await.is_ok(),
+        url: benchmark::bench_url(),
+        up: Api::new(&benchmark::bench_url()).version().await.is_ok(),
         running: st.running.lock().await.clone(),
     })
 }

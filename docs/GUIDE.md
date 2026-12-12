@@ -219,7 +219,9 @@ folder** are there too. All options are in [SCENARIOS.md](SCENARIOS.md).
 
 ![Highscores](images/highscores.png)
 
-Benchmarks: how fast your code and open-source bots reach a goal (e.g. room level 4) on a separate benchmark server.
+Benchmarks: how fast your code and open-source bots reach a goal (e.g. room level 4) on a separate benchmark server
+(the server "bench" in Settings → Servers, made when the first benchmark needs it; start, stop and update it there
+too).
 Each run is kept, so you see whether a change made your bot faster.
 
 ### Bots
@@ -244,7 +246,7 @@ reference, offline, with search (`/`) and the official examples.
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.
 - **Servers:** the local servers STILLSUIT runs. Each has its own world and port (the first on 21025, more on
-  21045, 21055, …), so several can run at once, e.g. an empty one for scenarios beside a test world where your bot
+  21045, 21055, …; "bench", the benchmark server, on 21035), so several can run at once, e.g. an empty one for scenarios beside a test world where your bot
   keeps living. Start, stop, **Update** and remove (the world is deleted only if you say so). **New server** makes an
   empty one with a profile of the same name; a local profile picks its server in Profiles → Local server.
   **Import server** reads a screeps-launcher server you set up before (its docker-compose.yml):
