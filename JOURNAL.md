@@ -2251,3 +2251,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Now "player".
 - User confirmed in the app: automatic login, scenario run with a picked bot, My bots and deploy all work.
 - #46 and #49 closed.
+
+## 2026-12-12: release 0.4.2
+
+- At the user's request. Version 0.4.2 in Cargo.toml, the CLI's core dependency, package.json (and its lock) and
+  tauri.conf.json; CHANGELOG dated. Clippy, tests, type check, UI tests and UI build passed. Tagged `v0.4.2`.

@@ -6,7 +6,7 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
-## 0.4.2 — unreleased
+## 0.4.2 — 2026-12-12
 
 ### Added
 
