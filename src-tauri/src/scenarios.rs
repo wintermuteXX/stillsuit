@@ -22,6 +22,8 @@ pub struct ScenarioItem {
     pub about: String,
     pub path: String,
     pub ticks: u64,
+    /// In your own folder (the app may change it); others (the working copy's examples) are read only.
+    pub editable: bool,
     pub error: Option<String>,
     pub last: Option<Report>,
 }
@@ -37,6 +39,12 @@ fn extra_dirs() -> Vec<PathBuf> {
     ["scenarios", "../scenarios"].into_iter().map(PathBuf::from).filter(|p| p.is_dir()).collect()
 }
 
+fn is_own(path: &std::path::Path) -> bool {
+    let own = scenario::own_dir();
+    let own = own.canonicalize().unwrap_or(own);
+    path.canonicalize().map(|p| p.parent() == Some(own.as_path())).unwrap_or(false)
+}
+
 fn items() -> Vec<ScenarioItem> {
     let mut seen = std::collections::HashSet::new();
     scenario::list(&extra_dirs())
@@ -45,6 +53,7 @@ fn items() -> Vec<ScenarioItem> {
             let path_text = path.canonicalize().unwrap_or(path.clone()).display().to_string();
             match s {
                 Ok(s) => seen.insert(s.name.clone()).then(|| ScenarioItem {
+                    editable: is_own(&path),
                     last: scenario::load_reports(&s.name).pop(),
                     name: s.name,
                     about: s.about,
@@ -57,6 +66,7 @@ fn items() -> Vec<ScenarioItem> {
                     about: String::new(),
                     path: path_text,
                     ticks: 0,
+                    editable: is_own(&path),
                     error: Some(e.to_string()),
                     last: None,
                 }),
@@ -116,4 +126,109 @@ pub async fn scenario_run(app: AppHandle, runner: State<'_, ScenarioRunner>, pat
     .await;
     *runner.running.lock().await = None;
     result
+}
+
+// ---- making and editing ----
+
+type R<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+/// A listed scenario file, or a file next to one (its test code); nothing else is read.
+fn readable(path: &str) -> R<PathBuf> {
+    let p = PathBuf::from(path).canonicalize().map_err(|e| format!("{path}: {e}"))?;
+    let dirs: Vec<PathBuf> = std::iter::once(scenario::own_dir()).chain(extra_dirs()).filter_map(|d| d.canonicalize().ok()).collect();
+    let ext_ok = p.extension().is_some_and(|e| e == "toml" || e == "js");
+    if ext_ok && p.parent().is_some_and(|d| dirs.iter().any(|x| x == d)) {
+        Ok(p)
+    } else {
+        Err(format!("{path} is not a scenario file"))
+    }
+}
+
+#[derive(Serialize)]
+pub struct ScenarioFile {
+    pub path: String,
+    /// The bare file name (`x.toml`).
+    pub file: String,
+    pub text: String,
+    pub editable: bool,
+    /// For a scenario: its test code files, and whether each exists next to it.
+    pub code: Vec<(String, bool)>,
+}
+
+/// Reads a scenario file or its test code.
+#[tauri::command]
+pub fn scenario_read(path: String) -> R<ScenarioFile> {
+    let p = readable(&path)?;
+    let text = std::fs::read_to_string(&p).map_err(err)?;
+    let dir = p.parent().map(PathBuf::from).unwrap_or_default();
+    let code = scenario::code_files(&text).into_iter().map(|c| { let e = dir.join(&c).exists(); (c, e) }).collect();
+    Ok(ScenarioFile {
+        editable: is_own(&p),
+        file: p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
+        path: p.display().to_string(),
+        text,
+        code,
+    })
+}
+
+/// Checks a scenario's text as the runner would: `None` when it is fine, else what is wrong.
+#[tauri::command]
+pub fn scenario_check(text: String) -> Option<String> {
+    scenario::check_text(&text).err()
+}
+
+#[derive(Serialize)]
+pub struct Templates {
+    names: Vec<String>,
+    /// The format in short (shown beside the editor).
+    reference: &'static str,
+}
+
+#[tauri::command]
+pub fn scenario_templates() -> Templates {
+    Templates { names: scenario::templates(), reference: scenario::REFERENCE }
+}
+
+/// A new scenario of yours: from a template ("empty", "smoke", …) or as a copy of a listed scenario (`from_path`).
+#[tauri::command]
+pub fn scenario_create(name: String, template: Option<String>, from_path: Option<String>) -> R<String> {
+    let name = name.trim().to_string();
+    if items().iter().any(|i| i.name == name) {
+        return Err(format!("a scenario {name} exists already"));
+    }
+    let (text, dir) = match (template, from_path) {
+        (_, Some(p)) => {
+            let p = readable(&p)?;
+            (std::fs::read_to_string(&p).map_err(err)?, p.parent().map(PathBuf::from))
+        }
+        (Some(t), None) => (scenario::template(&t).ok_or_else(|| format!("no template {t}"))?.to_string(), None),
+        (None, None) => (scenario::EMPTY.to_string(), None),
+    };
+    scenario::create(&name, &text, dir.as_deref()).map(|p| p.display().to_string()).map_err(err)
+}
+
+/// Saves one of your scenario files (bare file name in your folder); returns what the check says for a scenario.
+#[tauri::command]
+pub fn scenario_save(file: String, text: String) -> R<Option<String>> {
+    scenario::save_file(&file, &text).map_err(err)?;
+    Ok(if file.ends_with(".toml") { scenario::check_text(&text).err() } else { None })
+}
+
+/// Deletes one of your scenario files; its reports stay.
+#[tauri::command]
+pub fn scenario_delete(file: String) -> R<()> {
+    scenario::delete_file(&file).map_err(err)
+}
+
+/// Opens your scenario folder in the file manager.
+#[tauri::command]
+pub fn scenario_open_folder(app: AppHandle) -> R<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = scenario::own_dir();
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(err)
 }

@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import { api, ago, type ScenarioItem, type ScenarioReport } from './api';
+  import ScenarioEditor from './ScenarioEditor.svelte';
 
   let { profile, local }: { profile: string; local: boolean } = $props();
 
@@ -47,6 +48,52 @@
     if (open) reports = await api.scenarioReports(name);
   }
 
+  // ---- making and editing ----
+  let editing = $state<string | null>(null);
+  let making = $state<{ name: string; from: string } | null>(null);
+  let templates = $state<string[]>([]);
+
+  async function openNew(from = 'template:empty') {
+    error = '';
+    if (!templates.length) templates = (await api.scenarioTemplates()).names;
+    making = { name: '', from };
+  }
+  async function make() {
+    if (!making) return;
+    error = '';
+    try {
+      const f = making.from;
+      const path = await api.scenarioCreate(making.name.trim(), f.startsWith('template:') ? f.slice(9) : null, f.startsWith('copy:') ? f.slice(5) : null);
+      making = null;
+      await load();
+      editing = path;
+    } catch (e) {
+      error = String(e);
+    }
+  }
+  /** "Copy to edit" / Duplicate: a new scenario of yours from this one. */
+  function copyOf(path: string, name: string) {
+    editing = null;
+    openNew(`copy:${path}`).then(() => making && (making.name = `${name}-copy`));
+  }
+  async function remove(s: ScenarioItem) {
+    if (!confirm(`Delete the scenario ${s.name} (${s.path})? Its reports and test code files stay.`)) return;
+    try {
+      await api.scenarioDelete(s.path.split(/[\\/]/).pop()!);
+      if (open === s.name) open = null;
+      await load();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+  async function openFolder() {
+    try {
+      await api.scenarioOpenFolder();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
   const commit = (r: ScenarioReport) => (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—');
   const errorCount = (r: ScenarioReport) => r.events.filter((e) => e.kind === 'error').length;
@@ -63,8 +110,29 @@
   <header>
     <h2>Scenarios</h2>
     <span class="spacer"></span>
+    <button onclick={() => openNew()} disabled={!!making}>New…</button>
+    <button onclick={openFolder} title="Your scenario files in the file manager">Open folder</button>
     <button onclick={load} title="Reload the list">↻</button>
   </header>
+  {#if making}
+    <div class="make">
+      <input bind:value={making.name} placeholder="Name, e.g. raid-drain" aria-label="Name of the new scenario"
+        onkeydown={(e) => e.key === 'Enter' && making?.name.trim() && make()} />
+      <select bind:value={making.from} aria-label="Start from">
+        <optgroup label="Template">
+          {#each templates as t (t)}<option value="template:{t}">{t === 'empty' ? 'Empty (with hints)' : t}</option>{/each}
+        </optgroup>
+        {#if items.some((i) => !i.error)}
+          <optgroup label="Copy of">
+            {#each items.filter((i) => !i.error) as i (i.path)}<option value="copy:{i.path}">{i.name}</option>{/each}
+          </optgroup>
+        {/if}
+      </select>
+      <button class="primary" onclick={make} disabled={!making.name.trim()}>Make</button>
+      <button onclick={() => (making = null)}>Cancel</button>
+    </div>
+  {/if}
+
   {#if !local}<p class="muted small">Scenarios change the world; they run only on local profiles.</p>{/if}
   {#if items.length === 0}
     <p class="muted small">No scenarios yet.</p>
@@ -77,6 +145,9 @@
           <button class="link" onclick={() => toggle(s.name)} aria-expanded={open === s.name}>{s.name}</button>
           {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{s.last.ok ? 'PASS' : 'FAIL'}</span><span class="muted small">{ago(s.last.started)}</span>{/if}
           <span class="spacer"></span>
+          <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
+          <button onclick={() => copyOf(s.path, s.name)} title="A new scenario of yours from this one">Duplicate</button>
+          {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
           <button onclick={() => run(s)} disabled={!local || !!running || !!s.error}>{running === s.name ? 'Running…' : 'Run'}</button>
         </div>
         {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks} ticks</div>{/if}
@@ -121,12 +192,22 @@
   {#if error}<p class="fail small">{error}</p>{/if}
 </section>
 
+{#if editing}
+  {#key editing}
+    <ScenarioEditor path={editing} oncopy={(p) => copyOf(p, items.find((i) => i.path === p)?.name ?? 'scenario')}
+      onclose={(changed) => { editing = null; if (changed) load(); }} />
+  {/key}
+{/if}
+
 <style>
   header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
   h2 { font-size: 14px; margin: 0; }
   .spacer { flex: 1; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   li { border-top: 1px solid var(--line); padding-top: 6px; }
+  .make { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .make input { flex: 1; min-width: 140px; }
+  .danger { color: #ef8a80; }
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }
   .small { font-size: 12px; margin: 2px 0 0; word-break: break-word; }

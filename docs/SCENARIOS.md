@@ -26,6 +26,20 @@ start; this copies them into the config folder for editing:
 stillsuit scenario init
 ```
 
+### In the app
+
+The Scenarios tab makes and edits them too:
+
+- **New…**: a name, and what to start from: an empty one with hints, one of the shipped examples, or a copy of
+  any scenario in the list. Test code it names (`code = "towers.js"`) is copied along.
+- **Edit** opens the scenario with its test code files in tabs. It is checked as you type, with the same parser the
+  runner uses (unknown keys, wrong types, room names, `expect`), and the format in short stands beside it. Ctrl+S
+  saves, Esc closes.
+- Scenarios outside your folder (the examples of a working copy) open read only; **Copy to edit** makes one of
+  yours. **Duplicate**, **Delete** (its reports stay) and **Open folder** do what they say.
+
+Your scenarios are the files in `scenarios/` of the config folder; settings export/import carries them.
+
 ## Running and comparing
 
 ```bash

@@ -2136,3 +2136,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Room view "More" showed `$loki` on the private server: LokiJS's record number (the default server's storage),
   passed through by the server like `meta` (already hidden). Now hidden too.
 - Real test 2 done: the test world moved in, login works, room view shows it. #45 closed.
+
+## 2026-12-12: scenarios made and edited in the app (#46)
+
+- Core (scenario.rs): `own_dir`, `valid_file` (bare `name.toml`/`name.js`), `EMPTY` template with hints, `template`/
+  `templates` (empty + shipped examples), `with_name` (sets the top-level name, not a player's), `code_files`,
+  `create` (copies named test code from the source folder or the shipped examples when missing), `check_text`
+  (same parser and validation as the runner; TOML errors keep line/column), `save_file`, `delete_file`, `REFERENCE`
+  (the format in short). Tests: names, every template checks fine, create copies towers.js, no paths outside.
+- App: scenario_read (only listed scenario folders, .toml/.js), _check, _templates, _create (name must be unused),
+  _save (returns the check), _delete, _open_folder. Items carry `editable` (in your folder).
+- UI: Scenarios tab gets New… (name + template or "Copy of"), Edit/View, Duplicate, Delete (confirm); a modal
+  ScenarioEditor with tabs for the TOML and its test code (missing code files start empty), check as you type
+  (350 ms), Save (Ctrl+S; saving an invalid one is allowed, with the problem shown), Esc closes (asks when unsaved),
+  Tab inserts two spaces, reference beside it; read-only ones offer Copy to edit. Mock covers it; checked there.

@@ -310,10 +310,36 @@ export function installMock() {
           return new Promise((r) => setTimeout(() => r(null), 1200));
         case 'scenario_list':
           return [
-            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
-            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, error: null, last: null },
-            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, error: 'check "x": needs a room', last: null },
+            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, editable: true, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
+            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, editable: false, error: null, last: null },
+            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, editable: true, error: 'check "x": needs a room', last: null },
           ];
+        case 'scenario_read': {
+          const path = (args as { path: string }).path;
+          const file = path.split('/').pop()!;
+          if (file.endsWith('.js')) return { path, file, text: 'module.exports.loop = function () {\n  // towers shoot at anything hostile\n};\n', editable: !path.startsWith('/x/'), code: [] };
+          const tower = file.startsWith('tower');
+          return { path, file, editable: !path.startsWith('/x/tower'),
+            text: tower ? '# A target with towers next door\nname = "tower-target"\nabout = "A target with RCL 5 and two towers"\nticks = 200\n\n[[player]]\nname = "Target"\nroom = "W1N3"\nbot = "zeswarm"\ncode = "towers.js"\nrcl = 5\ntowers = 2\n'
+              : `name = "${file.replace('.toml', '')}"\nabout = "Deploy and run 60 ticks without code errors"\nticks = 60\nsample_every = 5\n\n[[check]]\nname = "code errors"\nerrors = true\nexpect = "== 0"\n`,
+            code: tower ? [['towers.js', true]] : [] };
+        }
+        case 'scenario_check': {
+          const t = (args as { text: string }).text;
+          if (!/^name\s*=/m.test(t)) return 'missing field `name`';
+          if (/ticks\s*=\s*0\b/.test(t)) return 'ticks and sample_every must be above 0';
+          const bad = [...t.matchAll(/expect\s*=\s*"([^"]*)"/g)].find((m) => !/^(==|!=|>=|<=|>|<)/.test(m[1]));
+          return bad ? `expect "${bad[1]}": start with ==, !=, >=, <=, > or <` : null;
+        }
+        case 'scenario_templates':
+          return { names: ['empty', 'smoke', 'tower-target', 'fresh-start'], reference: 'name = "tower-target"       # letters, digits, - and _\nticks = 300                  # how long to watch\n\n[[check]]\nexpect = "== 0"\n' };
+        case 'scenario_create':
+          return `/home/me/.config/stillsuit/scenarios/${(args as { name: string }).name}.toml`;
+        case 'scenario_save':
+          return null;
+        case 'scenario_delete':
+        case 'scenario_open_folder':
+          return null;
         case 'fishbowl_presets':
           return [['balanced', { combat: 1, hostiles: 1, creeps: 1, own: 1, structures: 1, events: 1 }], ['combat', { combat: 2, hostiles: 2, creeps: 0.5, own: 0.3, structures: 0.3, events: 1.5 }],
             ['empire', { combat: 1, hostiles: 1.5, creeps: 0.3, own: 3, structures: 1, events: 1 }], ['growth', { combat: 0.5, hostiles: 1, creeps: 0.3, own: 1, structures: 3, events: 1 }],

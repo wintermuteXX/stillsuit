@@ -10,6 +10,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **Scenarios made and edited in the app:** New… (empty, from an example or as a copy), an editor with the test
+  code in tabs, checked as you type and with the format beside it, Duplicate, Delete and Open folder.
 - **Settings → Servers:** STILLSUIT can run several local servers, each with its own world and port, side by side
   (e.g. an empty one for scenarios and a test world for your bot). Start, stop, update and remove them there; a new
   one comes with a profile. **An existing server you set up before** can be taken in: either a profile keeps using

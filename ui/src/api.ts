@@ -116,11 +116,23 @@ export interface ScenarioReport {
   error: string | null;
 }
 
+export interface ScenarioFile {
+  path: string;
+  file: string;
+  text: string;
+  /** In your own folder; others are read only. */
+  editable: boolean;
+  /** Test code files the scenario names, and whether each exists. */
+  code: [string, boolean][];
+}
+
 export interface ScenarioItem {
   name: string;
   about: string;
   path: string;
   ticks: number;
+  /** In your own folder (editable); others are read only. */
+  editable: boolean;
   error: string | null;
   last: ScenarioReport | null;
 }
@@ -303,6 +315,16 @@ export const api = {
   scenarioReports: (name: string) => invoke<ScenarioReport[]>('scenario_reports', { name }),
   scenarioRunning: () => invoke<string | null>('scenario_running'),
   scenarioRun: (path: string, profile: string) => invoke<ScenarioReport>('scenario_run', { path, profile }),
+  scenarioRead: (path: string) => invoke<ScenarioFile>('scenario_read', { path }),
+  /** null when the text is a valid scenario, else what is wrong. */
+  scenarioCheck: (text: string) => invoke<string | null>('scenario_check', { text }),
+  scenarioTemplates: () => invoke<{ names: string[]; reference: string }>('scenario_templates'),
+  /** A new scenario of yours from a template or as a copy of `fromPath`; returns its path. */
+  scenarioCreate: (name: string, template: string | null, fromPath: string | null) => invoke<string>('scenario_create', { name, template, fromPath }),
+  /** Saves one of your files (bare name); for a scenario returns what the check says (null: fine). */
+  scenarioSave: (file: string, text: string) => invoke<string | null>('scenario_save', { file, text }),
+  scenarioDelete: (file: string) => invoke<void>('scenario_delete', { file }),
+  scenarioOpenFolder: () => invoke<void>('scenario_open_folder'),
   fishbowlOpen: (name: string) => invoke<void>('fishbowl_open', { name }),
   voiceView: () => invoke<VoiceView>('voice_view'),
   voiceWatch: (name: string) => invoke<VoiceView>('voice_watch', { name }),
