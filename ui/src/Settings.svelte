@@ -19,6 +19,9 @@
     onprefs,
   }: { section?: Section; profiles: ProfileView[]; onprofiles: () => void; prefs: UiPrefs; onprefs: (p: UiPrefs) => void } = $props();
 
+  // A profile to open in Profiles (Servers sends you there after moving a server in).
+  let openProfile = $state<string | null>(null);
+
   const SECTIONS: { id: Section; label: string }[] = [
     { id: 'profiles', label: 'Profiles' },
     { id: 'servers', label: 'Servers' },
@@ -101,13 +104,13 @@
   </div>
 
   {#if section === 'profiles'}
-    <Profiles onchange={onprofiles} />
+    {#key openProfile}<Profiles onchange={onprofiles} select={openProfile} />{/key}
   {:else if section === 'rooms'}
     <Rooms {profiles} />
   {:else if section === 'voice'}
     <div class="voice"><Piper /><VoiceRules {profiles} /></div>
   {:else if section === 'servers'}
-    <Servers {onprofiles} />
+    <Servers {onprofiles} onopenprofile={(n) => { openProfile = n; section = 'profiles'; }} />
   {:else if section === 'appearance'}
     <Appearance {profiles} {onprofiles} />
   {:else if section === 'transfer'}

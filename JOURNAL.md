@@ -2119,3 +2119,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   (running/starting/stopped as for ours, port from the profile URL), Start/Stop (the profile's server_up/down) and
   **Move in…**, which fills the import form with that file and scrolls to it. "Take in an existing server" renamed
   **Import server**. Action buttons no longer wrap.
+
+## 2026-12-12: moved-in test world, login
+
+- The user moved the old bot test world in ("screeps-ts-testserver", port 21055). The room view said "no login": the
+  new profile had auth none, and the Login section only showed for profiles with a login kind, so there was no place
+  to enter one. The old setup's scripts had read the login from their own .env (not read by us).
+- Now local profiles always show Login: with auth none a username + password form (`profile_login_as`: checks the
+  login first, then switches the profile to password login). **Forgot the password? Set a new one:** lists the
+  server's players (`local_players`, server CLI, without Invader, Source Keeper and bots), sets a new password with
+  screepsmod-auth's `auth.setPassword` (`local_set_password`; checks the player exists; password goes over stdin,
+  not logged), then logs in. Checked read only on the real moved-in server: player list works (4), setPassword exists.
+- After Move in, the message has **Log in to <profile>**, which opens Settings → Profiles on that profile (Settings
+  passes `select`, Profiles keyed on it).
+- Taken over list: **Remove** deletes the profile and its stored login only (confirm); server, files, world stay.

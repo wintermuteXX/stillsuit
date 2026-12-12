@@ -4,7 +4,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { api, servers, setup, type ExistingServer, type LocalServer, type TakenOverServer } from './api';
 
-  let { onprofiles }: { onprofiles: () => void } = $props();
+  let { onprofiles, onopenprofile }: { onprofiles: () => void; onopenprofile: (name: string) => void } = $props();
 
   let list = $state<LocalServer[] | null>(null);
   let taken = $state<TakenOverServer[]>([]);
@@ -37,6 +37,7 @@
   async function act(label: string, fn: () => Promise<string>, changesProfiles = false) {
     busy = label;
     msg = null;
+    moved = null;
     try {
       msg = { text: await fn(), error: false };
       if (changesProfiles) onprofiles();
@@ -70,6 +71,8 @@
 
   // ---- taking in an existing server ----
   let existing = $state<ExistingServer | null>(null);
+  /** The profile of the server just moved in: offered to open for its login. */
+  let moved = $state<string | null>(null);
   let importName = $state('');
   let importSection = $state<HTMLElement>();
   async function pick(given?: string) {
@@ -101,7 +104,18 @@
     act('movein', async () => {
       const r = await servers.moveIn(existing!.compose_file, importName.trim());
       existing = null;
-      return `Moved in as server ${r.server.name} (port ${r.server.port}) with profile ${r.profile}. Its old setup is untouched. Log in with the account you had there (Profiles → ${r.profile} → Login).`;
+      moved = r.profile;
+      return `Moved in as server ${r.server.name} (port ${r.server.port}) with profile ${r.profile}. Its old setup is untouched. Start it, then log in with the player you had there.`;
+    }, true);
+  }
+
+  // A taken-over server is only a profile pointing at its compose file: removing it deletes that profile and its stored
+  // login; the server, its folder and its world stay as they are.
+  function release(t: TakenOverServer) {
+    if (!confirm(`Remove ${t.profile} from STILLSUIT? This deletes the profile ${t.profile} and its stored login. The server itself, ${t.compose_file} and its world stay as they are.`)) return;
+    act(`release ${t.profile}`, async () => {
+      await setup.remove(t.profile);
+      return `Profile ${t.profile} deleted; the server and its files are untouched.`;
     }, true);
   }
 
@@ -113,6 +127,7 @@
 <div class="servers">
   {#if msg}
     <div class="message {msg.error ? 'fail' : 'ok'}" role="status"><span>{msg.text}</span>
+      {#if moved && !msg.error}<button class="primary" onclick={() => onopenprofile(moved!)}>Log in to {moved}</button>{/if}
       <button class="close" onclick={() => (msg = null)} aria-label="Close this message">✕</button></div>
   {/if}
 
@@ -156,8 +171,8 @@
     <section>
       <h3>Taken over</h3>
       <p class="small muted">Servers you set up yourself that a profile uses as they are (their own docker-compose.yml). Update them
-        there; <b>Move in…</b> copies one's world into a server of STILLSUIT's. To let go of one, delete its profile (the server and its
-        files stay).</p>
+        there; <b>Move in…</b> copies one's world into a server of STILLSUIT's. <b>Remove</b> deletes only the profile; the server, its files
+        and its world stay.</p>
       <table>
         <thead><tr><th>Profile</th><th>Compose file</th><th>Address</th><th>State</th><th></th></tr></thead>
         <tbody>
@@ -175,6 +190,7 @@
                   <button onclick={() => act(`start ${t.profile}`, () => api.serverUp(t.profile))} disabled={!!busy || !t.exists}>{busy === `start ${t.profile}` ? 'Starting…' : 'Start'}</button>
                 {/if}
                 <button onclick={() => pick(t.compose_file)} disabled={!!busy || !t.exists}>Move in…</button>
+                <button class="danger" onclick={() => release(t)} disabled={!!busy} title="Delete the profile; the server, its files and its world stay">Remove</button>
               </td>
             </tr>
           {/each}

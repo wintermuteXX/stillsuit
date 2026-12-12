@@ -178,6 +178,11 @@ export const setup = {
   login: (name: string, secret: string) => invoke<string>('profile_login', { name, secret }),
   logout: (name: string) => invoke<void>('profile_logout', { name }),
   createAccount: (name: string, username: string, password: string) => invoke<string>('account_create', { name, username, password }),
+  /** Logs in with username and password, switching the profile to password login. */
+  loginAs: (name: string, username: string, password: string) => invoke<string>('profile_login_as', { name, username, password }),
+  /** Local servers: the players on it, and a new password for one (then logged in with it). */
+  localPlayers: (name: string) => invoke<string[]>('local_players', { name }),
+  setPassword: (name: string, username: string, password: string) => invoke<string>('local_set_password', { name, username, password }),
   localStatus: () => invoke<LocalSetup>('local_status'),
   localSetup: (steamKey: string | null) => invoke<LocalSetup>('local_setup', { steamKey }),
   dockerChecks: () => invoke<Check[]>('docker_checks'),

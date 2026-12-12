@@ -647,7 +647,17 @@ export function installMock() {
               profile: { kind: 'local', url: 'http://127.0.0.1:21025', branch: 'default', auth: 'password', username: 'me', compose_file: '/home/me/screeps/docker-compose.yml', code_dir: '/home/me/bot/dist', build_command: 'npm run build' } },
             { name: 'mmo', is_default: false, has_login: true, managed: false, compose_in_use: null,
               profile: { kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', auth: 'token' } },
+            ...mockServers.filter((m) => m.imported_from).map((m) => ({ name: m.name, is_default: false, has_login: false, managed: true, compose_in_use: null,
+              profile: { kind: 'local', url: `http://127.0.0.1:${m.port}`, branch: 'default', auth: 'none', server: m.name } })),
           ];
+        case 'profile_login_as':
+          return (args as { username: string }).username;
+        case 'local_players':
+          return ['mybot', 'Neighbour'];
+        case 'local_set_password':
+          return (args as { username: string }).username;
+        case 'profile_delete':
+          return null;
         case 'local_status':
           return { dir: '/home/me/.local/share/stillsuit/server', written: [], steam_key: false };
         case 'docker_checks':

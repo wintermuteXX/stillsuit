@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { api, setup, openExternal, type Auth, type BuildResult, type Check, type Kind, type LocalServer, type ProfileDetail, servers } from './api';
   import ShardColors from './ShardColors.svelte';
   import Doctor from './Doctor.svelte';
 
-  let { onchange }: { onchange: () => void } = $props();
+  // `select`: the profile to open (e.g. right after a server was moved in).
+  let { onchange, select = null }: { onchange: () => void; select?: string | null } = $props();
 
   type Form = {
     name: string;
@@ -134,6 +136,35 @@
     return user;
   }, 'Logged in as');
 
+  // Local servers: log in with a player's username and password, or set a new password for a player.
+  let loginUser = $state('');
+  let reset = $state<{ open: boolean; players: string[] | null; user: string; password: string }>({ open: false, players: null, user: '', password: '' });
+  const loginAs = () => act('login', async () => {
+    const user = await setup.loginAs(original!, loginUser, secret);
+    secret = '';
+    await reload();
+    onchange();
+    return user;
+  }, 'Logged in as');
+  async function openReset() {
+    reset = { open: !reset.open, players: null, user: current?.profile.username ?? '', password: '' };
+    if (!reset.open) return;
+    try {
+      reset.players = await setup.localPlayers(original!);
+      if (!reset.user && reset.players.length) reset.user = reset.players[0];
+    } catch (e) {
+      say(String(e), true);
+      reset.open = false;
+    }
+  }
+  const setPassword = () => act('reset', async () => {
+    const user = await setup.setPassword(original!, reset.user, reset.password);
+    reset = { open: false, players: null, user: '', password: '' };
+    await reload();
+    onchange();
+    return user;
+  }, 'New password set, logged in as');
+
   const createAccount = () => act('account', async () => {
     const user = await setup.createAccount(original!, account.username, account.password);
     account = { username: '', password: '', open: false };
@@ -161,7 +192,8 @@
     }
   });
 
-  reload();
+  // Only the profile asked for when opened (Settings makes a new Profiles when it changes).
+  reload(untrack(() => select) ?? undefined);
 </script>
 
 <div class="layout">
@@ -218,16 +250,41 @@
     </section>
 
     {#if current}
-      {#if current.profile.auth !== 'none'}
+      {#if current.profile.auth !== 'none' || current.profile.kind === 'local'}
         <section>
           <h3>Login</h3>
           <p class="small {current.has_login ? 'ok' : 'muted'}">{current.has_login ? 'A login is stored in the system keychain.' : 'Not logged in.'}</p>
+          {#if current.profile.auth === 'none'}
+            <p class="small muted">Log in with a player on this server (the room view, console and upload need one).</p>
+            <div class="row">
+              <input bind:value={loginUser} placeholder="Username" autocomplete="username" aria-label="Username" />
+              <input type="password" bind:value={secret} placeholder="Password" autocomplete="current-password" aria-label="Password" />
+              <button onclick={loginAs} disabled={!!busy || !loginUser.trim() || !secret}>{busy === 'login' ? 'Checking…' : 'Log in'}</button>
+            </div>
+          {:else}
           <div class="row">
             <input type="password" bind:value={secret} autocomplete="current-password"
               placeholder={current.profile.auth === 'token' ? 'API token' : `Password for ${current.profile.username ?? ''}`} />
             <button onclick={login} disabled={!!busy || !secret}>{busy === 'login' ? 'Checking…' : 'Log in'}</button>
             {#if current.has_login}<button onclick={() => act('logout', async () => { await setup.logout(original!); await reload(); onchange(); }, 'Logged out')}>Log out</button>{/if}
           </div>
+          {/if}
+          {#if current.profile.kind === 'local'}
+            <button class="link small" onclick={openReset}>Forgot the password? Set a new one</button>
+            {#if reset.open}
+              {#if reset.players == null}<p class="small muted">Asking the server…</p>
+              {:else if !reset.players.length}<p class="small muted">No players on this server yet; create an account below.</p>
+              {:else}
+                <div class="row">
+                  <select bind:value={reset.user} aria-label="Player">{#each reset.players as u (u)}<option value={u}>{u}</option>{/each}</select>
+                  <input type="password" bind:value={reset.password} placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New password" />
+                  <button onclick={setPassword} disabled={!!busy || !reset.user || reset.password.length < 8}>{busy === 'reset' ? 'Setting…' : 'Set and log in'}</button>
+                </div>
+                <p class="small muted">Changes the password on this local server only (through its own CLI; it must be running). Other tools that
+                  log in to it with the old password need the new one.</p>
+              {/if}
+            {/if}
+          {/if}
           {#if current.profile.kind === 'mmo'}
             <p class="small muted">Create a token on screeps.com under Account → Auth tokens (full access, needed for the console).
               <button class="link" onclick={() => openExternal('https://screeps.com/a/#!/account/auth-tokens')}>Open the page</button></p>

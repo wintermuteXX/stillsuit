@@ -159,6 +159,80 @@ pub fn profile_logout(name: String) -> R<()> {
     setup::logout(&name, &Keyring).map_err(err)
 }
 
+/// Logs a profile in with a username and password, switching it to password login (local servers start without).
+#[tauri::command]
+pub async fn profile_login_as(name: String, username: String, password: String) -> R<String> {
+    let username = username.trim().to_string();
+    if username.is_empty() {
+        return Err("a username is needed".into());
+    }
+    let mut all = load()?;
+    let (name, p) = all.resolve(Some(&name)).map(|(n, p)| (n, p.clone())).map_err(err)?;
+    let mut p = p;
+    p.auth = Auth::Password;
+    p.username = Some(username);
+    // Check the login first; the profile only changes when it works.
+    let user = setup::login(&name, &p, &password, &Keyring).await.map_err(err)?;
+    all.insert(&name, p).map_err(err)?;
+    all.save().map_err(err)?;
+    Ok(user)
+}
+
+fn local_cli(name: &str) -> R<server::ServerCli> {
+    let all = load()?;
+    let (name, p) = all.resolve(Some(name)).map_err(err)?;
+    if p.kind != Kind::Local {
+        return Err("only on local servers".into());
+    }
+    server::ServerCli::for_profile(&name, p).map_err(err)
+}
+
+/// The players on a local server (not Invader, Source Keeper or bots STILLSUIT placed for a scenario).
+#[tauri::command]
+pub async fn local_players(name: String) -> R<Vec<String>> {
+    let cli = local_cli(&name)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let v = cli
+            .json("storage.db.users.find({}).then((us) => us.filter((u) => u.username && u._id !== '2' && u._id !== '3' && !u.bot).map((u) => u.username))")
+            .map_err(|e| format!("{e} (is the server running?)"))?;
+        let mut names: Vec<String> = serde_json::from_value(v).map_err(err)?;
+        names.sort_by_key(|n| n.to_lowercase());
+        Ok(names)
+    })
+    .await
+    .map_err(err)?
+}
+
+/// Sets a new password for a player on a local server (screepsmod-auth, through the server's CLI), then logs the
+/// profile in with it. The password goes to the server over stdin, not on a command line, and is not logged.
+#[tauri::command]
+pub async fn local_set_password(name: String, username: String, password: String) -> R<String> {
+    if password.len() < 8 {
+        return Err("the password needs 8 or more characters".into());
+    }
+    let cli = local_cli(&name)?;
+    let user = username.trim().to_string();
+    let u = user.clone();
+    let pw = password.clone();
+    tauri::async_runtime::spawn_blocking(move || -> R<()> {
+        let quoted = serde_json::to_string(&u).map_err(err)?;
+        let found = cli
+            .json(&format!("storage.db.users.findOne({{ usernameLower: {}.toLowerCase() }}).then((u) => !!u)", quoted))
+            .map_err(|e| format!("{e} (is the server running?)"))?;
+        if found != serde_json::Value::Bool(true) {
+            return Err(format!("no player {u} on this server"));
+        }
+        let pq = serde_json::to_string(&pw).map_err(err)?;
+        cli.run(&format!("auth.setPassword({quoted}, {pq})"))
+            .map_err(|e| format!("setting the password failed (does the server have screepsmod-auth?): {e}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(err)??;
+    stillsuit_core::diag::log("info", &format!("profile {name}: new password set for a player on its local server"));
+    profile_login_as(name, user, password).await
+}
+
 /// Creates a player account on the profile's server (screepsmod-auth), then logs the profile in with it.
 #[tauri::command]
 pub async fn account_create(name: String, username: String, password: String) -> R<String> {
