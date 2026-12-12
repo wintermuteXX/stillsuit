@@ -50,13 +50,57 @@ pub async fn servers_list() -> R<Vec<ServerView>> {
         servers::list()
             .into_iter()
             .map(|info| {
-                let mut state = servers::state(&info);
-                let mut activity = None;
-                if state.as_deref() == Some("running") && !servers::ready(&info) {
-                    state = Some("starting".into());
-                    activity = servers::last_log_line(&info);
-                }
+                let (state, activity) = live_state(&info.compose_file(), "screeps", Some(info.port));
                 ServerView { url: info.url(), state, activity, profiles: users_of(&all, &info.name), info }
+            })
+            .collect()
+    })
+    .await
+    .map_err(err)
+}
+
+/// A server taken over: a local profile with its own compose file.
+#[derive(Serialize)]
+pub struct TakenOver {
+    profile: String,
+    compose_file: String,
+    url: String,
+    state: Option<String>,
+    activity: Option<String>,
+    /// Whether its compose file is still there.
+    exists: bool,
+}
+
+/// Port of a local URL (`http://127.0.0.1:21025`).
+fn port_of(url: &str) -> Option<u16> {
+    url.rsplit(':').next()?.trim_end_matches('/').parse().ok()
+}
+
+/// State as for our servers: `running` only when it answers, `starting` while the container is up but it does not.
+fn live_state(file: &std::path::Path, service: &str, port: Option<u16>) -> (Option<String>, Option<String>) {
+    let mut state = servers::state_of(file, service);
+    let mut activity = None;
+    if state.as_deref() == Some("running") && !port.is_some_and(servers::ready_on) {
+        state = Some("starting".into());
+        activity = servers::last_log_line_of(file, service);
+    }
+    (state, activity)
+}
+
+/// The servers taken over (local profiles with their own compose file).
+#[tauri::command]
+pub async fn servers_taken_over() -> R<Vec<TakenOver>> {
+    let all = Profiles::load().map_err(err)?;
+    async_runtime::spawn_blocking(move || {
+        all.profiles
+            .iter()
+            .filter(|(_, p)| p.kind == Kind::Local)
+            .filter_map(|(name, p)| p.compose_file.clone().map(|f| (name.clone(), p.url.clone(), f)))
+            .map(|(profile, url, file)| {
+                let exists = file.exists();
+                // The launcher's service is usually "screeps"; others show no state.
+                let (state, activity) = if exists { live_state(&file, "screeps", port_of(&url)) } else { (None, None) };
+                TakenOver { profile, compose_file: file.display().to_string(), url, state, activity, exists }
             })
             .collect()
     })

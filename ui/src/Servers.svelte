@@ -1,12 +1,13 @@
 <script lang="ts">
   // Settings → Servers: the local servers STILLSUIT runs, new ones, and taking in an existing one.
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { servers, setup, type ExistingServer, type LocalServer } from './api';
+  import { api, servers, setup, type ExistingServer, type LocalServer, type TakenOverServer } from './api';
 
   let { onprofiles }: { onprofiles: () => void } = $props();
 
   let list = $state<LocalServer[] | null>(null);
+  let taken = $state<TakenOverServer[]>([]);
   let busy = $state('');
   let msg = $state<{ text: string; error: boolean } | null>(null);
   let steamStored = $state<boolean | null>(null);
@@ -17,11 +18,11 @@
   async function load() {
     clearTimeout(timer);
     try {
-      list = await servers.list();
+      [list, taken] = await Promise.all([servers.list(), servers.takenOver()]);
     } catch (e) {
       msg = { text: String(e), error: true };
     }
-    if (list?.some((s) => s.state === 'starting')) timer = setTimeout(load, 4000);
+    if (list?.some((s) => s.state === 'starting') || taken.some((t) => t.state === 'starting')) timer = setTimeout(load, 4000);
   }
   load();
   onDestroy(() => clearTimeout(timer));
@@ -70,15 +71,18 @@
   // ---- taking in an existing server ----
   let existing = $state<ExistingServer | null>(null);
   let importName = $state('');
-  async function pick() {
+  let importSection = $state<HTMLElement>();
+  async function pick(given?: string) {
     msg = null;
     existing = null;
-    const file = await setup.pickFile('docker-compose.yml of the existing server');
+    const file = given ?? (await setup.pickFile('docker-compose.yml of the existing server'));
     if (!file) return;
     busy = 'inspect';
     try {
       existing = await servers.inspect(file);
       importName = existing.project.replace(/[^A-Za-z0-9_-]/g, '-') || 'imported';
+      // The details appear below; bring them into view once they are drawn.
+      if (given) tick().then(() => importSection?.scrollIntoView({ behavior: 'smooth', block: 'end' }));
     } catch (e) {
       msg = { text: String(e), error: true };
     } finally {
@@ -148,6 +152,37 @@
     {/if}
   </section>
 
+  {#if taken.length}
+    <section>
+      <h3>Taken over</h3>
+      <p class="small muted">Servers you set up yourself that a profile uses as they are (their own docker-compose.yml). Update them
+        there; <b>Move in…</b> copies one's world into a server of STILLSUIT's. To let go of one, delete its profile (the server and its
+        files stay).</p>
+      <table>
+        <thead><tr><th>Profile</th><th>Compose file</th><th>Address</th><th>State</th><th></th></tr></thead>
+        <tbody>
+          {#each taken as t (t.profile)}
+            <tr>
+              <td><b>{t.profile}</b></td>
+              <td class="mono small path" title={t.compose_file}>{t.compose_file}{#if !t.exists}<div class="fail">missing</div>{/if}</td>
+              <td class="mono small">{t.url}</td>
+              <td class={t.state === 'running' ? 'ok' : t.state === 'starting' ? 'warn' : 'muted'}>{t.state ?? 'stopped'}
+                {#if t.state === 'starting'}<div class="small muted activity" title={t.activity ?? ''}>{t.activity ?? 'loading…'}</div>{/if}</td>
+              <td class="actions">
+                {#if t.state === 'running' || t.state === 'starting'}
+                  <button onclick={() => act(`stop ${t.profile}`, () => api.serverDown(t.profile))} disabled={!!busy || !t.exists}>{busy === `stop ${t.profile}` ? 'Stopping…' : 'Stop'}</button>
+                {:else}
+                  <button onclick={() => act(`start ${t.profile}`, () => api.serverUp(t.profile))} disabled={!!busy || !t.exists}>{busy === `start ${t.profile}` ? 'Starting…' : 'Start'}</button>
+                {/if}
+                <button onclick={() => pick(t.compose_file)} disabled={!!busy || !t.exists}>Move in…</button>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </section>
+  {/if}
+
   <section>
     <h3>New server</h3>
     <p class="small muted">An empty world, e.g. for scenarios, with a profile of the same name.</p>
@@ -157,10 +192,10 @@
     </div>
   </section>
 
-  <section>
-    <h3>Take in an existing server</h3>
+  <section bind:this={importSection}>
+    <h3>Import server</h3>
     <p class="small muted">A screeps-launcher server you set up before (its docker-compose.yml). STILLSUIT only reads it.</p>
-    <button onclick={pick} disabled={!!busy}>{busy === 'inspect' ? 'Reading…' : 'Choose its docker-compose.yml…'}</button>
+    <button onclick={() => pick()} disabled={!!busy}>{busy === 'inspect' ? 'Reading…' : 'Choose its docker-compose.yml…'}</button>
     {#if existing}
       <dl class="small">
         <dt>File</dt><dd class="mono">{existing.compose_file}</dd>
@@ -206,6 +241,8 @@
   th, td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; }
   th { font-weight: 500; color: var(--muted); font-size: 12px; }
   .activity { font-family: var(--mono); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .path { max-width: 320px; word-break: break-all; }
+  .actions button { white-space: nowrap; }
   .actions { display: flex; gap: 6px; justify-content: flex-end; }
   .row { display: flex; gap: 8px; align-items: center; }
   .small { font-size: 12.5px; }

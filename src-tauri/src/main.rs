@@ -869,6 +869,7 @@ macro_rules! handlers {
             server_latest,
             server_update,
             local_servers::servers_list,
+            local_servers::servers_taken_over,
             local_servers::server_create,
             local_servers::server_start,
             local_servers::server_stop,

@@ -384,8 +384,20 @@ export interface ExistingServer {
   problem: string | null;
 }
 
+/** A server taken over: a local profile that uses its own compose file. */
+export interface TakenOverServer {
+  profile: string;
+  compose_file: string;
+  url: string;
+  state: string | null;
+  activity: string | null;
+  /** Whether its compose file is still there. */
+  exists: boolean;
+}
+
 export const servers = {
   list: () => invoke<LocalServer[]>('servers_list'),
+  takenOver: () => invoke<TakenOverServer[]>('servers_taken_over'),
   create: (name: string) => invoke<{ server: LocalServer; profile: string }>('server_create', { name }),
   start: (name: string) => invoke<string>('server_start', { name }),
   stop: (name: string) => invoke<string>('server_stop', { name }),

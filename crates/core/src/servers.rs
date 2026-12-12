@@ -205,15 +205,25 @@ pub fn stop(info: &ServerInfo) -> Result<()> {
 
 /// Its container's state (`running`, `exited`, …), `None` when there is none (stopped) or Docker cannot say.
 pub fn state(info: &ServerInfo) -> Option<String> {
-    server::Compose::new(info.compose_file()).ps().ok()?.into_iter().find(|s| s.service == "screeps").map(|s| s.state)
+    state_of(&info.compose_file(), "screeps")
+}
+
+/// The same for any compose file and service (servers taken over).
+pub fn state_of(file: &Path, service: &str) -> Option<String> {
+    server::Compose::new(file).ps().ok()?.into_iter().find(|s| s.service == service).map(|s| s.state)
 }
 
 /// Whether the server answers on its port (`/api/version`). A running container alone is not enough: on its first
 /// start, and after an update, the launcher installs the server and mods for minutes before it listens.
 pub fn ready(info: &ServerInfo) -> bool {
+    ready_on(info.port)
+}
+
+/// [`ready`] for a port on this computer.
+pub fn ready_on(port: u16) -> bool {
     use std::io::{Read, Write};
     use std::time::Duration;
-    let Ok(addr) = format!("127.0.0.1:{}", info.port).parse() else { return false };
+    let Ok(addr) = format!("127.0.0.1:{port}").parse() else { return false };
     let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(800)) else { return false };
     let _ = s.set_read_timeout(Some(Duration::from_millis(1500)));
     let _ = s.set_write_timeout(Some(Duration::from_millis(800)));
@@ -227,7 +237,12 @@ pub fn ready(info: &ServerInfo) -> bool {
 
 /// The last line the server printed (what it is doing while it starts), without colour codes.
 pub fn last_log_line(info: &ServerInfo) -> Option<String> {
-    let mut cmd = server::Compose::new(info.compose_file()).command(&["logs", "--tail", "5", "--no-log-prefix", "screeps"]).ok()?;
+    last_log_line_of(&info.compose_file(), "screeps")
+}
+
+/// [`last_log_line`] for any compose file and service.
+pub fn last_log_line_of(file: &Path, service: &str) -> Option<String> {
+    let mut cmd = server::Compose::new(file).command(&["logs", "--tail", "5", "--no-log-prefix", service]).ok()?;
     cmd.env("STEAM_KEY", "unused");
     let out = cmd.stdin(Stdio::null()).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);

@@ -244,8 +244,9 @@ reference, offline, with search (`/`) and the official examples.
   21045, 21055, …), so several can run at once, e.g. an empty one for scenarios beside a test world where your bot
   keeps living. Start, stop, **Update** and remove (the world is deleted only if you say so). **New server** makes an
   empty one with a profile of the same name; a local profile picks its server in Profiles → Local server.
-  **Take in an existing server** reads a screeps-launcher server you set up before (its docker-compose.yml):
-  *Take over* makes a profile that keeps using that file as it is; *Move in* copies its world and launcher config
+  **Import server** reads a screeps-launcher server you set up before (its docker-compose.yml):
+  *Take over* makes a profile that keeps using that file as it is (listed under **Taken over** with its path and
+  state, start and stop there, and **Move in…** to move it in later); *Move in* copies its world and launcher config
   (without the Steam key) into a new server of STILLSUIT's, with Update and the rest. The old setup is only read and
   stays as a backup; stop it before moving in. Servers with a separate database (MongoDB, Redis) can only be taken
   over.

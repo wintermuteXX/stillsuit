@@ -2114,3 +2114,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   `/api/version` with 200 shows as **starting** (Docker's port proxy accepts connections while nothing listens
   inside, so a plain TCP check is not enough; a raw HTTP/1.0 GET is used), with the last log line (colour codes
   stripped) and a hint; the list refreshes every 4 s while one is starting. Mock follows (starting, then running).
+- User pressed "Take over" by mistake: the profile was there, but Settings → Servers did not show it. Now a
+  **Taken over** list (local profiles with their own compose file): profile, compose file path, address, state
+  (running/starting/stopped as for ours, port from the profile URL), Start/Stop (the profile's server_up/down) and
+  **Move in…**, which fills the import form with that file and scrolls to it. "Take in an existing server" renamed
+  **Import server**. Action buttons no longer wrap.
