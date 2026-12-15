@@ -10,6 +10,10 @@
   // What plays: one of your bots or a fetched catalogue bot (`mine:<name>` / `bot:<id>`), remembered here.
   let choices = $state<{ key: string; label: string }[]>([]);
   let bot = $state(localStorage.getItem('stillsuit.scenarioBot') ?? '');
+  // The world after a run: as the scenario says (`restore`), always put back, or kept. Remembered here.
+  let world = $state(localStorage.getItem('stillsuit.scenarioWorld') ?? 'scenario');
+  $effect(() => localStorage.setItem('stillsuit.scenarioWorld', world));
+  const restoreFor = (s: ScenarioItem) => (world === 'restore' ? true : world === 'keep' ? false : s.restore);
   $effect(() => {
     if (bot) localStorage.setItem('stillsuit.scenarioBot', bot);
   });
@@ -84,7 +88,7 @@
     running = item.name;
     open = item.name;
     try {
-      await api.scenarioRun(item.path, profile, item.needs_bot ? bot : null);
+      await api.scenarioRun(item.path, profile, item.needs_bot ? bot : null, world === 'scenario' ? null : world === 'restore');
     } catch (e) {
       error = String(e);
     } finally {
@@ -195,6 +199,16 @@
     <span class="muted small">plays as your player in scenarios that need one</span>
     <button class="link small" onclick={onbots}>{choices.length ? 'My bots' : 'Add your bot under Bots → My bots'}</button>
   </div>
+  <div class="botpick">
+    <label>World after a run
+      <select bind:value={world}>
+        <option value="scenario">as the scenario says</option>
+        <option value="restore">put back</option>
+        <option value="keep">keep the changes</option>
+      </select>
+    </label>
+    <span class="muted small">put back: a snapshot of the server's world before the run is restored afterwards, so every run starts the same (STILLSUIT's servers; Settings → Servers lists the snapshots)</span>
+  </div>
   {#if noLogin}
     <p class="warn small">Profile {profile} has no login: a run plays as its player.
       <button class="link" onclick={autoLogin}>Log in as "{player}" automatically</button> (also offered at Run), or
@@ -214,7 +228,7 @@
           {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
           <button onclick={() => run(s)} disabled={!local || !!running || !!s.error || !!blocker(s)} title={blocker(s) || 'Run on ' + profile}>{running === s.name ? 'Running…' : 'Run'}</button>
         </div>
-        {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks} ticks</div>{/if}
+        {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks} ticks{restoreFor(s) ? ' · world put back afterwards' : ''}</div>{/if}
 
         {#if error && errorFor === s.name}<p class="fail small">{error}</p>{/if}
         {#if running === s.name && log.length}
@@ -249,7 +263,7 @@
               </tr>
             </tbody>
           </table>
-          <p class="muted small">Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}</p>
+          <p class="muted small">Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}</p>
         {/if}
       </li>
     {/each}

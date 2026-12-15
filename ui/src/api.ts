@@ -181,7 +181,7 @@ export const api = {
   scenarioList: () => ipc.scenarioList(),
   scenarioReports: (name: string) => ipc.scenarioReports(name),
   scenarioRunning: () => ipc.scenarioRunning(),
-  scenarioRun: (path: string, profile: string, bot: string | null) => ipc.scenarioRun(path, profile, bot),
+  scenarioRun: (path: string, profile: string, bot: string | null, restore: boolean | null = null) => ipc.scenarioRun(path, profile, bot, restore),
   scenarioRead: (path: string) => ipc.scenarioRead(path),
   /** null when the text is a valid scenario, else what is wrong. */
   scenarioCheck: (text: string) => ipc.scenarioCheck(text),
@@ -273,4 +273,10 @@ export const servers = {
   takeOver: (file: string, profile: string) => ipc.serverTakeOver(file, profile),
   /** Output as `server-import` events. */
   moveIn: (file: string, name: string) => ipc.serverMoveIn(file, name),
+  snapshots: (name: string) => ipc.serverSnapshots(name),
+  /** Without a name: the time now. The server may run. */
+  snapshot: (name: string, snapshot: string | null) => ipc.serverSnapshot(name, snapshot),
+  /** A running server is stopped and started again; output as `server-update` events. */
+  restore: (name: string, snapshot: string) => ipc.serverSnapshotRestore(name, snapshot),
+  deleteSnapshot: (name: string, snapshot: string) => ipc.serverSnapshotDelete(name, snapshot),
 };

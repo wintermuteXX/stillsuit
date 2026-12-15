@@ -16,6 +16,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **World snapshots:** Settings → Servers → **Snapshots** keeps copies of a local server's world and puts one back
+  when you want (also `stillsuit server snapshot`/`restore`). Scenarios can put the world back after each run, so
+  every run starts from the same world: `restore = true` in the scenario, or **World after a run** in the
+  Scenarios tab.
 - **Two more example scenarios:** **raid-drain** (drain a target's towers from the edge, then break the room) and
   **keeper-gap** (the keeper killer in your source keeper room dies: no creeps lost, mining goes on). For them the
   scenario format learnt three small things: `sum = "store.energy"` in a count adds up a field, `always = true` on

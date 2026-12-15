@@ -73,6 +73,48 @@
     act(`remove ${s.name}`, () => servers.remove(s.name, world, true), s.profiles.length > 0);
   }
 
+  // ---- snapshots of a server's world ----
+  type Snaps = Awaited<ReturnType<typeof servers.snapshots>>;
+  /** The server whose snapshots are open, and them. */
+  let snapsOf = $state<string | null>(null);
+  let snaps = $state<Snaps | null>(null);
+  let snapName = $state('');
+  const size = (b: number) => (b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
+  const when = (t: number) => new Date(t * 1000).toLocaleString();
+  async function loadSnaps(name: string) {
+    try {
+      snaps = await servers.snapshots(name);
+    } catch (e) {
+      msg = { text: String(e), error: true };
+    }
+  }
+  function toggleSnaps(name: string) {
+    snapsOf = snapsOf === name ? null : name;
+    snaps = null;
+    if (snapsOf) loadSnaps(snapsOf);
+  }
+  const snapshotNow = (s: LocalServer) =>
+    act(`snapshot ${s.name}`, async () => {
+      const r = await servers.snapshot(s.name, snapName.trim() || null);
+      snapName = '';
+      await loadSnaps(s.name);
+      return `Snapshot ${r.name} of ${s.name} taken (${size(r.bytes)}).`;
+    });
+  async function restore(s: LocalServer, snap: string) {
+    const running = s.state === 'running' || s.state === 'starting';
+    if (!(await ask(`Put snapshot ${snap} back on server ${s.name}? Its world now is replaced by the snapshot (take a snapshot first to keep it).${running ? ' The server is stopped for it and started again.' : ''}`, 'Put back'))) return;
+    log = [];
+    act(`restore ${s.name}`, () => servers.restore(s.name, snap));
+  }
+  async function deleteSnap(s: LocalServer, snap: string) {
+    if (!(await ask(`Delete snapshot ${snap} of server ${s.name}? This cannot be undone.`, 'Delete'))) return;
+    act(`delsnap ${s.name}`, async () => {
+      await servers.deleteSnapshot(s.name, snap);
+      await loadSnaps(s.name);
+      return `Snapshot ${snap} deleted.`;
+    });
+  }
+
   // ---- taking in an existing server ----
   let existing = $state<ExistingServer | null>(null);
   /** The profile of the server just moved in: offered to open for its login. */
@@ -160,10 +202,40 @@
                   <button onclick={() => act(`start ${s.name}`, () => servers.start(s.name))} disabled={!!busy}>{busy === `start ${s.name}` ? 'Starting…' : 'Start'}</button>
                 {/if}
                 <button onclick={() => update(s)} disabled={!!busy}>{busy === `update ${s.name}` ? 'Updating…' : 'Update'}</button>
+                <button onclick={() => toggleSnaps(s.name)} aria-expanded={snapsOf === s.name} title="Copies of its world to put back later">Snapshots</button>
                 {#if s.name !== 'default'}<button class="danger" onclick={() => remove(s)} disabled={!!busy}
                   title={s.profiles.length ? `Remove this server and its profile ${s.profiles.join(', ')}` : 'Remove this server'}>Remove</button>{/if}
               </td>
             </tr>
+            {#if snapsOf === s.name}
+              <tr class="snaps">
+                <td colspan="5">
+                  <p class="small muted">A snapshot is a copy of the world (rooms, players, their code and memory; not the installed server), kept in
+                    <span class="mono">{snaps?.folder ?? '…'}</span>. Taking one works while the server runs; putting one back stops and starts it.
+                    Scenarios can put the world back after each run (Scenarios → World after a run).</p>
+                  {#if snaps?.list.length}
+                    <table>
+                      <tbody>
+                        {#each snaps.list as n (n.name)}
+                          <tr>
+                            <td class="mono">{n.name}</td><td class="small">{size(n.bytes)}</td><td class="small muted">{when(n.created)}</td>
+                            <td class="actions">
+                              <button onclick={() => restore(s, n.name)} disabled={!!busy}>{busy === `restore ${s.name}` ? 'Putting back…' : 'Put back'}</button>
+                              <button class="danger" onclick={() => deleteSnap(s, n.name)} disabled={!!busy}>Delete</button>
+                            </td>
+                          </tr>
+                        {/each}
+                      </tbody>
+                    </table>
+                    <p class="small muted">{snaps.list.length} snapshot{snaps.list.length > 1 ? 's' : ''}, {size(snaps.bytes)} on disk.</p>
+                  {:else if snaps}<p class="small muted">No snapshots yet.</p>{/if}
+                  <div class="row">
+                    <input bind:value={snapName} placeholder="name (default: date and time)" aria-label="Snapshot name" />
+                    <button class="primary" onclick={() => snapshotNow(s)} disabled={!!busy}>{busy === `snapshot ${s.name}` ? 'Taking…' : 'Snapshot now'}</button>
+                  </div>
+                </td>
+              </tr>
+            {/if}
           {/each}
         </tbody>
       </table>

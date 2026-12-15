@@ -63,6 +63,13 @@ Your scenarios are the files in `scenarios/` of the config folder; settings expo
 stillsuit scenario run smoke
 ```
 
+A run changes the world: players, rooms, what your bot built. For runs that should start from the same world each
+time, `restore = true` in the scenario (or `--restore` for one run, `--keep-world` against it) takes a snapshot of
+the server's world before the run and puts it back afterwards; the server stops and starts again for that, about a
+minute. The snapshot is `before-<scenario>` in Settings → Servers → Snapshots (one per scenario, replaced by the
+next run). Only for STILLSUIT's own servers, not for servers taken over with their own compose file. In the app:
+**World after a run** above the list.
+
 ```bash
 stillsuit scenario report smoke
 ```

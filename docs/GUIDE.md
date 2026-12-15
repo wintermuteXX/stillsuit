@@ -215,7 +215,9 @@ compare each player with the leader, on a log scale (default) or a linear one. S
 Repeatable tests on a local server: a scenario sets up a situation, uploads the bot you pick above the list (one of
 yours or a fetched open-source bot), runs a number of ticks,
 watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
-again and compare the two runs. **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
+again and compare the two runs. **World after a run** says whether the world is put back afterwards (a snapshot
+before the run, restored after it, so every run starts the same; STILLSUIT's servers only): as the scenario says,
+always, or never. **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
 it with its test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open
 folder** are there too. All options are in [SCENARIOS.md](SCENARIOS.md).
 
@@ -258,6 +260,9 @@ reference, offline, with search (`/`) and the official examples.
   21045, 21055, …; "bench", the benchmark server, on 21035), so several can run at once, e.g. an empty one for scenarios beside a test world where your bot
   keeps living. Start, stop, **Update** and remove (profiles that use it go with it, after a question; the world is deleted only if you say so). **New server** makes an
   empty one with a profile of the same name; a local profile picks its server in Profiles → Local server.
+  **Snapshots** keeps copies of a server's world (rooms, players, their code and memory; a few hundred KB to some
+  MB, the installed server is not in it) next to the server: **Snapshot now** works while it runs, **Put back**
+  stops and starts it. Scenarios use them to put the world back after a run.
   **Import server** reads a screeps-launcher server you set up before (its docker-compose.yml):
   *Take over* makes a profile that keeps using that file as it is (listed under **Taken over** with its path and
   state, start and stop there, **Move in…** to move it in later, and **Remove**, which deletes only the profile); *Move in* copies its world and launcher config

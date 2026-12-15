@@ -6,6 +6,7 @@ about = "The keeper killer in your source keeper room dies: no creeps lost to ke
 ticks = 600
 sample_every = 5
 deploy = false
+restore = true            # it removes your keeper killers: put the world back afterwards
 
 [[step]]
 at = 20

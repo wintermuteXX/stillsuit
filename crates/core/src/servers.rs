@@ -22,7 +22,7 @@ const FIRST_EXTRA_PORT: u16 = 21045;
 /// The benchmark server's port (see [`crate::benchmark`]).
 const BENCH_PORT: u16 = crate::benchmark::BENCH_PORT;
 const META: &str = "server.toml";
-const LAUNCHER: &str = "screepers/screeps-launcher:latest";
+pub(crate) const LAUNCHER: &str = "screepers/screeps-launcher:latest";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -218,11 +218,11 @@ pub fn create_on(name: &str, config: Option<&str>, imported_from: Option<String>
     Ok(ServerInfo { name: name.into(), dir, project, port, imported_from, volume })
 }
 
-fn docker(args: &[&str]) -> Result<std::process::Output> {
+pub(crate) fn docker(args: &[&str]) -> Result<std::process::Output> {
     Command::new("docker").args(args).stdin(Stdio::null()).output().map_err(|e| Error::Command(format!("docker: {e}")))
 }
 
-fn docker_ok(args: &[&str]) -> Result<String> {
+pub(crate) fn docker_ok(args: &[&str]) -> Result<String> {
     let out = docker(args)?;
     if !out.status.success() {
         return Err(Error::Command(format!("docker {} failed: {}", args.first().unwrap_or(&""), String::from_utf8_lossy(&out.stderr).trim())));

@@ -21,12 +21,13 @@ target/release/stillsuit doctor
 | `stillsuit status [-p NAME]` | protocol, users, tick rate per shard, mods |
 | `stillsuit setup` | writes the local server's compose file and config, stores the Steam key in the keychain |
 | `stillsuit server up\|down\|ps [-p NAME]` | starts, stops or lists the local server |
+| `stillsuit server snapshot [NAME]\|snapshots\|restore NAME\|snapshot-delete NAME [-p NAME]` | copies of the world of a server STILLSUIT runs: take one (default name: date and time; the server may run), list them with the disk they take, put one back (stops and starts the server), delete one |
 | `stillsuit profile list\|show\|add\|remove\|default\|login\|logout` | manages profiles; `login` checks the password or token with the server and stores it in the keychain |
 | `stillsuit console [EXPR] [-p NAME]` | follows the live console, or runs one expression and prints the result |
 | `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them ([VOICE.md](VOICE.md)) |
-| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one, see its report, compare the last two runs ([SCENARIOS.md](SCENARIOS.md)) |
+| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one (`--restore` / `--keep-world`: put the world back afterwards or not), see its report, compare the last two runs ([SCENARIOS.md](SCENARIOS.md)) |
 | `stillsuit room ROOM [-p NAME] [--dump]` | follows one room over the websocket and prints the changes (`--dump`: every frame as JSON), for debugging |
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |

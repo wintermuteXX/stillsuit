@@ -6,6 +6,7 @@ about = "Drain a target's towers from the edge, then break the room: tower energ
 ticks = 1500
 sample_every = 15
 deploy = false
+restore = true            # it breaks a room: put the world back afterwards
 
 [[player]]
 name = "DrainTarget"

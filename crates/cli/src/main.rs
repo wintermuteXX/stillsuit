@@ -175,6 +175,14 @@ enum ServerCmd {
     Version,
     /// Update the server STILLSUIT runs: newest launcher image, server package and mods (data is kept)
     Update,
+    /// Take a snapshot of the world (STILLSUIT's servers; the server may run). Default name: the time now
+    Snapshot { name: Option<String> },
+    /// List the world's snapshots and the disk they take
+    Snapshots,
+    /// Put a snapshot back (a running server is stopped and started again)
+    Restore { name: String },
+    /// Delete a snapshot
+    SnapshotDelete { name: String },
 }
 
 #[derive(Subcommand)]
@@ -246,6 +254,12 @@ enum ScenarioCmd {
         /// What plays: mine:<name> or bot:<id>; default: the bot the profile suggests
         #[arg(short, long)]
         bot: Option<String>,
+        /// Snapshot the world before the run and put it back afterwards (default: as the scenario says)
+        #[arg(long, conflicts_with = "keep_world")]
+        restore: bool,
+        /// Keep the run's changes to the world, even when the scenario says `restore = true`
+        #[arg(long)]
+        keep_world: bool,
     },
     /// Show the last report of a scenario
     Report { scenario: String },
@@ -730,6 +744,11 @@ fn server_cmd(action: ServerCmd, profile: Option<&str>) -> Result<ExitCode> {
             server::update(&name, p, &Keyring, &mut |line| println!("{line}"))?;
             println!("Updated; the server is starting. Check the version with `stillsuit server version`.");
         }
+        ServerCmd::Snapshot { .. } | ServerCmd::Snapshots | ServerCmd::Restore { .. } | ServerCmd::SnapshotDelete { .. } => {
+            let info = stillsuit_core::snapshots::server_of(p)
+                .ok_or_else(|| anyhow::anyhow!("snapshots are for STILLSUIT's own servers; profile {name} uses its own compose file"))?;
+            snapshot_cmd(action, &info)?;
+        }
         ServerCmd::Ps => {
             let states = compose.ps()?;
             if states.is_empty() {
@@ -1035,6 +1054,40 @@ fn value_text(v: &serde_json::Value) -> String {
     }
 }
 
+fn snapshot_cmd(action: ServerCmd, info: &stillsuit_core::servers::ServerInfo) -> Result<()> {
+    use stillsuit_core::snapshots;
+    let size = |b: u64| if b >= 1 << 20 { format!("{:.1} MB", b as f64 / (1 << 20) as f64) } else { format!("{} KB", b.div_ceil(1024)) };
+    match action {
+        ServerCmd::Snapshot { name } => {
+            let name = name.unwrap_or_else(snapshots::default_name);
+            let s = snapshots::take(info, &name)?;
+            println!("Snapshot {} of server {} ({}).", s.name, info.name, size(s.bytes));
+        }
+        ServerCmd::Snapshots => {
+            let all = snapshots::list(info);
+            if all.is_empty() {
+                println!("Server {} has no snapshots.", info.name);
+            }
+            for s in &all {
+                println!("{:32} {:>9}  {}", s.name, size(s.bytes), ago(s.created));
+            }
+            if !all.is_empty() {
+                println!("{} in {}", size(all.iter().map(|s| s.bytes).sum()), snapshots::dir(info).display());
+            }
+        }
+        ServerCmd::Restore { name } => {
+            snapshots::restore(info, &name, &Keyring, std::time::Duration::from_secs(600), &mut |l| println!("{l}"))?;
+            println!("Snapshot {name} is back.");
+        }
+        ServerCmd::SnapshotDelete { name } => {
+            snapshots::delete(info, &name)?;
+            println!("Snapshot {name} deleted.");
+        }
+        _ => unreachable!("only snapshot actions"),
+    }
+    Ok(())
+}
+
 fn print_report(r: &scenario::Report) {
     let commit = r.git.as_ref().map(|g| format!("{}{} {}", g.commit, if g.dirty { "+" } else { "" }, g.subject)).unwrap_or_else(|| "no git".into());
     println!("{} {}  (started {}, {} ticks in {} s, ended by {})", if r.ok { "PASS" } else { "FAIL" }, r.scenario, ago(r.started), r.ticks_run, r.seconds, r.ended_by);
@@ -1044,6 +1097,9 @@ fn print_report(r: &scenario::Report) {
     }
     if let Some(e) = &r.error {
         println!("  error: {e}");
+    }
+    if let Some(s) = &r.restored {
+        println!("  world put back to snapshot {s}");
     }
     let errors: Vec<_> = r.events.iter().filter(|e| e.kind == "error").collect();
     if !errors.is_empty() {
@@ -1074,14 +1130,14 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("examples already there: {}", paths::config_dir().join("scenarios").display());
             }
         }
-        ScenarioCmd::Run { scenario: arg, profile, bot } => {
+        ScenarioCmd::Run { scenario: arg, profile, bot, restore, keep_world } => {
             let bot = bot.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let path = find_scenario(&arg)?;
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
             let s = scenario::Scenario::load(&path)?;
             println!("scenario {} on {name}: {}", s.name, s.about);
-            let r = scenario::run(&path, &name, p, bot, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            let r = scenario::run(&path, &name, p, bot, (restore || keep_world).then_some(restore), std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });

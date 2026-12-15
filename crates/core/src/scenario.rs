@@ -10,6 +10,7 @@
 //! sample_every = 10          # seconds between checks
 //! tick_duration = 200        # ms per tick during the run (restored afterwards)
 //! deploy = true              # upload the bot picked for the run first
+//! restore = false            # true: snapshot the world before, put it back after (STILLSUIT's servers)
 //!
 //! [[player]]
 //! name = "Target"
@@ -83,6 +84,10 @@ pub struct Scenario {
     pub tick_duration: Option<u64>,
     #[serde(default = "yes")]
     pub deploy: bool,
+    /// Snapshot the server's world before the run and put it back afterwards (see [`crate::snapshots`]), so every
+    /// run starts from the same world. A run can say otherwise.
+    #[serde(default)]
+    pub restore: bool,
     #[serde(default, rename = "player")]
     pub players: Vec<PlayerSpec>,
     #[serde(default, rename = "step")]
@@ -363,6 +368,7 @@ ticks = 300                  # how long to watch
 sample_every = 10            # seconds between checks
 tick_duration = 200          # ms per tick during the run
 deploy = true                # upload the bot picked for the run first
+restore = false              # true: put the world back after the run
 
 [[player]]                   # another player, any number
 name = "Target"
@@ -577,6 +583,9 @@ pub struct Report {
     pub samples: Vec<Sample>,
     pub events: Vec<EventLine>,
     pub error: Option<String>,
+    /// The snapshot the world was put back to after the run (none: the run's changes stay).
+    #[serde(default)]
+    pub restored: Option<String>,
 }
 
 pub fn reports_dir(scenario: &str) -> PathBuf {
@@ -834,13 +843,21 @@ pub fn needs_bot(sc: &Scenario) -> bool {
     sc.deploy || sc.players.iter().any(|p| p.code.as_deref() == Some("@profile"))
 }
 
+/// The snapshot a scenario's run keeps of the world before it (one per scenario, replaced by the next run).
+pub fn snapshot_name(scenario: &str) -> String {
+    let clean: String = scenario.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).take(50).collect();
+    format!("before-{clean}")
+}
+
 /// Runs a scenario on a local profile. `bot`: what plays as your player (and as players with `code = "@profile"`);
-/// without one, the bot the profile suggests for deploy.
+/// without one, the bot the profile suggests for deploy. `restore`: put the world back afterwards (none: as the
+/// scenario says).
 pub async fn run(
     path: &Path,
     name: &str,
     profile: &Profile,
     bot: Option<crate::mybots::BotRef>,
+    restore: Option<bool>,
     secrets: Arc<dyn SecretStore>,
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
@@ -849,6 +866,19 @@ pub async fn run(
     if profile.kind != Kind::Local {
         return Err(Error::Profile(format!("scenarios change the world; profile {name} is not local")));
     }
+    // Before anything changes: the world as it is.
+    let snapshot = if restore.unwrap_or(sc.restore) {
+        let info = crate::snapshots::server_of(profile).ok_or_else(|| {
+            Error::Profile(format!("putting the world back needs one of STILLSUIT's servers; profile {name} uses its own compose file (run it with the world kept: --keep-world, or World after a run: keep the changes)"))
+        })?;
+        let snap = snapshot_name(&sc.name);
+        let (i, n) = (info.clone(), snap.clone());
+        let taken = tokio::task::spawn_blocking(move || crate::snapshots::take(&i, &n)).await.map_err(|e| Error::Command(e.to_string()))??;
+        log(&format!("world saved as snapshot {snap} ({} KB); it is put back after the run", taken.bytes / 1024));
+        Some((info, snap))
+    } else {
+        None
+    };
     let session = Session::open(name, profile, secrets.as_ref()).await?;
     let me = session.me().await?;
     let ctx = Ctx {
@@ -976,6 +1006,23 @@ pub async fn run(
     }
     mon.abort();
     collector.abort();
+    let mut restored = None;
+    if let Some((info, snap)) = snapshot {
+        let (s, n) = (secrets.clone(), snap.clone());
+        let (ltx, mut lrx) = mpsc::unbounded_channel::<String>();
+        let job = tokio::task::spawn_blocking(move || {
+            crate::snapshots::restore(&info, &n, s.as_ref(), Duration::from_secs(600), &mut |line| {
+                let _ = ltx.send(line.to_string());
+            })
+        });
+        while let Some(line) = lrx.recv().await {
+            log(&line);
+        }
+        match job.await.map_err(|e| Error::Command(e.to_string())).and_then(|r| r) {
+            Ok(()) => restored = Some(snap),
+            Err(e) => cleanup_errors.push(format!("putting the world back: {e}")),
+        }
+    }
 
     let ticks_run = tick_now.load(Ordering::Relaxed);
     let event_lines: Vec<EventLine> = events
@@ -1028,6 +1075,7 @@ pub async fn run(
         samples,
         events: event_lines,
         error,
+        restored,
     };
     save_report(&report)?;
     Ok(report)
@@ -1210,6 +1258,7 @@ expect = "== 0"
             samples: vec![Sample { tick: 0, values: vec![json!(0)] }],
             events: vec![],
             error: None,
+            restored: None,
         };
         let text = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Report>(&text).unwrap(), r);

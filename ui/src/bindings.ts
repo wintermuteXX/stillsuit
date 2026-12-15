@@ -57,6 +57,13 @@ export const commands = {
 	 *  What happens comes as `server-import` events.
 	 */
 	serverMoveIn: (file: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Created_Serialize>("server_move_in", { file, name }, options),
+	/**  A server's snapshots, newest first. */
+	serverSnapshots: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Snapshots>("server_snapshots", { name }, options),
+	/**  Takes a snapshot of a server's world (it may run); without a name, the time now. */
+	serverSnapshot: (name: string, snapshot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Snapshot>("server_snapshot", { name, snapshot }, options),
+	/**  Puts a snapshot back (a running server is stopped and started again); what happens comes as `server-update` events. */
+	serverSnapshotRestore: (name: string, snapshot: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_snapshot_restore", { name, snapshot }, options),
+	serverSnapshotDelete: (name: string, snapshot: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("server_snapshot_delete", { name, snapshot }, options),
 	/**  Starts following one profile's console (and CPU); replaces a running subscription. */
 	consoleStart: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("console_start", { name }, options),
 	consoleStop: (options?: InvokeOptions) => __TAURI_INVOKE<null>("console_stop", undefined, options),
@@ -96,7 +103,7 @@ export const commands = {
 	scenarioReports: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name }, options),
 	scenarioRunning: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("scenario_running", undefined, options),
 	/**  Runs a listed scenario (the UI can only pick files from the list, not any path). */
-	scenarioRun: (path: string, profile: string | null, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot }, options),
+	scenarioRun: (path: string, profile: string | null, bot: string | null, restore: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, restore }, options),
 	/**  Reads a scenario file or its test code. */
 	scenarioRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioFile>("scenario_read", { path }, options),
 	/**  Checks a scenario's text as the runner would: `None` when it is fine, else what is wrong. */
@@ -1565,6 +1572,8 @@ export type Report_Deserialize = {
 	samples: Sample[],
 	events: EventLine[],
 	error?: string | null,
+	/**  The snapshot the world was put back to after the run (none: the run's changes stay). */
+	restored?: string | null,
 };
 
 export type Report_Serialize = {
@@ -1584,6 +1593,8 @@ export type Report_Serialize = {
 	samples: Sample[],
 	events: EventLine[],
 	error: string | null,
+	/**  The snapshot the world was put back to after the run (none: the run's changes stay). */
+	restored: string | null,
 };
 
 export type RoomAction = RoomAction_Serialize | RoomAction_Deserialize;
@@ -1748,6 +1759,8 @@ export type ScenarioItem_Deserialize = {
 	needs_bot: boolean,
 	/**  Uploads that bot as your player's code first. */
 	deploy: boolean,
+	/**  Puts the world back after a run (`restore = true`), unless the run says otherwise. */
+	restore: boolean,
 	/**  In your own folder (the app may change it). */
 	editable: boolean,
 	/**  One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it). */
@@ -1765,6 +1778,8 @@ export type ScenarioItem_Serialize = {
 	needs_bot: boolean,
 	/**  Uploads that bot as your player's code first. */
 	deploy: boolean,
+	/**  Puts the world back after a run (`restore = true`), unless the run says otherwise. */
+	restore: boolean,
 	/**  In your own folder (the app may change it). */
 	editable: boolean,
 	/**  One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it). */
@@ -1919,6 +1934,21 @@ export type ShardsView_Serialize = {
 	/**  The shard things start on (the profile's, or the one with the most rooms); none on private servers. */
 	start: string | null,
 	shards: ShardUse_Serialize[],
+};
+
+export type Snapshot = {
+	name: string,
+	/**  Unix seconds. */
+	created: number,
+	/**  Size on disk (compressed). */
+	bytes: number,
+};
+
+export type Snapshots = {
+	list: Snapshot[],
+	/**  All of them together, on disk. */
+	bytes: number,
+	folder: string,
 };
 
 export type Source = "console" | "bot" | "game" | "server";

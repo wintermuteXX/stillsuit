@@ -8,6 +8,7 @@ use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::Keyring,
     servers::{self, Existing, ServerInfo},
+    snapshots,
 };
 use tauri::{async_runtime, AppHandle, Emitter};
 
@@ -250,4 +251,55 @@ pub async fn server_move_in(app: AppHandle, file: String, name: String) -> R<Cre
     let mut all = Profiles::load().map_err(err)?;
     let profile = add_profile(&mut all, &name, info.url(), Some(name.clone()), None)?;
     Ok(Created { server: info, profile })
+}
+
+// ---- snapshots of a server's world (see stillsuit_core::snapshots) ----
+
+#[derive(Serialize, specta::Type)]
+pub struct Snapshots {
+    list: Vec<snapshots::Snapshot>,
+    /// All of them together, on disk.
+    bytes: u64,
+    folder: String,
+}
+
+/// A server's snapshots, newest first.
+#[tauri::command]
+#[specta::specta]
+pub fn server_snapshots(name: String) -> R<Snapshots> {
+    let info = get(&name)?;
+    let list = snapshots::list(&info);
+    Ok(Snapshots { bytes: list.iter().map(|s| s.bytes).sum(), folder: snapshots::dir(&info).display().to_string(), list })
+}
+
+/// Takes a snapshot of a server's world (it may run); without a name, the time now.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_snapshot(name: String, snapshot: Option<String>) -> R<snapshots::Snapshot> {
+    let info = get(&name)?;
+    let snapshot = snapshot.filter(|s| !s.trim().is_empty()).map(|s| s.trim().to_string()).unwrap_or_else(snapshots::default_name);
+    async_runtime::spawn_blocking(move || snapshots::take(&info, &snapshot)).await.map_err(err)?.map_err(err)
+}
+
+/// Puts a snapshot back (a running server is stopped and started again); what happens comes as `server-update` events.
+#[tauri::command]
+#[specta::specta]
+pub async fn server_snapshot_restore(app: AppHandle, name: String, snapshot: String) -> R<String> {
+    let info = get(&name)?;
+    async_runtime::spawn_blocking(move || {
+        let server = info.name.clone();
+        snapshots::restore(&info, &snapshot, &Keyring, std::time::Duration::from_secs(600), &mut |line| {
+            let _ = app.emit("server-update", Line { server: server.clone(), line: line.to_string() });
+        })
+        .map(|_| format!("Snapshot {snapshot} is back on server {server}."))
+    })
+    .await
+    .map_err(err)?
+    .map_err(err)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn server_snapshot_delete(name: String, snapshot: String) -> R<()> {
+    snapshots::delete(&get(&name)?, &snapshot).map_err(err)
 }

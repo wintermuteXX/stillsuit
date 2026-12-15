@@ -107,6 +107,10 @@ let mockServers: { name: string; port: number; imported_from: string | null; sta
   { name: 'bench', port: 21035, imported_from: null, state: null, profiles: ['bench'] },
 ];
 
+const mockSnapshots = new Map<string, { name: string; created: number; bytes: number }[]>([
+  ['default', [{ name: 'before-tower-target', created: Math.floor(Date.now() / 1000) - 3600, bytes: 405_112 }]],
+]);
+
 export function installMock() {
   mockIPC(
     async (cmd, args) => {
@@ -141,6 +145,24 @@ export function installMock() {
           return '/home/me/mybot/docker-compose.yml';
         case 'servers_taken_over':
           return [{ profile: 'mybot', compose_file: '/home/me/projects/mybot/docker-compose.yml', url: 'http://127.0.0.1:21025', state: null, activity: null, exists: true }];
+        case 'server_snapshots': {
+          const list = mockSnapshots.get((args as { name: string }).name) ?? [];
+          return { list, bytes: list.reduce((a, s) => a + s.bytes, 0), folder: `~/.local/share/stillsuit/servers/${(args as { name: string }).name}/snapshots` };
+        }
+        case 'server_snapshot': {
+          const { name, snapshot } = args as { name: string; snapshot: string | null };
+          const snap = { name: snapshot ?? new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-'), created: Math.floor(Date.now() / 1000), bytes: 412_345 };
+          mockSnapshots.set(name, [snap, ...(mockSnapshots.get(name) ?? []).filter((s) => s.name !== snap.name)]);
+          return snap;
+        }
+        case 'server_snapshot_restore':
+          await new Promise((r) => setTimeout(r, 600));
+          return `Snapshot ${(args as { snapshot: string }).snapshot} is back on server ${(args as { name: string }).name}.`;
+        case 'server_snapshot_delete': {
+          const { name, snapshot } = args as { name: string; snapshot: string };
+          mockSnapshots.set(name, (mockSnapshots.get(name) ?? []).filter((s) => s.name !== snapshot));
+          return null;
+        }
         case 'servers_list':
           return mockServers.map((s) => ({ ...s, activity: s.state === 'starting' ? '[4/4] Building fresh packages...' : null, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, volume: `${s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`}_screeps-data`, url: `http://127.0.0.1:${s.port}` }));
         case 'server_create': {
@@ -317,8 +339,8 @@ export function installMock() {
           return new Promise((r) => setTimeout(() => r(null), 1200));
         case 'scenario_list':
           return [
-            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
-            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, editable: false, shipped: true, error: null, last: null },
+            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
+            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
             { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
           ];
         case 'scenario_read': {
@@ -730,7 +752,7 @@ export function installMock() {
           return { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot c09a182' };
         case 'scenario_run':
           await new Promise((r) => setTimeout(r, 400));
-          throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}`;
+          throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}, restore ${(args as { restore: boolean | null }).restore ?? 'as the scenario says'}`;
         case 'scenario_reports':
           return [
             { scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },

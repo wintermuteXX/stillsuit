@@ -38,6 +38,7 @@ pub mod session;
 pub mod setup;
 pub mod settings_io;
 pub mod shards;
+pub mod snapshots;
 pub mod ui_prefs;
 pub mod socket;
 pub mod voice;

@@ -26,6 +26,8 @@ pub struct ScenarioItem {
     pub needs_bot: bool,
     /// Uploads that bot as your player's code first.
     pub deploy: bool,
+    /// Puts the world back after a run (`restore = true`), unless the run says otherwise.
+    pub restore: bool,
     /// In your own folder (the app may change it).
     pub editable: bool,
     /// One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it).
@@ -64,6 +66,7 @@ fn items() -> Vec<ScenarioItem> {
                     path: path_text,
                     ticks: s.ticks,
                     deploy: s.deploy,
+                    restore: s.restore,
                     error: None,
                 }),
                 Err(e) => Some(ScenarioItem {
@@ -73,6 +76,7 @@ fn items() -> Vec<ScenarioItem> {
                     ticks: 0,
                     needs_bot: false,
                     deploy: false,
+                    restore: false,
                     editable,
                     shipped: l.shipped,
                     error: Some(e.to_string()),
@@ -110,7 +114,7 @@ pub async fn scenario_running(runner: State<'_, ScenarioRunner>) -> Result<Optio
 /// Runs a listed scenario (the UI can only pick files from the list, not any path).
 #[tauri::command]
 #[specta::specta]
-pub async fn scenario_run(app: AppHandle, runner: State<'_, ScenarioRunner>, path: String, profile: Option<String>, bot: Option<String>) -> Result<Report, String> {
+pub async fn scenario_run(app: AppHandle, runner: State<'_, ScenarioRunner>, path: String, profile: Option<String>, bot: Option<String>, restore: Option<bool>) -> Result<Report, String> {
     let bot = bot.filter(|b| !b.is_empty()).map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose().map_err(|e| e.to_string())?;
     let item = items().into_iter().find(|i| i.path == path).ok_or("unknown scenario file")?;
     if let Some(e) = item.error {
@@ -128,7 +132,7 @@ pub async fn scenario_run(app: AppHandle, runner: State<'_, ScenarioRunner>, pat
         let (name, p) = profiles.resolve(profile.as_deref()).map_err(|e| e.to_string())?;
         let emitter = app.clone();
         let scenario_name = item.name.clone();
-        scenario::run(&PathBuf::from(&path), &name, p, bot, Arc::new(Keyring), move |line| {
+        scenario::run(&PathBuf::from(&path), &name, p, bot, restore, Arc::new(Keyring), move |line| {
             let _ = emitter.emit("scenario-log", LogLine { scenario: scenario_name.clone(), line: line.to_string() });
         })
         .await

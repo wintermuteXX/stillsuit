@@ -2331,3 +2331,30 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   release) clean. Mock checked in the browser: every page opens, no console errors, market/highscores/bots/links/
   settings show their data.
 - Pushed (6d06f53) and #50 closed.
+
+## 2026-12-15: #51 world snapshots around scenario runs
+
+- Looked (read only) into the default server's volume: 432 MB, of which the world is `db.json` (1.7 MB; LokiJS:
+  rooms, objects, users, code, memory). The rest is installed software (node_modules, deps) and stays out of a
+  snapshot. @screeps/storage saves with `autosave: true, autosaveInterval: 10000`, writing the whole file: a copy
+  can be taken while the server runs; one caught mid-write does not parse and is read again (up to 5 times).
+  mods.json has no storage replacement (no Mongo).
+- core `snapshots`: `<server folder>/snapshots/<name>.json.gz` (gzip via flate2, written to .tmp then renamed);
+  take (server may run), list (newest first, sizes), restore (stops a running server, writes db.json through a
+  helper container as root, chown like the volume's top folder, atomic mv; starts it again and waits until it
+  answers, at most 10 min), delete; names letters/digits/-/_/., default the date and time. Only STILLSUIT's servers
+  (`server_of`: no profiles with their own compose file).
+- Scenarios: `restore = true` in the file, per run overridable (`restore: Option<bool>`; CLI `--restore` /
+  `--keep-world`; app: "World after a run": as the scenario says / put back / keep). The snapshot
+  `before-<scenario>` is taken before anything changes and put back after the cleanup; the report has `restored`.
+  keeper-gap and raid-drain now say `restore = true`.
+- CLI `server snapshot [NAME] | snapshots | restore NAME | snapshot-delete NAME`. App: Settings → Servers →
+  Snapshots per server (list with size and date, total on disk, folder; Snapshot now with optional name, Put back
+  and Delete after a question).
+- #50 paid off at once: svelte-check flagged the changed scenario_run arguments and the new ScenarioItem field.
+- Tests: unit (names, list/unpack/delete); ignored live test on a throwaway volume (snapshot, change, restore: the
+  world back, other files untouched, owner kept; volume removed after) passed in 21 s. Read the running default
+  server's world six times in a row read only: all complete (18 collections), ~240 KB gzipped. The full path with
+  stop/start of a real server is not run (it would stop the user's server). Mock: Snapshots list, Snapshot now,
+  the scenario option and the "world put back afterwards" note checked in the browser. cargo test 149, clippy
+  clean, svelte-check 0, vitest 41.
