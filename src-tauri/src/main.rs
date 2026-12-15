@@ -553,6 +553,17 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
                 Err(e) => responder.respond(reply(404, "text/plain", e.to_string().into_bytes())),
             };
         }
+        // Terrain of a server without official pictures (private, local): /lmap/<profile>/<room>.png.
+        if let Some(rest) = path.strip_prefix("/lmap/").and_then(|p| p.strip_suffix(".png")) {
+            let url = rest.split_once('/').filter(|(prof, _)| stillsuit_core::profile::valid_name(prof)).and_then(|(prof, room)| profile(Some(prof)).ok().map(|(_, p)| (p.url, room.to_string())));
+            let Some((url, room)) = url else {
+                return responder.respond(reply(404, "text/plain", b"not found".to_vec()));
+            };
+            return match stillsuit_core::worldmap::server_terrain_png(&url, &room).await {
+                Ok(png) => responder.respond(reply(200, "image/png", png)),
+                Err(e) => responder.respond(reply(404, "text/plain", e.to_string().into_bytes())),
+            };
+        }
         let name_ok = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c));
         let rest = path.strip_prefix("/badge/").and_then(|p| p.strip_suffix(".svg")).unwrap_or_default();
         let (host, user) = match rest.split_once('/') {

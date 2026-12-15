@@ -5,7 +5,9 @@
 //!   `users {id: {username, badge}}`. ("owner0" gives the same without the minerals.) The MMO allows 60 of these an hour but
 //!   400 rooms in one, so the map asks in blocks of 20 × 20 rooms and keeps each block 15 minutes.
 //! - Terrain: the official server's map pictures, `https://d3os7yery2usni.cloudfront.net/map/<shard>/<room>.png`
-//!   (150 × 150, unchanged since 2018); kept on disk once fetched.
+//!   (150 × 150, unchanged since 2018); kept on disk once fetched. Private and local servers have their own
+//!   terrain and no such pictures: there it is drawn from `room-terrain` ([`server_terrain_png`]), kept in memory
+//!   for the session (a local world can be replaced, so not on disk).
 //! - Sources are not on the map: `room-objects` of one room tells, asked only for the room the player looks at and
 //!   kept for the session (sources do not change). The owner's rank: the World and Power boards of this season.
 
@@ -189,6 +191,73 @@ fn terrain_file(shard: &str, room: &str) -> PathBuf {
     paths::data_dir().join("map").join(shard).join(format!("{room}.png"))
 }
 
+/// Pixels per terrain tile in the drawn pictures (150 × 150 like the official ones).
+const TILE: usize = 3;
+
+/// A room's terrain (`room-terrain` encoded: 2500 digits, 1 wall, 2 swamp) as a PNG in the map's colours.
+pub fn draw_terrain(terrain: &str) -> Result<Vec<u8>> {
+    let cells = terrain.as_bytes();
+    if cells.len() != 2500 {
+        return Err(Error::Api(format!("terrain of {} cells, not 2500", cells.len())));
+    }
+    let side = 50 * TILE;
+    let mut raw = Vec::with_capacity(side * (side * 3 + 1));
+    for y in 0..side {
+        raw.push(0); // no filter
+        for x in 0..side {
+            let c = cells[(y / TILE) * 50 + x / TILE].wrapping_sub(b'0');
+            raw.extend_from_slice(match c {
+                c if c & 1 == 1 => &[0x11, 0x11, 0x11],
+                2 => &[0x2a, 0x3b, 0x1d],
+                _ => &[0x2b, 0x2b, 0x2b],
+            });
+        }
+    }
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut z, &raw).map_err(|e| Error::Api(e.to_string()))?;
+    let data = z.finish().map_err(|e| Error::Api(e.to_string()))?;
+
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut chunk = |kind: &[u8; 4], body: &[u8]| {
+        png.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(body);
+        png.extend_from_slice(kind);
+        png.extend_from_slice(body);
+        png.extend_from_slice(&crc.sum().to_be_bytes());
+    };
+    let mut ihdr = Vec::new();
+    ihdr.extend_from_slice(&(side as u32).to_be_bytes());
+    ihdr.extend_from_slice(&(side as u32).to_be_bytes());
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]); // 8 bit, RGB
+    chunk(b"IHDR", &ihdr);
+    chunk(b"IDAT", &data);
+    chunk(b"IEND", &[]);
+    Ok(png)
+}
+
+fn drawn() -> &'static Mutex<HashMap<String, Vec<u8>>> {
+    static D: OnceLock<Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
+    D.get_or_init(Default::default)
+}
+
+/// A room's terrain picture on a server without official pictures (private, local), drawn from the server's
+/// `room-terrain` and kept for the session.
+pub async fn server_terrain_png(base_url: &str, room: &str) -> Result<Vec<u8>> {
+    if !crate::profile::valid_room_name(room) {
+        return Err(Error::Profile(format!("no room {room}")));
+    }
+    let key = format!("{base_url}|{room}");
+    if let Some(png) = drawn().lock().unwrap().get(&key) {
+        return Ok(png.clone());
+    }
+    let terrain = crate::api::Api::new(base_url).room_terrain(room, None).await?;
+    let png = draw_terrain(&terrain)?;
+    drawn().lock().unwrap().insert(key, png.clone());
+    Ok(png)
+}
+
 /// The official map picture of a room (MMO), from the disk cache or fetched once.
 pub async fn terrain_png(shard: &str, room: &str) -> Result<Vec<u8>> {
     if !valid_shard(shard) || !crate::profile::valid_room_name(room) {
@@ -212,6 +281,41 @@ pub async fn terrain_png(shard: &str, room: &str) -> Result<Vec<u8>> {
         let _ = std::fs::write(&file, &bytes);
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod drawing_tests {
+    use super::*;
+
+    #[test]
+    fn draws_a_png() {
+        let mut t = "0".repeat(2500);
+        t.replace_range(0..1, "1");
+        t.replace_range(1..2, "2");
+        let png = draw_terrain(&t).unwrap();
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert_eq!(&png[16..24], &[0, 0, 0, 150, 0, 0, 0, 150]);
+        assert!(png.ends_with(&[0xae, 0x42, 0x60, 0x82]), "IEND crc");
+        assert!(draw_terrain("012").is_err());
+        // Every chunk's CRC holds, and the pixels decode: wall, swamp, then plain at the start of row 0.
+        let (mut i, mut idat) = (8, Vec::new());
+        while i < png.len() {
+            let n = u32::from_be_bytes(png[i..i + 4].try_into().unwrap()) as usize;
+            let mut crc = flate2::Crc::new();
+            crc.update(&png[i + 4..i + 8 + n]);
+            assert_eq!(crc.sum().to_be_bytes(), png[i + 8 + n..i + 12 + n]);
+            if &png[i + 4..i + 8] == b"IDAT" {
+                idat.extend_from_slice(&png[i + 8..i + 8 + n]);
+            }
+            i += 12 + n;
+        }
+        let mut raw = Vec::new();
+        std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(&idat[..]), &mut raw).unwrap();
+        assert_eq!(raw.len(), 150 * (150 * 3 + 1));
+        assert_eq!(&raw[1..4], &[0x11, 0x11, 0x11]);
+        assert_eq!(&raw[1 + 9..1 + 12], &[0x2a, 0x3b, 0x1d]);
+        assert_eq!(&raw[1 + 18..1 + 21], &[0x2b, 0x2b, 0x2b]);
+    }
 }
 
 #[cfg(test)]

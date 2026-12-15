@@ -2280,3 +2280,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   later version. Roadmap #13 lists them.
 - User: the World map does not work for local servers. Cause found: terrain comes only from the official CDN
   pictures, and WorldMap.svelte skips terrain without a shard. Issue #54.
+
+## 2026-12-15: #54 world map on local servers
+
+- Three causes: WorldMap.svelte only opened for MMO profiles (`kind === 'mmo'`); terrain only from the official CDN
+  pictures (none without a shard); the world assumed centred on W0/E0 (the local server's world-size says 12 × 12,
+  its rooms are W0–W10, N0–N10, one quadrant). Checked read only against the local server: world-size, room-terrain,
+  map-stats without shard (rooms outside the world are missing from the answer → `exists: false`).
+- core `worldmap::draw_terrain` (150 × 150 RGB PNG by hand: zlib from flate2, CRC from flate2::Crc; wall #111,
+  swamp #2a3b1d, plain #2b2b2b) and `server_terrain_png(url, room)` kept in memory for the session (a local world
+  can be replaced, so not on disk). srv scheme `/lmap/<profile>/<room>.png`.
+- WorldMap: any logged-in profile; pictures keyed by profile|shard|room; off the MMO the world spans ±size around
+  the centre and map-stats says which rooms exist; without own rooms the whole small world is in view.
+- Test decodes the drawn PNG (CRCs, pixels). Mock: a local world; checked in the browser (owners, bounds). Terrain
+  through the srv scheme only in the app.

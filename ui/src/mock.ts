@@ -473,10 +473,13 @@ export function installMock() {
           return null;
         }
         case 'world_info':
+          // A local server: one sector, W0–W10 and N0–N10 (its world-size says 12 × 12).
+          if ((args as { name: string }).name !== 'mmo') return { shard: null, width: 12, height: 12, username: 'me', own: ['W1N4'] };
           return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', own: ['W1N4', 'W7N7'] };
         case 'world_block': {
           // Made-up owners: a few players in clusters, some reservations, a novice zone, signs.
-          const { bx, by } = args as { bx: number; by: number };
+          const { bx, by, name: prof } = args as { bx: number; by: number; name: string };
+          const local = prof !== 'mmo';
           const names = ['Tekra', 'Vexoxra', 'Lunzor', 'Quaqua', 'Mivex'];
           const out = [];
           for (let y = by * 20; y < by * 20 + 20; y++) {
@@ -488,7 +491,7 @@ export function installMock() {
               const owner = own ? 'stillsuit-test' : !hw && v > 0.985 ? 'Invader' : !hw && v < 0.22 ? names[Math.floor(Math.abs(x * 3 + y * 7) / 9) % names.length] : null;
               const level = own ? (room === 'W1N4' ? 6 : 4) : owner ? (v < 0.07 ? 0 : 1 + Math.floor(v * 36) % 8) : null;
               const novice = !owner && x < -30 && y < -30;
-              out.push({ room, exists: true, owner, level, novice, respawn: false, zone_until: novice ? Date.now() + 9 * 86_400_000 : null,
+              out.push({ room, exists: !local || (x >= -11 && x <= -1 && y >= -11 && y <= -1), owner, level, novice, respawn: false, zone_until: novice ? Date.now() + 9 * 86_400_000 : null,
                 sign: owner && v < 0.12 ? 'Territory of the swarm' : null, sign_by: owner && v < 0.12 ? owner : null, power_enabled: v > 0.97,
                 mineral: hw ? null : 'HOUKLZX'[Math.floor(v * 977) % 7], density: hw ? null : 1 + (Math.floor(v * 331) % 4) });
             }

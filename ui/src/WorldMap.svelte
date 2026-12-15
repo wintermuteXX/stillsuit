@@ -3,7 +3,8 @@
   import { invoke } from '@tauri-apps/api/core';
   import { scope, current, target, colorOf } from './scope.svelte';
 
-  // The world map of a shard: terrain from the official map pictures, who owns or reserves a room, novice and
+  // The world map of a shard or server: terrain from the official map pictures (MMO) or drawn from the server's own
+  // (others), who owns or reserves a room, novice and
   // respawn zones. The MMO allows few map requests (60 an hour, 400 rooms each), so owners are read once per block of
   // 20 × 20 rooms when you zoom in far enough, kept 15 minutes, and asked again only with Refresh. Details show for
   // the room under the mouse; a click keeps them and offers the room view.
@@ -36,7 +37,10 @@
   const INVADER = 'Invader';
   const INVADER_RED = '#e53935';
 
-  const profile = $derived(current()?.login && current()?.kind === 'mmo' ? scope.profile : '');
+  const profile = $derived(current()?.login ? scope.profile : '');
+  /** The MMO: a world centred on W0/E0 and N0/S0, official terrain pictures. Other servers lie anywhere around the
+   * centre (a local one usually W0–W10, N0–N10); which rooms exist the map stats tell. */
+  const mmo = $derived(current()?.kind === 'mmo');
   const shard = $derived(target());
   let info = $state<Info | null>(null);
   let error = $state('');
@@ -86,7 +90,11 @@
     if (a >= 4 && a <= 6 && b >= 4 && b <= 6) return 'Source keeper room';
     return null;
   }
-  const inWorld = (x: number, y: number) => !!info && x >= -info.width / 2 && x < info.width / 2 && y >= -info.height / 2 && y < info.height / 2;
+  const inWorld = (x: number, y: number) =>
+    !!info &&
+    (mmo
+      ? x >= -info.width / 2 && x < info.width / 2 && y >= -info.height / 2 && y < info.height / 2
+      : x >= -info.width && x < info.width && y >= -info.height && y < info.height);
 
   // Close enough that the view spans at most 2 × 2 blocks, so the owners are read right away.
   const near = () => Math.min(MAX_SIZE, Math.max(24, Math.ceil(Math.max(w, h) / BLOCK) + 1));
@@ -110,10 +118,15 @@
         cx = home.reduce((a, p) => a + p!.x, 0) / home.length + 0.5;
         cy = home.reduce((a, p) => a + p!.y, 0) / home.length + 0.5;
         size = near();
-      } else {
+      } else if (mmo) {
         cx = 0;
         cy = 0;
         size = 8;
+      } else {
+        // All of a small world in view, wherever it lies around the centre.
+        cx = 0;
+        cy = 0;
+        size = Math.max(MIN_SIZE, Math.min(near(), Math.floor(Math.min(w, h) / (2 * Math.max(got.width, got.height) + 2))));
       }
       draw();
       want();
@@ -193,16 +206,18 @@
 
   // Terrain pictures, loaded when first needed and kept.
   const pics = new Map<string, HTMLImageElement | 'failed'>();
+  // The MMO has official pictures per shard; other servers draw them from their own terrain (lmap).
   function pic(room: string): HTMLImageElement | null {
-    if (!shard) return null;
-    const p = pics.get(room);
+    if (!profile || !BADGES) return null;
+    const key = `${profile}|${shard ?? ''}|${room}`;
+    const p = pics.get(key);
     if (p === 'failed') return null;
     if (p) return p.complete && p.naturalWidth ? p : null;
     const img = new Image();
     img.onload = () => draw();
-    img.onerror = () => pics.set(room, 'failed');
-    img.src = `${PIC}${shard}/${room}.png`;
-    pics.set(room, img);
+    img.onerror = () => pics.set(key, 'failed');
+    img.src = shard ? `${PIC}${shard}/${room}.png` : `${SRV}lmap/${profile}/${room}.png`;
+    pics.set(key, img);
     return null;
   }
 
@@ -534,7 +549,7 @@
     <button onclick={refresh} disabled={!info || tooFar || loading > 0}>{loading ? 'Loading…' : 'Refresh'}</button>
   </div>
   {#if !profile}
-    <p class="muted">The world map is for the official MMO: pick an MMO profile with a login in the sidebar.</p>
+    <p class="muted">The world map needs a login: pick a profile with one in the sidebar, or log in under Settings → Profiles.</p>
   {/if}
   {#if error}<p class="fail small">{error}</p>{/if}
 

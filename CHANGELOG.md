@@ -8,6 +8,12 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ## Unreleased
 
+### Fixed
+
+- **World map on local and private servers:** it was for the MMO only. Now it shows any server you are logged in
+  to, with the terrain drawn from the server itself (the official pictures exist only for the MMO) and the world
+  where it really lies (a local one is W0–W10, N0–N10).
+
 ### Added
 
 - **Two more example scenarios:** **raid-drain** (drain a target's towers from the edge, then break the room) and
