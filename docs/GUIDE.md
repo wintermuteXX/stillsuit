@@ -145,7 +145,8 @@ creating, upgrading, renaming and deleting stay with the game.
 
 ![World map](images/world-map.png)
 
-The MMO shard as a map: the terrain, who owns or reserves each room (your rooms in the shard's colour with a white
+The shard or server of the chosen profile as a map (the MMO, or a private or local server you are logged in to):
+the terrain, who owns or reserves each room (your rooms in the shard's colour with a white
 frame, every other player in a colour of their own, invaders in red, reserved rooms dashed), controller levels, novice and respawn
 zones. Drag to move, zoom with the wheel or the buttons, type a room into "Go to room" or jump back with "Your
 rooms". Hover a room to see its owner, level, zone and sign; a click keeps the card open with a button that shows the
@@ -159,7 +160,8 @@ is a denser mineral) and owners are only frames.
 
 The map is read once, not live: the MMO allows only 60 map requests an hour, so owners are read for the part you look
 at when you are zoomed in, in blocks of 20 × 20 rooms, and kept 15 minutes. Refresh asks again. The terrain pictures
-come from screeps.com and are kept on disk.
+come from screeps.com and are kept on disk; on other servers STILLSUIT draws them from the server's own terrain
+(kept until you quit).
 
 ### Stats
 
