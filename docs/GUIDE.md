@@ -215,7 +215,9 @@ compare each player with the leader, on a log scale (default) or a linear one. S
 Repeatable tests on a local server: a scenario sets up a situation, uploads the bot you pick above the list (one of
 yours or a fetched open-source bot), runs a number of ticks,
 watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
-again and compare the two runs. **World after a run** says whether the world is put back afterwards (a snapshot
+again and compare the two runs. Results belong to the bot picked above the list: a scenario shows that bot's last
+result and version ("PASS · mybot c09a182", or "not run with … yet"), and the comparison shows its last two
+versions. **World after a run** says whether the world is put back afterwards (a snapshot
 before the run, restored after it, so every run starts the same; STILLSUIT's servers only): as the scenario says,
 always, or never. **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
 it with its test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open

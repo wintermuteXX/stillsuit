@@ -99,8 +99,9 @@ export const commands = {
 	commandsExport: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("commands_export", undefined, options),
 	/**  Reads a commands file the user picks and adds its commands to the own ones (same name: replaced). */
 	commandsImport: (options?: InvokeOptions) => __TAURI_INVOKE<CommandsImported_Serialize | null>("commands_import", undefined, options),
-	scenarioList: (options?: InvokeOptions) => __TAURI_INVOKE<ScenarioItem_Serialize[]>("scenario_list", undefined, options),
-	scenarioReports: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name }, options),
+	scenarioList: (bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioItem_Serialize[]>("scenario_list", { bot }, options),
+	/**  The last ten runs of a scenario; with `bot`, only that bot's. */
+	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
 	scenarioRunning: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("scenario_running", undefined, options),
 	/**  Runs a listed scenario (the UI can only pick files from the list, not any path). */
 	scenarioRun: (path: string, profile: string | null, bot: string | null, restore: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, restore }, options),
@@ -1248,6 +1249,16 @@ export type PiperVoiceView = {
 	installed: boolean,
 } & Voice;
 
+/**  The bot that played a run. */
+export type Played = {
+	/**  `mine:<name>` or `bot:<id>` (as picked for the run). */
+	key: string,
+	/**  The bot's name, or the catalogue entry's name. */
+	label: string,
+	/**  Git commit of your bot (`+` when changed), or the catalogue bot's version. */
+	version: string,
+};
+
 export type Power = {
 	id: number,
 	name: string,
@@ -1562,8 +1573,10 @@ export type Report_Deserialize = {
 	/**  Unix seconds. */
 	started: number,
 	git?: GitInfo | null,
-	/**  The bot that played (`name version`). */
+	/**  The bot that played (`name version`), as text; reports before `played` have only this. */
 	bot?: string | null,
+	/**  The bot that played; none when no bot plays in the scenario (or in reports before it was kept). */
+	played?: Played | null,
 	ticks_run: number,
 	seconds: number,
 	ended_by: string,
@@ -1583,8 +1596,10 @@ export type Report_Serialize = {
 	/**  Unix seconds. */
 	started: number,
 	git: GitInfo | null,
-	/**  The bot that played (`name version`). */
+	/**  The bot that played (`name version`), as text; reports before `played` have only this. */
 	bot: string | null,
+	/**  The bot that played; none when no bot plays in the scenario (or in reports before it was kept). */
+	played: Played | null,
 	ticks_run: number,
 	seconds: number,
 	ended_by: string,

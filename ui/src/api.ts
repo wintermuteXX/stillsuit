@@ -178,8 +178,10 @@ export const api = {
   shardColor: (name: string, shard: string, color: string | null) => ipc.shardColorSet(name, shard, color),
   updateCheck: () => ipc.updateCheck(),
   updateInstall: () => ipc.updateInstall(),
-  scenarioList: () => ipc.scenarioList(),
-  scenarioReports: (name: string) => ipc.scenarioReports(name),
+  /** With `bot` (`mine:<name>` / `bot:<id>`): `last` is that bot's last run where a bot plays. */
+  scenarioList: (bot: string | null = null) => ipc.scenarioList(bot),
+  /** The last ten runs; with `bot`, only that bot's. */
+  scenarioReports: (name: string, bot: string | null = null) => ipc.scenarioReports(name, bot),
   scenarioRunning: () => ipc.scenarioRunning(),
   scenarioRun: (path: string, profile: string, bot: string | null, restore: boolean | null = null) => ipc.scenarioRun(path, profile, bot, restore),
   scenarioRead: (path: string) => ipc.scenarioRead(path),

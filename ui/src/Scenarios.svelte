@@ -17,6 +17,18 @@
   $effect(() => {
     if (bot) localStorage.setItem('stillsuit.scenarioBot', bot);
   });
+  // Results belong to a bot: the list and the reports follow the bot picked.
+  let botLoaded = localStorage.getItem('stillsuit.scenarioBot') ?? ''; // what the first load() below uses
+  $effect(() => {
+    const b = bot;
+    if (b === botLoaded) return;
+    botLoaded = b;
+    load();
+    if (open) toggle(open, true);
+  });
+  const botName = $derived(choices.find((c) => c.key === bot)?.label ?? bot.replace(/^(mine|bot):/, ''));
+  /** Whose runs to show for a scenario: the picked bot's where a bot plays. */
+  const forBot = (s: ScenarioItem | undefined) => (s?.needs_bot && bot ? bot : null);
 
   // What the chosen profile lacks for a run: a login (a run plays as its player and reads its console).
   let detail = $state<ProfileDetail | null>(null);
@@ -73,7 +85,7 @@
 
   async function load() {
     try {
-      items = await api.scenarioList();
+      items = await api.scenarioList(bot || null);
       running = await api.scenarioRunning();
     } catch (e) {
       error = String(e);
@@ -94,13 +106,13 @@
     } finally {
       running = null;
       await load();
-      reports = await api.scenarioReports(item.name);
+      reports = await api.scenarioReports(item.name, forBot(item));
     }
   }
 
-  async function toggle(name: string) {
-    open = open === name ? null : name;
-    if (open) reports = await api.scenarioReports(name);
+  async function toggle(name: string, keep = false) {
+    if (!keep) open = open === name ? null : name;
+    if (open) reports = await api.scenarioReports(name, forBot(items.find((i) => i.name === name)));
   }
 
   // ---- making and editing ----
@@ -150,7 +162,8 @@
   }
 
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
-  const commit = (r: ScenarioReport) => r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—');
+  const commit = (r: ScenarioReport) => (r.played ? r.played.version : r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—'));
+  const playedBy = (r: ScenarioReport) => (r.played ? `${r.played.label} ${r.played.version}` : r.bot ?? null);
   const errorCount = (r: ScenarioReport) => r.events.filter((e) => e.kind === 'error').length;
 
   const sub = listen<{ scenario: string; line: string }>('scenario-log', (e) => {
@@ -221,7 +234,8 @@
         <div class="row">
           <button class="link" onclick={() => toggle(s.name)} aria-expanded={open === s.name}>{s.name}</button>
           {#if s.shipped}<span class="tag" title="Shipped with STILLSUIT, read only. Copy to edit makes one of yours; one of yours with the same name replaces it.">shipped</span>{/if}
-          {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{s.last.ok ? 'PASS' : 'FAIL'}</span><span class="muted small">{ago(s.last.started)}</span>{/if}
+          {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{s.last.ok ? 'PASS' : 'FAIL'}</span><span class="muted small">{playedBy(s.last) ? `${playedBy(s.last)} · ` : ''}{ago(s.last.started)}</span>
+          {:else if s.needs_bot && bot && !s.error}<span class="muted small" title="Results belong to the bot that played; pick another bot above to see its runs">not run with {botName} yet</span>{/if}
           <span class="spacer"></span>
           <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
           <button onclick={() => copyOf(s.path, s.name)} title="A new scenario of yours from this one">Duplicate</button>
@@ -263,7 +277,7 @@
               </tr>
             </tbody>
           </table>
-          <p class="muted small">Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}</p>
+          <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}</p>
         {/if}
       </li>
     {/each}

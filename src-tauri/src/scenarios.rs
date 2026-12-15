@@ -48,7 +48,8 @@ fn is_own(path: &std::path::Path) -> bool {
     path.canonicalize().map(|p| p.parent() == Some(own.as_path())).unwrap_or(false)
 }
 
-fn items() -> Vec<ScenarioItem> {
+/// The listed scenarios; `bot` (`mine:<name>` / `bot:<id>`): `last` is that bot's last run where a bot plays.
+fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
     let mut seen = std::collections::HashSet::new();
     scenario::list(&[])
         .into_iter()
@@ -60,7 +61,10 @@ fn items() -> Vec<ScenarioItem> {
                     needs_bot: scenario::needs_bot(&s),
                     editable,
                     shipped: l.shipped,
-                    last: scenario::load_reports(&s.name).pop(),
+                    last: match bot {
+                        Some(b) if scenario::needs_bot(&s) => scenario::reports_of(&s.name, b).pop(),
+                        _ => scenario::load_reports(&s.name).pop(),
+                    },
                     name: s.name,
                     about: s.about,
                     path: path_text,
@@ -90,15 +94,19 @@ fn items() -> Vec<ScenarioItem> {
 #[tauri::command]
 
 #[specta::specta]
-pub fn scenario_list() -> Vec<ScenarioItem> {
-    items()
+pub fn scenario_list(bot: Option<String>) -> Vec<ScenarioItem> {
+    items(bot.as_deref().filter(|b| !b.is_empty()))
 }
 
 #[tauri::command]
 
 #[specta::specta]
-pub fn scenario_reports(name: String) -> Vec<Report> {
-    let mut r = scenario::load_reports(&name);
+/// The last ten runs of a scenario; with `bot`, only that bot's.
+pub fn scenario_reports(name: String, bot: Option<String>) -> Vec<Report> {
+    let mut r = match bot.filter(|b| !b.is_empty()) {
+        Some(b) => scenario::reports_of(&name, &b),
+        None => scenario::load_reports(&name),
+    };
     let keep = r.len().saturating_sub(10);
     r.drain(..keep);
     r
@@ -116,7 +124,7 @@ pub async fn scenario_running(runner: State<'_, ScenarioRunner>) -> Result<Optio
 #[specta::specta]
 pub async fn scenario_run(app: AppHandle, runner: State<'_, ScenarioRunner>, path: String, profile: Option<String>, bot: Option<String>, restore: Option<bool>) -> Result<Report, String> {
     let bot = bot.filter(|b| !b.is_empty()).map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose().map_err(|e| e.to_string())?;
-    let item = items().into_iter().find(|i| i.path == path).ok_or("unknown scenario file")?;
+    let item = items(None).into_iter().find(|i| i.path == path).ok_or("unknown scenario file")?;
     if let Some(e) = item.error {
         return Err(e);
     }
@@ -217,7 +225,7 @@ pub fn scenario_templates() -> Templates {
 #[specta::specta]
 pub fn scenario_create(name: String, template: Option<String>, from_path: Option<String>) -> R<String> {
     let name = name.trim().to_string();
-    if items().iter().any(|i| i.name == name) {
+    if items(None).iter().any(|i| i.name == name) {
         return Err(format!("a scenario {name} exists already"));
     }
     let (text, dir) = match (template, from_path) {

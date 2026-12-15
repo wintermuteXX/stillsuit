@@ -2375,3 +2375,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   stores kind/name/version; list filtered by the picked bot), 2. one result model and one tab with history and a
   highscore list per test (views by bot and by test), 3. duels (bot slots A/B, win condition, sides swapped,
   fresh world per run), 4. later benchmarks as a kind of scenario, Elo.
+
+## 2026-12-15: #55 step 1, scenario results per bot
+
+- core: `Report.played: Option<Played { key: "mine:<name>"|"bot:<id>", label, version }>` set from the bot
+  picked for the run (none when no bot plays). The old text field `bot` stays; reports without `played` still read
+  (test). `scenario::reports_of(scenario, bot)` filters by key.
+- App: `scenario_list(bot)` gives the picked bot's last run for scenarios where a bot plays (others: the last run);
+  `scenario_reports(name, bot)` likewise. Scenarios tab: reloads when the bot changes; "PASS · mybot c09a182 · 2 min
+  ago", or "not run with <bot> yet"; the comparison table heads with the bot's versions, "Played by …" under it.
+- CLI: `scenario report|compare --bot mine:<name>|bot:<id>`; reports print "played by"; compare columns name bot
+  and version.
+- Older runs have no key (only a display text), so they show only when no bot filter applies. Checked in the mock
+  (switching bots, the comparison); cargo test 149, clippy, svelte-check 0, vitest 41.

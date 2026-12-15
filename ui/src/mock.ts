@@ -337,12 +337,16 @@ export function installMock() {
           return piperMock();
         case 'piper_try':
           return new Promise((r) => setTimeout(() => r(null), 1200));
-        case 'scenario_list':
-          return [
-            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
+        case 'scenario_list': {
+          // Results belong to a bot: another bot sees no last run of the scenarios a bot plays in.
+          const bot = (args as { bot: string | null }).bot;
+          const list = [
+            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
             { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
             { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
           ];
+          return list.map((x) => (bot && x.needs_bot && x.last?.played?.key !== bot ? { ...x, last: null } : x));
+        }
         case 'scenario_read': {
           const path = (args as { path: string }).path;
           const file = path.split('/').pop()!;
@@ -754,9 +758,10 @@ export function installMock() {
           await new Promise((r) => setTimeout(r, 400));
           throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}, restore ${(args as { restore: boolean | null }).restore ?? 'as the scenario says'}`;
         case 'scenario_reports':
+          if ((args as { bot: string | null }).bot && (args as { bot: string }).bot !== `mine:${mockBots[0]?.name ?? 'mybot'}`) return [];
           return [
-            { scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },
-            { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'v3', dirty: false }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [{ name: 'code errors', expect: '== 0', value: 0, ok: true }], events: [], error: null },
+            { scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'b3bccba' }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },
+            { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'v3', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [{ name: 'code errors', expect: '== 0', value: 0, ok: true }], events: [], error: null },
           ];
         default:
           return null;

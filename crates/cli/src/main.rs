@@ -262,9 +262,19 @@ enum ScenarioCmd {
         keep_world: bool,
     },
     /// Show the last report of a scenario
-    Report { scenario: String },
+    Report {
+        scenario: String,
+        /// Only the runs this bot played (mine:<name> or bot:<id>)
+        #[arg(short, long)]
+        bot: Option<String>,
+    },
     /// Compare the last two runs of a scenario side by side
-    Compare { scenario: String },
+    Compare {
+        scenario: String,
+        /// Only the runs this bot played (mine:<name> or bot:<id>): its versions side by side
+        #[arg(short, long)]
+        bot: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1088,10 +1098,23 @@ fn snapshot_cmd(action: ServerCmd, info: &stillsuit_core::servers::ServerInfo) -
     Ok(())
 }
 
+/// A scenario's runs, oldest first; with `bot`, only that bot's.
+fn runs_of(name: &str, bot: Option<&str>) -> Result<Vec<scenario::Report>> {
+    Ok(match bot {
+        Some(b) => scenario::reports_of(name, &stillsuit_core::mybots::BotRef::parse(b)?.key()),
+        None => scenario::load_reports(name),
+    })
+}
+
 fn print_report(r: &scenario::Report) {
     let commit = r.git.as_ref().map(|g| format!("{}{} {}", g.commit, if g.dirty { "+" } else { "" }, g.subject)).unwrap_or_else(|| "no git".into());
     println!("{} {}  (started {}, {} ticks in {} s, ended by {})", if r.ok { "PASS" } else { "FAIL" }, r.scenario, ago(r.started), r.ticks_run, r.seconds, r.ended_by);
     println!("  code: {commit}");
+    if let Some(p) = &r.played {
+        println!("  played by: {} {} ({})", p.label, p.version, p.key);
+    } else if let Some(b) = &r.bot {
+        println!("  played by: {b}");
+    }
     for c in &r.checks {
         println!("  {} {:24} {:>10}   expected {}", if c.ok { "✔" } else { "✘" }, c.name, value_text(&c.value), c.expect);
     }
@@ -1142,14 +1165,14 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });
         }
-        ScenarioCmd::Report { scenario: name } => {
-            let r = scenario::load_reports(&name).pop().ok_or_else(|| anyhow::anyhow!("no reports for {name}"))?;
+        ScenarioCmd::Report { scenario: name, bot } => {
+            let r = runs_of(&name, bot.as_deref())?.pop().ok_or_else(|| anyhow::anyhow!("no reports for {name}"))?;
             print_report(&r);
         }
-        ScenarioCmd::Compare { scenario: name } => {
-            let reports = scenario::load_reports(&name);
+        ScenarioCmd::Compare { scenario: name, bot } => {
+            let reports = runs_of(&name, bot.as_deref())?;
             let [.., a, b] = reports.as_slice() else { bail!("{name} needs at least two runs to compare") };
-            let col = |r: &scenario::Report| r.git.as_ref().map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_else(|| ago(r.started));
+            let col = |r: &scenario::Report| r.played.as_ref().map(|p| format!("{} {}", p.label, p.version)).or_else(|| r.git.as_ref().map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" }))).or_else(|| r.bot.clone()).unwrap_or_else(|| ago(r.started));
             println!("{:26} {:>18} {:>18}", name, col(a), col(b));
             println!("{:26} {:>18} {:>18}", "result", if a.ok { "PASS" } else { "FAIL" }, if b.ok { "PASS" } else { "FAIL" });
             println!("{:26} {:>18} {:>18}", "ticks", a.ticks_run, b.ticks_run);

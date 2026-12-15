@@ -563,6 +563,18 @@ pub struct EventLine {
     pub text: String,
 }
 
+/// The bot that played a run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Played {
+    /// `mine:<name>` or `bot:<id>` (as picked for the run).
+    pub key: String,
+    /// The bot's name, or the catalogue entry's name.
+    pub label: String,
+    /// Git commit of your bot (`+` when changed), or the catalogue bot's version.
+    pub version: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Report {
@@ -572,9 +584,12 @@ pub struct Report {
     /// Unix seconds.
     pub started: u64,
     pub git: Option<GitInfo>,
-    /// The bot that played (`name version`).
+    /// The bot that played (`name version`), as text; reports before `played` have only this.
     #[serde(default)]
     pub bot: Option<String>,
+    /// The bot that played; none when no bot plays in the scenario (or in reports before it was kept).
+    #[serde(default)]
+    pub played: Option<Played>,
     pub ticks_run: u64,
     pub seconds: u64,
     pub ended_by: String,
@@ -610,6 +625,11 @@ pub fn load_reports(scenario: &str) -> Vec<Report> {
         .collect();
     out.sort_by_key(|r| r.started);
     out
+}
+
+/// The runs of a scenario that a bot played (`mine:<name>` / `bot:<id>`), oldest first.
+pub fn reports_of(scenario: &str, bot: &str) -> Vec<Report> {
+    load_reports(scenario).into_iter().filter(|r| r.played.as_ref().is_some_and(|p| p.key == bot)).collect()
 }
 
 // ---- running ----
@@ -912,12 +932,15 @@ pub async fn run(
     let mut created: Vec<&PlayerSpec> = Vec::new();
     let mut git = None;
     let mut bot_label = None;
+    let mut played = None;
 
     let body = async {
         let code = if needs_bot(&sc) {
             let bot = bot.clone().or_else(|| profile.bot.clone().map(crate::mybots::BotRef::Mine)).ok_or_else(|| Error::Profile("pick a bot for the run".into()))?;
             let mut l = |s: &str| log(s);
-            Some(crate::mybots::code(&bot, &mut l).await?)
+            let c = crate::mybots::code(&bot, &mut l).await?;
+            played = Some(Played { key: bot.key(), label: c.label.clone(), version: c.version.clone() });
+            Some(c)
         } else {
             None
         };
@@ -1067,6 +1090,7 @@ pub async fn run(
         started,
         git,
         bot: bot_label,
+        played,
         ticks_run,
         seconds: clock.elapsed().as_secs(),
         ended_by,
@@ -1259,8 +1283,14 @@ expect = "== 0"
             events: vec![],
             error: None,
             restored: None,
+            played: Some(Played { key: "mine:a".into(), label: "a".into(), version: "abc1234".into() }),
         };
         let text = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Report>(&text).unwrap(), r);
+        // Reports from before `played` and `restored` still read.
+        let mut old: Value = serde_json::from_str(&text).unwrap();
+        old.as_object_mut().unwrap().retain(|k, _| k != "played" && k != "restored");
+        let old: Report = serde_json::from_value(old).unwrap();
+        assert_eq!(old.played, None);
     }
 }

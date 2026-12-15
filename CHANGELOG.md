@@ -10,6 +10,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- **Scenario results say which bot played:** a "PASS" in the Scenarios list was the last run of any bot. Now each
+  run keeps the bot and its version, and the list and the comparison show the runs of the bot you picked
+  (`stillsuit scenario report|compare --bot …` in the command line).
 - **World map on local and private servers:** it was for the MMO only. Now it shows any server you are logged in
   to, with the terrain drawn from the server itself (the official pictures exist only for the MMO) and the world
   where it really lies (a local one is W0–W10, N0–N10).
