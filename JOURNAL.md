@@ -2330,3 +2330,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   file. svelte-check 0 errors, vitest 41, cargo test 148 (with the bindings test), clippy -D warnings (debug and
   release) clean. Mock checked in the browser: every page opens, no console errors, market/highscores/bots/links/
   settings show their data.
+- Pushed (6d06f53) and #50 closed.
