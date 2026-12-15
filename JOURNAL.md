@@ -2256,3 +2256,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 
 - At the user's request. Version 0.4.2 in Cargo.toml, the CLI's core dependency, package.json (and its lock) and
   tauri.conf.json; CHANGELOG dated. Clippy, tests, type check, UI tests and UI build passed. Tagged `v0.4.2`.
+- Release run: all five jobs passed (Linux, Windows, both macOS). 17 assets; latest.json lists 0.4.2 for all eleven
+  platform keys with signatures. Published as latest (2026-12-15); the live updater file answers 0.4.2.
