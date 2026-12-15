@@ -2294,3 +2294,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the centre and map-stats says which rooms exist; without own rooms the whole small world is in view.
 - Test decodes the drawn PNG (CRCs, pixels). Mock: a local world; checked in the browser (owners, bounds). Terrain
   through the srv scheme only in the app.
+
+## 2026-12-15: #3 the auto-update for real (Linux AppImage)
+
+- STILLSUIT_0.4.1_amd64.AppImage from the v0.4.1 release (sha256 checked against GitHub's digest) into a folder of
+  its own; the dev app was closed (single instance). The user started it, Control offered 0.4.2, Install downloaded,
+  verified, replaced the AppImage and restarted into 0.4.2: works. The user deleted the AppImage afterwards (so no
+  checksum of the replaced file). Not tried: .deb/.rpm (dpkg/rpm with root), Windows, macOS (#2).
