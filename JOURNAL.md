@@ -2271,3 +2271,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tests: examples parse, sums/$me, shipped list. The keeper-gap CLI step ran in node against a fake storage.
   Not run on a server: it needs a bot that raids / works a keeper room.
 - Docs: SCENARIOS.md "The shipped examples"; format comment; CHANGELOG "Unreleased".
+
+## 2026-12-15: ideas as issues
+
+- Asked what I would change: release safety first (#3, #2, #9), then four new issues: #50 generated UI types from
+  Rust, #51 world snapshots around scenario runs, #52 room placeholders and asked values in scenarios, #53 deploy
+  history and rollback. Also: split scenario.rs and the CLI main.rs some day; drop the old profile code fields in a
+  later version. Roadmap #13 lists them.
