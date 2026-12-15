@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use crate::{profile::valid_room_name, session::Session, Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RoomAction {
     CreateFlag { room: String, x: u8, y: u8, name: String, color: u8, secondary: u8 },

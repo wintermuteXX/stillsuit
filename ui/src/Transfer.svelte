@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { invoke } from '@tauri-apps/api/core';
+  import { commands as ipc } from './bindings';
   import { applyAppearance } from './theme';
 
   // Moving STILLSUIT to another computer: the settings into one file, and back. Logins (tokens, passwords) and the
   // Steam key are never in the file: they stay in this computer's keychain, so on the new one each profile logs in
   // once. Importing shows what would change first and keeps a copy of every file it replaces.
-  type Change = { path: string; state: 'new' | 'changed' | 'same' };
+  type Change = { path: string; state: string }; // "new", "changed" or "same"
   type Opened = { path: string; app_version: string; created: string; changes: Change[]; ui: Record<string, string> };
 
   let busy = $state('');
@@ -29,7 +29,7 @@
     busy = 'export';
     msg = null;
     try {
-      const path = await invoke<string | null>('settings_export', { ui: viewChoices() });
+      const path = await ipc.settingsExport(viewChoices());
       if (path) msg = { text: `Saved to ${path}. Logins are not in it: on the other computer each profile logs in once.`, error: false };
     } catch (e) {
       msg = { text: String(e), error: true };
@@ -43,7 +43,7 @@
     msg = null;
     done = false;
     try {
-      const o = await invoke<Opened | null>('settings_open');
+      const o = await ipc.settingsOpen();
       if (!o) return;
       opened = o;
       chosen = Object.fromEntries(o.changes.map((c) => [c.path, c.state !== 'same']));
@@ -64,7 +64,7 @@
     busy = 'import';
     msg = null;
     try {
-      const backup = await invoke<string | null>('settings_import', { path: opened.path, only: picked });
+      const backup = await ipc.settingsImport(opened.path, picked);
       if (views) for (const [k, v] of Object.entries(opened.ui)) localStorage.setItem(k, v);
       if (views) applyAppearance();
       done = true;

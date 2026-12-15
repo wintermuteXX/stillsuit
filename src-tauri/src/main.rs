@@ -98,7 +98,7 @@ async fn session_on(state: &AppState, name: &str, p: &Profile, shard: Option<Str
 
 // ---- profiles ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 struct ProfileView {
     name: String,
     kind: Kind,
@@ -113,6 +113,8 @@ struct ProfileView {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 fn profiles() -> CmdResult<Vec<ProfileView>> {
     let all = Profiles::load().map_err(err)?;
     Ok(all
@@ -134,7 +136,7 @@ fn profiles() -> CmdResult<Vec<ProfileView>> {
 
 // ---- status ----
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, specta::Type)]
 struct Status {
     reachable: bool,
     error: Option<String>,
@@ -192,6 +194,8 @@ async fn local_version(name: &str, p: &Profile) -> Option<String> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn status(state: State<'_, AppState>, name: String) -> CmdResult<Status> {
     let (name, p) = profile(Some(&name))?;
     let mut s = public_status(&p).await;
@@ -221,6 +225,8 @@ async fn status(state: State<'_, AppState>, name: String) -> CmdResult<Status> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn run_doctor(name: String) -> CmdResult<Vec<Check>> {
     let (name, p) = profile(Some(&name))?;
     Ok(doctor::run(&name, &p, &Keyring, &RealSystem).await)
@@ -244,11 +250,15 @@ async fn server_action(name: &str, up: bool) -> CmdResult<String> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn server_up(name: String) -> CmdResult<String> {
     server_action(&name, true).await
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn server_down(name: String) -> CmdResult<String> {
     server_action(&name, false).await
 }
@@ -257,6 +267,8 @@ async fn server_down(name: String) -> CmdResult<String> {
 static LATEST_SERVER: std::sync::Mutex<Option<(std::time::Instant, String)>> = std::sync::Mutex::new(None);
 
 #[tauri::command]
+
+#[specta::specta]
 async fn server_latest(force: bool) -> CmdResult<String> {
     const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
     if !force {
@@ -274,7 +286,7 @@ async fn server_latest(force: bool) -> CmdResult<String> {
 /// One server update at a time.
 static UPDATING_SERVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, specta::Type)]
 struct ServerUpdateLine {
     profile: String,
     line: String,
@@ -282,6 +294,7 @@ struct ServerUpdateLine {
 
 /// Updates the server STILLSUIT runs (see `server::update`); its output comes as `server-update` events.
 #[tauri::command]
+#[specta::specta]
 async fn server_update(app: AppHandle, name: String) -> CmdResult<String> {
     use std::sync::atomic::Ordering;
     let (name, p) = profile(Some(&name))?;
@@ -306,7 +319,7 @@ async fn server_update(app: AppHandle, name: String) -> CmdResult<String> {
 
 // ---- diagnostics ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 struct DiagView {
     info: stillsuit_core::diag::Diagnostics,
     text: String,
@@ -314,6 +327,7 @@ struct DiagView {
 
 /// Version, system, folders, profiles (no secrets) and the last log lines, also as text for a bug report.
 #[tauri::command]
+#[specta::specta]
 fn diag_get(app: AppHandle) -> DiagView {
     let info = stillsuit_core::diag::collect(&app.package_info().version.to_string(), |name| {
         use stillsuit_core::secrets::SecretStore;
@@ -325,6 +339,7 @@ fn diag_get(app: AppHandle) -> DiagView {
 
 /// A problem the UI noticed (an uncaught error), for the log file.
 #[tauri::command]
+#[specta::specta]
 fn diag_log(level: String, message: String) {
     let level = if level == "error" || level == "warn" { level } else { "info".into() };
     stillsuit_core::diag::log(&level, &format!("ui: {}", message.chars().take(2000).collect::<String>()));
@@ -334,13 +349,14 @@ fn diag_log(level: String, message: String) {
 
 /// Recorded values of a profile since `since` (unix seconds), per metric.
 #[tauri::command]
+#[specta::specta]
 fn history_get(recorder: State<'_, history::Recorder>, name: String, metrics: Vec<String>, since: i64) -> std::collections::BTreeMap<String, Vec<(i64, f64)>> {
     recorder.since(&name, &metrics, since)
 }
 
 // ---- console ----
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 struct ConsoleEvent {
     profile: String,
     event: SocketEvent,
@@ -348,6 +364,7 @@ struct ConsoleEvent {
 
 /// Starts following one profile's console (and CPU); replaces a running subscription.
 #[tauri::command]
+#[specta::specta]
 async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<String> {
     if let Some(h) = state.console.lock().await.take() {
         h.abort();
@@ -385,13 +402,15 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
     Ok(me.username)
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 struct BotEvent {
     profile: String,
     event: Event,
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
     if let Some(h) = state.console.lock().await.take() {
         h.abort();
@@ -400,6 +419,8 @@ async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn console_exec(state: State<'_, AppState>, name: String, expression: String, shard: Option<String>) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
     let sess = session_on(&state, &name, &p, shard).await?;
@@ -409,17 +430,23 @@ async fn console_exec(state: State<'_, AppState>, name: String, expression: Stri
 // ---- voice ----
 
 #[tauri::command]
+
+#[specta::specta]
 async fn voice_view(voice: State<'_, VoiceRuntime>) -> CmdResult<VoiceView> {
     Ok(voice.view().await)
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn voice_watch(app: AppHandle, voice: State<'_, VoiceRuntime>, name: String) -> CmdResult<VoiceView> {
     voice.start(&app, &name).await?;
     Ok(voice.view().await)
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn voice_stop(voice: State<'_, VoiceRuntime>) -> CmdResult<()> {
     voice.stop().await;
     Ok(())
@@ -434,11 +461,15 @@ fn set_muted(app: &AppHandle, muted: bool) {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 fn voice_mute(app: AppHandle, muted: bool) {
     set_muted(&app, muted);
 }
 
 #[tauri::command]
+
+#[specta::specta]
 fn voice_test(voice: State<'_, VoiceRuntime>, text: String) -> bool {
     voice.speaker.say(10, &text)
 }
@@ -448,6 +479,7 @@ fn voice_test(voice: State<'_, VoiceRuntime>, text: String) -> bool {
 
 /// Opens the fishbowl window and starts it for `name` (default profile) unless it already runs.
 #[tauri::command]
+#[specta::specta]
 async fn fishbowl_open(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>) -> CmdResult<()> {
     let status = fb.status().await;
     if status.profile.is_none() || (name.is_some() && name != status.profile) {
@@ -458,60 +490,79 @@ async fn fishbowl_open(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<Str
 
 /// Brings the main window back (it may be hidden in the tray), e.g. from the room view window.
 #[tauri::command]
+#[specta::specta]
 fn main_show(app: AppHandle) {
     show_main(&app);
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn fishbowl_start(app: AppHandle, fb: State<'_, Fishbowl>, name: Option<String>, shard: Option<String>) -> CmdResult<String> {
     fb.start(&app, name.as_deref(), shard.as_deref()).await
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn fishbowl_status(fb: State<'_, Fishbowl>) -> CmdResult<FishbowlStatus> {
     Ok(fb.status().await)
 }
 
 #[tauri::command]
+
+#[specta::specta]
 fn fishbowl_lock(fb: State<'_, Fishbowl>, locked: bool) {
     fb.chooser.lock().unwrap().locked = locked;
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn fishbowl_pick(app: AppHandle, fb: State<'_, Fishbowl>, room: String) -> CmdResult<()> {
     fb.pick(&app, &room).await
 }
 
 /// Steps to a neighbour room: north, east, south or west.
 #[tauri::command]
+#[specta::specta]
 async fn fishbowl_step(app: AppHandle, fb: State<'_, Fishbowl>, dir: String) -> CmdResult<String> {
     let d = fishbowl::dir(&dir).ok_or("direction: north, east, south or west")?;
     fb.step(&app, d).await
 }
 
 #[tauri::command]
+
+#[specta::specta]
 fn fishbowl_autopilot(app: AppHandle, fb: State<'_, Fishbowl>, on: bool) {
     fb.set_autopilot(&app, on);
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn fishbowl_map(fb: State<'_, Fishbowl>, radius: i32) -> CmdResult<Vec<fishbowl::MapCell>> {
     fb.map(radius).await
 }
 
 /// The weights behind each preset, for the settings panel.
 #[tauri::command]
+#[specta::specta]
 fn fishbowl_presets() -> Vec<(stillsuit_core::fishbowl::Preset, Option<stillsuit_core::fishbowl::Weights>)> {
     use stillsuit_core::fishbowl::Preset::*;
     [Balanced, Combat, Empire, Growth, Tour, Custom].into_iter().map(|p| (p, p.weights())).collect()
 }
 
 #[tauri::command]
+
+#[specta::specta]
 fn fishbowl_config_get(fb: State<'_, Fishbowl>, profile: String) -> CmdResult<stillsuit_core::fishbowl::FishbowlConfig> {
     fb.config_of(&profile)
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn fishbowl_config_save(
     app: AppHandle,
     fb: State<'_, Fishbowl>,
@@ -522,6 +573,8 @@ async fn fishbowl_config_save(
 }
 
 #[tauri::command]
+
+#[specta::specta]
 async fn fishbowl_terrain(fb: State<'_, Fishbowl>, room: String) -> CmdResult<String> {
     if !stillsuit_core::profile::valid_room_name(&room) {
         return Err(format!("invalid room name {room:?}"));
@@ -600,12 +653,14 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_selftest() -> bool {
     std::env::var_os("STILLSUIT_SELFTEST").is_some()
 }
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_report(line: String) {
     println!("[selftest] {line}");
 }
@@ -613,6 +668,7 @@ fn dev_report(line: String) {
 /// Debug builds: saves a PNG data URL to `$STILLSUIT_OUT` (default `out/`), for checking the drawing.
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_snapshot(name: String, data_url: String) -> CmdResult<String> {
     use base64::Engine;
     let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
@@ -627,36 +683,42 @@ fn dev_snapshot(name: String, data_url: String) -> CmdResult<String> {
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_bench_only() -> bool {
     std::env::var_os("STILLSUIT_BENCH_TEST").is_some()
 }
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_rooms_only() -> bool {
     std::env::var_os("STILLSUIT_ROOMS_TEST").is_some()
 }
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_setup_only() -> bool {
     std::env::var_os("STILLSUIT_SETUP_TEST").is_some()
 }
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_update_only() -> bool {
     std::env::var_os("STILLSUIT_UPDATE_ENDPOINT").is_some()
 }
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_fishbowl_bench() -> bool {
     std::env::var_os("STILLSUIT_FISHBOWL_BENCH").is_some()
 }
 
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 fn dev_quit(app: AppHandle) {
     app.exit(0);
 }
@@ -870,9 +932,10 @@ fn main() {
 }
 
 /// The app's commands; debug builds add the self-test hooks (`dev_*`). One list, so the two builds cannot drift.
+/// The same list makes ui/src/bindings.ts (typed wrappers for the UI, see [`bindings`]).
 macro_rules! handlers {
     ($($extra:tt)*) => {
-        tauri::generate_handler![
+        tauri_specta::collect_commands![
             profiles,
             status,
             run_doctor,
@@ -1018,10 +1081,68 @@ macro_rules! handlers {
 
 #[cfg(debug_assertions)]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
-    handlers!(dev_selftest, dev_fishbowl_bench, update::dev_update_download, dev_update_only, dev_setup_only, dev_rooms_only, dev_bench_only, dev_snapshot, dev_report, dev_quit)
+    // Made once, for the life of the app.
+    let b: &'static _ = Box::leak(Box::new(tauri_specta::Builder::<tauri::Wry>::new().commands(handlers!(
+        dev_selftest,
+        dev_fishbowl_bench,
+        update::dev_update_download,
+        dev_update_only,
+        dev_setup_only,
+        dev_rooms_only,
+        dev_bench_only,
+        dev_snapshot,
+        dev_report,
+        dev_quit
+    ))));
+    b.invoke_handler()
 }
 
 #[cfg(not(debug_assertions))]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool {
-    handlers!()
+    // Made once, for the life of the app.
+    let b: &'static _ = Box::leak(Box::new(bindings::builder()));
+    b.invoke_handler()
+}
+
+/// The UI's typed commands, ui/src/bindings.ts, from the release command list (the `dev_*` hooks stay untyped).
+/// A test keeps the file in step: it fails when the file is out of date; `STILLSUIT_WRITE_BINDINGS=1 cargo test -p
+/// stillsuit-app bindings` writes it.
+mod bindings {
+    #[allow(unused_imports)]
+    use super::*;
+
+    #[cfg(any(test, not(debug_assertions)))]
+    pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
+        // 64-bit numbers (ticks, unix times, sizes) go as JSON numbers, as they always did.
+        tauri_specta::Builder::<tauri::Wry>::new().commands(handlers!())
+            .dangerously_cast_bigints_to_number()
+            // Floats as `number`: Rust never sends NaN or Infinity to the UI (`number | null` would be everywhere).
+            .semantic_types(specta_typescript::semantic::Configuration::empty().enable_lossless_floats())
+    }
+
+    #[cfg(test)]
+    pub fn typescript() -> String {
+        let file = std::env::temp_dir().join(format!("stillsuit-bindings-{}.ts", std::process::id()));
+        builder()
+            .export(specta_typescript::Typescript::default(), &file)
+            .expect("bindings export");
+        let text = std::fs::read_to_string(&file).expect("bindings read");
+        let _ = std::fs::remove_file(&file);
+        text
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn bindings_up_to_date() {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/bindings.ts");
+            let now = super::typescript();
+            if std::env::var_os("STILLSUIT_WRITE_BINDINGS").is_some() {
+                std::fs::write(&path, &now).unwrap();
+                return;
+            }
+            let old = std::fs::read_to_string(&path).unwrap_or_default();
+            assert!(old == now, "ui/src/bindings.ts is out of date: STILLSUIT_WRITE_BINDINGS=1 cargo test -p stillsuit-app bindings");
+        }
+    }
 }

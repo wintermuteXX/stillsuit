@@ -20,7 +20,7 @@ fn err(e: impl std::fmt::Display) -> String {
     m
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct MyBotView {
     #[serde(flatten)]
     pub bot: MyBot,
@@ -32,6 +32,8 @@ pub struct MyBotView {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn mybots_list() -> Vec<MyBotView> {
     let profiles = Profiles::load().unwrap_or_default();
     mybots::list()
@@ -45,7 +47,7 @@ pub fn mybots_list() -> Vec<MyBotView> {
         .collect()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, specta::Type)]
 pub struct MyBotInput {
     pub name: String,
     pub dir: String,
@@ -53,17 +55,21 @@ pub struct MyBotInput {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn mybot_save(original: Option<String>, input: MyBotInput) -> R<()> {
     let build = input.build.map(|b| b.trim().to_string()).filter(|b| !b.is_empty());
     mybots::save(original.as_deref(), MyBot { name: input.name.trim().into(), dir: PathBuf::from(input.dir.trim()), build }).map_err(err)
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn mybot_remove(name: String) -> R<()> {
     mybots::remove(&name).map_err(err)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct BuildResult {
     pub modules: Vec<String>,
     pub bytes: usize,
@@ -72,12 +78,13 @@ pub struct BuildResult {
 
 /// Builds (if the bot has a build command) and collects the code, without uploading.
 #[tauri::command]
+#[specta::specta]
 pub async fn mybot_build(name: String) -> R<BuildResult> {
     let c = mybots::code(&BotRef::Mine(name), &mut |_| {}).await.map_err(err)?;
     Ok(BuildResult { modules: c.modules.keys().cloned().collect(), bytes: c.bytes, git: c.git })
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, specta::Type)]
 struct DeployLine {
     profile: String,
     line: String,
@@ -86,6 +93,7 @@ struct DeployLine {
 /// Uploads a bot (`mine:<name>` or `bot:<id>`) to a profile's branch; the UI asks first. Progress as
 /// `deploy-log` events.
 #[tauri::command]
+#[specta::specta]
 pub async fn bot_deploy(app: AppHandle, bot: String, profile: String) -> R<DeployRecord> {
     let bot = BotRef::parse(&bot).map_err(err)?;
     let profiles = Profiles::load().map_err(err)?;

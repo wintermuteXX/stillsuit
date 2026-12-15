@@ -1,15 +1,15 @@
 <script lang="ts">
+  import { commands as ipc, type PiperStatus_Serialize } from './bindings';
   import { ask } from './ask';
   import { onDestroy } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { openExternal } from './api';
 
   // Piper: neural voices that run offline, downloaded on request into STILLSUIT's own data folder. Nothing is
   // installed on the system; "Remove all" deletes that folder. Changes are announced as a `piper-changed` window event
   // so the voice settings can offer the downloaded voices.
-  type PiperVoice = { id: string; language: string; name: string; quality: string; size: number; licence: string; licence_url: string; installed: boolean };
-  type PiperStatus = { supported: boolean; installed: boolean; program_size: number | null; player: string | null; used: number; folder: string; voices: PiperVoice[] };
+  type PiperStatus = PiperStatus_Serialize;
+  type PiperVoice = PiperStatus['voices'][number];
 
   let st = $state<PiperStatus | null>(null);
   let busy = $state(''); // "piper", a voice id, or "remove"
@@ -28,17 +28,17 @@
 
   async function load() {
     try {
-      set(await invoke<PiperStatus>('piper_status'));
+      set(await ipc.piperStatus());
     } catch (e) {
       msg = { text: String(e), error: true };
     }
   }
 
-  async function run(what: string, cmd: string, args: Record<string, unknown> = {}, done = '') {
+  async function run(what: string, call: () => Promise<PiperStatus>, done = '') {
     busy = what;
     msg = null;
     try {
-      set(await invoke<PiperStatus>(cmd, args));
+      set(await call());
       if (done) msg = { text: done, error: false };
     } catch (e) {
       msg = { text: String(e), error: true };
@@ -52,7 +52,7 @@
     playing = v.id;
     msg = null;
     try {
-      await invoke('piper_try', { id: v.id, rate: null, text: sample(v) });
+      await ipc.piperTry(v.id, null, sample(v));
     } catch (e) {
       msg = { text: String(e), error: true };
     } finally {
@@ -62,7 +62,7 @@
 
   async function removeAll() {
     if (!st || !(await ask(`Remove Piper and all its voices (${mb(st.used)})? This deletes ${st.folder}. Speech falls back to the system's voice.`, 'Remove'))) return;
-    run('remove', 'piper_remove_all', {}, 'Piper and its voices are removed.');
+    run('remove', () => ipc.piperRemoveAll(), 'Piper and its voices are removed.');
   }
 
   const sub = listen<{ what: string; done: number; total: number }>('piper-progress', (e) => (progress = e.payload));
@@ -85,7 +85,7 @@
   {:else if st}
     {#if !st.installed}
       <div class="row">
-        <button class="primary" onclick={() => run('piper', 'piper_install', {}, 'Piper is downloaded. Now download a voice.')} disabled={!!busy}>
+        <button class="primary" onclick={() => run('piper', () => ipc.piperInstall(), 'Piper is downloaded. Now download a voice.')} disabled={!!busy}>
           {busy === 'piper' ? `Downloading Piper… ${pct('piper')} %` : `Download Piper (${mb(st.program_size ?? 0)})`}
         </button>
         <span class="small muted">From <a href="https://github.com/rhasspy/piper" onclick={(e) => { e.preventDefault(); openExternal('https://github.com/rhasspy/piper'); }}>rhasspy/piper</a> (MIT), release 2023.11.14-2.</span>
@@ -104,9 +104,9 @@
             <td class="acts">
               {#if v.installed}
                 <button onclick={() => listen_(v)} disabled={!st.installed || !!playing || !st.player}>{playing === v.id ? 'Speaking…' : 'Listen'}</button>
-                <button onclick={() => run(v.id, 'piper_voice_remove', { id: v.id })} disabled={!!busy || !!playing}>Remove</button>
+                <button onclick={() => run(v.id, () => ipc.piperVoiceRemove(v.id))} disabled={!!busy || !!playing}>Remove</button>
               {:else}
-                <button onclick={() => run(v.id, 'piper_voice_install', { id: v.id }, `${v.name} (${v.quality}) is downloaded.`)} disabled={!!busy}>
+                <button onclick={() => run(v.id, () => ipc.piperVoiceInstall(v.id), `${v.name} (${v.quality}) is downloaded.`)} disabled={!!busy}>
                   {busy === v.id ? `Downloading… ${pct(v.id)} %` : 'Download'}
                 </button>
               {/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { onDestroy, untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current, inUse, multi, colorOf } from './scope.svelte';
   import LineChart from './LineChart.svelte';
 
@@ -38,7 +38,7 @@
     try {
       const shards = scope.shards.map((s) => s.name);
       const metrics = CHARTS.flatMap((c) => [c.id, ...(PER_SHARD.has(c.id) ? shards.map((s) => `${c.id}@${s}`) : [])]);
-      data = await invoke('history_get', { name: profile, metrics, since: now - range.secs });
+      data = await ipc.historyGet(profile, metrics, now - range.secs);
       error = '';
     } catch (e) {
       error = String(e);

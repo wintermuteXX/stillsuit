@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { invoke } from '@tauri-apps/api/core';
+  import { commands as ipc } from './bindings';
   import ReportLinks from './ReportLinks.svelte';
 
   // For bug reports: version, system, folders, profiles and the last log lines, and the same as text to copy.
@@ -16,7 +16,7 @@
   let msg = $state<{ text: string; error: boolean } | null>(null);
 
   async function load() {
-    view = await invoke<{ info: Info; text: string }>('diag_get').catch((e) => {
+    view = await ipc.diagGet().catch((e) => {
       msg = { text: String(e), error: true };
       return null;
     });

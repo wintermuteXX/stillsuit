@@ -60,6 +60,7 @@ pub fn collect(dir: &Path) -> Result<Bundle> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct GitInfo {
     pub commit: String,
     pub subject: String,
@@ -114,6 +115,7 @@ pub fn build(code_dir: &Path, command: &str) -> Result<()> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct DeployRecord {
     pub branch: String,
     /// Unix seconds.

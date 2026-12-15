@@ -17,6 +17,7 @@ pub struct Session {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct UserInfo {
     pub id: String,
     pub username: String,

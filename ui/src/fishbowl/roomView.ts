@@ -1,3 +1,4 @@
+import { commands as ipc, type FishbowlStatus_Serialize, type Preset, type RoomAction } from '../bindings';
 // The room view: shows the room the Rust chooser picks, with @screeps/renderer. Mounted twice in the app: in the
 // Control tab (embedded) and as the full room view window (`fishbowl.html`, standalone). Both follow the same
 // chooser in Rust, so they show the same room.
@@ -16,21 +17,8 @@ type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: 
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
 type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: number | null; visual?: string };
 type RoomChange = { profile: string; room: string; reason: string };
-type Status = {
-  profile: string | null;
-  shard?: string | null;
-  kind: 'local' | 'private' | 'mmo' | null;
-  url: string | null;
-  current: string | null;
-  locked: boolean;
-  autopilot: boolean;
-  preset: string;
-  own_rooms: string[];
-  bookmarks: string[];
-  declared: string[];
-  ranking: { room: string; score: number; reasons: string[] }[];
-  player: string | null;
-};
+/** What the fishbowl shows (generated from the Rust side). */
+type Status = FishbowlStatus_Serialize;
 type MapCell = {
   room: string; exists: boolean | null; owner: string | null; level: number | null; own: boolean;
   current: boolean; pinned: boolean; excluded: boolean; bookmarked: boolean; score: number;
@@ -453,7 +441,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const before = shown;
     shown = room;
     waitingFirst = true;
-    const [terrain] = await Promise.all([invoke<string>('fishbowl_terrain', { room }), new Promise((r) => setTimeout(r, 220))]);
+    const [terrain] = await Promise.all([ipc.fishbowlTerrain(room), new Promise((r) => setTimeout(r, 220))]);
     if (shown !== room) return;
     // Another room: the whole of it again (a zoom on a spot of the last room says nothing about this one). Done
     // under the veil, so the old room does not jump first.
@@ -715,7 +703,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const k = wsKey(a);
     if (worldStatus.has(k)) return;
     worldStatus.set(k, '');
-    invoke<string>('world_status', { name: a.profile, shard: a.shard }).then((v) => {
+    ipc.worldStatus(a.profile, a.shard).then((v) => {
       worldStatus.set(k, v);
       actionsKey = '';
       renderActions();
@@ -820,7 +808,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     busyAct = true;
     renderActions();
     try {
-      await invoke('room_action', { name: a.profile, shard: a.shard, action: { room: a.room, ...action } });
+      await ipc.roomAction(a.profile, a.shard, { room: a.room, ...action } as RoomAction);
       form = null;
       toast(done);
       if (action.kind === 'place_spawn') worldStatus.delete(wsKey(a));
@@ -836,14 +824,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   // ---- memory of what is on the tile (and of the room), read on request: the MMO allows few memory reads ----
 
   type MemTarget = { key: string; kind: string; label: string; vars: Record<string, string> };
-  type MemResult = { source: 'setting' | 'bot' | 'game'; templates: string[]; entries: { path: string; value: unknown }[] };
+  type MemResult = { source: string; templates: string[]; entries: { path: string; value: unknown }[] };
   const memState = new Map<string, { busy?: boolean; result?: MemResult; error?: string }>();
   let memKey = '';
 
   function memoryKinds(a: { profile: string }) {
     if (!memKinds.has(a.profile)) {
       memKinds.set(a.profile, []);
-      invoke<string[]>('memory_kinds', { name: a.profile }).then((k) => {
+      ipc.memoryKinds(a.profile).then((k) => {
         memKinds.set(a.profile, k);
         memKey = '';
         renderMemory();
@@ -902,7 +890,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const a = actor();
     if (!b || !a) return;
     if (b.dataset.open) {
-      invoke('open_memory', { name: a.profile, shard: a.shard, path: b.dataset.open }).catch((err) => toast(String(err)));
+      ipc.openMemory(a.profile, a.shard, b.dataset.open).catch((err) => toast(String(err)));
       return;
     }
     const t = memTargets().find((x) => x.key === b.dataset.mem);
@@ -911,7 +899,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     memState.set(t.key, { ...had, busy: true, error: undefined });
     renderMemory();
     try {
-      const result = await invoke<MemResult>('object_memory', { name: a.profile, shard: a.shard, kind: t.kind, vars: t.vars, fresh: !!had?.result });
+      const result = await ipc.objectMemory(a.profile, a.shard, t.kind, t.vars, !!had?.result);
       memState.set(t.key, { result });
     } catch (err) {
       memState.set(t.key, { error: `Could not read the memory: ${err instanceof Error ? err.message : String(err)}` });
@@ -928,7 +916,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     switch (d.act) {
       case 'cancel': form = null; break;
       case 'flag': {
-        const name = await invoke<string>('flag_name', { name: a.profile, shard: a.shard }).catch(() => 'Flag1');
+        const name = await ipc.flagName(a.profile, a.shard).catch(() => 'Flag1');
         form = { kind: 'flag', name };
         break;
       }
@@ -1041,7 +1029,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   }
 
   async function refreshPicker() {
-    st = await invoke<Status>('fishbowl_status');
+    st = await ipc.fishbowlStatus();
     if (!alive) return st;
     if ((st.player ?? null) !== gameData.player) {
       gameData.player = st.player ?? null;
@@ -1073,7 +1061,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   }
 
   async function drawMap() {
-    const cells = await invoke<MapCell[]>('fishbowl_map', { radius: MAP_RADIUS }).catch((e) => (showError(e), [] as MapCell[]));
+    const cells = await ipc.fishbowlMap(MAP_RADIUS).catch((e) => (showError(e), [] as MapCell[]));
     const map = $('map');
     map.style.gridTemplateColumns = `repeat(${MAP_RADIUS * 2 + 1}, 40px)`;
     map.replaceChildren(
@@ -1102,8 +1090,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       return await call();
     }
   }
-  const goTo = (room: string) => moving(() => invoke('fishbowl_pick', { room: room.trim().toUpperCase() })).catch(showError);
-  const step = (dir: string) => moving(() => invoke('fishbowl_step', { dir })).catch(showError);
+  const goTo = (room: string) => moving(() => ipc.fishbowlPick(room.trim().toUpperCase())).catch(showError);
+  const step = (dir: string) => moving(() => ipc.fishbowlStep(dir)).catch(showError);
 
   $('goto').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1118,19 +1106,19 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   for (const d of ['north', 'east', 'south', 'west']) $(`edge-${d}`).addEventListener('click', () => step(d));
 
   const toggleAutopilot = async () => {
-    await invoke('fishbowl_autopilot', { on: !st?.autopilot });
+    await ipc.fishbowlAutopilot(!st?.autopilot);
     refreshPicker();
   };
   // The fishbowl's mode: the profile's saved preset, which the running fishbowl takes at once.
   const setPreset = async (preset: string) => {
     if (!st?.profile) return;
-    const cfg = await invoke<{ preset: string }>('fishbowl_config_get', { profile: st.profile });
-    cfg.preset = preset;
-    await invoke('fishbowl_config_save', { profile: st.profile, config: cfg }).catch(showError);
+    const cfg = await ipc.fishbowlConfigGet(st.profile);
+    cfg.preset = preset as Preset;
+    await ipc.fishbowlConfigSave(st.profile, cfg).catch(showError);
     refreshPicker();
   };
   const toggleLock = async () => {
-    await invoke('fishbowl_lock', { locked: !st?.locked });
+    await ipc.fishbowlLock(!st?.locked);
     refreshPicker();
   };
   const toggleMap = () => {
@@ -1141,9 +1129,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   };
   const toggleBookmark = async () => {
     if (!st?.profile || !shown) return;
-    const cfg = await invoke<{ bookmarks: string[] }>('fishbowl_config_get', { profile: st.profile });
+    const cfg = await ipc.fishbowlConfigGet(st.profile);
     cfg.bookmarks = cfg.bookmarks.includes(shown) ? cfg.bookmarks.filter((r) => r !== shown) : [...cfg.bookmarks, shown];
-    await invoke('fishbowl_config_save', { profile: st.profile, config: cfg }).catch(showError);
+    await ipc.fishbowlConfigSave(st.profile, cfg).catch(showError);
     refreshPicker();
   };
   const toggleFull = async () => {
@@ -1164,7 +1152,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (embedded) return;
     const win = getCurrentWindow();
     if (await win.isFullscreen()) await win.setFullscreen(false);
-    await invoke('main_show');
+    await ipc.mainShow();
   };
   if (!embedded) $('home').addEventListener('click', () => goHome().catch(showError));
   const toggleDebug = () => {
@@ -1254,10 +1242,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   /** Shows `name`'s rooms: (re)starts the chooser if it runs for another profile (or none). */
   async function setProfile(name: string | null, shard?: string | null) {
     $('error').textContent = '';
-    let now = await invoke<Status>('fishbowl_status');
+    let now = await ipc.fishbowlStatus();
     if (!now.profile || (name && now.profile !== name) || (shard && now.shard !== shard)) {
       shown = '';
-      await invoke('fishbowl_start', { name, shard: shard ?? null });
+      await ipc.fishbowlStart(name, shard ?? null);
       now = await refreshPicker();
     }
     showShard(now.profile, now.shard ?? null);
@@ -1273,7 +1261,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     if (!shard || !profile) return;
     $('shard-name').textContent = shard;
     if (!shardColors.has(profile)) {
-      shardColors.set(profile, invoke<{ shards: { name: string; color: string }[] }>('shards_get', { name: profile })
+      shardColors.set(profile, ipc.shardsGet(profile)
         .then((v) => Object.fromEntries(v.shards.map((s) => [s.name, s.color])))
         .catch(() => ({})));
     }
@@ -1292,7 +1280,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     };
     await until(() => !!shown && !waitingFirst, 60_000);
     await new Promise((r) => setTimeout(r, 4000));
-    const st = await invoke<Status>('fishbowl_status');
+    const st = await ipc.fishbowlStatus();
     // Debug: every tiled or large sprite with its texture source, layer and blend mode, plus a snapshot.
     const PIXI = (window as any).PIXI;
     const seen: unknown[] = [];
@@ -1324,7 +1312,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       const visible = new Promise<number>((res) => (onVisible = res));
       worstSince = { since: performance.now(), worst: 0 };
       const t0 = performance.now();
-      await invoke('fishbowl_pick', { room: r.room });
+      await ipc.fishbowlPick(r.room);
       const ms = await Promise.race([visible, new Promise<number>((res) => setTimeout(() => res(-1), 8000))]);
       await new Promise((res) => setTimeout(res, 1500));
       results.push({ room: r.room, pickToVisibleMs: ms === -1 ? 'timeout' : Math.round(performance.now() - t0 - 1500), revealMs: ms, worstFrameMs: Math.round(worstSince.worst), ...fps() });
@@ -1332,17 +1320,17 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     }
     await report({ event: 'switches', results });
     // Navigation: picks paused the autopilot; step east and back west, read the map.
-    const before = await invoke<Status>('fishbowl_status');
-    const east = await invoke<string>('fishbowl_step', { dir: 'east' }).catch((e) => `error: ${e}`);
+    const before = await ipc.fishbowlStatus();
+    const east = await ipc.fishbowlStep('east').catch((e) => `error: ${e}`);
     await until(() => shown === east && !waitingFirst, 8000);
-    const west = await invoke<string>('fishbowl_step', { dir: 'west' }).catch((e) => `error: ${e}`);
+    const west = await ipc.fishbowlStep('west').catch((e) => `error: ${e}`);
     await until(() => shown === west && !waitingFirst, 8000);
-    const map = await invoke<MapCell[]>('fishbowl_map', { radius: 1 }).catch(() => [] as MapCell[]);
+    const map = await ipc.fishbowlMap(1).catch(() => [] as MapCell[]);
     await report({
       event: 'navigation', autopilotAfterPicks: before.autopilot, from: before.current, east, west, shown,
       map: map.map((c) => `${c.room}${c.current ? '*' : ''}:${c.exists === false ? 'none' : c.own ? 'own' : c.owner ?? 'free'}${c.level ? c.level : ''}`),
     });
-    await invoke('fishbowl_autopilot', { on: true });
+    await ipc.fishbowlAutopilot(true);
     // Let the chooser work on its own for a while and record what it does.
     const auto: { atS: number; room: string; reason: string }[] = [];
     const t0 = performance.now();

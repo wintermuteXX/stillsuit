@@ -12,6 +12,7 @@ use crate::{session::Session, Result};
 pub const PALETTE: [&str; 6] = ["#f0b43c", "#5aa9e6", "#b18cf0", "#3fc1b0", "#f07aa8", "#a7b4c2"];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ShardUse {
     pub name: String,
     /// Rooms the player owns there.

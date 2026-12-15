@@ -11,6 +11,7 @@ use crate::{err, CmdResult, profile, AppState, session_on, show_main, Fishbowl};
 
 /// Memory at `path` of the profile's player (all of it for an empty path).
 #[tauri::command]
+#[specta::specta]
 pub async fn memory_get(state: State<'_, AppState>, name: String, path: String, shard: Option<String>) -> CmdResult<serde_json::Value> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -19,13 +20,13 @@ pub async fn memory_get(state: State<'_, AppState>, name: String, path: String, 
 
 // ---- an object's memory, for the room view ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct MemoryEntry {
     path: String,
     value: serde_json::Value,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ObjectMemory {
     /// Where the paths come from: "setting", "bot" or "game".
     source: &'static str,
@@ -43,6 +44,7 @@ fn memory_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Insta
 /// with `vars` (name, id, room, type) and read. The MMO allows few memory reads, so a read is kept 30 seconds
 /// (`fresh` reads again).
 #[tauri::command]
+#[specta::specta]
 pub async fn object_memory(
     state: State<'_, AppState>,
     fb: State<'_, Fishbowl>,
@@ -84,6 +86,7 @@ pub async fn object_memory(
 /// The object kinds that have memory paths for a profile (setting, bot or game), so the room view offers memory
 /// only where there is a place to look.
 #[tauri::command]
+#[specta::specta]
 pub async fn memory_kinds(fb: State<'_, Fishbowl>, name: String) -> CmdResult<Vec<String>> {
     use stillsuit_core::{fishbowl::FishbowlConfig, memory};
     let (name, _) = profile(Some(&name))?;
@@ -98,6 +101,7 @@ pub async fn memory_kinds(fb: State<'_, Fishbowl>, name: String) -> CmdResult<Ve
 
 /// Shows a memory path in the Memory tab of the main window (from the room view, also its own window).
 #[tauri::command]
+#[specta::specta]
 pub fn open_memory(app: AppHandle, name: String, shard: Option<String>, path: String) -> CmdResult<()> {
     app.emit("open-memory", serde_json::json!({ "profile": name, "shard": shard, "path": path })).map_err(err)?;
     show_main(&app);
@@ -106,6 +110,7 @@ pub fn open_memory(app: AppHandle, name: String, shard: Option<String>, path: St
 
 /// Sets a memory path, or deletes it when `value` is absent. Acts in the player's next tick.
 #[tauri::command]
+#[specta::specta]
 pub async fn memory_set(state: State<'_, AppState>, name: String, path: String, value: Option<serde_json::Value>, shard: Option<String>) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -113,6 +118,8 @@ pub async fn memory_set(state: State<'_, AppState>, name: String, path: String, 
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn segment_get(state: State<'_, AppState>, name: String, segment: u8, shard: Option<String>) -> CmdResult<Option<String>> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -120,6 +127,8 @@ pub async fn segment_get(state: State<'_, AppState>, name: String, segment: u8, 
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn segment_set(state: State<'_, AppState>, name: String, segment: u8, data: String, shard: Option<String>) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;

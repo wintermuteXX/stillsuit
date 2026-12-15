@@ -9,6 +9,7 @@ use crate::{paths, Error, Result};
 pub const HIDEABLE: &[&str] = &["control", "empire", "history", "memory", "market", "scenarios", "highscores", "bots", "links", "api"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct CustomTab {
     pub name: String,
@@ -16,6 +17,7 @@ pub struct CustomTab {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct UiPrefs {
     #[serde(default)]

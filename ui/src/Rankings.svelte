@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current } from './scope.svelte';
 
   // The official MMO's leaderboards. World: control points put into controllers this season; Power: power processed
@@ -60,7 +60,7 @@
     loading = true;
     error = '';
     try {
-      const v = await invoke<View>('rankings_get', { name: profile, mode, season, fresh });
+      const v = await ipc.rankingsGet(profile, mode, season, fresh);
       if (id !== loadId) return;
       view = v;
       season = v.season;
@@ -79,7 +79,7 @@
   }
 
   async function page(offset: number) {
-    return invoke<Page>('rankings_page', { name: profile, mode, season: view!.season, offset });
+    return ipc.rankingsPage(profile, mode, view!.season, offset);
   }
 
   async function loadUp() {

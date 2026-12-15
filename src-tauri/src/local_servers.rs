@@ -17,7 +17,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ServerView {
     #[serde(flatten)]
     info: ServerInfo,
@@ -44,6 +44,7 @@ fn get(name: &str) -> R<ServerInfo> {
 
 /// The servers STILLSUIT runs, with their state and the profiles using them.
 #[tauri::command]
+#[specta::specta]
 pub async fn servers_list() -> R<Vec<ServerView>> {
     let all = Profiles::load().map_err(err)?;
     async_runtime::spawn_blocking(move || {
@@ -60,7 +61,7 @@ pub async fn servers_list() -> R<Vec<ServerView>> {
 }
 
 /// A server taken over: a local profile with its own compose file.
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct TakenOver {
     profile: String,
     compose_file: String,
@@ -89,6 +90,7 @@ fn live_state(file: &std::path::Path, service: &str, port: Option<u16>) -> (Opti
 
 /// The servers taken over (local profiles with their own compose file).
 #[tauri::command]
+#[specta::specta]
 pub async fn servers_taken_over() -> R<Vec<TakenOver>> {
     let all = Profiles::load().map_err(err)?;
     async_runtime::spawn_blocking(move || {
@@ -117,7 +119,7 @@ fn add_profile(all: &mut Profiles, base: &str, url: String, server: Option<Strin
     Ok(name)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct Created {
     server: ServerInfo,
     profile: String,
@@ -125,6 +127,7 @@ pub struct Created {
 
 /// A new, empty server with a profile of the same name.
 #[tauri::command]
+#[specta::specta]
 pub fn server_create(name: String) -> R<Created> {
     let name = name.trim().to_string();
     let info = servers::create(&name, None, None).map_err(err)?;
@@ -134,6 +137,8 @@ pub fn server_create(name: String) -> R<Created> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn server_start(name: String) -> R<String> {
     let info = get(&name)?;
     async_runtime::spawn_blocking(move || servers::start(&info, &Keyring).map(|_| format!("Server {} is starting (port {}).", info.name, info.port)))
@@ -143,6 +148,8 @@ pub async fn server_start(name: String) -> R<String> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn server_stop(name: String) -> R<String> {
     let info = get(&name)?;
     async_runtime::spawn_blocking(move || servers::stop(&info).map(|_| format!("Server {} stopped; its world is kept.", info.name)))
@@ -151,7 +158,8 @@ pub async fn server_stop(name: String) -> R<String> {
         .map_err(err)
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, specta::Type)]
+#[serde(rename = "ServerLine")] // its name in the UI bindings (another type has the same)
 struct Line {
     server: String,
     line: String,
@@ -159,6 +167,7 @@ struct Line {
 
 /// Updates one of our servers; the output comes as `server-update` events (as for a profile's server).
 #[tauri::command]
+#[specta::specta]
 pub async fn server_update_named(app: AppHandle, name: String) -> R<String> {
     let info = get(&name)?;
     let who = name.clone();
@@ -176,6 +185,7 @@ pub async fn server_update_named(app: AppHandle, name: String) -> R<String> {
 /// Removes a server of ours. With `delete_world` its world (volume) goes too, for good. Profiles that use it are
 /// deleted with it (and their stored logins) when `with_profiles` is set; otherwise they block the removal.
 #[tauri::command]
+#[specta::specta]
 pub async fn server_remove(name: String, delete_world: bool, with_profiles: bool) -> R<String> {
     let all = Profiles::load().map_err(err)?;
     let users = users_of(&all, &name);
@@ -204,12 +214,14 @@ pub async fn server_remove(name: String, delete_world: bool, with_profiles: bool
 
 /// What an existing compose setup is (read only).
 #[tauri::command]
+#[specta::specta]
 pub async fn server_inspect(file: String) -> R<Existing> {
     async_runtime::spawn_blocking(move || servers::inspect(std::path::Path::new(&file))).await.map_err(err)?.map_err(err)
 }
 
 /// Take over: a local profile that keeps using the existing compose file.
 #[tauri::command]
+#[specta::specta]
 pub async fn server_take_over(file: String, profile: String) -> R<String> {
     let e = server_inspect(file.clone()).await?;
     let url = format!("http://127.0.0.1:{}", e.port.unwrap_or(servers::DEFAULT_PORT));
@@ -222,6 +234,7 @@ pub async fn server_take_over(file: String, profile: String) -> R<String> {
 /// Move in: copy the existing server's world into a new server of ours (the old one is only read), with a profile.
 /// What happens comes as `server-import` events.
 #[tauri::command]
+#[specta::specta]
 pub async fn server_move_in(app: AppHandle, file: String, name: String) -> R<Created> {
     let name = name.trim().to_string();
     let n = name.clone();

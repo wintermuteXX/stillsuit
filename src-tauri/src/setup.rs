@@ -32,7 +32,7 @@ fn some(s: Option<String>) -> Option<String> {
     s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, specta::Type)]
 pub struct ProfileInput {
     pub kind: Kind,
     pub url: String,
@@ -54,7 +54,7 @@ pub struct ProfileInput {
     pub build_command: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ProfileDetail {
     pub name: String,
     pub is_default: bool,
@@ -66,11 +66,14 @@ pub struct ProfileDetail {
 
 /// True before the first profile was ever saved (the wizard then opens).
 #[tauri::command]
+#[specta::specta]
 pub fn first_run() -> bool {
     !Profiles::path().exists()
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn profile_details() -> R<Vec<ProfileDetail>> {
     stillsuit_core::mybots::adopt_from_profiles();
     let all = load()?;
@@ -90,6 +93,7 @@ pub fn profile_details() -> R<Vec<ProfileDetail>> {
 
 /// Creates or updates a profile; with `original` set to another name, renames it (and moves its secret).
 #[tauri::command]
+#[specta::specta]
 pub fn profile_save(original: Option<String>, name: String, input: ProfileInput) -> R<()> {
     let name = name.trim().to_string();
     if !valid_name(&name) {
@@ -141,6 +145,8 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn profile_delete(name: String) -> R<()> {
     let mut all = load()?;
     all.remove(&name).map_err(err)?;
@@ -149,6 +155,8 @@ pub fn profile_delete(name: String) -> R<()> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn profile_default(name: String) -> R<()> {
     let mut all = load()?;
     all.resolve(Some(&name)).map_err(err)?;
@@ -158,6 +166,7 @@ pub fn profile_default(name: String) -> R<()> {
 
 /// Checks the password or token with the server and stores it in the keychain. Returns the username.
 #[tauri::command]
+#[specta::specta]
 pub async fn profile_login(name: String, secret: String) -> R<String> {
     let all = load()?;
     let (name, p) = all.resolve(Some(&name)).map_err(err)?;
@@ -165,12 +174,15 @@ pub async fn profile_login(name: String, secret: String) -> R<String> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn profile_logout(name: String) -> R<()> {
     setup::logout(&name, &Keyring).map_err(err)
 }
 
 /// Logs a profile in with a username and password, switching it to password login (local servers start without).
 #[tauri::command]
+#[specta::specta]
 pub async fn profile_login_as(name: String, username: String, password: String) -> R<String> {
     let username = username.trim().to_string();
     if username.is_empty() {
@@ -199,6 +211,7 @@ fn local_cli(name: &str) -> R<server::ServerCli> {
 
 /// The players on a local server (not Invader, Source Keeper or bots STILLSUIT placed for a scenario).
 #[tauri::command]
+#[specta::specta]
 pub async fn local_players(name: String) -> R<Vec<String>> {
     let cli = local_cli(&name)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -216,6 +229,7 @@ pub async fn local_players(name: String) -> R<Vec<String>> {
 /// Sets a new password for a player on a local server (screepsmod-auth, through the server's CLI), then logs the
 /// profile in with it. The password goes to the server over stdin, not on a command line, and is not logged.
 #[tauri::command]
+#[specta::specta]
 pub async fn local_set_password(name: String, username: String, password: String) -> R<String> {
     if password.len() < 8 {
         return Err("the password needs 8 or more characters".into());
@@ -252,6 +266,7 @@ fn auto_player(p: &Profile) -> String {
 /// profile's username, else "player") through the server's CLI, creating the player first if there is none, and keeps
 /// it in the keychain. Only for local servers; the UI asks first.
 #[tauri::command]
+#[specta::specta]
 pub async fn local_auto_login(name: String) -> R<String> {
     let all = load()?;
     let (name, p) = all.resolve(Some(&name)).map(|(n, p)| (n, p.clone())).map_err(err)?;
@@ -271,6 +286,7 @@ pub async fn local_auto_login(name: String) -> R<String> {
 
 /// Creates a player account on the profile's server (screepsmod-auth), then logs the profile in with it.
 #[tauri::command]
+#[specta::specta]
 pub async fn account_create(name: String, username: String, password: String) -> R<String> {
     let mut all = load()?;
     let (name, p) = all.resolve(Some(&name)).map(|(n, p)| (n, p.clone())).map_err(err)?;
@@ -283,7 +299,7 @@ pub async fn account_create(name: String, username: String, password: String) ->
     setup::login(&name, &p, &password, &Keyring).await.map_err(err)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct LocalSetup {
     pub dir: String,
     pub written: Vec<String>,
@@ -291,6 +307,8 @@ pub struct LocalSetup {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn local_status() -> LocalSetup {
     let dir = paths::managed_server_dir();
     LocalSetup {
@@ -302,6 +320,7 @@ pub fn local_status() -> LocalSetup {
 
 /// Writes the managed server's files (keeping existing ones) and stores the Steam key if one is given.
 #[tauri::command]
+#[specta::specta]
 pub fn local_setup(steam_key: Option<String>) -> R<LocalSetup> {
     if let Some(key) = some(steam_key) {
         if key.len() != 32 || !key.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -319,6 +338,8 @@ pub fn local_setup(steam_key: Option<String>) -> R<LocalSetup> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn docker_checks() -> Vec<Check> {
     doctor::docker_checks(&RealSystem)
 }
@@ -326,6 +347,7 @@ pub fn docker_checks() -> Vec<Check> {
 /// A question with OK and Cancel (or own labels) in a native dialog; true for OK. The webview's `window.confirm` is
 /// replaced by the dialog plugin with one that returns a promise, so `if (!confirm(…))` never stops; the UI asks here.
 #[tauri::command]
+#[specta::specta]
 pub async fn confirm_dialog(app: AppHandle, message: String, ok: Option<String>, cancel: Option<String>) -> bool {
     use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
     let buttons = match (ok, cancel) {
@@ -340,6 +362,8 @@ pub async fn confirm_dialog(app: AppHandle, message: String, ok: Option<String>,
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn pick_folder(app: AppHandle, title: String) -> R<Option<String>> {
     tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title(title).blocking_pick_folder())
         .await
@@ -348,6 +372,8 @@ pub async fn pick_folder(app: AppHandle, title: String) -> R<Option<String>> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn pick_file(app: AppHandle, title: String) -> R<Option<String>> {
     tauri::async_runtime::spawn_blocking(move || {
         app.dialog().file().set_title(title).add_filter("Compose file", &["yml", "yaml"]).blocking_pick_file()
@@ -359,6 +385,7 @@ pub async fn pick_file(app: AppHandle, title: String) -> R<Option<String>> {
 
 /// Opens an https link in the system browser (help pages such as the Steam key or token page).
 #[tauri::command]
+#[specta::specta]
 pub fn open_url(app: AppHandle, url: String) -> R<()> {
     use tauri_plugin_opener::OpenerExt;
     if !url.starts_with("https://") {
@@ -367,7 +394,7 @@ pub fn open_url(app: AppHandle, url: String) -> R<()> {
     app.opener().open_url(url, None::<&str>).map_err(err)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct LinksView {
     pub groups: Vec<stillsuit_core::links::Group>,
     pub user_file: String,
@@ -376,6 +403,7 @@ pub struct LinksView {
 
 /// The Links tab: shipped links plus the user's `links.toml`.
 #[tauri::command]
+#[specta::specta]
 pub fn links_list() -> LinksView {
     let (groups, problem) = stillsuit_core::links::load();
     LinksView { groups, user_file: stillsuit_core::links::user_path().display().to_string(), problem }
@@ -383,11 +411,12 @@ pub fn links_list() -> LinksView {
 
 /// Examples from the official API documentation, read from docs.screeps.com at runtime (cached for a week).
 #[tauri::command]
+#[specta::specta]
 pub async fn api_examples(refresh: bool) -> stillsuit_core::docs::Examples {
     stillsuit_core::docs::examples(refresh).await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct UiPrefsView {
     pub prefs: stillsuit_core::ui_prefs::UiPrefs,
     pub file: String,
@@ -396,12 +425,15 @@ pub struct UiPrefsView {
 
 /// The tab bar's settings: hidden tabs and own tabs.
 #[tauri::command]
+#[specta::specta]
 pub fn ui_prefs_get() -> UiPrefsView {
     let (prefs, problem) = stillsuit_core::ui_prefs::UiPrefs::load();
     UiPrefsView { prefs, file: stillsuit_core::ui_prefs::path().display().to_string(), problem }
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn ui_prefs_save(prefs: stillsuit_core::ui_prefs::UiPrefs) -> R<()> {
     prefs.save().map_err(err)
 }
@@ -409,6 +441,7 @@ pub fn ui_prefs_save(prefs: stillsuit_core::ui_prefs::UiPrefs) -> R<()> {
 /// Opens a web page (an own tab that does not allow embedding) in a window of its own. The window is in no
 /// capability, so the page gets no access to the app's commands.
 #[tauri::command]
+#[specta::specta]
 pub fn open_web_window(app: AppHandle, name: String, url: String) -> R<()> {
     use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
     if !url.starts_with("https://") {

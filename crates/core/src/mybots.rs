@@ -16,6 +16,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MyBot {
     pub name: String,
     /// Folder with the built code that goes up.
@@ -26,6 +27,7 @@ pub struct MyBot {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 struct File {
     #[serde(default, rename = "bot")]
     bots: Vec<MyBot>,

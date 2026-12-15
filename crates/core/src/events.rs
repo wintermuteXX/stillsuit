@@ -12,6 +12,7 @@ use serde_json::Value;
 pub const STRUCTURED_PREFIX: &str = "@stillsuit ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Console,
@@ -21,6 +22,7 @@ pub enum Source {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Event {
     pub source: Source,
     /// `log`, `error`, `result` for console lines; `attack`, `nuke`, `rcl`, `room-lost`, `room-gained` from the

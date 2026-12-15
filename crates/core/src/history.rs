@@ -13,6 +13,8 @@ pub const KEEP_FOR: i64 = 30 * 24 * 3600;
 const HOUR: i64 = 3600;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "HistorySeries")] // its name in the UI bindings (another type has the same)
 pub struct Series {
     /// `(unix seconds, value)`, recent.
     #[serde(default)]
@@ -61,6 +63,7 @@ impl Series {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct History {
     #[serde(default)]
     pub series: BTreeMap<String, Series>,

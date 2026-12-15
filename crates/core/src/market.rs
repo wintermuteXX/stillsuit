@@ -52,6 +52,7 @@ async fn get(s: &Session, path: &str, fresh: bool) -> Result<Value> {
 /// One traded resource. Private servers send the number of orders (and how many buy or sell); the MMO sends the
 /// amount on offer and the average price instead, sometimes twice for one resource (merged here).
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct IndexEntry {
     pub resource: String,
     pub count: f64,
@@ -143,6 +144,7 @@ pub async fn money_page(s: &Session, page: u32, fresh: bool) -> Result<(Value, b
 /// A trade by hand. The server has no HTTP call for these: the official client runs `Game.market.*` in the console,
 /// and so does STILLSUIT. The answer comes back as a console line starting with `[STILLSUIT market]`.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Trade {
     /// Buy from a sell order or sell to a buy order; `room` is the terminal that sends or receives.
@@ -204,6 +206,7 @@ pub async fn trade(s: &Session, t: &Trade) -> Result<()> {
 
 /// The player's terminal in a room: what it holds and how many ticks until it can send again.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Terminal {
     pub store: std::collections::BTreeMap<String, u64>,
     pub cooldown: u64,

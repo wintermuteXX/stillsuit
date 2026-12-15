@@ -10,6 +10,7 @@ use crate::{err, CmdResult, profile, AppState, session_on, session};
 
 /// A summary of every own room of the profile's player, one part per shard with rooms (one part on private servers).
 #[tauri::command]
+#[specta::specta]
 pub async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<Vec<stillsuit_core::empire::Empire>> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -18,6 +19,7 @@ pub async fn empire_get(state: State<'_, AppState>, name: String) -> CmdResult<V
 
 /// The player's global power level and power creeps.
 #[tauri::command]
+#[specta::specta]
 pub async fn power_get(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::power::PowerView> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -26,7 +28,7 @@ pub async fn power_get(state: State<'_, AppState>, name: String) -> CmdResult<st
 
 // ---- world map ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct WorldInfo {
     shard: Option<String>,
     /// Size in rooms.
@@ -39,6 +41,7 @@ pub struct WorldInfo {
 
 /// What the world map needs to start: the world's size, who the player is and where their rooms are.
 #[tauri::command]
+#[specta::specta]
 pub async fn world_info(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<WorldInfo> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -58,6 +61,7 @@ pub async fn world_info(state: State<'_, AppState>, name: String, shard: Option<
 
 /// One block of 20 × 20 rooms of the map (kept 15 minutes; `fresh` asks again).
 #[tauri::command]
+#[specta::specta]
 pub async fn world_block(state: State<'_, AppState>, name: String, shard: Option<String>, bx: i32, by: i32, fresh: bool) -> CmdResult<Vec<stillsuit_core::worldmap::MapRoom>> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -67,6 +71,7 @@ pub async fn world_block(state: State<'_, AppState>, name: String, shard: Option
 
 /// Sources and the like of one room (read once per session).
 #[tauri::command]
+#[specta::specta]
 pub async fn world_room(state: State<'_, AppState>, name: String, shard: Option<String>, room: String) -> CmdResult<stillsuit_core::worldmap::RoomFacts> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -76,6 +81,7 @@ pub async fn world_room(state: State<'_, AppState>, name: String, shard: Option<
 
 /// A player's World and Power rank this season (kept 5 minutes).
 #[tauri::command]
+#[specta::specta]
 pub async fn world_ranks(state: State<'_, AppState>, name: String, username: String) -> CmdResult<stillsuit_core::worldmap::Ranks> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -87,6 +93,7 @@ pub async fn world_ranks(state: State<'_, AppState>, name: String, username: Str
 /// A room action by hand (flag, construction site, safe mode, unclaim, destroy, suicide, first spawn, respawn).
 /// Intents act in the next tick.
 #[tauri::command]
+#[specta::specta]
 pub async fn room_action(state: State<'_, AppState>, name: String, shard: Option<String>, action: stillsuit_core::actions::RoomAction) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -95,6 +102,7 @@ pub async fn room_action(state: State<'_, AppState>, name: String, shard: Option
 
 /// "normal", "lost" or "empty" (no spawn yet).
 #[tauri::command]
+#[specta::specta]
 pub async fn world_status(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<String> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -103,6 +111,7 @@ pub async fn world_status(state: State<'_, AppState>, name: String, shard: Optio
 
 /// A free flag name from the server.
 #[tauri::command]
+#[specta::specta]
 pub async fn flag_name(state: State<'_, AppState>, name: String, shard: Option<String>) -> CmdResult<String> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -113,6 +122,7 @@ pub async fn flag_name(state: State<'_, AppState>, name: String, shard: Option<S
 
 /// One of the server's own statistics per room over 8, 180 or 1440 minutes a value (kept 5 minutes; `fresh` asks again).
 #[tauri::command]
+#[specta::specta]
 pub async fn overview_get(state: State<'_, AppState>, name: String, interval: u32, stat: String, fresh: bool) -> CmdResult<stillsuit_core::overview::Overview> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -121,7 +131,7 @@ pub async fn overview_get(state: State<'_, AppState>, name: String, interval: u3
 
 // ---- shards ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ShardsView {
     /// The shard things start on (the profile's, or the one with the most rooms); none on private servers.
     start: Option<String>,
@@ -130,6 +140,7 @@ pub struct ShardsView {
 
 /// The profile's shards (MMO): rooms, CPU, whether in use, colour. Empty on private servers.
 #[tauri::command]
+#[specta::specta]
 pub async fn shards_get(state: State<'_, AppState>, name: String) -> CmdResult<ShardsView> {
     let (name, p) = profile(Some(&name))?;
     if p.auth == Auth::None {
@@ -142,6 +153,7 @@ pub async fn shards_get(state: State<'_, AppState>, name: String) -> CmdResult<S
 
 /// Sets a shard's colour (`#rrggbb`), or goes back to the palette's with none.
 #[tauri::command]
+#[specta::specta]
 pub fn shard_color_set(name: String, shard: String, color: Option<String>) -> CmdResult<()> {
     let mut all = Profiles::load().map_err(err)?;
     let p = all.profiles.get_mut(&name).ok_or_else(|| format!("no profile {name}"))?;

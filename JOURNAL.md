@@ -2302,3 +2302,31 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   verified, replaced the AppImage and restarted into 0.4.2: works. The user deleted the AppImage afterwards (so no
   checksum of the replaced file). Not tried: .deb/.rpm (dpkg/rpm with root), Windows, macOS (#2).
 - User confirmed the map on the local server; #54 closed.
+
+## 2026-12-15: #50 the UI's command types generated from Rust
+
+- tauri-specta 2.0.0-rc.29 (exact pins: specta =2.0.0-rc.28, specta-typescript =0.0.15; rc.30 wants Tauri 2.13,
+  not out yet). Core types derive `specta::Type` behind a `specta` feature (the CLI does not pull it in); the app's
+  148 commands carry `#[specta::specta]` and are registered through `collect_commands!` (the `dev_*` hooks only in
+  debug builds and untyped).
+- ui/src/bindings.ts is generated: `commands.*` with the real argument names and types, plus every type the
+  commands take and give. A cargo test (`bindings_up_to_date`) fails when it is out of date;
+  `STILLSUIT_WRITE_BINDINGS=1 cargo test -p stillsuit-app bindings` writes it. CI runs `cargo test`, so it is
+  checked there.
+- Export choices: 64-bit integers as `number` (what JSON gave before; specta forbids them by default), floats as
+  `number` (Rust sends no NaN/Infinity), types split in `_Serialize` (what Rust sends) and `_Deserialize` (what it
+  takes: optional fields are optional).
+- Name clashes made distinct for TypeScript (serde container rename, no effect on JSON): PiperVoiceView,
+  PiperStatus, BotSource, HistorySeries, ServerLine, BenchLine, BenchServerView. links `Group.links`: was renamed
+  only for reading (`link`), which the one-type export refuses; now `alias = "link"` (reads both).
+- UI: all 154 `invoke('…', {…})` calls became `ipc.…(…)` (script, by the argument names; none unknown, so no
+  argument had drifted). api.ts's hand-written types that the bindings have are now aliases of them (44); the
+  inputs (profile, fishbowl config, UI prefs, bot entry, console commands) take the `_Deserialize` types. The type
+  check then found real differences in hand-written copies: union strings that Rust sends as plain strings, fields
+  Rust leaves out instead of null (bot build image/command), JSON from the server typed as `Value` (market orders,
+  money: cast where the UI reads them), Highscores indexing ticks_to with a string. Piper's dynamic command names
+  became typed calls. selftest.ts keeps raw invokes (it drives the dev hooks).
+- Tests: new vitest `bindings.test.ts` (the demo answers only commands that exist); noConfirm skips the generated
+  file. svelte-check 0 errors, vitest 41, cargo test 148 (with the bindings test), clippy -D warnings (debug and
+  release) clean. Mock checked in the browser: every page opens, no console errors, market/highscores/bots/links/
+  settings show their data.

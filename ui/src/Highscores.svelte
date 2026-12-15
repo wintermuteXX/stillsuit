@@ -62,7 +62,7 @@
     load();
   }
 
-  const perRun = (s: Score) => s.runs.map((r) => (r.reached ? String(r.ticks_to[String(s.target_rcl)] ?? '?') : r.error ? '✘' : `–`)).join(' · ');
+  const perRun = (s: Score) => s.runs.map((r) => (r.reached ? String(r.ticks_to[s.target_rcl] ?? '?') : r.error ? '✘' : `–`)).join(' · ');
   const levels = (s: Score) => {
     const best = s.runs.find((r) => r.reached) ?? s.runs[0];
     return best ? Object.entries(best.ticks_to).map(([l, t]) => `RCL ${l}: ${t}`).join(', ') : '';

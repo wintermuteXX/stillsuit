@@ -15,6 +15,7 @@ const INVADER: &str = "2";
 const KEEPER: &str = "3";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct RoomSummary {
     pub room: String,
     pub level: u32,
@@ -43,6 +44,7 @@ pub struct RoomSummary {
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Empire {
     /// The shard (MMO); none on private servers.
     pub shard: Option<String>,

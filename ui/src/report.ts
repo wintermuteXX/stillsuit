@@ -1,6 +1,6 @@
+import { commands as ipc } from './bindings';
 // Reporting a problem: GitHub issues are the way (no e-mail address). The report is sent by the reporter's own GitHub
 // account in the browser; the app holds no token.
-import { invoke } from '@tauri-apps/api/core';
 import { openExternal } from './api';
 
 export const REPO = 'https://github.com/wintermuteXX/stillsuit';
@@ -20,7 +20,7 @@ export function bugReportUrl(version: string, system: string) {
  */
 export async function reportProblem(): Promise<{ text: string; error: boolean }> {
   try {
-    const d = await invoke<{ info: { version: string; os: string; arch: string }; text: string }>('diag_get');
+    const d = await ipc.diagGet();
     const copied = await navigator.clipboard.writeText(d.text).then(() => true, () => false);
     openExternal(bugReportUrl(d.info.version, `${d.info.os} (${d.info.arch})`));
     return copied

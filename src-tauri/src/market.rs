@@ -6,7 +6,7 @@ use crate::{err, CmdResult, profile, AppState, session_on, session};
 
 // ---- market ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct MarketView {
     index: Vec<stillsuit_core::market::IndexEntry>,
     my_orders: serde_json::Value,
@@ -21,6 +21,7 @@ pub struct MarketView {
 /// The market overview: traded resources, own orders, credits and their history. Answers are reused for a few
 /// minutes (the MMO allows 60 market requests an hour each); `fresh` asks again.
 #[tauri::command]
+#[specta::specta]
 pub async fn market_overview(state: State<'_, AppState>, name: String, fresh: bool, shard: Option<String>) -> CmdResult<MarketView> {
     use stillsuit_core::market;
     let (name, p) = profile(Some(&name))?;
@@ -38,6 +39,7 @@ pub async fn market_overview(state: State<'_, AppState>, name: String, fresh: bo
 /// A trade by hand (deal, new order, cancel, new price, more amount), run in the console of `shard`; the game's
 /// answer comes as a console line. Forgets the kept market answers.
 #[tauri::command]
+#[specta::specta]
 pub async fn market_trade(state: State<'_, AppState>, name: String, shard: Option<String>, trade: stillsuit_core::market::Trade) -> CmdResult<()> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
@@ -46,13 +48,14 @@ pub async fn market_trade(state: State<'_, AppState>, name: String, shard: Optio
 
 /// What the player's terminal in a room holds (for the trade panel's amounts); null without a terminal.
 #[tauri::command]
+#[specta::specta]
 pub async fn market_terminal(state: State<'_, AppState>, name: String, shard: Option<String>, room: String) -> CmdResult<Option<stillsuit_core::market::Terminal>> {
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
     stillsuit_core::market::terminal(&s, &room).await.map_err(err)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct MoneyPage {
     list: serde_json::Value,
     more: bool,
@@ -60,6 +63,7 @@ pub struct MoneyPage {
 
 /// An older page of the credit history (page 0 comes with the overview). Each page is one market request.
 #[tauri::command]
+#[specta::specta]
 pub async fn market_money(state: State<'_, AppState>, name: String, page: u32) -> CmdResult<MoneyPage> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
@@ -67,7 +71,7 @@ pub async fn market_money(state: State<'_, AppState>, name: String, page: u32) -
     Ok(MoneyPage { list, more })
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct MarketResource {
     orders: serde_json::Value,
     stats: serde_json::Value,
@@ -75,6 +79,7 @@ pub struct MarketResource {
 
 /// One resource: its open orders and daily statistics.
 #[tauri::command]
+#[specta::specta]
 pub async fn market_resource(state: State<'_, AppState>, name: String, resource: String, fresh: bool, shard: Option<String>) -> CmdResult<MarketResource> {
     use stillsuit_core::market;
     let (name, p) = profile(Some(&name))?;
@@ -86,7 +91,7 @@ pub async fn market_resource(state: State<'_, AppState>, name: String, resource:
 
 // ---- rankings (MMO leaderboards) ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct RankingsView {
     seasons: Vec<stillsuit_core::leaderboard::Season>,
     season: String,
@@ -105,6 +110,7 @@ pub struct RankingsView {
 /// A board as it first opens: the seasons, the player's place and history, and the page around that place.
 /// `season` `None`: the newest. Answers are reused for 5 minutes; `fresh` asks again.
 #[tauri::command]
+#[specta::specta]
 pub async fn rankings_get(state: State<'_, AppState>, name: String, mode: String, season: Option<String>, fresh: bool) -> CmdResult<RankingsView> {
     use stillsuit_core::leaderboard as lb;
     let (name, p) = profile(Some(&name))?;
@@ -136,6 +142,7 @@ pub async fn rankings_get(state: State<'_, AppState>, name: String, mode: String
 
 /// Another page of a board while scrolling.
 #[tauri::command]
+#[specta::specta]
 pub async fn rankings_page(state: State<'_, AppState>, name: String, mode: String, season: String, offset: u64) -> CmdResult<stillsuit_core::leaderboard::Page> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;

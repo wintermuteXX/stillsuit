@@ -15,6 +15,7 @@ const MAX_CODE: usize = 20_000;
 const MAX_COMMANDS: usize = 500;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct Command {
     pub name: String,
@@ -25,6 +26,7 @@ pub struct Command {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct CommandFile {
     #[serde(default, rename = "command")]
@@ -33,6 +35,7 @@ pub struct CommandFile {
 
 /// The JSON file for import and export.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Exported {
     pub format: String,
     pub version: u32,

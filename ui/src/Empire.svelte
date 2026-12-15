@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { onDestroy, untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current, multi, colorOf } from './scope.svelte';
 
   // All own rooms at a glance. Rooms with warnings come first. Refreshed every minute while the tab is open (one
@@ -32,7 +32,7 @@
     error = '';
     try {
       const name = profile;
-      const got = await invoke<Empire[]>('empire_get', { name });
+      const got = await ipc.empireGet(name);
       if (name === profile) parts = got;
       at = new Date();
     } catch (e) {

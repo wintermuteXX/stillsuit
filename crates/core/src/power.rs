@@ -39,6 +39,7 @@ pub fn power_name(id: u32) -> &'static str {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Power {
     pub id: u32,
     pub name: String,
@@ -46,6 +47,7 @@ pub struct Power {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PowerCreep {
     pub id: String,
     pub name: String,
@@ -66,6 +68,7 @@ pub struct PowerCreep {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PowerView {
     /// Power processed in all, the GPL points.
     pub power: f64,

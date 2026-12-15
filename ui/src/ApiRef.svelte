@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { tick } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { ago, openExternal } from './api';
   import { blocks, highlight } from './doc';
 
@@ -44,7 +44,7 @@
   let exLoading = $state(false);
   async function loadExamples(refresh: boolean) {
     exLoading = true;
-    ex = await invoke<Examples>('api_examples', { refresh }).catch((e) => ({ examples: {}, fetched: 0, problem: String(e) }));
+    ex = await ipc.apiExamples(refresh).catch((e) => ({ examples: {}, fetched: 0, problem: String(e) }));
     exLoading = false;
   }
   loadExamples(false);

@@ -70,6 +70,7 @@ fn check(mode: &str, season: &str) -> Result<()> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Season {
     pub id: String,
     pub name: String,
@@ -89,6 +90,7 @@ pub fn parse_seasons(v: &Value) -> Vec<Season> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Entry {
     /// Counted from 1.
     pub rank: u64,
@@ -101,6 +103,7 @@ pub struct Entry {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Page {
     /// Players on this board this season.
     pub count: u64,
@@ -137,6 +140,7 @@ pub fn parse_page(v: &Value) -> Page {
 
 /// One season's result of one player.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Standing {
     pub season: String,
     /// Counted from 1.

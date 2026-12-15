@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { commands as ipc } from './bindings';
   export type Money = {
     _id?: string; date: string; tick?: number; shard?: string; type: string; change: number; balance: number;
     // Deals carry the deal; fees carry what the fee was for (Screeps server, market fees):
@@ -14,7 +15,6 @@
 </script>
 
 <script lang="ts">
-  import { invoke } from '@tauri-apps/api/core';
   import { api, fishbowl, ago } from './api';
   import { resourceName } from './fishbowl/objectInfo';
   import { multi, colorOf } from './scope.svelte';
@@ -58,9 +58,9 @@
     loading = true;
     error = '';
     try {
-      const v = await invoke<{ list: Money[] | null; more: boolean }>('market_money', { name: profile, page: page + 1 });
+      const v = await ipc.marketMoney(profile, page + 1);
       const seen = new Set([...first, ...older].map((m) => m._id ?? m.date));
-      older = [...older, ...(v.list ?? []).filter((m) => !seen.has(m._id ?? m.date))];
+      older = [...older, ...((v.list ?? []) as unknown as Money[]).filter((m) => !seen.has(m._id ?? m.date))];
       page += 1;
       more = v.more;
     } catch (e) {

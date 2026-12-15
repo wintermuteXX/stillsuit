@@ -8,6 +8,7 @@ use crate::{paths, Error, Result};
 pub const SHIPPED: &str = include_str!("../../../links/default.toml");
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct Link {
     pub title: String,
@@ -20,14 +21,16 @@ pub struct Link {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct Group {
     pub name: String,
-    #[serde(default, rename(deserialize = "link"))]
+    #[serde(default, alias = "link")] // [[link]] in the file, `links` in the UI
     pub links: Vec<Link>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct LinkFile {
     #[serde(default, rename(deserialize = "group"))]

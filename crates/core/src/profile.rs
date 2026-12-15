@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::{paths, Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// A private server on this machine, run through Docker Compose.
@@ -22,6 +23,7 @@ pub enum Kind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Auth {
     #[default]
@@ -33,6 +35,7 @@ pub enum Auth {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Profile {
     pub kind: Kind,
     pub url: String,
@@ -143,6 +146,7 @@ impl Profile {
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Profiles {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<String>,

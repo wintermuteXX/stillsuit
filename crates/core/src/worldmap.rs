@@ -33,6 +33,7 @@ pub const KEEP: Duration = Duration::from_secs(15 * 60);
 const CDN: &str = "https://d3os7yery2usni.cloudfront.net/map";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MapRoom {
     pub room: String,
     /// False outside the world's borders.
@@ -133,6 +134,7 @@ pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<Vec<Map
 
 /// What the map does not tell about a room, from its objects.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct RoomFacts {
     pub sources: usize,
     pub controller: bool,
@@ -168,6 +170,7 @@ pub async fn room_facts(s: &Session, room: &str) -> Result<RoomFacts> {
 
 /// A player's place on the World and Power boards of this season (counted from 1), if ranked.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Ranks {
     pub season: String,
     pub world: Option<u64>,

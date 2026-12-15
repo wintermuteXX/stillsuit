@@ -16,6 +16,7 @@ pub const DOCS_URL: &str = "https://docs.screeps.com/api/";
 const MAX_AGE: u64 = 7 * 24 * 3600;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Examples {
     /// Anchor -> examples (plain JavaScript text).
     pub examples: BTreeMap<String, Vec<String>>,

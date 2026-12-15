@@ -53,6 +53,7 @@ pub fn tail(n: usize) -> Vec<String> {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ProfileInfo {
     pub name: String,
     pub kind: String,
@@ -108,6 +109,7 @@ pub fn memory_mb() -> Option<(f64, f64)> {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Diagnostics {
     pub version: String,
     pub os: String,

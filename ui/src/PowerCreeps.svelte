@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current, colorOf } from './scope.svelte';
 
   // The account's global power level (GPL) and its power creeps, to look at: creating, upgrading, renaming and
@@ -25,7 +25,7 @@
     error = '';
     try {
       const name = profile;
-      const got = await invoke<View>('power_get', { name });
+      const got = await ipc.powerGet(name);
       if (name === profile) view = got;
       at = new Date();
     } catch (e) {

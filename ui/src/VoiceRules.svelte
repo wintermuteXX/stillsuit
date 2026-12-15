@@ -1,19 +1,17 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
+  import type * as B from './bindings';
   import { onDestroy, untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope } from './scope.svelte';
   import type { ProfileView } from './api';
 
   // The voice rules of a profile, edited here instead of in TOML: which events are spoken, what is said, how often,
   // and the voice itself. Saved for this profile alone (rules/<profile>.toml) or for all profiles (rules.toml);
   // voice that runs uses them at once. A file written by hand is kept once as .toml.bak.
-  type Rule = {
-    name: string; event?: string | null; pattern?: string | null; say: string; say_many?: string | null;
-    priority: number; merge: number; cooldown: number; urgent: boolean;
-  };
-  type VoiceConfig = { backend: string; voice?: string | null; rate?: number | null };
-  type RuleFile = { quiet_hours?: string | null; voice: VoiceConfig; rule: Rule[] };
-  type Editable = { file: RuleFile; scope: 'profile' | 'all' | 'default'; path: string | null };
+  type Rule = B.Rule_Serialize;
+  type VoiceConfig = B.VoiceConfig_Serialize;
+  type RuleFile = B.RuleFile_Serialize;
+  type Editable = B.Editable_Serialize;
   type Hit = { line: string; groups: [string, string][] };
 
   let { profiles }: { profiles: ProfileView[] } = $props();
@@ -70,7 +68,7 @@
     if (!profile) return;
     msg = null;
     try {
-      ed = await invoke<Editable>('rules_get', { name: profile });
+      ed = await ipc.rulesGet(profile);
       take(ed.file);
       all = ed.scope === 'all';
       saved = snapshot();
@@ -86,7 +84,7 @@
   });
 
   async function defaults() {
-    take(await invoke<RuleFile>('rules_defaults'));
+    take(await ipc.rulesDefaults());
     msg = { text: 'The built-in rules are loaded; save to use them.', error: false };
   }
 
@@ -107,7 +105,7 @@
     msg = null;
     try {
       const forAll = all;
-      const path = await invoke<string>('rules_save', { name: profile, all: forAll, file: out() });
+      const path = await ipc.rulesSave(profile, forAll, out());
       await load();
       msg = { text: `Saved to ${path}${forAll ? ' (all profiles without rules of their own)' : ''}. Voice that runs uses them now.`, error: false };
     } catch (e) {
@@ -141,7 +139,7 @@
   async function tryRule(i: number) {
     const f = out();
     try {
-      const said = await invoke<string>('rules_try', { rule: f.rule[i], line: pat?.i === i && pat.sample.trim() ? pat.sample : null, config: f.voice });
+      const said = await ipc.rulesTry(f.rule[i], pat?.i === i && pat.sample.trim() ? pat.sample : null, f.voice);
       tryMsg = { ...tryMsg, [i]: `Says: “${said}”` };
     } catch (e) {
       tryMsg = { ...tryMsg, [i]: String(e) };
@@ -154,7 +152,7 @@
     const sample = pat?.i === i ? pat.sample : '';
     pat = { i, sample, recent: 0, hits: null, error: '' };
     try {
-      const v = await invoke<{ recent: number; hits: Hit[] }>('rules_pattern', { name: profile, pattern: r.pattern, extra: sample ? [sample] : [] });
+      const v = await ipc.rulesPattern(profile, r.pattern, sample ? [sample] : []);
       pat = { i, sample, recent: v.recent, hits: v.hits, error: '' };
     } catch (e) {
       pat = { i, sample, recent: 0, hits: null, error: String(e) };

@@ -38,7 +38,7 @@ struct Running {
 }
 
 /// What the map shows for a room.
-#[derive(Clone, Default, Serialize)]
+#[derive(Clone, Default, Serialize, specta::Type)]
 pub struct RoomOwner {
     pub owner: Option<String>,
     pub level: Option<u64>,
@@ -85,14 +85,14 @@ impl Default for Fishbowl {
     }
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 pub struct RoomChange {
     pub profile: String,
     pub room: String,
     pub reason: String,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 pub struct RoomUpdate {
     pub room: String,
     pub objects: Vec<serde_json::Value>,
@@ -102,14 +102,14 @@ pub struct RoomUpdate {
     pub visual: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct Ranked {
     pub room: String,
     pub score: f64,
     pub reasons: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct FishbowlStatus {
     pub profile: Option<String>,
     /// The shard shown (MMO).
@@ -128,7 +128,7 @@ pub struct FishbowlStatus {
     pub player: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct MapCell {
     pub room: String,
     /// `None` when unknown (no login and not scanned).

@@ -26,7 +26,9 @@ use crate::{deploy::MAX_BYTES, paths, Error, Result};
 const MAX_DOWNLOAD: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+#[serde(rename = "BotSource")] // its name in the UI bindings (another type has the same)
 pub enum Source {
     Npm {
         package: String,
@@ -54,6 +56,7 @@ pub enum Source {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct BotEntry {
     pub id: String,
@@ -203,6 +206,7 @@ pub fn remove_user(id: &str) -> Result<()> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Installed {
     pub id: String,
     pub version: String,

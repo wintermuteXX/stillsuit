@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { commands as ipc, type Value } from './bindings';
   // Kept while the app runs, so leaving the tab and coming back neither loses the view nor reads Memory again:
   // per profile, what was loaded last.
   type Loaded = { base: string; data: unknown; open: Set<string> };
@@ -8,7 +9,6 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current, multi, colorOf, target } from './scope.svelte';
 
   // Memory and memory segments of a profile's player. Read once when a profile is first shown, then only on request:
@@ -75,7 +75,7 @@
     notice = null;
     try {
       const path = base.trim();
-      data = await invoke('memory_get', { name: profile, path, shard });
+      data = await ipc.memoryGet(profile, path, shard);
       loadedBase = path;
       open = new Set(['']);
       loadedFor.set(key, { base: path, data, open });
@@ -197,7 +197,7 @@
     checking = true;
     notice = null;
     try {
-      const now = await invoke('memory_get', { name: profile, path, shard });
+      const now = await ipc.memoryGet(profile, path, shard);
       const changed = stable(now) !== stable(at(rel)) ? { now } : undefined;
       confirm = { kind, path, value, changed };
     } catch (e) {
@@ -256,7 +256,7 @@
     editError = '';
     checking = true;
     try {
-      const now = await invoke('memory_get', { name: profile, path: newPath, shard });
+      const now = await ipc.memoryGet(profile, newPath, shard);
       confirm = { kind: 'save', path: newPath, value, create: true, changed: now === null || now === undefined ? undefined : { now } };
     } catch (e) {
       notice = { text: `Could not check the current value: ${e}`, error: true };
@@ -287,7 +287,7 @@
     const c = confirm;
     confirm = null;
     try {
-      await invoke('memory_set', { name: profile, path: c.path, value: c.kind === 'save' ? c.value : null, shard });
+      await ipc.memorySet(profile, c.path, c.kind === 'save' ? (c.value as Value) : null, shard);
       notice = { text: `${c.create ? 'Created' : c.kind === 'save' ? 'Written' : 'Deleted'}: ${c.path}. The game applies it in your bot's next tick; load again to see it.`, error: false };
       if (c.create) newPath = null;
     } catch (e) {
@@ -309,7 +309,7 @@
     segMsg = null;
     segConfirm = false;
     try {
-      segText = (await invoke<string | null>('segment_get', { name: profile, segment, shard })) ?? '';
+      segText = (await ipc.segmentGet(profile, segment, shard)) ?? '';
       try {
         segEdit = JSON.stringify(JSON.parse(segText), null, 2);
       } catch {
@@ -330,7 +330,7 @@
       out = JSON.stringify(JSON.parse(segEdit));
     } catch {}
     try {
-      await invoke('segment_set', { name: profile, segment, data: out, shard });
+      await ipc.segmentSet(profile, segment, out, shard);
       segText = out;
       segMsg = { text: `Segment ${segment} written.`, error: false };
     } catch (e) {

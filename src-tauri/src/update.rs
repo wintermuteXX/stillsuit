@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 pub struct UpdateInfo {
     pub current: String,
     pub version: String,
@@ -35,6 +35,7 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
 /// Debug builds: download and verify the update without installing it. Returns the size in bytes.
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[specta::specta]
 pub async fn dev_update_download(app: AppHandle) -> Result<usize, String> {
     let update = updater(&app)?.check().await.map_err(|e| e.to_string())?.ok_or("no update")?;
     let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
@@ -77,12 +78,15 @@ pub async fn check_and_announce(app: &AppHandle, quiet_when_current: bool) {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
     check(&app).await
 }
 
 /// Downloads, verifies the signature, installs and restarts.
 #[tauri::command]
+#[specta::specta]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
     let updater = updater(&app)?;
     let update = updater.check().await.map_err(|e| e.to_string())?.ok_or("already up to date")?;

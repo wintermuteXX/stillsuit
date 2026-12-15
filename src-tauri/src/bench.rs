@@ -28,7 +28,7 @@ pub struct BenchState {
     running: Mutex<Option<String>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct BotView {
     pub entry: BotEntry,
     pub version: String,
@@ -40,6 +40,8 @@ pub struct BotView {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn bots_list() -> Vec<BotView> {
     let user = bots::user_ids();
     bots::catalogue()
@@ -57,18 +59,21 @@ pub fn bots_list() -> Vec<BotView> {
 
 /// Works out a catalogue entry from a folder path or a web address (not saved yet).
 #[tauri::command]
+#[specta::specta]
 pub async fn bot_detect(input: String) -> R<BotEntry> {
     bots::detect(&input).await.map_err(err)
 }
 
 /// Saves a user entry to `<config>/bots/<id>.toml`.
 #[tauri::command]
+#[specta::specta]
 pub fn bot_save(entry: BotEntry) -> R<String> {
     bots::save_user(&entry).map(|p| p.display().to_string()).map_err(err)
 }
 
 /// Removes a user entry from the list (and its fetched code).
 #[tauri::command]
+#[specta::specta]
 pub fn bot_delete_entry(id: String) -> R<()> {
     if !bots::user_ids().contains(&id) {
         return Err(format!("{id} is a shipped bot; only bots you added can be removed from the list"));
@@ -76,13 +81,16 @@ pub fn bot_delete_entry(id: String) -> R<()> {
     bots::remove_user(&id).map_err(err)
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
+#[serde(rename = "BenchLine")] // its name in the UI bindings (another type has the same)
 struct Line {
     topic: String,
     line: String,
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn bot_get(app: AppHandle, st: State<'_, BenchState>, id: String) -> R<Installed> {
     let entry = bots::find(&id).map_err(err)?;
     {
@@ -104,11 +112,13 @@ pub async fn bot_get(app: AppHandle, st: State<'_, BenchState>, id: String) -> R
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn bot_remove(id: String) -> R<()> {
     bots::remove(&id).map_err(err)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct BenchView {
     pub spec: BenchmarkSpec,
     pub best: Option<Score>,
@@ -116,6 +126,8 @@ pub struct BenchView {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn bench_list() -> Vec<BenchView> {
     benchmark::list()
         .into_iter()
@@ -127,20 +139,24 @@ pub fn bench_list() -> Vec<BenchView> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn bench_scores(name: String) -> Vec<Score> {
     benchmark::highscores(&name)
 }
 
-#[derive(Serialize)]
-pub struct ServerView {
+#[derive(Serialize, specta::Type)]
+pub struct BenchServerView {
     pub url: String,
     pub up: bool,
     pub running: Option<String>,
 }
 
 #[tauri::command]
-pub async fn bench_server_status(st: State<'_, BenchState>) -> R<ServerView> {
-    Ok(ServerView {
+
+#[specta::specta]
+pub async fn bench_server_status(st: State<'_, BenchState>) -> R<BenchServerView> {
+    Ok(BenchServerView {
         url: benchmark::bench_url(),
         up: Api::new(&benchmark::bench_url()).version().await.is_ok(),
         running: st.running.lock().await.clone(),
@@ -148,6 +164,8 @@ pub async fn bench_server_status(st: State<'_, BenchState>) -> R<ServerView> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn bench_server(app: AppHandle, up: bool) -> R<()> {
     if up {
         let emitter = app.clone();
@@ -164,6 +182,7 @@ pub async fn bench_server(app: AppHandle, up: bool) -> R<()> {
 
 /// Runs a benchmark for each contender in turn (bot ids, or `@profile:<name>`).
 #[tauri::command]
+#[specta::specta]
 pub async fn bench_run(app: AppHandle, st: State<'_, BenchState>, name: String, contenders: Vec<String>) -> R<Vec<Score>> {
     let spec = benchmark::find(&name).map_err(err)?;
     let parsed: Vec<Contender> = contenders.iter().map(|c| Contender::parse(c)).collect::<Result<_, _>>().map_err(err)?;

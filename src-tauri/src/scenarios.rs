@@ -16,7 +16,7 @@ pub struct ScenarioRunner {
     running: Mutex<Option<String>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ScenarioItem {
     pub name: String,
     pub about: String,
@@ -34,7 +34,7 @@ pub struct ScenarioItem {
     pub last: Option<Report>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 struct LogLine {
     scenario: String,
     line: String,
@@ -84,11 +84,15 @@ fn items() -> Vec<ScenarioItem> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn scenario_list() -> Vec<ScenarioItem> {
     items()
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn scenario_reports(name: String) -> Vec<Report> {
     let mut r = scenario::load_reports(&name);
     let keep = r.len().saturating_sub(10);
@@ -97,12 +101,15 @@ pub fn scenario_reports(name: String) -> Vec<Report> {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub async fn scenario_running(runner: State<'_, ScenarioRunner>) -> Result<Option<String>, String> {
     Ok(runner.running.lock().await.clone())
 }
 
 /// Runs a listed scenario (the UI can only pick files from the list, not any path).
 #[tauri::command]
+#[specta::specta]
 pub async fn scenario_run(app: AppHandle, runner: State<'_, ScenarioRunner>, path: String, profile: Option<String>, bot: Option<String>) -> Result<Report, String> {
     let bot = bot.filter(|b| !b.is_empty()).map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose().map_err(|e| e.to_string())?;
     let item = items().into_iter().find(|i| i.path == path).ok_or("unknown scenario file")?;
@@ -152,7 +159,7 @@ fn readable(path: &str) -> R<PathBuf> {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ScenarioFile {
     pub path: String,
     /// The bare file name (`x.toml`).
@@ -165,6 +172,7 @@ pub struct ScenarioFile {
 
 /// Reads a scenario file or its test code.
 #[tauri::command]
+#[specta::specta]
 pub fn scenario_read(path: String) -> R<ScenarioFile> {
     let p = readable(&path)?;
     let text = std::fs::read_to_string(&p).map_err(err)?;
@@ -181,11 +189,12 @@ pub fn scenario_read(path: String) -> R<ScenarioFile> {
 
 /// Checks a scenario's text as the runner would: `None` when it is fine, else what is wrong.
 #[tauri::command]
+#[specta::specta]
 pub fn scenario_check(text: String) -> Option<String> {
     scenario::check_text(&text).err()
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct Templates {
     names: Vec<String>,
     /// The format in short (shown beside the editor).
@@ -193,12 +202,15 @@ pub struct Templates {
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn scenario_templates() -> Templates {
     Templates { names: scenario::templates(), reference: scenario::REFERENCE }
 }
 
 /// A new scenario of yours: from a template ("empty", "smoke", …) or as a copy of a listed scenario (`from_path`).
 #[tauri::command]
+#[specta::specta]
 pub fn scenario_create(name: String, template: Option<String>, from_path: Option<String>) -> R<String> {
     let name = name.trim().to_string();
     if items().iter().any(|i| i.name == name) {
@@ -217,6 +229,7 @@ pub fn scenario_create(name: String, template: Option<String>, from_path: Option
 
 /// Saves one of your scenario files (bare file name in your folder); returns what the check says for a scenario.
 #[tauri::command]
+#[specta::specta]
 pub fn scenario_save(file: String, text: String) -> R<Option<String>> {
     scenario::save_file(&file, &text).map_err(err)?;
     Ok(if file.ends_with(".toml") { scenario::check_text(&text).err() } else { None })
@@ -224,12 +237,14 @@ pub fn scenario_save(file: String, text: String) -> R<Option<String>> {
 
 /// Deletes one of your scenario files; its reports stay.
 #[tauri::command]
+#[specta::specta]
 pub fn scenario_delete(file: String) -> R<()> {
     scenario::delete_file(&file).map_err(err)
 }
 
 /// Opens your scenario folder in the file manager.
 #[tauri::command]
+#[specta::specta]
 pub fn scenario_open_folder(app: AppHandle) -> R<()> {
     use tauri_plugin_opener::OpenerExt;
     let dir = scenario::own_dir();

@@ -16,6 +16,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum SocketEvent {
     Connected,

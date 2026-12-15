@@ -8,6 +8,7 @@ use crate::{err, CmdResult, profile, VoiceRuntime};
 
 /// The voice rules a profile uses, and where they come from (its own file, the shared one, or the defaults).
 #[tauri::command]
+#[specta::specta]
 pub fn rules_get(name: String) -> CmdResult<stillsuit_core::rules::Editable> {
     let (name, _) = profile(Some(&name))?;
     stillsuit_core::rules::editable(&name).map_err(err)
@@ -15,12 +16,14 @@ pub fn rules_get(name: String) -> CmdResult<stillsuit_core::rules::Editable> {
 
 /// The built-in default rules, to start over from.
 #[tauri::command]
+#[specta::specta]
 pub fn rules_defaults() -> CmdResult<stillsuit_core::rules::RuleFile> {
     stillsuit_core::rules::RuleFile::parse(stillsuit_core::rules::DEFAULT_RULES, std::path::Path::new("rules/default.toml")).map_err(err)
 }
 
 /// Checks and saves rules for the profile alone or for all profiles; voice that runs picks them up at once.
 #[tauri::command]
+#[specta::specta]
 pub async fn rules_save(app: AppHandle, voice: State<'_, VoiceRuntime>, name: String, all: bool, file: stillsuit_core::rules::RuleFile) -> CmdResult<String> {
     let (name, _) = profile(Some(&name))?;
     let path = stillsuit_core::rules::save(if all { None } else { Some(&name) }, &file).map_err(err)?;
@@ -36,6 +39,7 @@ pub async fn rules_save(app: AppHandle, voice: State<'_, VoiceRuntime>, name: St
 
 /// Says what a rule would say (sample values, or the groups of `line`), with the voice settings being edited.
 #[tauri::command]
+#[specta::specta]
 pub fn rules_try(voice: State<'_, VoiceRuntime>, rule: stillsuit_core::rules::Rule, line: Option<String>, config: stillsuit_core::rules::VoiceConfig) -> CmdResult<String> {
     let text = stillsuit_core::rules::try_text(&rule, line.as_deref()).map_err(err)?;
     voice.speaker.set_config(config);
@@ -45,6 +49,7 @@ pub fn rules_try(voice: State<'_, VoiceRuntime>, rule: stillsuit_core::rules::Ru
 
 /// Which lines a pattern matches: the last console lines of the profile (while voice runs for it) and `extra`.
 #[tauri::command]
+#[specta::specta]
 pub async fn rules_pattern(voice: State<'_, VoiceRuntime>, name: String, pattern: String, extra: Vec<String>) -> CmdResult<RulesPattern> {
     let mut lines = voice.recent_lines(&name);
     let recent = lines.len();
@@ -53,7 +58,7 @@ pub async fn rules_pattern(voice: State<'_, VoiceRuntime>, name: String, pattern
     Ok(RulesPattern { recent, hits })
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct RulesPattern {
     /// How many recent lines were tried (0 while voice does not run for the profile).
     recent: usize,

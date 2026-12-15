@@ -35,6 +35,7 @@ fn default_sample() -> u64 {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct BenchmarkSpec {
     pub name: String,
@@ -95,6 +96,7 @@ pub fn find(name: &str) -> Result<BenchmarkSpec> {
 
 /// Who is measured.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", content = "id", rename_all = "lowercase")]
 pub enum Contender {
     /// A fetched bot from the catalogue.
@@ -153,6 +155,7 @@ impl Contender {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct RunResult {
     /// Tick (since the start of the run) at which each RCL was first reached.
     pub ticks_to: BTreeMap<u8, u64>,
@@ -163,6 +166,7 @@ pub struct RunResult {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Score {
     pub benchmark: String,
     pub contender: Contender,

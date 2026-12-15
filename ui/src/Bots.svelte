@@ -195,8 +195,8 @@
           <label>Modules folder <input bind:value={draft.source.modules} /></label>
           {#if draft.source.kind === 'git'}
             <label>Commit <input value={draft.source.commit.slice(0, 12)} readonly /></label>
-            <label>Build image <input value={draft.source.image ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.image = e.currentTarget.value || null)} placeholder="none: no build" /></label>
-            <label class="wide">Build command <input value={draft.source.build ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.build = e.currentTarget.value || null)} placeholder="none: the repository has the modules" /></label>
+            <label>Build image <input value={draft.source.image ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.image = e.currentTarget.value || undefined)} placeholder="none: no build" /></label>
+            <label class="wide">Build command <input value={draft.source.build ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.build = e.currentTarget.value || undefined)} placeholder="none: the repository has the modules" /></label>
           {:else if draft.source.kind === 'npm'}
             <label>Version <input bind:value={draft.source.version} /></label>
           {/if}

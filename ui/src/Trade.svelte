@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc, type Trade_Deserialize } from './bindings';
   import { onDestroy, untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import type { ConsoleEvent } from './api';
   import { resourceName } from './fishbowl/objectInfo';
@@ -83,7 +83,7 @@
     stockState = 'loading';
     const t = setTimeout(async () => {
       try {
-        const v = await invoke<Terminal | null>('market_terminal', { name: profile, shard: sh, room: r });
+        const v = await ipc.marketTerminal(profile, sh, r);
         if (seq !== stockSeq) return;
         stock = v;
         stockState = v ? '' : 'none';
@@ -170,7 +170,7 @@
     answer = null;
     const a = action;
     const r = needsRoom ? room : null;
-    const trade =
+    const trade: Trade_Deserialize =
       a.kind === 'deal' ? { kind: 'deal', order: a.order._id, amount, room: r }
       : a.kind === 'create' ? { kind: 'create', buy: a.buy, resource, price, amount, room: r }
       : a.kind === 'change_price' ? { kind: 'change_price', order: a.order._id, price }
@@ -191,7 +191,7 @@
       ondone();
     });
     try {
-      await invoke('market_trade', { name: profile, shard: on, trade });
+      await ipc.marketTrade(profile, on, trade);
       sent = true;
       answer = { text: 'Sent; waiting for the game’s answer…', ok: true };
       waitTimer = setTimeout(() => {

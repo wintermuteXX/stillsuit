@@ -20,6 +20,7 @@ pub const PACE: usize = 100;
 const MAX_WAIT: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct EndpointLimit {
     pub host: String,
     pub endpoint: String,

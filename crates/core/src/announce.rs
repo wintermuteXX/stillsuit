@@ -12,6 +12,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "notice", rename_all = "lowercase")]
 pub enum Notice {
     /// Every event from the monitor, for display.

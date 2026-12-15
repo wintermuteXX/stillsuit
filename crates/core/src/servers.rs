@@ -25,6 +25,7 @@ const META: &str = "server.toml";
 const LAUNCHER: &str = "screepers/screeps-launcher:latest";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ServerInfo {
     pub name: String,
     /// Folder with docker-compose.yml and config.yml.
@@ -52,6 +53,7 @@ impl ServerInfo {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 struct Meta {
     port: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -327,6 +329,7 @@ fn strip_ansi(s: &str) -> String {
 
 /// What an existing compose setup is made of, as far as moving it in goes.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Existing {
     pub compose_file: PathBuf,
     pub project: String,

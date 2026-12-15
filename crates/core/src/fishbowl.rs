@@ -124,6 +124,7 @@ const STRUCTURES: &[&str] = &[
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Scored {
     pub room: String,
     pub score: f64,
@@ -245,6 +246,7 @@ pub fn parse_own_rooms(v: &Value, shard: Option<&str>) -> Vec<String> {
 // ---- chooser ----
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Decision {
     pub room: String,
     pub reason: String,
@@ -422,6 +424,7 @@ impl Chooser {
 pub const PINNED_FLOOR: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Preset {
     /// All parts count the same.
@@ -440,6 +443,7 @@ pub enum Preset {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default, deny_unknown_fields)]
 pub struct Weights {
     pub combat: f64,
@@ -473,6 +477,7 @@ impl Preset {
 
 /// A console rule: a line matching `pattern` boosts the room in its named group `room`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct BoostRule {
     pub name: String,
@@ -487,6 +492,7 @@ fn default_rule_boost() -> f64 {
 
 /// Fishbowl settings of one profile (`<config>/fishbowl/<profile>.toml`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default, deny_unknown_fields)]
 pub struct FishbowlConfig {
     pub preset: Preset,

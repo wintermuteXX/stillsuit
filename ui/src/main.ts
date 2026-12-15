@@ -1,7 +1,7 @@
+import { commands as ipc } from './bindings';
 import { mount } from 'svelte';
 import App from './Shell.svelte';
 import './app.css';
-import { invoke } from '@tauri-apps/api/core';
 import { watchAppearance } from './theme';
 
 // Light or dark and the highlight colour (Settings → Appearance), before anything is drawn.
@@ -9,7 +9,7 @@ watchAppearance();
 
 // Errors nothing else caught go to the app's log file (Settings → Diagnostics), so a bug report can show them.
 function report(message: string) {
-  invoke('diag_log', { level: 'error', message }).catch(() => {});
+  ipc.diagLog('error', message).catch(() => {});
 }
 window.addEventListener('error', (e) => report(`${e.message} (${e.filename}:${e.lineno})`));
 window.addEventListener('unhandledrejection', (e) => report(`unhandled: ${e.reason instanceof Error ? e.reason.stack ?? e.reason.message : String(e.reason)}`));

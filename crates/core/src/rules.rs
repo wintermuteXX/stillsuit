@@ -33,6 +33,7 @@ use crate::{events::Event, paths, Error, Result};
 pub const DEFAULT_RULES: &str = include_str!("../../../rules/default.toml");
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct VoiceConfig {
     #[serde(default)]
@@ -45,6 +46,7 @@ pub struct VoiceConfig {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "kebab-case")]
 pub enum Backend {
     #[default]
@@ -66,6 +68,7 @@ fn default_merge() -> u64 {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     pub name: String,
@@ -87,6 +90,7 @@ pub struct Rule {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(deny_unknown_fields)]
 pub struct RuleFile {
     #[serde(default)]
@@ -174,6 +178,7 @@ struct Pending {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Utterance {
     pub rule: String,
     pub text: String,
@@ -285,6 +290,7 @@ pub fn local_minute() -> u16 {
 
 /// Where a profile's rules come from, for the editor.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Editable {
     pub file: RuleFile,
     /// "profile" (`rules/<profile>.toml`), "all" (`rules.toml`) or "default" (built in, no file yet).
@@ -393,6 +399,7 @@ pub fn try_text(rule: &Rule, line: Option<&str>) -> Result<String> {
 
 /// A line a pattern matches, with its named groups.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PatternHit {
     pub line: String,
     pub groups: Vec<(String, String)>,

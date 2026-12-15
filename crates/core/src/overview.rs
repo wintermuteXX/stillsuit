@@ -38,6 +38,7 @@ pub fn valid_interval(i: u32) -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Series {
     pub shard: String,
     pub room: String,
@@ -47,6 +48,7 @@ pub struct Series {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Overview {
     pub interval: u32,
     pub stat: String,

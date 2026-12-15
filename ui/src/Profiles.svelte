@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { ask } from './ask';
   import { untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { api, setup, openExternal, mybots, type Auth, type Check, type Kind, type LocalServer, type MyBot, type ProfileDetail, servers } from './api';
   import ShardColors from './ShardColors.svelte';
@@ -92,7 +92,7 @@
   let respawn = $state<string | null>(null);
   async function doRespawn() {
     if (respawn?.trim().toUpperCase() !== 'RESPAWN') return;
-    await act('respawn', () => invoke('room_action', { name: original!, shard: null, action: { kind: 'respawn' } }), 'Respawned: pick a room on the world map and place your first spawn from the room view');
+    await act('respawn', () => ipc.roomAction(original!, null, { kind: 'respawn' }), 'Respawned: pick a room on the world map and place your first spawn from the room view');
     respawn = null;
   }
 

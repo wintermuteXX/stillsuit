@@ -26,6 +26,7 @@ const TOP: [&str; 5] = ["profiles.toml", "ui.toml", "links.toml", "rules.toml", 
 const DIRS: [(&str, &[&str]); 4] = [("rules", &["toml"]), ("fishbowl", &["toml"]), ("scenarios", &["toml", "js"]), ("benchmarks", &["toml"])];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Bundle {
     pub format: String,
     pub version: u32,
@@ -42,6 +43,7 @@ pub struct Bundle {
 
 /// What an import would do with one file.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Change {
     pub path: String,
     /// "new", "changed" or "same".

@@ -33,13 +33,13 @@ pub struct VoiceRuntime {
     recent: Arc<StdMutex<VecDeque<Envelope>>>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, specta::Type)]
 pub struct Envelope {
     pub profile: String,
     pub notice: Notice,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct VoiceView {
     pub profile: Option<String>,
     pub rules_from: Option<String>,

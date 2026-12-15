@@ -48,6 +48,7 @@ pub const ARCHIVES: [Archive; 2] = [
 
 /// A voice of the fixed list.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Voice {
     /// e.g. `de_DE-thorsten-medium`.
     pub id: &'static str,
@@ -218,6 +219,8 @@ pub fn player() -> Option<&'static str> {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "PiperVoiceView")] // its name in the UI bindings (another type has the same)
 pub struct VoiceView {
     #[serde(flatten)]
     pub voice: Voice,
@@ -225,6 +228,8 @@ pub struct VoiceView {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename = "PiperStatus")] // its name in the UI bindings (another type has the same)
 pub struct Status {
     /// Piper runs on this machine (Linux, x86_64 or aarch64).
     pub supported: bool,

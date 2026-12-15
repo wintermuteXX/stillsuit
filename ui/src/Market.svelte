@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current, multi, colorOf, target } from './scope.svelte';
   import { groupStore, resourceName } from './fishbowl/objectInfo';
   import LineChart from './LineChart.svelte';
@@ -52,7 +52,8 @@
     loading = 'overview';
     error = '';
     try {
-      overview = await invoke<Overview>('market_overview', { name: profile, fresh, shard });
+      // The orders and money are the server's JSON as it is (`Value` on the Rust side).
+      overview = (await ipc.marketOverview(profile, fresh, shard)) as unknown as Overview;
     } catch (e) {
       error = String(e);
       overview = null;
@@ -65,7 +66,7 @@
     loading = 'resource';
     error = '';
     try {
-      detail = await invoke('market_resource', { name: profile, resource: r, fresh, shard });
+      detail = (await ipc.marketResource(profile, r, fresh, shard)) as unknown as { orders: Order[] | null; stats: Stat[] | null };
     } catch (e) {
       error = String(e);
       detail = null;

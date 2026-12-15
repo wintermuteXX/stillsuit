@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { invoke } from '@tauri-apps/api/core';
+  import { commands as ipc } from './bindings';
   import { openExternal } from './api';
 
   type Link = { title: string; url: string; about: string; tags?: string[] };
@@ -10,7 +10,7 @@
   let view = $state<View | null>(null);
   let q = $state('');
 
-  invoke<View>('links_list').then((v) => (view = v)).catch(() => {});
+  ipc.linksList().then((v) => (view = v)).catch(() => {});
 
   const shown = $derived.by((): Group[] => {
     const needle = q.trim().toLowerCase();

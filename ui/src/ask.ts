@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { commands as ipc } from './bindings';
 
 /**
  * Asks a yes/no question and waits for the answer: true for OK. Use this, never `window.confirm`: in the app the
@@ -7,7 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
  */
 export async function ask(message: string, ok?: string, cancel?: string): Promise<boolean> {
   try {
-    return (await invoke<boolean>('confirm_dialog', { message, ok: ok ?? null, cancel: cancel ?? null })) === true;
+    return (await ipc.confirmDialog(message, ok ?? null, cancel ?? null)) === true;
   } catch {
     // No answer is no.
     return false;

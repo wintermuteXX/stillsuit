@@ -35,7 +35,7 @@ fn read_limited(path: &std::path::Path, max: u64, what: &str) -> CmdResult<Strin
 
 // ---- settings to another computer (export / import) ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct SettingsFile {
     path: String,
     app_version: String,
@@ -51,6 +51,7 @@ fn read_settings(path: &std::path::Path) -> CmdResult<stillsuit_core::settings_i
 
 /// Writes the settings to a file the user picks. Returns its path, or nothing when the dialog was cancelled.
 #[tauri::command]
+#[specta::specta]
 pub async fn settings_export(app: AppHandle, ui: std::collections::BTreeMap<String, String>) -> CmdResult<Option<String>> {
     let b = stillsuit_core::settings_io::export(ui).map_err(err)?;
     let text = serde_json::to_string_pretty(&b).map_err(err)?;
@@ -62,6 +63,7 @@ pub async fn settings_export(app: AppHandle, ui: std::collections::BTreeMap<Stri
 
 /// Lets the user pick a settings file and tells what importing it would change (nothing is written yet).
 #[tauri::command]
+#[specta::specta]
 pub async fn settings_open(app: AppHandle) -> CmdResult<Option<SettingsFile>> {
     let Some(file) = open_dialog(app, "Import STILLSUIT settings", "STILLSUIT settings").await? else { return Ok(None) };
     let b = read_settings(&file)?;
@@ -73,6 +75,7 @@ pub async fn settings_open(app: AppHandle) -> CmdResult<Option<SettingsFile>> {
 /// Imports the chosen files of a settings file (read again, checked again). Returns the backup folder of the
 /// replaced files, if any.
 #[tauri::command]
+#[specta::specta]
 pub async fn settings_import(path: String, only: Vec<String>) -> CmdResult<Option<String>> {
     let b = read_settings(std::path::Path::new(&path))?;
     let backup = stillsuit_core::settings_io::apply(&b, &only).map_err(err)?;
@@ -82,24 +85,29 @@ pub async fn settings_import(path: String, only: Vec<String>) -> CmdResult<Optio
 
 // ---- console commands: shipped ones, own ones (commands.toml), import and export ----
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct ConsoleCommands {
     shipped: Vec<Command>,
     own: Vec<Command>,
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn commands_get() -> CmdResult<ConsoleCommands> {
     Ok(ConsoleCommands { shipped: console_cmds::shipped(), own: console_cmds::own().map_err(err)? })
 }
 
 #[tauri::command]
+
+#[specta::specta]
 pub fn commands_save(own: Vec<Command>) -> CmdResult<()> {
     console_cmds::save(&own).map_err(err)
 }
 
 /// Writes the own commands to a file the user picks; returns its path (none when cancelled).
 #[tauri::command]
+#[specta::specta]
 pub async fn commands_export(app: AppHandle) -> CmdResult<Option<String>> {
     let own = console_cmds::own().map_err(err)?;
     let text = console_cmds::export(&own).map_err(err)?;
@@ -108,7 +116,7 @@ pub async fn commands_export(app: AppHandle) -> CmdResult<Option<String>> {
     Ok(Some(p.display().to_string()))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct CommandsImported {
     added: usize,
     replaced: usize,
@@ -117,6 +125,7 @@ pub struct CommandsImported {
 
 /// Reads a commands file the user picks and adds its commands to the own ones (same name: replaced).
 #[tauri::command]
+#[specta::specta]
 pub async fn commands_import(app: AppHandle) -> CmdResult<Option<CommandsImported>> {
     let Some(p) = open_dialog(app, "Import console commands", "STILLSUIT commands").await? else { return Ok(None) };
     let text = read_limited(&p, 2_000_000, "STILLSUIT commands file")?;

@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { commands as ipc } from './bindings';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { scope, current, target, colorOf } from './scope.svelte';
 
   // The world map of a shard or server: terrain from the official map pictures (MMO) or drawn from the server's own
@@ -110,7 +110,7 @@
     if (!profile) return;
     const name = profile;
     try {
-      const got = await invoke<Info>('world_info', { name, shard });
+      const got = await ipc.worldInfo(name, shard);
       if (name !== profile) return;
       info = got;
       const home = got.own.map(parse).filter((p) => !!p);
@@ -186,7 +186,7 @@
       pending.add(key);
       loading++;
       try {
-        const got = await invoke<MapRoom[]>('world_block', { name, shard, bx, by, fresh });
+        const got = await ipc.worldBlock(name, shard, bx, by, fresh);
         if (name !== profile) return;
         for (const r of got) rooms.set(r.room, r);
         blocks = { ...blocks, [key]: true };
@@ -503,7 +503,7 @@
       const highway = kindOf(room)?.includes('ighway');
       if (!highway && !(k in untrack(() => facts))) {
         try {
-          const f = await invoke<Facts>('world_room', { name, shard: sh, room });
+          const f = await ipc.worldRoom(name, sh, room);
           facts = { ...facts, [k]: f };
         } catch {
           facts = { ...facts, [k]: 'failed' };
@@ -511,7 +511,7 @@
       }
       if (owner && owner !== INVADER && !(owner in untrack(() => ranks))) {
         try {
-          const r = await invoke<Ranks>('world_ranks', { name, username: owner });
+          const r = await ipc.worldRanks(name, owner);
           ranks = { ...ranks, [owner]: r };
         } catch {
           ranks = { ...ranks, [owner]: 'failed' };
