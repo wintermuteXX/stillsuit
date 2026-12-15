@@ -22,14 +22,16 @@
 //!
 //! [[step]]
 //! at = 0                     # tick offset
-//! console = 'Memory.target = "W1N3"'   # or: cli = '...' (server CLI JavaScript)
+//! console = 'Memory.target = "W1N3"'   # or: cli = '...' (server CLI JavaScript; $me is your player's id)
 //!
 //! [[check]]
 //! name = "target towers"
 //! room = "W1N3"
-//! count = { type = "tower", user = "Target" }   # user: me, any, or a player name
+//! count = { type = "tower", user = "Target" }   # user: me, any, or a player name; sum = "store.energy" adds up
+//!                                               #   that field of the objects instead of counting them
 //! expect = "== 0"
 //! stop = true                # end the run as soon as this holds
+//! always = false             # true: must hold at every sample, not only at the end
 //! # other kinds: rcl = true (needs room) | errors = true | event = "type" | console = 'regex' | memory = "a.b"
 //! ```
 
@@ -121,6 +123,19 @@ pub struct CountSpec {
     pub ty: Option<String>,
     #[serde(default)]
     pub user: Option<String>,
+    /// Instead of counting the objects, add up this field of them (a dotted path, e.g. "store.energy").
+    #[serde(default)]
+    pub sum: Option<String>,
+}
+
+/// The number at a dotted path in an object (`store.energy`); 0 when it is missing.
+fn number_at(o: &Value, path: &str) -> f64 {
+    path.split('.').try_fold(o, |v, k| v.get(k)).and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+/// A cli step's command with `$me` replaced by your player's id (as a JavaScript string).
+pub fn cli_command(command: &str, me_id: &str) -> String {
+    command.replace("$me", &js(me_id))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -130,6 +145,9 @@ pub struct CheckSpec {
     pub expect: String,
     #[serde(default)]
     pub stop: bool,
+    /// Must hold at every sample, not only at the end (e.g. "no creep of yours ever died there").
+    #[serde(default)]
+    pub always: bool,
     #[serde(default)]
     pub room: Option<String>,
     #[serde(default)]
@@ -251,6 +269,8 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("tower-target.toml", include_str!("../../../scenarios/tower-target.toml")),
     ("towers.js", include_str!("../../../scenarios/towers.js")),
     ("fresh-start.toml", include_str!("../../../scenarios/fresh-start.toml")),
+    ("raid-drain.toml", include_str!("../../../scenarios/raid-drain.toml")),
+    ("keeper-gap.toml", include_str!("../../../scenarios/keeper-gap.toml")),
 ];
 
 /// Copies the examples into `<config>/scenarios`, keeping files that exist. Returns the files written.
@@ -352,14 +372,16 @@ keep = false                 # keep the player afterwards
 [[step]]                     # at a tick: one of console or cli
 at = 0
 console = 'Memory.target = "W1N3"'
-# cli = 'storage.db...'      # server CLI JavaScript
+# cli = 'storage.db...'      # server CLI JavaScript; $me is your player's id
 
 [[check]]                    # sampled; all must hold at the end
 name = "target towers"
 room = "W1N3"
 count = { type = "tower", user = "Target" }  # user: me, any, a name
+# count = { type = "tower", user = "Target", sum = "store.energy" }  # add up a field instead
 expect = "== 0"              # == != < <= > >= with a number or text
 stop = true                  # end the run once this holds
+# always = true              # must hold at every sample, not only at the end
 # instead of count, one of:
 #   rcl = true (needs room)   errors = true
 #   event = "attack"          console = 'regex'
@@ -646,14 +668,15 @@ impl Ctx<'_> {
                 Some(u) => Some(self.user_id(u).await?.unwrap_or_else(|| format!("<unknown {u}>"))),
                 None => None,
             };
-            let n = self
-                .objects(room)
-                .await?
+            let objects = self.objects(room).await?;
+            let matching = objects
                 .iter()
                 .filter(|o| count.ty.as_deref().is_none_or(|t| o["type"] == t))
-                .filter(|o| user.as_deref().is_none_or(|u| o["user"] == u))
-                .count();
-            return Ok(json!(n));
+                .filter(|o| user.as_deref().is_none_or(|u| o["user"] == u));
+            return Ok(match &count.sum {
+                Some(path) => json!(matching.map(|o| number_at(o, path)).sum::<f64>()),
+                None => json!(matching.count()),
+            });
         }
         if c.rcl {
             let room = c.room.as_deref().expect("validated");
@@ -897,7 +920,7 @@ pub async fn run(
                     session.console(c).await?;
                     log(&format!("tick {tick}: console {c}"));
                 } else if let Some(c) = &s.cli {
-                    let out = cli_run(&ctx.cli, c.clone()).await?;
+                    let out = cli_run(&ctx.cli, cli_command(c, &ctx.me_id)).await?;
                     log(&format!("tick {tick}: cli → {}", out.chars().take(120).collect::<String>()));
                 }
                 events.lock().unwrap().push((tick, Event::new(Source::Server, "step", None, format!("step at {}", s.at))));
@@ -961,7 +984,15 @@ pub async fn run(
                 .iter()
                 .zip(&specs)
                 .zip(last)
-                .map(|((c, e), v)| CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: holds(e, &v), value: v })
+                .enumerate()
+                .map(|(i, ((c, e), v))| {
+                    // `always`: the first sample where it did not hold, if any, is the result.
+                    let broken = c.always.then(|| samples.iter().find_map(|s: &Sample| s.values.get(i).filter(|v| !holds(e, v)).cloned())).flatten();
+                    match broken {
+                        Some(bad) => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: false, value: bad },
+                        None => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: holds(e, &v), value: v },
+                    }
+                })
                 .collect();
             (samples, checks, ended_by, None)
         }
@@ -1031,6 +1062,21 @@ mod editing_tests {
     }
 
     #[test]
+    fn sums_and_me() {
+        let o = json!({ "store": { "energy": 700 } });
+        assert_eq!(number_at(&o, "store.energy"), 700.0);
+        assert_eq!(number_at(&o, "store.power"), 0.0);
+        assert_eq!(cli_command("find({ user: $me })", "abc"), r#"find({ user: "abc" })"#);
+        for (file, text) in EXAMPLES.iter().filter(|(f, _)| f.ends_with(".toml")) {
+            Scenario::parse(text, Path::new(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        }
+        let kg = Scenario::parse(template("keeper-gap").unwrap(), Path::new("k")).unwrap();
+        assert!(kg.checks[0].always && kg.steps[0].cli.as_deref().unwrap().contains("$me"));
+        let rd = Scenario::parse(template("raid-drain").unwrap(), Path::new("r")).unwrap();
+        assert_eq!(rd.checks[0].count.as_ref().unwrap().sum.as_deref(), Some("store.energy"));
+    }
+
+    #[test]
     fn shipped_unless_replaced() {
         let cfg = tempfile::tempdir().unwrap();
         let data = tempfile::tempdir().unwrap();
@@ -1039,11 +1085,24 @@ mod editing_tests {
         std::env::set_var("STILLSUIT_DATA_DIR", data.path());
         let names = |l: &[Listed]| l.iter().map(|x| (x.scenario.as_ref().unwrap().name.clone(), x.shipped)).collect::<Vec<_>>();
         let all = list(&[]);
-        assert_eq!(names(&all), [("fresh-start".into(), true), ("smoke".into(), true), ("tower-target".into(), true)]);
+        assert_eq!(
+            names(&all),
+            [("fresh-start".into(), true), ("keeper-gap".into(), true), ("raid-drain".into(), true), ("smoke".into(), true), ("tower-target".into(), true)]
+        );
         create("smoke", template("smoke").unwrap(), None).unwrap();
         create("mine", EMPTY, None).unwrap();
         let all = list(&[]);
-        assert_eq!(names(&all), [("mine".into(), false), ("smoke".into(), false), ("fresh-start".into(), true), ("tower-target".into(), true)]);
+        assert_eq!(
+            names(&all),
+            [
+                ("mine".into(), false),
+                ("smoke".into(), false),
+                ("fresh-start".into(), true),
+                ("keeper-gap".into(), true),
+                ("raid-drain".into(), true),
+                ("tower-target".into(), true)
+            ]
+        );
         std::env::remove_var("STILLSUIT_CONFIG_DIR");
         std::env::remove_var("STILLSUIT_DATA_DIR");
     }

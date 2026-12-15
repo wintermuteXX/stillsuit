@@ -6,6 +6,15 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## Unreleased
+
+### Added
+
+- **Two more example scenarios:** **raid-drain** (drain a target's towers from the edge, then break the room) and
+  **keeper-gap** (the keeper killer in your source keeper room dies: no creeps lost, mining goes on). For them the
+  scenario format learnt three small things: `sum = "store.energy"` in a count adds up a field, `always = true` on
+  a check must hold at every sample, and `$me` in a `cli` step is your player's id.
+
 ## 0.4.2 — 2026-12-12
 
 ### Added

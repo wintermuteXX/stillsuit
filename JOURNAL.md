@@ -2258,3 +2258,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   tauri.conf.json; CHANGELOG dated. Clippy, tests, type check, UI tests and UI build passed. Tagged `v0.4.2`.
 - Release run: all five jobs passed (Linux, Windows, both macOS). 17 assets; latest.json lists 0.4.2 for all eleven
   platform keys with signatures. Published as latest (2026-12-15); the live updater file answers 0.4.2.
+
+## 2026-12-15: #47 keeper-gap and raid-drain
+
+- Runner extensions, all general: `count.sum` (dotted path, adds up a field; `number_at`), check `always` (the
+  first sample where it did not hold becomes the result), `$me` in cli steps (`cli_command`, your id as JS string).
+- scenarios/raid-drain.toml: DrainTarget RCL 5, two towers, towers.js (nothing refills); checks tower energy sum,
+  towers, spawn (stop), code errors. Shipped next to tower-target (that one only checks towers).
+- scenarios/keeper-gap.toml: runs on a world where your bot works an SK room (W4N4 as placeholder); step at 20
+  removes your creeps with attack/ranged_attack parts there; checks: no tombstone of yours (always), your creeps
+  in the room, source energy below full, code errors. Tombstones also come from old age (noted in the file).
+- Tests: examples parse, sums/$me, shipped list. The keeper-gap CLI step ran in node against a fake storage.
+  Not run on a server: it needs a bot that raids / works a keeper room.
+- Docs: SCENARIOS.md "The shipped examples"; format comment; CHANGELOG "Unreleased".

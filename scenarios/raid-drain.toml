@@ -1,0 +1,44 @@
+# A raid on a player with towers: first drain the towers from the room's edge (creeps that soak up tower fire and
+# step back to heal), then break the room. tower-target only checks that the towers go; this one checks the order of
+# a drain raid. Change `room` to a free room next to yours and point your bot at it (the step below is an example).
+name = "raid-drain"
+about = "Drain a target's towers from the edge, then break the room: tower energy, towers and spawn left"
+ticks = 1500
+sample_every = 15
+deploy = false
+
+[[player]]
+name = "DrainTarget"
+room = "W1N3"
+bot = "zeswarm"
+code = "towers.js"   # the towers shoot the closest hostile creep; nothing refills them
+rcl = 5
+towers = 2
+
+# [[step]]
+# at = 5
+# console = 'Memory.raid = { room: "W1N3", mode: "drain" }'   # however your bot is told to raid
+
+[[check]]
+name = "tower energy left"
+room = "W1N3"
+count = { type = "tower", user = "DrainTarget", sum = "store.energy" }
+expect = "== 0"
+
+[[check]]
+name = "towers left"
+room = "W1N3"
+count = { type = "tower", user = "DrainTarget" }
+expect = "== 0"
+
+[[check]]
+name = "target spawn left"
+room = "W1N3"
+count = { type = "spawn", user = "DrainTarget" }
+expect = "== 0"
+stop = true
+
+[[check]]
+name = "code errors"
+errors = true
+expect = "== 0"

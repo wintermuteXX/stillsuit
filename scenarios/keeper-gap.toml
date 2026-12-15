@@ -1,0 +1,44 @@
+# Your bot mines a source keeper room; its keeper killer dies. Miners and haulers must keep away from the keepers
+# until a new killer comes, then go on. Run it on a world where your bot already works such a room: change `room`
+# (here and in the step) to it. The step removes your creeps with ATTACK or RANGED_ATTACK parts there.
+name = "keeper-gap"
+about = "The keeper killer in your source keeper room dies: no creeps lost to keepers, mining goes on"
+ticks = 600
+sample_every = 5
+deploy = false
+
+[[step]]
+at = 20
+cli = '''
+storage.db["rooms.objects"].find({ type: "creep", room: "W4N4", user: $me })
+  .then((cs) => Promise.all(cs
+    .filter((c) => c.body.some((p) => p.type === "attack" || p.type === "ranged_attack"))
+    .map((c) => storage.db["rooms.objects"].removeWhere({ _id: c._id }))))
+  .then((r) => r.length + " keeper killers removed")
+'''
+
+[[check]]
+# A creep of yours that dies leaves a tombstone: none may appear while the keepers are free. (A creep that dies of
+# old age leaves one too; in 600 ticks that is rare.)
+name = "your creeps died in the room"
+room = "W4N4"
+count = { type = "tombstone", user = "me" }
+expect = "== 0"
+always = true
+
+[[check]]
+name = "your creeps working the room"
+room = "W4N4"
+count = { type = "creep", user = "me" }
+expect = ">= 1"
+
+[[check]]
+name = "energy left in the sources"
+room = "W4N4"
+count = { type = "source", sum = "energy" }
+expect = "< 12000"   # three full sources hold 4000 each (two: use 8000); below that, someone mines
+
+[[check]]
+name = "code errors"
+errors = true
+expect = "== 0"

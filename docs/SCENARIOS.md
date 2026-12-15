@@ -30,6 +30,20 @@ your folder for editing:
 stillsuit scenario init
 ```
 
+### The shipped examples
+
+- **smoke:** deploy and run 60 ticks without code errors.
+- **fresh-start:** your bot as a new player in a free room: how far it gets from RCL 1.
+- **tower-target:** a target player with RCL 5 and two towers; are the towers gone after your attack?
+- **raid-drain:** the same kind of target, for a drain raid: first the towers' energy (`sum = "store.energy"`),
+  then the towers, then the spawn. Change the room to one next to yours and tell your bot to raid it.
+- **keeper-gap:** on a world where your bot works a source keeper room: at tick 20 a `cli` step removes your
+  creeps with ATTACK or RANGED_ATTACK parts there (`$me` is your player's id). No creep of yours may die there
+  (`always = true`: at no sample a tombstone of yours), your creeps work the room again and the sources are
+  mined. Change the room (in the checks and in the step) to yours.
+
+Copy one (New… → from an example) to change rooms or numbers.
+
 ### In the app
 
 The Scenarios tab makes and edits them too:
