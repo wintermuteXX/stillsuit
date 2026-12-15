@@ -2365,3 +2365,13 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Inflector 0.11.4 (BSD-2-Clause) ship no licence file. With the user's OK fetched the originals through the GitHub
   API (specta-rs/specta LICENSE, whatisinternet/inflector LICENSE.md) into scripts/license-texts/, regenerated
   THIRD_PARTY_LICENSES.txt. The skipped steps (release notes, vite build) pass locally; app-start was green.
+- Pushed 63538d4 with the user's OK.
+
+## 2026-12-15: structure of scenarios and benchmarks (#55)
+
+- User: Scenarios and Highscores are hard to read; a scenario's "PASS" says nothing about a bot. Agreed that
+  scenarios and benchmarks are the same underneath (setup + bot version → runs → result), and that duels of two
+  bots fit the same model. Plan issue #55 (on roadmap #13, where #50 is now ticked): 1. results per bot (report
+  stores kind/name/version; list filtered by the picked bot), 2. one result model and one tab with history and a
+  highscore list per test (views by bot and by test), 3. duels (bot slots A/B, win condition, sides swapped,
+  fresh world per run), 4. later benchmarks as a kind of scenario, Elo.
