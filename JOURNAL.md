@@ -2278,3 +2278,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Rust, #51 world snapshots around scenario runs, #52 room placeholders and asked values in scenarios, #53 deploy
   history and rollback. Also: split scenario.rs and the CLI main.rs some day; drop the old profile code fields in a
   later version. Roadmap #13 lists them.
+- User: the World map does not work for local servers. Cause found: terrain comes only from the official CDN
+  pictures, and WorldMap.svelte skips terrain without a shard. Issue #54.
