@@ -2301,3 +2301,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   its own; the dev app was closed (single instance). The user started it, Control offered 0.4.2, Install downloaded,
   verified, replaced the AppImage and restarted into 0.4.2: works. The user deleted the AppImage afterwards (so no
   checksum of the replaced file). Not tried: .deb/.rpm (dpkg/rpm with root), Windows, macOS (#2).
+- User confirmed the map on the local server; #54 closed.
