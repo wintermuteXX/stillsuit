@@ -2388,3 +2388,23 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   and version.
 - Older runs have no key (only a display text), so they show only when no bot filter applies. Checked in the mock
   (switching bots, the comparison); cargo test 149, clippy, svelte-check 0, vitest 41.
+
+## 2026-12-15: #55 step 2, one result model and the Tests tab
+
+- core `results`: scenario reports and benchmark highscores read as one `ResultEntry` (kind, test, bot key, label,
+  version, date, ok, value, note); nothing new stored, nothing migrated. A scenario run's value: the tick a `stop`
+  check ended it (passed runs only); a benchmark's: the median ticks; lower is better in both. Old reports without
+  `played` take name and version from the text field, with no key (so not under a bot). Benchmark contenders map
+  to `bot:<id>` / `mine:<name>`.
+- `board` (rows per bot+version: runs, passed, best, last; ranked by pass rate, then best value, then newest;
+  history newest first), `matrix` (a bot's tests × its newest versions, by their newest result), `bots` (bots with
+  results). Types named Result*/TestInfo: the bindings refused a second `Entry` (leaderboard has one).
+- App: results_tests / results_board / results_bots / results_matrix. UI: sidebar tab **Tests** replaces Scenarios
+  and Highscores, with parts Results (new Results.svelte: By bot / By test, links between them), Scenarios and
+  Benchmarks (the existing components). Settings → Tabs and Help list "Tests".
+- CLI `stillsuit results [--bot …] [--test …]`; tried on the real data (read only): the one recorded run
+  (Mein_Test, TooAngel 1.5.2, PASS) shows on its board.
+- Docs: GUIDE "Tests" (Results, then Scenarios and Benchmarks as parts), SCENARIOS, CLI, README; CHANGELOG
+  "Changed". The screenshot names (scenarios.png, highscores.png) stay until new ones are taken.
+- Checks: 3 new unit tests (ranking, matrix, entries from old/new reports and scores); cargo test 152, clippy,
+  svelte-check 0, vitest 41, vite build. Mock: both views, the links, the Scenarios and Benchmarks parts.

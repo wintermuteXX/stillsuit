@@ -24,9 +24,9 @@ It works with the official MMO, with any private server, and with a local test s
 - **Stats:** the official server's statistics per room, and what STILLSUIT records over time (CPU, memory, GCL,
   storage). **Memory:** your bot's Memory and segments, searchable and editable (each write is shown first).
 - **Market:** prices, history and your orders; buy, sell and place or change orders, with the costs shown first.
-- **Rankings:** the MMO's leaderboards, with your place by season. **Highscores:** benchmarks, how fast your code
-  and open-source bots reach a goal on a separate server.
-- **Scenarios:** test situations on the local server, run before and after a code change and compared.
+- **Rankings:** the MMO's leaderboards, with your place by season.
+- **Tests:** scenarios (test situations on the local server) and benchmarks (how fast a bot reaches a goal on a
+  separate server), and their results: each bot over its versions, and a board and history for every test.
 - **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
 - **Voice:** speaks attacks, nukes, lost rooms, console errors and whatever your bot asks it to say.
 - Plus a request brake that keeps it gentle with the official server, updates from GitHub (it asks first), and

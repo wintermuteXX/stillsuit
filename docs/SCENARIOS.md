@@ -3,7 +3,7 @@
 A scenario sets up a situation on the local private server, uploads your bot, runs a number of ticks, watches
 checks and saves a report. Run one, change your code, run it again and compare: did it get better or worse?
 
-In the app this is the Scenarios tab ([user guide](GUIDE.md#scenarios)); on the command line it is
+In the app this is Tests → Scenarios ([user guide](GUIDE.md#tests)); on the command line it is
 `stillsuit scenario` ([CLI.md](CLI.md)). Scenarios need a profile with a local server that is logged in (a run plays
 as its player), and a bot: pick one above the list, one of yours (Bots → My bots: its folder and build command) or a
 fetched open-source bot. On the command line `--bot mine:<name>` or `--bot bot:<id>`; without it the bot the profile
@@ -46,7 +46,7 @@ Copy one (New… → from an example) to change rooms or numbers.
 
 ### In the app
 
-The Scenarios tab makes and edits them too:
+Tests → Scenarios makes and edits them too:
 
 - **New…**: a name, and what to start from: an empty one with hints, one of the shipped examples, or a copy of
   any scenario in the list. Test code it names (`code = "towers.js"`) is copied along.
@@ -86,4 +86,5 @@ bot's runs, so `compare --bot mine:mybot` puts two versions of your bot side by 
 last result of the bot picked above it ("PASS · mybot c09a182"); scenarios where no bot plays show their last run.
 
 Benchmarks are related: they run open-source bots against your code on a separate server and keep highscores
-(`stillsuit bench`, the Highscores tab).
+(`stillsuit bench`, Tests → Benchmarks). Tests → Results (`stillsuit results`) shows both together: by bot over
+its versions, or by test as a board with its history.

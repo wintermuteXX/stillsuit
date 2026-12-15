@@ -347,6 +347,36 @@ export function installMock() {
           ];
           return list.map((x) => (bot && x.needs_bot && x.last?.played?.key !== bot ? { ...x, last: null } : x));
         }
+        case 'results_tests':
+          return [
+            { kind: 'scenario', name: 'smoke', about: 'Deploy and run 60 ticks without code errors', with_bot: true, results: 3 },
+            { kind: 'scenario', name: 'tower-target', about: 'A target with RCL 5 and two towers', with_bot: false, results: 1 },
+            { kind: 'benchmark', name: 'rcl4', about: 'From a fresh spawn to RCL 4', with_bot: true, results: 3 },
+          ];
+        case 'results_bots':
+          return [
+            { bot: 'mine:mybot', label: 'mybot', results: 4, last: now - 120 },
+            { bot: 'bot:tooangel', label: 'TooAngel', results: 2, last: now - 86400 },
+          ];
+        case 'results_matrix':
+          return (args as { bot: string }).bot === 'mine:mybot'
+            ? { bot: 'mine:mybot', label: 'mybot', versions: ['c09a182', 'b3bccba'], rows: [
+                { kind: 'benchmark', test: 'rcl4', cells: [{ runs: 1, passed: 1, best: 38210, last_ok: true }, null] },
+                { kind: 'scenario', test: 'smoke', cells: [{ runs: 1, passed: 1, best: null, last_ok: true }, { runs: 2, passed: 1, best: null, last_ok: false }] },
+              ] }
+            : { bot: 'bot:tooangel', label: 'TooAngel', versions: ['1.4.0'], rows: [
+                { kind: 'benchmark', test: 'rcl4', cells: [{ runs: 2, passed: 2, best: 31002, last_ok: true }] },
+              ] };
+        case 'results_board': {
+          const e = (label: string, bot: string | null, version: string, date: number, ok: boolean, value: number | null, note: string) =>
+            ({ kind: 'scenario', test: 'smoke', bot, label, version, date, ok, value, note });
+          const hist = [e('mybot', 'mine:mybot', 'c09a182', now - 120, true, null, 'ticks'), e('mybot', 'mine:mybot', 'b3bccba', now - 900, false, null, 'failed: code errors'),
+            e('mybot', 'mine:mybot', 'b3bccba', now - 4000, true, null, 'ticks')];
+          return { rows: [
+            { bot: 'mine:mybot', label: 'mybot', version: 'c09a182', runs: 1, passed: 1, best: null, last: hist[0] },
+            { bot: 'mine:mybot', label: 'mybot', version: 'b3bccba', runs: 2, passed: 1, best: null, last: hist[1] },
+          ], history: hist };
+        }
         case 'scenario_read': {
           const path = (args as { path: string }).path;
           const file = path.split('/').pop()!;

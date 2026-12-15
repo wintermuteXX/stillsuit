@@ -8,6 +8,13 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ## Unreleased
 
+### Changed
+
+- **Tests tab:** Scenarios and Highscores are one tab now, with three parts: **Results**, **Scenarios** and
+  **Benchmarks**. Results shows scenario runs and benchmark scores together, always with the bot and version that
+  played: *by bot* every test over its newest versions, *by test* a board of bots and versions and the test's
+  history (also `stillsuit results`).
+
 ### Fixed
 
 - **Scenario results say which bot played:** a "PASS" in the Scenarios list was the last run of any bot. Now each

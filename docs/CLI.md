@@ -28,6 +28,7 @@ target/release/stillsuit doctor
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them ([VOICE.md](VOICE.md)) |
 | `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one (`--restore` / `--keep-world`: put the world back afterwards or not), see its report, compare the last two runs ([SCENARIOS.md](SCENARIOS.md)) |
+| `stillsuit results [--bot mine:<name>\|bot:<id>] [--test NAME]` | results of scenarios and benchmarks: the bots and tests with results; one bot over its newest versions; one test's board and history |
 | `stillsuit room ROOM [-p NAME] [--dump]` | follows one room over the websocket and prints the changes (`--dump`: every frame as JSON), for debugging |
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |

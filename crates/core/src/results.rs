@@ -1,0 +1,372 @@
+//! TestInfo results in one model: scenario runs and benchmark scores, each tied to the bot (and version) that played.
+//!
+//! Nothing new is stored: scenario reports (`scenario::load_reports`) and benchmark highscores
+//! (`benchmark::highscores`) are read and turned into [`ResultEntry`]s. From them come a board per test (bots and versions
+//! ranked, with their history) and a matrix per bot (all tests over its recent versions).
+//!
+//! What a result is: a scenario run passes or fails; its value is the tick at which a `stop` check ended it (how
+//! fast it passed), if one did. A benchmark score passes when most runs reached the target; its value is the median
+//! of ticks to the target. Lower values are better in both.
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+
+use crate::benchmark::{self, Contender, Score};
+use crate::scenario::{self, Report};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum TestKind {
+    Scenario,
+    Benchmark,
+}
+
+/// A test that can be run: a scenario or a benchmark.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TestInfo {
+    pub kind: TestKind,
+    pub name: String,
+    pub about: String,
+    /// A bot plays in it (results belong to bots); false for scenarios that only run test code.
+    pub with_bot: bool,
+    /// Runs or scores recorded.
+    pub results: u32,
+}
+
+/// One result: a scenario run, or a benchmark score (itself a few runs).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResultEntry {
+    pub kind: TestKind,
+    pub test: String,
+    /// `mine:<name>` or `bot:<id>`; none when no bot played, or for old runs that kept only a text.
+    pub bot: Option<String>,
+    /// The bot's name (or what an old run kept), "test code" when no bot played.
+    pub label: String,
+    pub version: String,
+    /// Unix seconds.
+    pub date: u64,
+    pub ok: bool,
+    /// Ticks: until a stop check held (scenario), median to the target (benchmark). Lower is better.
+    pub value: Option<u64>,
+    /// Short: failed checks, runs that reached the target, or the error.
+    pub note: String,
+}
+
+/// A scenario run as a result.
+pub fn from_report(r: &Report) -> ResultEntry {
+    let (bot, label, version) = match (&r.played, &r.bot) {
+        (Some(p), _) => (Some(p.key.clone()), p.label.clone(), p.version.clone()),
+        // Before `played`: only "name version".
+        (None, Some(text)) => match text.rsplit_once(' ') {
+            Some((l, v)) => (None, l.to_string(), v.to_string()),
+            None => (None, text.clone(), String::new()),
+        },
+        (None, None) => (None, "test code".to_string(), r.git.as_ref().map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_default()),
+    };
+    let failed: Vec<&str> = r.checks.iter().filter(|c| !c.ok).map(|c| c.name.as_str()).collect();
+    let note = match (&r.error, failed.is_empty()) {
+        (Some(e), _) => e.chars().take(120).collect(),
+        (None, false) => format!("failed: {}", failed.join(", ")),
+        (None, true) => r.ended_by.clone(),
+    };
+    ResultEntry {
+        kind: TestKind::Scenario,
+        test: r.scenario.clone(),
+        bot,
+        label,
+        version,
+        date: r.started,
+        ok: r.ok,
+        value: (r.ok && r.ended_by.starts_with("stop")).then_some(r.ticks_run),
+        note,
+    }
+}
+
+/// A benchmark score as a result.
+pub fn from_score(s: &Score) -> ResultEntry {
+    let bot = match &s.contender {
+        Contender::Bot(id) => Some(format!("bot:{id}")),
+        Contender::Mine(n) => Some(format!("mine:{n}")),
+        Contender::Profile(_) => None,
+    };
+    let reached = s.runs.iter().filter(|r| r.reached).count();
+    ResultEntry {
+        kind: TestKind::Benchmark,
+        test: s.benchmark.clone(),
+        bot,
+        label: s.label.clone(),
+        version: s.version.clone(),
+        date: s.date,
+        ok: s.median.is_some(),
+        value: s.median,
+        note: format!("{reached}/{} runs reached RCL {}", s.runs.len(), s.target_rcl),
+    }
+}
+
+/// A bot in one version on a test's board.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResultRow {
+    pub bot: Option<String>,
+    pub label: String,
+    pub version: String,
+    pub runs: u32,
+    pub passed: u32,
+    /// The lowest value of its passing results.
+    pub best: Option<u64>,
+    /// Its newest result.
+    pub last: ResultEntry,
+}
+
+/// The board of one test: bots and versions, best first (pass rate, then value, then newest), and all results,
+/// newest first (the history).
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResultBoard {
+    pub rows: Vec<ResultRow>,
+    pub history: Vec<ResultEntry>,
+}
+
+pub fn board(entries: Vec<ResultEntry>) -> ResultBoard {
+    let mut groups: BTreeMap<(Option<String>, String, String), Vec<ResultEntry>> = BTreeMap::new();
+    for e in &entries {
+        groups.entry((e.bot.clone(), e.label.clone(), e.version.clone())).or_default().push(e.clone());
+    }
+    let mut rows: Vec<ResultRow> = groups
+        .into_iter()
+        .map(|((bot, label, version), es)| ResultRow {
+            bot,
+            label,
+            version,
+            runs: es.len() as u32,
+            passed: es.iter().filter(|e| e.ok).count() as u32,
+            best: es.iter().filter(|e| e.ok).filter_map(|e| e.value).min(),
+            last: es.iter().max_by_key(|e| e.date).cloned().expect("a group has entries"),
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        // Pass rate a.passed/a.runs against b.passed/b.runs, without floats.
+        (b.passed as u64 * a.runs as u64)
+            .cmp(&(a.passed as u64 * b.runs as u64))
+            .then(a.best.unwrap_or(u64::MAX).cmp(&b.best.unwrap_or(u64::MAX)))
+            .then(b.last.date.cmp(&a.last.date))
+    });
+    let mut history = entries;
+    history.sort_by_key(|e| std::cmp::Reverse(e.date));
+    ResultBoard { rows, history }
+}
+
+/// One test's results for one version of a bot.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResultCell {
+    pub runs: u32,
+    pub passed: u32,
+    pub best: Option<u64>,
+    /// Its newest result passed.
+    pub last_ok: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResultMatrixRow {
+    pub kind: TestKind,
+    pub test: String,
+    /// One per version of [`ResultMatrix::versions`]; none: not run with it.
+    pub cells: Vec<Option<ResultCell>>,
+}
+
+/// A bot over its recent versions: one row per test it ran, one column per version (newest first).
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResultMatrix {
+    pub bot: String,
+    pub label: String,
+    pub versions: Vec<String>,
+    pub rows: Vec<ResultMatrixRow>,
+}
+
+pub fn matrix(entries: &[ResultEntry], bot: &str, max_versions: usize) -> ResultMatrix {
+    let mine: Vec<&ResultEntry> = entries.iter().filter(|e| e.bot.as_deref() == Some(bot)).collect();
+    // Versions by their newest result.
+    let mut newest: BTreeMap<&str, u64> = BTreeMap::new();
+    for e in &mine {
+        let d = newest.entry(e.version.as_str()).or_default();
+        *d = (*d).max(e.date);
+    }
+    let mut versions: Vec<(&str, u64)> = newest.into_iter().collect();
+    versions.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let versions: Vec<String> = versions.into_iter().take(max_versions).map(|(v, _)| v.to_string()).collect();
+    let mut tests: BTreeMap<(TestKind, &str), Vec<&ResultEntry>> = BTreeMap::new();
+    for e in &mine {
+        tests.entry((e.kind, e.test.as_str())).or_default().push(e);
+    }
+    let rows = tests
+        .into_iter()
+        .map(|((kind, test), es)| ResultMatrixRow {
+            kind,
+            test: test.to_string(),
+            cells: versions
+                .iter()
+                .map(|v| {
+                    let of: Vec<&&ResultEntry> = es.iter().filter(|e| &e.version == v).collect();
+                    (!of.is_empty()).then(|| ResultCell {
+                        runs: of.len() as u32,
+                        passed: of.iter().filter(|e| e.ok).count() as u32,
+                        best: of.iter().filter(|e| e.ok).filter_map(|e| e.value).min(),
+                        last_ok: of.iter().max_by_key(|e| e.date).is_some_and(|e| e.ok),
+                    })
+                })
+                .collect(),
+        })
+        .collect();
+    let label = mine.iter().max_by_key(|e| e.date).map(|e| e.label.clone()).unwrap_or_else(|| bot.to_string());
+    ResultMatrix { bot: bot.to_string(), label, versions, rows }
+}
+
+/// A bot that has results.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BotSeen {
+    pub bot: String,
+    pub label: String,
+    pub results: u32,
+    /// Unix seconds of its newest result.
+    pub last: u64,
+}
+
+/// The bots with results, the most recently tested first.
+pub fn bots(entries: &[ResultEntry]) -> Vec<BotSeen> {
+    let mut seen: BTreeMap<&str, BotSeen> = BTreeMap::new();
+    for e in entries {
+        let Some(b) = e.bot.as_deref() else { continue };
+        let s = seen.entry(b).or_insert_with(|| BotSeen { bot: b.to_string(), label: e.label.clone(), results: 0, last: 0 });
+        s.results += 1;
+        if e.date >= s.last {
+            s.last = e.date;
+            s.label = e.label.clone();
+        }
+    }
+    let mut all: Vec<BotSeen> = seen.into_values().collect();
+    all.sort_by(|a, b| b.last.cmp(&a.last).then(a.bot.cmp(&b.bot)));
+    all
+}
+
+// ---- reading what is stored ----
+
+/// The tests: scenarios (yours and the shipped ones; `extra` folders too) and benchmarks, with how many results each
+/// has.
+pub fn tests(extra: &[std::path::PathBuf]) -> Vec<TestInfo> {
+    let mut out: Vec<TestInfo> = Vec::new();
+    for l in scenario::list(extra) {
+        if let Ok(s) = l.scenario {
+            if out.iter().any(|t| t.kind == TestKind::Scenario && t.name == s.name) {
+                continue;
+            }
+            let results = scenario::load_reports(&s.name).len() as u32;
+            out.push(TestInfo { kind: TestKind::Scenario, with_bot: scenario::needs_bot(&s), name: s.name, about: s.about, results });
+        }
+    }
+    for b in benchmark::list() {
+        let results = benchmark::highscores(&b.name).len() as u32;
+        out.push(TestInfo { kind: TestKind::Benchmark, name: b.name, about: b.about, with_bot: true, results });
+    }
+    out
+}
+
+/// The results of one test.
+pub fn of_test(kind: TestKind, name: &str) -> Vec<ResultEntry> {
+    match kind {
+        TestKind::Scenario => scenario::load_reports(name).iter().map(from_report).collect(),
+        TestKind::Benchmark => benchmark::highscores(name).iter().map(from_score).collect(),
+    }
+}
+
+/// All results of all tests.
+pub fn all(extra: &[std::path::PathBuf]) -> Vec<ResultEntry> {
+    tests(extra).iter().flat_map(|t| of_test(t.kind, &t.name)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn e(test: &str, bot: Option<&str>, version: &str, date: u64, ok: bool, value: Option<u64>) -> ResultEntry {
+        ResultEntry {
+            kind: TestKind::Scenario,
+            test: test.into(),
+            bot: bot.map(String::from),
+            label: bot.map(|b| b.trim_start_matches("mine:").to_string()).unwrap_or_else(|| "test code".into()),
+            version: version.into(),
+            date,
+            ok,
+            value,
+            note: String::new(),
+        }
+    }
+
+    #[test]
+    fn board_ranks_by_pass_rate_then_value() {
+        let b = board(vec![
+            e("s", Some("mine:a"), "v1", 1, false, None),
+            e("s", Some("mine:a"), "v1", 2, true, Some(90)),
+            e("s", Some("mine:a"), "v2", 3, true, Some(80)),
+            e("s", Some("mine:b"), "x", 4, true, Some(50)),
+            e("s", Some("mine:b"), "x", 5, true, Some(70)),
+        ]);
+        let order: Vec<(&str, &str)> = b.rows.iter().map(|r| (r.label.as_str(), r.version.as_str())).collect();
+        assert_eq!(order, [("b", "x"), ("a", "v2"), ("a", "v1")]);
+        assert_eq!(b.rows[0].best, Some(50));
+        assert_eq!((b.rows[2].runs, b.rows[2].passed), (2, 1));
+        assert_eq!(b.history.first().unwrap().date, 5);
+    }
+
+    #[test]
+    fn matrix_over_versions() {
+        let all = vec![
+            e("smoke", Some("mine:a"), "v1", 1, false, None),
+            e("smoke", Some("mine:a"), "v2", 5, true, None),
+            e("raid", Some("mine:a"), "v2", 6, true, Some(300)),
+            e("smoke", Some("mine:b"), "z", 7, true, None),
+            e("old", Some("mine:a"), "v0", 0, true, None),
+        ];
+        let m = matrix(&all, "mine:a", 2);
+        assert_eq!(m.versions, ["v2", "v1"]);
+        let names: Vec<&str> = m.rows.iter().map(|r| r.test.as_str()).collect();
+        assert_eq!(names, ["old", "raid", "smoke"]);
+        // "old" only ran with v0, which is not among the two newest versions.
+        assert_eq!(m.rows[0].cells, [None, None]);
+        assert_eq!(m.rows[1].cells[0].as_ref().unwrap().best, Some(300));
+        let smoke = &m.rows[2].cells;
+        assert!(smoke[0].as_ref().unwrap().last_ok && !smoke[1].as_ref().unwrap().last_ok);
+        let seen = bots(&all);
+        assert_eq!(seen.iter().map(|s| s.bot.as_str()).collect::<Vec<_>>(), ["mine:b", "mine:a"]);
+        assert_eq!(seen[1].results, 4);
+    }
+
+    #[test]
+    fn reports_and_scores_as_entries() {
+        let text = r#"{"scenario":"s","file":"f","profile":"p","started":9,"git":null,"bot":"mybot abc1234","ticks_run":40,
+            "seconds":3,"ended_by":"stop: done","ok":true,"checks":[],"samples":[],"events":[],"error":null}"#;
+        let old: Report = serde_json::from_str(text).unwrap();
+        let x = from_report(&old);
+        assert_eq!((x.bot.as_deref(), x.label.as_str(), x.version.as_str(), x.value), (None, "mybot", "abc1234", Some(40)));
+        let mut new = old.clone();
+        new.played = Some(scenario::Played { key: "mine:mybot".into(), label: "mybot".into(), version: "def".into() });
+        new.ended_by = "ticks".into();
+        let y = from_report(&new);
+        assert_eq!((y.bot.as_deref(), y.value), (Some("mine:mybot"), None));
+        let score: Score = serde_json::from_value(serde_json::json!({
+            "benchmark": "rcl4", "contender": { "kind": "bot", "id": "tooangel" }, "label": "TooAngel", "version": "1.2",
+            "room": "W1N1", "target_rcl": 4, "median": 4000, "date": 3, "tick_duration": null,
+            "runs": [{ "ticks_to": { "4": 4000 }, "reached": true, "ticks_run": 4000, "seconds": 9, "error": null }]
+        }))
+        .unwrap();
+        let z = from_score(&score);
+        assert_eq!((z.bot.as_deref(), z.ok, z.value, z.note.as_str()), (Some("bot:tooangel"), true, Some(4000), "1/1 runs reached RCL 4"));
+    }
+}

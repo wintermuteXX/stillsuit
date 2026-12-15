@@ -110,6 +110,16 @@ enum Cmd {
         #[command(subcommand)]
         action: ScenarioCmd,
     },
+    /// Results of scenarios and benchmarks: the bots and tests with results, one bot over its versions
+    /// (--bot), or one test's board and history (--test)
+    Results {
+        /// mine:<name> or bot:<id>: every test it ran, over its newest versions
+        #[arg(short, long, conflicts_with = "test")]
+        bot: Option<String>,
+        /// A scenario or benchmark name: bots and versions ranked, and the history
+        #[arg(short, long)]
+        test: Option<String>,
+    },
     /// Open-source bots: list the catalogue, fetch (and build) one, remove one
     Bots {
         #[command(subcommand)]
@@ -530,6 +540,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Scenario { action } => scenario_cmd(action).await,
+        Cmd::Results { bot, test } => results_cmd(bot, test),
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
         Cmd::Mybot { action } => mybot_cmd(action),
@@ -1096,6 +1107,64 @@ fn snapshot_cmd(action: ServerCmd, info: &stillsuit_core::servers::ServerInfo) -
         _ => unreachable!("only snapshot actions"),
     }
     Ok(())
+}
+
+fn results_cmd(bot: Option<String>, test: Option<String>) -> Result<ExitCode> {
+    use stillsuit_core::results;
+    let extra = scenario_dirs();
+    let ticks = |v: Option<u64>| v.map(|t| format!("{t} ticks")).unwrap_or_default();
+    if let Some(b) = bot {
+        let key = stillsuit_core::mybots::BotRef::parse(&b)?.key();
+        let m = results::matrix(&results::all(&extra), &key, 6);
+        if m.rows.is_empty() {
+            println!("No results for {key}.");
+            return Ok(ExitCode::SUCCESS);
+        }
+        println!("{} ({key})", m.label);
+        print!("{:28}", "");
+        for v in &m.versions {
+            print!(" {v:>14}");
+        }
+        println!();
+        for r in &m.rows {
+            print!("{:28}", format!("{} ({:?})", r.test, r.kind).to_lowercase());
+            for c in &r.cells {
+                let text = match c {
+                    None => "—".to_string(),
+                    Some(c) => {
+                        let rate = if c.runs == 1 { (if c.passed == 1 { "PASS" } else { "FAIL" }).to_string() } else { format!("{}/{}", c.passed, c.runs) };
+                        c.best.map(|b| format!("{rate} {b}")).unwrap_or(rate)
+                    }
+                };
+                print!(" {text:>14}");
+            }
+            println!();
+        }
+    } else if let Some(name) = test {
+        let found = results::tests(&extra).into_iter().find(|t| t.name == name).ok_or_else(|| anyhow::anyhow!("no scenario or benchmark {name}"))?;
+        let b = results::board(results::of_test(found.kind, &found.name));
+        println!("{} ({:?}): {}", found.name, found.kind, found.about);
+        for (i, r) in b.rows.iter().enumerate() {
+            println!("{:>3}. {:20} {:12} {:>3}/{:<3} {:>12}  {}", i + 1, r.label, r.version, r.passed, r.runs, ticks(r.best), ago(r.last.date));
+        }
+        if !b.history.is_empty() {
+            println!("\nhistory:");
+        }
+        for e in b.history.iter().take(20) {
+            println!("  {:12} {:20} {:12} {} {:>12}  {}", ago(e.date), e.label, e.version, if e.ok { "PASS" } else { "FAIL" }, ticks(e.value), e.note);
+        }
+    } else {
+        let all = results::all(&extra);
+        println!("bots:");
+        for b in results::bots(&all) {
+            println!("  {:24} {:20} {:>4} results, last {}", b.bot, b.label, b.results, ago(b.last));
+        }
+        println!("tests:");
+        for t in results::tests(&extra) {
+            println!("  {:24} {:10} {:>4} results", t.name, format!("{:?}", t.kind).to_lowercase(), t.results);
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// A scenario's runs, oldest first; with `bot`, only that bot's.

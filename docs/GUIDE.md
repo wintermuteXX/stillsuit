@@ -208,7 +208,19 @@ your bot in the middle and loads more places as you scroll; your row stays pinne
 On the right: your place and how far it moved since last season, your place by season, and the top ten. The bars
 compare each player with the leader, on a log scale (default) or a linear one. Seasons are months.
 
-### Scenarios
+### Tests
+
+Scenarios and benchmarks, and what they found out, in three parts at the top of the tab.
+
+**Results:** every scenario run and benchmark score, always with the bot and version that played. *By bot*: pick a
+bot; each test it ran is a row, its newest versions are the columns (the git commit of yours, the version of a
+catalogue bot), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot
+shows at a glance, across all tests. *By test*: pick a scenario or benchmark; its board ranks the bots and versions
+(pass rate first, then the value: ticks until a `stop` check held, or the median ticks of a benchmark; lower is
+better), and its history lists every result, newest first. A click on a test or a bot switches between the two.
+Runs from before results kept the bot show with the name they kept, but not under *By bot*.
+
+#### Scenarios
 
 ![Scenarios](images/scenarios.png)
 
@@ -223,9 +235,9 @@ always, or never. **New…** makes one (empty with hints, from an example, or as
 it with its test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open
 folder** are there too. All options are in [SCENARIOS.md](SCENARIOS.md).
 
-### Highscores
+#### Benchmarks
 
-![Highscores](images/highscores.png)
+![Benchmarks](images/highscores.png)
 
 Benchmarks: how fast your code and open-source bots reach a goal (e.g. room level 4) on a separate benchmark server
 (the server "bench" in Settings → Servers, made when the first benchmark needs it; start, stop and update it there

@@ -12,6 +12,7 @@ mod mybots_cmd;
 mod market;
 mod memory;
 mod piper;
+mod results;
 mod scenarios;
 mod setup;
 mod update;
@@ -985,6 +986,10 @@ macro_rules! handlers {
             files::commands_save,
             files::commands_export,
             files::commands_import,
+            results::results_tests,
+            results::results_board,
+            results::results_bots,
+            results::results_matrix,
             scenarios::scenario_list,
             scenarios::scenario_reports,
             scenarios::scenario_running,

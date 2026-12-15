@@ -99,6 +99,14 @@ export const commands = {
 	commandsExport: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("commands_export", undefined, options),
 	/**  Reads a commands file the user picks and adds its commands to the own ones (same name: replaced). */
 	commandsImport: (options?: InvokeOptions) => __TAURI_INVOKE<CommandsImported_Serialize | null>("commands_import", undefined, options),
+	/**  The scenarios and benchmarks, with how many results each has. */
+	resultsTests: (options?: InvokeOptions) => __TAURI_INVOKE<TestInfo[]>("results_tests", undefined, options),
+	/**  One test's board: bots and versions ranked, and its history. */
+	resultsBoard: (kind: TestKind, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ResultBoard_Serialize>("results_board", { kind, name }, options),
+	/**  The bots that have results, the most recently tested first. */
+	resultsBots: (options?: InvokeOptions) => __TAURI_INVOKE<BotSeen[]>("results_bots", undefined, options),
+	/**  A bot over its six newest versions: every test it ran. */
+	resultsMatrix: (bot: string, options?: InvokeOptions) => __TAURI_INVOKE<ResultMatrix_Serialize>("results_matrix", { bot }, options),
 	scenarioList: (bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioItem_Serialize[]>("scenario_list", { bot }, options),
 	/**  The last ten runs of a scenario; with `bot`, only that bot's. */
 	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
@@ -383,6 +391,15 @@ export type BotEntry_Serialize = {
 	homepage: string,
 	about: string,
 	source: BotSource_Serialize,
+};
+
+/**  A bot that has results. */
+export type BotSeen = {
+	bot: string,
+	label: string,
+	results: number,
+	/**  Unix seconds of its newest result. */
+	last: number,
 };
 
 export type BotSource = BotSource_Serialize | BotSource_Deserialize;
@@ -1612,6 +1629,154 @@ export type Report_Serialize = {
 	restored: string | null,
 };
 
+/**
+ *  The board of one test: bots and versions, best first (pass rate, then value, then newest), and all results,
+ *  newest first (the history).
+ */
+export type ResultBoard = ResultBoard_Serialize | ResultBoard_Deserialize;
+
+/**
+ *  The board of one test: bots and versions, best first (pass rate, then value, then newest), and all results,
+ *  newest first (the history).
+ */
+export type ResultBoard_Deserialize = {
+	rows: ResultRow_Deserialize[],
+	history: ResultEntry_Deserialize[],
+};
+
+/**
+ *  The board of one test: bots and versions, best first (pass rate, then value, then newest), and all results,
+ *  newest first (the history).
+ */
+export type ResultBoard_Serialize = {
+	rows: ResultRow_Serialize[],
+	history: ResultEntry_Serialize[],
+};
+
+/**  One test's results for one version of a bot. */
+export type ResultCell = ResultCell_Serialize | ResultCell_Deserialize;
+
+/**  One test's results for one version of a bot. */
+export type ResultCell_Deserialize = {
+	runs: number,
+	passed: number,
+	best?: number | null,
+	/**  Its newest result passed. */
+	last_ok: boolean,
+};
+
+/**  One test's results for one version of a bot. */
+export type ResultCell_Serialize = {
+	runs: number,
+	passed: number,
+	best: number | null,
+	/**  Its newest result passed. */
+	last_ok: boolean,
+};
+
+/**  One result: a scenario run, or a benchmark score (itself a few runs). */
+export type ResultEntry = ResultEntry_Serialize | ResultEntry_Deserialize;
+
+/**  One result: a scenario run, or a benchmark score (itself a few runs). */
+export type ResultEntry_Deserialize = {
+	kind: TestKind,
+	test: string,
+	/**  `mine:<name>` or `bot:<id>`; none when no bot played, or for old runs that kept only a text. */
+	bot?: string | null,
+	/**  The bot's name (or what an old run kept), "test code" when no bot played. */
+	label: string,
+	version: string,
+	/**  Unix seconds. */
+	date: number,
+	ok: boolean,
+	/**  Ticks: until a stop check held (scenario), median to the target (benchmark). Lower is better. */
+	value?: number | null,
+	/**  Short: failed checks, runs that reached the target, or the error. */
+	note: string,
+};
+
+/**  One result: a scenario run, or a benchmark score (itself a few runs). */
+export type ResultEntry_Serialize = {
+	kind: TestKind,
+	test: string,
+	/**  `mine:<name>` or `bot:<id>`; none when no bot played, or for old runs that kept only a text. */
+	bot: string | null,
+	/**  The bot's name (or what an old run kept), "test code" when no bot played. */
+	label: string,
+	version: string,
+	/**  Unix seconds. */
+	date: number,
+	ok: boolean,
+	/**  Ticks: until a stop check held (scenario), median to the target (benchmark). Lower is better. */
+	value: number | null,
+	/**  Short: failed checks, runs that reached the target, or the error. */
+	note: string,
+};
+
+/**  A bot over its recent versions: one row per test it ran, one column per version (newest first). */
+export type ResultMatrix = ResultMatrix_Serialize | ResultMatrix_Deserialize;
+
+export type ResultMatrixRow = ResultMatrixRow_Serialize | ResultMatrixRow_Deserialize;
+
+export type ResultMatrixRow_Deserialize = {
+	kind: TestKind,
+	test: string,
+	/**  One per version of [`ResultMatrix::versions`]; none: not run with it. */
+	cells: (ResultCell_Deserialize | null)[],
+};
+
+export type ResultMatrixRow_Serialize = {
+	kind: TestKind,
+	test: string,
+	/**  One per version of [`ResultMatrix::versions`]; none: not run with it. */
+	cells: (ResultCell_Serialize | null)[],
+};
+
+/**  A bot over its recent versions: one row per test it ran, one column per version (newest first). */
+export type ResultMatrix_Deserialize = {
+	bot: string,
+	label: string,
+	versions: string[],
+	rows: ResultMatrixRow_Deserialize[],
+};
+
+/**  A bot over its recent versions: one row per test it ran, one column per version (newest first). */
+export type ResultMatrix_Serialize = {
+	bot: string,
+	label: string,
+	versions: string[],
+	rows: ResultMatrixRow_Serialize[],
+};
+
+/**  A bot in one version on a test's board. */
+export type ResultRow = ResultRow_Serialize | ResultRow_Deserialize;
+
+/**  A bot in one version on a test's board. */
+export type ResultRow_Deserialize = {
+	bot?: string | null,
+	label: string,
+	version: string,
+	runs: number,
+	passed: number,
+	/**  The lowest value of its passing results. */
+	best?: number | null,
+	/**  Its newest result. */
+	last: ResultEntry_Deserialize,
+};
+
+/**  A bot in one version on a test's board. */
+export type ResultRow_Serialize = {
+	bot: string | null,
+	label: string,
+	version: string,
+	runs: number,
+	passed: number,
+	/**  The lowest value of its passing results. */
+	best: number | null,
+	/**  Its newest result. */
+	last: ResultEntry_Serialize,
+};
+
 export type RoomAction = RoomAction_Serialize | RoomAction_Deserialize;
 
 export type RoomAction_Deserialize = { kind: "create_flag"; room: string; x: number; y: number; name: string; color: number; secondary: number } | { kind: "change_flag_color"; room: string; name: string; color: number; secondary: number } | { kind: "remove_flag"; room: string; name: string } | { kind: "create_construction"; room: string; x: number; y: number; structure: string; name?: string | null } | { kind: "remove_construction"; room: string; id: string } | { kind: "destroy"; room: string; id: string } | { kind: "suicide"; room: string; id: string } | { kind: "safe_mode"; room: string; id: string } | { kind: "unclaim"; room: string; id: string } | { kind: "place_spawn"; room: string; x: number; y: number; name: string } | { kind: "respawn" };
@@ -2040,6 +2205,19 @@ export type Terminal = {
 	store: { [key in string]: number },
 	cooldown: number,
 };
+
+/**  A test that can be run: a scenario or a benchmark. */
+export type TestInfo = {
+	kind: TestKind,
+	name: string,
+	about: string,
+	/**  A bot plays in it (results belong to bots); false for scenarios that only run test code. */
+	with_bot: boolean,
+	/**  Runs or scores recorded. */
+	results: number,
+};
+
+export type TestKind = "scenario" | "benchmark";
 
 /**
  *  A trade by hand. The server has no HTTP call for these: the official client runs `Game.market.*` in the console,

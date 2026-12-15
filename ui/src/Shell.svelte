@@ -17,6 +17,7 @@
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
+  import Results from './Results.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
   import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf, jumpToMemory } from './scope.svelte';
@@ -33,8 +34,7 @@
     { id: 'memory', label: 'Memory', group: 'data' },
     { id: 'market', label: 'Market', group: 'data' },
     { id: 'rankings', label: 'Rankings', group: 'data' },
-    { id: 'scenarios', label: 'Scenarios', group: 'lab' },
-    { id: 'highscores', label: 'Highscores', group: 'lab' },
+    { id: 'tests', label: 'Tests', group: 'lab' },
     { id: 'bots', label: 'Bots', group: 'lab' },
     { id: 'links', label: 'Links', group: 'ref' },
     { id: 'api', label: 'API', group: 'ref' },
@@ -59,6 +59,9 @@
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
 
   let tab = $state('control');
+  // Tests: results of scenarios and benchmarks, then each to run.
+  let testsPart = $state<'results' | 'scenarios' | 'benchmarks'>((localStorage.getItem('stillsuit.testsPart') as 'results' | 'scenarios' | 'benchmarks') ?? 'results');
+  $effect(() => localStorage.setItem('stillsuit.testsPart', testsPart));
   let settingsSection = $state<'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
   $effect(() => {
@@ -176,8 +179,22 @@
   <div class="content">
     <!-- Control stays mounted so its console and status keep running while another tab is open. -->
     <div class="pane" hidden={tab !== 'control'}><Control /></div>
-    {#if tab === 'scenarios'}
-      <div class="pane narrow">
+    {#if tab === 'tests'}
+      <div class="pane">
+        <div class="parts" role="tablist" aria-label="Tests">
+          <button role="tab" aria-selected={testsPart === 'results'} class:active={testsPart === 'results'} onclick={() => (testsPart = 'results')}
+            title="Results of scenarios and benchmarks, by bot and by test">Results</button>
+          <button role="tab" aria-selected={testsPart === 'scenarios'} class:active={testsPart === 'scenarios'} onclick={() => (testsPart = 'scenarios')}
+            title="Run, make and edit scenarios">Scenarios</button>
+          <button role="tab" aria-selected={testsPart === 'benchmarks'} class:active={testsPart === 'benchmarks'} onclick={() => (testsPart = 'benchmarks')}
+            title="Run benchmarks on the benchmark server">Benchmarks</button>
+        </div>
+      {#if testsPart === 'results'}
+        <Results />
+      {:else if testsPart === 'benchmarks'}
+        <Highscores />
+      {:else}
+      <div class="narrow">
         {#if locals.length}
           <label class="pick">Run on
             <select bind:value={scenarioProfile}>
@@ -189,6 +206,8 @@
           <p class="muted">Scenarios change the world, so they run only on local test servers. Add a local profile in
             <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
         {/if}
+      </div>
+      {/if}
       </div>
     {:else if tab === 'empire'}
       <div class="pane"><Empire onshow={showRoom} /></div>
@@ -204,8 +223,6 @@
       <div class="pane fill"><Rankings /></div>
     {:else if tab === 'memory'}
       <div class="pane fill"><Memory /></div>
-    {:else if tab === 'highscores'}
-      <div class="pane"><Highscores /></div>
     {:else if tab === 'bots'}
       <div class="pane"><Bots /></div>
     {:else if tab === 'links'}
@@ -260,6 +277,9 @@
   .pane[hidden] { display: none; }
   .pane.fill { overflow: hidden; }
   .narrow { max-width: 760px; }
+  .parts { display: flex; gap: 4px; margin-bottom: 12px; }
+  .parts button { background: none; border: 1px solid transparent; padding: 3px 10px; }
+  .parts button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
   .pick { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 </style>
