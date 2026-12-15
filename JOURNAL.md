@@ -2358,3 +2358,10 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   stop/start of a real server is not run (it would stop the user's server). Mock: Snapshots list, Snapshot now,
   the scenario option and the "world put back afterwards" note checked in the browser. cargo test 149, clippy
   clean, svelte-check 0, vitest 41.
+
+## 2026-12-15: CI red since #50 (licences)
+
+- The licence check failed on 6d06f53: specta, specta-macros, specta-serde, specta-typescript, specta-util (MIT) and
+  Inflector 0.11.4 (BSD-2-Clause) ship no licence file. With the user's OK fetched the originals through the GitHub
+  API (specta-rs/specta LICENSE, whatisinternet/inflector LICENSE.md) into scripts/license-texts/, regenerated
+  THIRD_PARTY_LICENSES.txt. The skipped steps (release notes, vite build) pass locally; app-start was green.
