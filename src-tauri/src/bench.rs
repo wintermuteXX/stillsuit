@@ -224,3 +224,44 @@ pub async fn bench_run(app: AppHandle, st: State<'_, BenchState>, name: String, 
         None => Ok(scores),
     }
 }
+
+// ---- duels (on the benchmark server too, so one at a time with benchmarks) ----
+
+/// The duels: shipped ones and `<config>/duels/*.toml`.
+#[tauri::command]
+#[specta::specta]
+pub fn duel_list() -> Vec<stillsuit_core::duel::DuelSpec> {
+    stillsuit_core::duel::list()
+}
+
+/// The results of a duel, newest first.
+#[tauri::command]
+#[specta::specta]
+pub fn duel_results(name: String) -> Vec<stillsuit_core::duel::DuelResult> {
+    let mut r = stillsuit_core::duel::results(&name);
+    r.reverse();
+    r
+}
+
+/// Runs a duel between two bots (`mine:<name>` / `bot:<id>`); its lines come as `bench-log` events (topic "duel").
+#[tauri::command]
+#[specta::specta]
+pub async fn duel_run(app: AppHandle, st: State<'_, BenchState>, name: String, a: String, b: String) -> R<stillsuit_core::duel::DuelResult> {
+    let spec = stillsuit_core::duel::find(&name).map_err(err)?;
+    let (ca, cb) = (Contender::parse(&a).map_err(err)?, Contender::parse(&b).map_err(err)?);
+    {
+        let mut r = st.running.lock().await;
+        if let Some(other) = r.as_ref() {
+            return Err(format!("{other} is still running on the benchmark server"));
+        }
+        *r = Some(name.clone());
+    }
+    let emitter = app.clone();
+    let res = stillsuit_core::duel::run(&spec, &ca, &cb, Arc::new(Keyring), move |l| {
+        let _ = emitter.emit("bench-log", Line { topic: "duel".into(), line: l.to_string() });
+    })
+    .await;
+    *st.running.lock().await = None;
+    let _ = app.emit("bench-done", &name);
+    res.map_err(err)
+}

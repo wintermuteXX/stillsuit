@@ -10,9 +10,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
-- **Tests tab:** Scenarios and Highscores are one tab now, with three parts: **Results**, **Scenarios** and
-  **Benchmarks**. Results shows scenario runs and benchmark scores together, always with the bot and version that
-  played: *by bot* every test over its newest versions, *by test* a board of bots and versions and the test's
+- **Tests tab:** Scenarios and Highscores are one tab now, with the parts **Results**, **Scenarios**,
+  **Benchmarks** and **Duels** (new, below). Results shows scenario runs, benchmark scores and duels together,
+  always with the bot and version that played: *by bot* every test over its newest versions, *by test* a board of bots and versions and the test's
   history (also `stillsuit results`).
 
 ### Fixed
@@ -26,6 +26,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **Duels:** Tests → Duels sets two bots against each other on the benchmark server, each in a room of its own. The
+  last one with a spawn wins; when the ticks run out, the higher GCL. They swap rooms every run. Results show the
+  score and how each run ended, and appear in Tests → Results for both bots (also `stillsuit duel`).
 - **World snapshots:** Settings → Servers → **Snapshots** keeps copies of a local server's world and puts one back
   when you want (also `stillsuit server snapshot`/`restore`). Scenarios can put the world back after each run, so
   every run starts from the same world: `restore = true` in the scenario, or **World after a run** in the

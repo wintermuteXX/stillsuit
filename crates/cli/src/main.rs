@@ -145,6 +145,11 @@ enum Cmd {
         #[command(subcommand)]
         action: BenchCmd,
     },
+    /// Duels of two bots on the benchmark server: list, run, results
+    Duel {
+        #[command(subcommand)]
+        action: DuelCmd,
+    },
     /// Follow one room over the websocket and print what changes each tick (for debugging)
     Room {
         room: String,
@@ -248,6 +253,16 @@ enum BenchCmd {
     Up,
     /// Stop the benchmark server
     Down,
+}
+
+#[derive(Subcommand)]
+enum DuelCmd {
+    /// Duels and how many results each has
+    List,
+    /// Run a duel: two bots (catalogue ids or mine:<name>); they swap start rooms every run
+    Run { duel: String, a: String, b: String },
+    /// Results of a duel, newest first
+    Results { duel: String },
 }
 
 #[derive(Subcommand)]
@@ -543,6 +558,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Results { bot, test } => results_cmd(bot, test),
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
+        Cmd::Duel { action } => duel_cmd(action).await,
         Cmd::Mybot { action } => mybot_cmd(action),
         Cmd::Deploy { profile, bot, yes } => {
             use stillsuit_core::mybots::{self, BotRef};
@@ -1006,6 +1022,49 @@ async fn bots_cmd(action: BotsCmd) -> Result<ExitCode> {
             }
             bots::remove_user(&id)?;
             println!("removed {id} from the catalogue");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn duel_cmd(action: DuelCmd) -> Result<ExitCode> {
+    use stillsuit_core::duel;
+    let show = |r: &duel::DuelResult| {
+        let runs: Vec<String> = r
+            .runs
+            .iter()
+            .map(|x| match (x.error.as_deref(), x.winner.as_deref()) {
+                (Some(e), _) => format!("error: {e}"),
+                (_, Some("a")) => format!("A ({}, {} ticks)", x.by, x.ticks),
+                (_, Some("b")) => format!("B ({}, {} ticks)", x.by, x.ticks),
+                _ => format!("draw ({}, {} ticks)", x.by, x.ticks),
+            })
+            .collect();
+        println!("A {} {} – B {} {}: {}–{}{}  [{}]", r.a.label, r.a.version, r.b.label, r.b.version, r.wins_a, r.wins_b,
+            if r.draws > 0 { format!(" ({} drawn)", r.draws) } else { String::new() }, runs.join(" · "));
+    };
+    match action {
+        DuelCmd::List => {
+            for d in duel::list() {
+                println!("{:12} {:60} {} runs · {} rooms apart · max {} ticks · {} results", d.name, d.about, d.runs, d.distance, d.max_ticks, duel::results(&d.name).len());
+            }
+        }
+        DuelCmd::Run { duel: name, a, b } => {
+            let spec = duel::find(&name)?;
+            let (a, b) = (benchmark::Contender::parse(&a)?, benchmark::Contender::parse(&b)?);
+            println!("== {} · {} against {}", spec.name, a.key(), b.key());
+            let r = duel::run(&spec, &a, &b, std::sync::Arc::new(Keyring), |l| println!("  {l}")).await?;
+            show(&r);
+        }
+        DuelCmd::Results { duel: name } => {
+            duel::find(&name)?;
+            let all = duel::results(&name);
+            if all.is_empty() {
+                println!("No results for {name} yet.");
+            }
+            for r in all.iter().rev() {
+                show(r);
+            }
         }
     }
     Ok(ExitCode::SUCCESS)

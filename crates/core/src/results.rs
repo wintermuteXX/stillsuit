@@ -6,13 +6,15 @@
 //!
 //! What a result is: a scenario run passes or fails; its value is the tick at which a `stop` check ended it (how
 //! fast it passed), if one did. A benchmark score passes when most runs reached the target; its value is the median
-//! of ticks to the target. Lower values are better in both.
+//! of ticks to the target. Lower values are better in both. A duel gives a result to each of its two bots: passed
+//! when it won more runs than it lost; no value.
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 
 use crate::benchmark::{self, Contender, Score};
+use crate::duel::{self, DuelResult};
 use crate::scenario::{self, Report};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
@@ -21,6 +23,7 @@ use crate::scenario::{self, Report};
 pub enum TestKind {
     Scenario,
     Benchmark,
+    Duel,
 }
 
 /// A test that can be run: a scenario or a benchmark.
@@ -105,6 +108,25 @@ pub fn from_score(s: &Score) -> ResultEntry {
         value: s.median,
         note: format!("{reached}/{} runs reached RCL {}", s.runs.len(), s.target_rcl),
     }
+}
+
+/// A duel as two results, one for each bot.
+pub fn from_duel(d: &DuelResult) -> [ResultEntry; 2] {
+    let side = |me: &duel::Side, other: &duel::Side, won: u32, lost: u32| {
+        let how = if won > lost { "won" } else if won < lost { "lost" } else { "drew" };
+        ResultEntry {
+            kind: TestKind::Duel,
+            test: d.duel.clone(),
+            bot: me.key(),
+            label: me.label.clone(),
+            version: me.version.clone(),
+            date: d.date,
+            ok: won > lost,
+            value: None,
+            note: format!("{how} {won}–{lost}{} against {} {}", if d.draws > 0 { format!(" ({} drawn)", d.draws) } else { String::new() }, other.label, other.version),
+        }
+    };
+    [side(&d.a, &d.b, d.wins_a, d.wins_b), side(&d.b, &d.a, d.wins_b, d.wins_a)]
 }
 
 /// A bot in one version on a test's board.
@@ -275,6 +297,10 @@ pub fn tests(extra: &[std::path::PathBuf]) -> Vec<TestInfo> {
         let results = benchmark::highscores(&b.name).len() as u32;
         out.push(TestInfo { kind: TestKind::Benchmark, name: b.name, about: b.about, with_bot: true, results });
     }
+    for d in duel::list() {
+        let results = duel::results(&d.name).len() as u32;
+        out.push(TestInfo { kind: TestKind::Duel, name: d.name, about: d.about, with_bot: true, results });
+    }
     out
 }
 
@@ -283,6 +309,7 @@ pub fn of_test(kind: TestKind, name: &str) -> Vec<ResultEntry> {
     match kind {
         TestKind::Scenario => scenario::load_reports(name).iter().map(from_report).collect(),
         TestKind::Benchmark => benchmark::highscores(name).iter().map(from_score).collect(),
+        TestKind::Duel => duel::results(name).iter().flat_map(from_duel).collect(),
     }
 }
 
@@ -366,6 +393,20 @@ mod tests {
             "runs": [{ "ticks_to": { "4": 4000 }, "reached": true, "ticks_run": 4000, "seconds": 9, "error": null }]
         }))
         .unwrap();
+        let d = DuelResult {
+            duel: "duel-near".into(),
+            a: duel::Side { contender: Contender::Mine("mybot".into()), label: "mybot".into(), version: "abc".into() },
+            b: duel::Side { contender: Contender::Bot("tooangel".into()), label: "TooAngel".into(), version: "1.5".into() },
+            runs: vec![],
+            wins_a: 2,
+            wins_b: 1,
+            draws: 1,
+            date: 5,
+            tick_duration: None,
+        };
+        let [da, db] = from_duel(&d);
+        assert_eq!((da.bot.as_deref(), da.ok, da.note.as_str()), (Some("mine:mybot"), true, "won 2–1 (1 drawn) against TooAngel 1.5"));
+        assert_eq!((db.bot.as_deref(), db.ok, db.note.as_str()), (Some("bot:tooangel"), false, "lost 1–2 (1 drawn) against mybot abc"));
         let z = from_score(&score);
         assert_eq!((z.bot.as_deref(), z.ok, z.value, z.note.as_str()), (Some("bot:tooangel"), true, Some(4000), "1/1 runs reached RCL 4"));
     }

@@ -110,7 +110,7 @@
     {#if board && board.rows.length}
       <h3>Board</h3>
       <table>
-        <thead><tr><th>#</th><th>Bot</th><th>Version</th><th>Passed</th><th>Best</th><th>Last</th></tr></thead>
+        <thead><tr><th>#</th><th>Bot</th><th>Version</th><th>{current?.kind === 'duel' ? 'Won' : 'Passed'}</th><th>Best</th><th>Last</th></tr></thead>
         <tbody>
           {#each board.rows as r, i (`${r.bot}|${r.label}|${r.version}`)}
             <tr>
@@ -131,7 +131,7 @@
             <tr>
               <td class="small muted">{ago(e.date)}</td>
               <td>{e.label} <span class="mono small">{e.version}</span></td>
-              <td class={e.ok ? 'ok' : 'fail'}>{e.ok ? 'PASS' : 'FAIL'}</td>
+              <td class={e.ok ? 'ok' : 'fail'}>{e.kind === 'duel' ? (e.ok ? 'WON' : 'NOT WON') : e.ok ? 'PASS' : 'FAIL'}</td>
               <td>{ticks(e.value)}</td>
               <td class="small muted">{e.note}</td>
             </tr>

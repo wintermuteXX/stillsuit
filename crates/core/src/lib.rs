@@ -10,6 +10,7 @@ pub mod console_cmds;
 pub mod deploy;
 pub mod diag;
 pub mod docs;
+pub mod duel;
 pub mod doctor;
 pub mod events;
 pub mod fishbowl;

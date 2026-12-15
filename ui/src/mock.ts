@@ -347,11 +347,27 @@ export function installMock() {
           ];
           return list.map((x) => (bot && x.needs_bot && x.last?.played?.key !== bot ? { ...x, last: null } : x));
         }
+        case 'duel_list':
+          return [{ name: 'duel-near', about: 'One room between them: the last with a spawn wins, else the higher GCL', distance: 2, max_ticks: 20000, runs: 2, tick_duration: 50, sample_every: 10 }];
+        case 'duel_results':
+          return [{
+            duel: 'duel-near', date: now - 3600, tick_duration: 50, wins_a: 1, wins_b: 1, draws: 0,
+            a: { contender: { kind: 'mine', id: 'mybot' }, label: 'mybot', version: 'c09a182' },
+            b: { contender: { kind: 'bot', id: 'tooangel' }, label: 'TooAngel', version: '1.4.0' },
+            runs: [
+              { room_a: 'W1N1', room_b: 'W3N1', winner: 'b', by: 'no spawn left', ticks: 8420, gcl_a: 12000, gcl_b: 30500, seconds: 600, error: null },
+              { room_a: 'W3N1', room_b: 'W1N1', winner: 'a', by: 'GCL', ticks: 20000, gcl_a: 61000, gcl_b: 58000, seconds: 1400, error: null },
+            ],
+          }];
+        case 'duel_run':
+          await new Promise((r) => setTimeout(r, 500));
+          throw `mock: would run ${(args as { a: string }).a} against ${(args as { b: string }).b}`;
         case 'results_tests':
           return [
             { kind: 'scenario', name: 'smoke', about: 'Deploy and run 60 ticks without code errors', with_bot: true, results: 3 },
             { kind: 'scenario', name: 'tower-target', about: 'A target with RCL 5 and two towers', with_bot: false, results: 1 },
             { kind: 'benchmark', name: 'rcl4', about: 'From a fresh spawn to RCL 4', with_bot: true, results: 3 },
+            { kind: 'duel', name: 'duel-near', about: 'One room between them: the last with a spawn wins, else the higher GCL', with_bot: true, results: 1 },
           ];
         case 'results_bots':
           return [

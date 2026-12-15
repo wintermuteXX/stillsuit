@@ -2408,3 +2408,27 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   "Changed". The screenshot names (scenarios.png, highscores.png) stay until new ones are taken.
 - Checks: 3 new unit tests (ranking, matrix, entries from old/new reports and scores); cargo test 152, clippy,
   svelte-check 0, vitest 41, vite build. Mock: both views, the links, the Scenarios and Benchmarks parts.
+
+## 2026-12-15: #55 step 3, duels
+
+- core `duel`: a duel is a `.toml` (shipped `duels/duel-near.toml`, own ones in `<config>/duels/`): `distance`
+  between the two start rooms (1–5 rooms, Chebyshev on the map), `max_ticks`, `runs`, `tick_duration`,
+  `sample_every`. On the benchmark server: the two rooms are picked once per duel (free rooms like benchmarks use,
+  the first pair by name at that distance) and kept in the bench room file as `duel:<name>`, so every pairing
+  plays the same map. Each run: both rooms reset (benchmark's reset, which also removes `Bench…` players; duel
+  players are `BenchA…`/`BenchB…`), both players made with their code, then a look every few seconds at spawns and
+  GCL of each (one CLI expression). Out: no spawn left; at the tick limit the higher GCL; both out or equal GCL is
+  a draw. Sides swap rooms every run. Results: `<data>/duels/<name>.json`, with label and version of both sides.
+- benchmark: `free_rooms`, `reset_room`, `rooms_path`, `Contender::bot` now crate-visible (pick_room uses
+  free_rooms).
+- results: `TestKind::Duel`; a duel gives each bot a result (passed = won more runs than it lost, no value, note
+  "won 2–1 against …").
+- App `duel_list` / `duel_results` / `duel_run` (shares the benchmark lock: one thing on the bench server at a
+  time; log lines as `bench-log` topic "duel"). UI Tests → **Duels** (pick duel, A and B, run, live log, results
+  with score and how each run ended); Results says WON/NOT WON for duels. CLI `stillsuit duel list|run|results`.
+- Docs: GUIDE "Duels", CLI, README, CHANGELOG (Added), Help.
+- Checks: unit tests for room positions, pair picking, who wins, player names, spec parsing, duel → results;
+  the look expression run in node against a mock storage (gives `[[spawns, gcl], …]`); CLI list/results and the
+  "two different bots" refusal; cargo test 155, clippy, svelte-check 0, vitest 41, vite build; mock: Duels part
+  with its results. **Not run for real yet:** the benchmark server was down and no catalogue bot fetched; first real
+  duel by the user (or next session) is the live test.

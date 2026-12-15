@@ -129,7 +129,7 @@ impl Contender {
     }
 
     /// What plays: a profile of before stands for the bot it suggests.
-    fn bot(&self) -> Result<crate::mybots::BotRef> {
+    pub(crate) fn bot(&self) -> Result<crate::mybots::BotRef> {
         use crate::mybots::BotRef;
         Ok(match self {
             Contender::Bot(id) => BotRef::Catalogue(id.clone()),
@@ -287,7 +287,7 @@ pub fn stop_server() -> Result<()> {
     servers::stop(&info)
 }
 
-fn rooms_path() -> PathBuf {
+pub(crate) fn rooms_path() -> PathBuf {
     server_dir().join("rooms.json")
 }
 
@@ -313,9 +313,15 @@ async fn pick_room(api: &Api, spec_room: &str) -> Result<String> {
     if spec_room != "auto" {
         return Ok(spec_room.into());
     }
+    free_rooms(api).await?.into_iter().next().ok_or_else(|| Error::Command("no free room with a controller and two sources".into()))
+}
+
+/// The free rooms (by name) with a controller and two sources, no keeper lair and nothing of a player's.
+pub(crate) async fn free_rooms(api: &Api) -> Result<Vec<String>> {
     let size = api.get_world_size().await.unwrap_or(12);
     let mut rooms = crate::fishbowl::discover_rooms(api, size).await;
     rooms.sort();
+    let mut out = Vec::new();
     for r in rooms {
         let v = api.room_objects(&r).await?;
         let o = v["objects"].as_array().cloned().unwrap_or_default();
@@ -323,14 +329,14 @@ async fn pick_room(api: &Api, spec_room: &str) -> Result<String> {
         let ctl = o.iter().find(|x| x["type"] == "controller");
         let free = ctl.is_some_and(|c| c["user"].is_null() && c["reservation"].is_null());
         if free && count("source") == 2 && count("keeperLair") == 0 && !o.iter().any(|x| x["user"].is_string()) {
-            return Ok(r);
+            out.push(r);
         }
     }
-    Err(Error::Command("no free room with a controller and two sources".into()))
+    Ok(out)
 }
 
 /// Clears the start room: players named `Bench…` removed, leftovers deleted, controller and sources reset.
-async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
+pub(crate) async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
     let names = cli_json(&ctx.cli, "storage.db.users.find({ username: { $regex: '^Bench' } }).then((u) => u.map((x) => x.username))".into()).await?;
     for n in names.as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str()) {
         cli_run(&ctx.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: 'zeswarm' }} }})", js(n))).await?;

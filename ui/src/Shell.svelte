@@ -18,6 +18,7 @@
   import Bots from './Bots.svelte';
   import Highscores from './Highscores.svelte';
   import Results from './Results.svelte';
+  import Duels from './Duels.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
   import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf, jumpToMemory } from './scope.svelte';
@@ -60,7 +61,8 @@
 
   let tab = $state('control');
   // Tests: results of scenarios and benchmarks, then each to run.
-  let testsPart = $state<'results' | 'scenarios' | 'benchmarks'>((localStorage.getItem('stillsuit.testsPart') as 'results' | 'scenarios' | 'benchmarks') ?? 'results');
+  type TestsPart = 'results' | 'scenarios' | 'benchmarks' | 'duels';
+  let testsPart = $state<TestsPart>((localStorage.getItem('stillsuit.testsPart') as TestsPart) ?? 'results');
   $effect(() => localStorage.setItem('stillsuit.testsPart', testsPart));
   let settingsSection = $state<'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
@@ -188,11 +190,15 @@
             title="Run, make and edit scenarios">Scenarios</button>
           <button role="tab" aria-selected={testsPart === 'benchmarks'} class:active={testsPart === 'benchmarks'} onclick={() => (testsPart = 'benchmarks')}
             title="Run benchmarks on the benchmark server">Benchmarks</button>
+          <button role="tab" aria-selected={testsPart === 'duels'} class:active={testsPart === 'duels'} onclick={() => (testsPart = 'duels')}
+            title="Two bots against each other on the benchmark server">Duels</button>
         </div>
       {#if testsPart === 'results'}
         <Results />
       {:else if testsPart === 'benchmarks'}
         <Highscores />
+      {:else if testsPart === 'duels'}
+        <Duels />
       {:else}
       <div class="narrow">
         {#if locals.length}

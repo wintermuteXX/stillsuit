@@ -142,6 +142,12 @@ export const commands = {
 	benchServer: (up: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("bench_server", { up }, options),
 	/**  Runs a benchmark for each contender in turn (bot ids, or `@profile:<name>`). */
 	benchRun: (name: string, contenders: string[], options?: InvokeOptions) => __TAURI_INVOKE<Score_Serialize[]>("bench_run", { name, contenders }, options),
+	/**  The duels: shipped ones and `<config>/duels/*.toml`. */
+	duelList: (options?: InvokeOptions) => __TAURI_INVOKE<DuelSpec_Serialize[]>("duel_list", undefined, options),
+	/**  The results of a duel, newest first. */
+	duelResults: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<DuelResult_Serialize[]>("duel_results", { name }, options),
+	/**  Runs a duel between two bots (`mine:<name>` / `bot:<id>`); its lines come as `bench-log` events (topic "duel"). */
+	duelRun: (name: string, a: string, b: string, options?: InvokeOptions) => __TAURI_INVOKE<DuelResult_Serialize>("duel_run", { name, a, b }, options),
 	/**  Downloads, verifies the signature, installs and restarts. */
 	updateInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("update_install", undefined, options),
 	/**  True before the first profile was ever saved (the wizard then opens). */
@@ -635,6 +641,90 @@ export type Diagnostics_Serialize = {
 	/**  What servers said about their limits, and requests per official host in the last minute. */
 	limits: EndpointLimit_Serialize[],
 	requests_last_minute: ([string, number])[],
+};
+
+export type DuelResult = DuelResult_Serialize | DuelResult_Deserialize;
+
+export type DuelResult_Deserialize = {
+	duel: string,
+	a: Side,
+	b: Side,
+	runs: DuelRun_Deserialize[],
+	wins_a: number,
+	wins_b: number,
+	draws: number,
+	/**  Unix seconds. */
+	date: number,
+	tick_duration?: number | null,
+};
+
+export type DuelResult_Serialize = {
+	duel: string,
+	a: Side,
+	b: Side,
+	runs: DuelRun_Serialize[],
+	wins_a: number,
+	wins_b: number,
+	draws: number,
+	/**  Unix seconds. */
+	date: number,
+	tick_duration: number | null,
+};
+
+export type DuelRun = DuelRun_Serialize | DuelRun_Deserialize;
+
+export type DuelRun_Deserialize = {
+	/**  Where A and B started (they swap every run). */
+	room_a: string,
+	room_b: string,
+	/**  "a", "b", or none: a draw (or an error). */
+	winner?: string | null,
+	/**  "no spawn left", "GCL", "both lost their spawns", "equal GCL". */
+	by: string,
+	ticks: number,
+	gcl_a: number,
+	gcl_b: number,
+	seconds: number,
+	error?: string | null,
+};
+
+export type DuelRun_Serialize = {
+	/**  Where A and B started (they swap every run). */
+	room_a: string,
+	room_b: string,
+	/**  "a", "b", or none: a draw (or an error). */
+	winner: string | null,
+	/**  "no spawn left", "GCL", "both lost their spawns", "equal GCL". */
+	by: string,
+	ticks: number,
+	gcl_a: number,
+	gcl_b: number,
+	seconds: number,
+	error: string | null,
+};
+
+export type DuelSpec = DuelSpec_Serialize | DuelSpec_Deserialize;
+
+export type DuelSpec_Deserialize = {
+	name: string,
+	about?: string,
+	/**  Rooms from one start room to the other (Chebyshev distance on the map). */
+	distance: number,
+	max_ticks: number,
+	runs?: number,
+	tick_duration?: number | null,
+	sample_every?: number,
+};
+
+export type DuelSpec_Serialize = {
+	name: string,
+	about: string,
+	/**  Rooms from one start room to the other (Chebyshev distance on the map). */
+	distance: number,
+	max_ticks: number,
+	runs: number,
+	tick_duration: number | null,
+	sample_every: number,
 };
 
 /**  Where a profile's rules come from, for the editor. */
@@ -2116,6 +2206,13 @@ export type ShardsView_Serialize = {
 	shards: ShardUse_Serialize[],
 };
 
+/**  One side of a duel: who played, in what version. */
+export type Side = {
+	contender: Contender,
+	label: string,
+	version: string,
+};
+
 export type Snapshot = {
 	name: string,
 	/**  Unix seconds. */
@@ -2217,7 +2314,7 @@ export type TestInfo = {
 	results: number,
 };
 
-export type TestKind = "scenario" | "benchmark";
+export type TestKind = "scenario" | "benchmark" | "duel";
 
 /**
  *  A trade by hand. The server has no HTTP call for these: the official client runs `Game.market.*` in the console,

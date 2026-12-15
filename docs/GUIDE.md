@@ -210,14 +210,14 @@ compare each player with the leader, on a log scale (default) or a linear one. S
 
 ### Tests
 
-Scenarios and benchmarks, and what they found out, in three parts at the top of the tab.
+Scenarios, benchmarks and duels, and what they found out, in four parts at the top of the tab.
 
-**Results:** every scenario run and benchmark score, always with the bot and version that played. *By bot*: pick a
+**Results:** every scenario run, benchmark score and duel, always with the bot and version that played. *By bot*: pick a
 bot; each test it ran is a row, its newest versions are the columns (the git commit of yours, the version of a
 catalogue bot), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot
 shows at a glance, across all tests. *By test*: pick a scenario or benchmark; its board ranks the bots and versions
 (pass rate first, then the value: ticks until a `stop` check held, or the median ticks of a benchmark; lower is
-better), and its history lists every result, newest first. A click on a test or a bot switches between the two.
+better; in a duel, "passed" is "won the duel"), and its history lists every result, newest first. A click on a test or a bot switches between the two.
 Runs from before results kept the bot show with the name they kept, but not under *By bot*.
 
 #### Scenarios
@@ -243,6 +243,17 @@ Benchmarks: how fast your code and open-source bots reach a goal (e.g. room leve
 (the server "bench" in Settings → Servers, made when the first benchmark needs it; start, stop and update it there
 too).
 Each run is kept, so you see whether a change made your bot faster.
+
+#### Duels
+
+Two bots against each other on the benchmark server: pick a duel and bots A and B (yours or fetched ones) and run
+it. Each starts in a room of its own (chosen once per duel, so every pairing plays on the same map; `duel-near` has
+one room between them). A bot is out when it has no spawn left; when the ticks run out, the higher GCL wins. A duel
+is a series of runs, and the bots swap rooms each run, so a better room does not decide it. Every run starts on
+fresh rooms. The list shows each duel's score (e.g. 1–1) and how every run ended. A duel takes thousands of ticks;
+it shares the benchmark server with benchmarks, so one of them runs at a time. Your own duels: a `.toml` in
+`<config>/duels/` (`name`, `about`, `distance` 1–5, `max_ticks`, `runs`, `tick_duration`, `sample_every`), like
+[duels/duel-near.toml](../duels/duel-near.toml).
 
 ### Bots
 
