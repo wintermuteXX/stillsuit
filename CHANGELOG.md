@@ -11,7 +11,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 ### Changed
 
 - **Bots tab in two groups:** "My bots" and "Open-source bots" are each a heading block with one card per bot, and
-  can stand out in colour (Settings → Appearance: grey, colourful, own colours).
+  can stand out in colour (Settings → Appearance: grey, colourful, own colours). Both have their **Add…** in the
+  heading.
 
 - **Profile in the sidebar:** a card with a dot for whether the server answers, the profile's name and its server; a
   click lists the profiles to switch to and "Add profile".

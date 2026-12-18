@@ -117,12 +117,58 @@
 <div class="bots">
   <MyBots />
   <section class="intro ghead" data-group="open">
-    <h2>Open-source bots</h2>
-    <p class="muted small">
-      Fetched on request from their original source, never shipped with STILLSUIT. Bot code only ever runs inside a
-      Screeps server's sandbox; bots from Git are built in a throwaway Docker container, not on this computer.
-      Fetched bots can play in scenarios (as the bot of a run, or <code>code = "@bot:&lt;id&gt;"</code>) and in benchmarks.
-    </p>
+    <div class="head">
+      <div>
+        <h2>Open-source bots</h2>
+        <p class="muted small">
+          Fetched on request from their original source, never shipped with STILLSUIT. Bot code only ever runs inside a
+          Screeps server's sandbox; bots from Git are built in a throwaway Docker container, not on this computer.
+          Fetched bots can play in scenarios (as the bot of a run, or <code>code = "@bot:&lt;id&gt;"</code>) and in benchmarks.
+        </p>
+      </div>
+      <button onclick={() => (adding = true)} disabled={adding} title="Add a bot from a folder on this computer or a web address">Add…</button>
+    </div>
+    {#if adding}
+      <div class="adding">
+      <p class="small muted">
+        A folder with the bot's <code>main.js</code> (in it, in <code>dist</code> or in <code>src</code>), an npm package page
+        (<code>https://www.npmjs.com/package/…</code> or <code>npm:&lt;name&gt;</code>), a GitHub repository (optionally
+        <code>/tree/&lt;branch&gt;</code>) or a <code>.tar.gz</code> link. Nothing runs yet; STILLSUIT only looks at it.
+      </p>
+      <div class="row">
+        <input class="grow" bind:value={input} placeholder="/home/me/my-bot  or  https://github.com/owner/repo" aria-label="Folder or web address"
+          onkeydown={(e) => e.key === 'Enter' && detect()} />
+        <button onclick={pick}>Choose folder…</button>
+        <button class="primary" onclick={detect} disabled={detecting || !input.trim()}>{detecting ? 'Looking…' : 'Look up'}</button>
+      </div>
+      {#if draft}
+        <div class="form">
+          <label>Id <input bind:value={draft.id} /></label>
+          <label>Name <input bind:value={draft.name} /></label>
+          <label>Author <input bind:value={draft.author} /></label>
+          <label>Licence <input bind:value={draft.license} /></label>
+          <label class="wide">About <input bind:value={draft.about} /></label>
+          <label>Modules folder <input bind:value={draft.source.modules} /></label>
+          {#if draft.source.kind === 'git'}
+            <label>Commit <input value={draft.source.commit.slice(0, 12)} readonly /></label>
+            <label>Build image <input value={draft.source.image ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.image = e.currentTarget.value || undefined)} placeholder="none: no build" /></label>
+            <label class="wide">Build command <input value={draft.source.build ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.build = e.currentTarget.value || undefined)} placeholder="none: the repository has the modules" /></label>
+          {:else if draft.source.kind === 'npm'}
+            <label>Version <input bind:value={draft.source.version} /></label>
+          {/if}
+        </div>
+        <p class="small muted mono">{draft.source.kind === 'local' ? draft.source.path : draft.source.kind === 'npm' ? `npm ${draft.source.package}` : draft.source.kind === 'git' ? draft.source.repo : draft.source.url}</p>
+        {#if draft.license === 'unknown'}<p class="small warn">No licence found. Check that you may use this code before adding it.</p>{/if}
+        {#if draft.source.kind === 'git' && draft.source.build}<p class="small muted">This bot is built with Docker when you fetch it. The build command was guessed from its package.json; check it.</p>{/if}
+      {/if}
+      {#if addError}<p class="small fail">{addError}</p>{/if}
+      <div class="row">
+        {#if draft}<button class="primary" onclick={save}>Add to the list</button>{/if}
+        <button onclick={() => { adding = false; draft = null; addError = ''; }}>Cancel</button>
+      </div>
+      <p class="muted small">Entries you add are TOML files in the config folder under <code>bots/</code>, in the same format as the shipped ones; you can edit them there.</p>
+      </div>
+    {/if}
   </section>
 
   {#each bots as b (b.entry.id)}
@@ -169,50 +215,6 @@
   {/each}
   {#if msg}<p class="small {msg.error ? 'fail' : 'ok'}" role="status">{msg.text}</p>{/if}
 
-  <section class="add member" data-group="open">
-    {#if !adding}
-      <div class="row"><button onclick={() => (adding = true)}>+ Add a bot</button><span class="muted small">from a folder on this computer or a web address</span></div>
-    {:else}
-      <h3>Add a bot</h3>
-      <p class="small muted">
-        A folder with the bot's <code>main.js</code> (in it, in <code>dist</code> or in <code>src</code>), an npm package page
-        (<code>https://www.npmjs.com/package/…</code> or <code>npm:&lt;name&gt;</code>), a GitHub repository (optionally
-        <code>/tree/&lt;branch&gt;</code>) or a <code>.tar.gz</code> link. Nothing runs yet; STILLSUIT only looks at it.
-      </p>
-      <div class="row">
-        <input class="grow" bind:value={input} placeholder="/home/me/my-bot  or  https://github.com/owner/repo" aria-label="Folder or web address"
-          onkeydown={(e) => e.key === 'Enter' && detect()} />
-        <button onclick={pick}>Choose folder…</button>
-        <button class="primary" onclick={detect} disabled={detecting || !input.trim()}>{detecting ? 'Looking…' : 'Look up'}</button>
-      </div>
-      {#if draft}
-        <div class="form">
-          <label>Id <input bind:value={draft.id} /></label>
-          <label>Name <input bind:value={draft.name} /></label>
-          <label>Author <input bind:value={draft.author} /></label>
-          <label>Licence <input bind:value={draft.license} /></label>
-          <label class="wide">About <input bind:value={draft.about} /></label>
-          <label>Modules folder <input bind:value={draft.source.modules} /></label>
-          {#if draft.source.kind === 'git'}
-            <label>Commit <input value={draft.source.commit.slice(0, 12)} readonly /></label>
-            <label>Build image <input value={draft.source.image ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.image = e.currentTarget.value || undefined)} placeholder="none: no build" /></label>
-            <label class="wide">Build command <input value={draft.source.build ?? ''} oninput={(e) => draft && draft.source.kind === 'git' && (draft.source.build = e.currentTarget.value || undefined)} placeholder="none: the repository has the modules" /></label>
-          {:else if draft.source.kind === 'npm'}
-            <label>Version <input bind:value={draft.source.version} /></label>
-          {/if}
-        </div>
-        <p class="small muted mono">{draft.source.kind === 'local' ? draft.source.path : draft.source.kind === 'npm' ? `npm ${draft.source.package}` : draft.source.kind === 'git' ? draft.source.repo : draft.source.url}</p>
-        {#if draft.license === 'unknown'}<p class="small warn">No licence found. Check that you may use this code before adding it.</p>{/if}
-        {#if draft.source.kind === 'git' && draft.source.build}<p class="small muted">This bot is built with Docker when you fetch it. The build command was guessed from its package.json; check it.</p>{/if}
-      {/if}
-      {#if addError}<p class="small fail">{addError}</p>{/if}
-      <div class="row">
-        {#if draft}<button class="primary" onclick={save}>Add to the list</button>{/if}
-        <button onclick={() => { adding = false; draft = null; addError = ''; }}>Cancel</button>
-      </div>
-    {/if}
-  </section>
-  <p class="muted small">Entries you add are TOML files in the config folder under <code>bots/</code>, in the same format as the shipped ones; you can edit them there.</p>
 </div>
 
 <style>
@@ -229,8 +231,8 @@
   .grow { flex: 1; }
   .confirm { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 6px; }
   .log { font: 11.5px/1.4 var(--mono); color: var(--muted); background: var(--panel-2); border-radius: 6px; padding: 6px; margin: 6px 0 0; white-space: pre-wrap; }
-  .add h3 { margin-bottom: 4px; }
-  .add input.grow { min-width: 240px; }
+  .adding { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+  .adding input.grow { min-width: 240px; }
   .form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; }
   .form label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
   .form .wide { grid-column: 1 / -1; }

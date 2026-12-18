@@ -2595,3 +2595,6 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   Appearance. app.css: `.ghead` is a little set apart even in grey; in colour the head is tinted and each `.member`
   of the group has a 3px edge in its colour (`data-group` = mine / open).
 - Checks: mock in colour and in grey, the setting; vitest 43, svelte-check clean.
+- Follow-up: "Add a bot" moved from the end of the list into the Open-source head block as **Add…** (right, like
+  My bots); its form opens in the head, with the note on the TOML files. Checked in the mock (colourful), vitest 43,
+  svelte-check clean.

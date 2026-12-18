@@ -263,7 +263,7 @@ Two groups, each a heading block with one card per bot under it. **My bots** at 
 are fine, e.g. two versions to compare); **Test build** builds and counts the modules. Scenarios and benchmarks pick
 from them, and Settings → Profiles → **Deploy** uploads one to a server.
 
-Below, open-source bots to fetch for scenarios and benchmarks, with where they come from. Add your own from a folder, an
+Below, open-source bots to fetch for scenarios and benchmarks, with where they come from. **Add…** in their heading adds one from a folder, an
 npm page, a GitHub repository or a `.tar.gz` address. Fetched bots are checked against their recorded version and
 only ever run inside the local server.
 
