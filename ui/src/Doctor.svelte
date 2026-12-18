@@ -1,7 +1,11 @@
 <script lang="ts">
+  // Settings → Diagnostics: checks Docker, the server, the login, the tick rate and more for one profile, and says
+  // how to fix each problem. Starts with the profile picked in the sidebar.
   import { api, type Check } from './api';
+  import { scope } from './scope.svelte';
+  import { untrack } from 'svelte';
 
-  let { profile }: { profile: string } = $props();
+  let profile = $state(untrack(() => scope.profile));
   let checks = $state<Check[]>([]);
   let running = $state(false);
   let error = $state('');
@@ -28,10 +32,14 @@
 
 <section>
   <header>
-    <h2>Doctor</h2>
+    <h3>Doctor</h3>
+    <select bind:value={profile} aria-label="Profile to check">
+      {#each scope.profiles as p (p.name)}<option value={p.name}>{p.name}</option>{/each}
+    </select>
     <span class="spacer"></span>
-    <button onclick={run} disabled={running}>{running ? 'Checking…' : 'Run checks'}</button>
+    <button onclick={run} disabled={running || !profile}>{running ? 'Checking…' : 'Run checks'}</button>
   </header>
+  <p class="muted small">Docker, the server, the login, the tick rate and more for one profile, each with how to fix it.</p>
   {#if error}<p class="fail">{error}</p>{/if}
   <ul>
     {#each checks as c (c.id)}
@@ -48,7 +56,9 @@
 
 <style>
   header { display: flex; align-items: center; gap: 8px; }
-  h2 { font-size: 14px; margin: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  h3 { font-size: 14px; margin: 0; }
+  .small { font-size: 12.5px; margin: 4px 0 0; }
   .spacer { flex: 1; }
   ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
   li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 13px; }

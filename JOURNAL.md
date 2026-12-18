@@ -2625,3 +2625,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   run: running one would download the server packages in CI.
 - Checked: the script's checks against the self-test lines of the failed CI run (passes), and with duel-near removed
   from them (fails, as it should). The full start test not run locally (no xvfb here); CI runs it on the push.
+
+## 2026-12-18: Doctor in Settings → Diagnostics
+
+- The user asked whether the Doctor (under the picked profile in Settings → Profiles) belongs in Diagnostics, and
+  nowhere else. Yes: it is for finding problems, like the rest there. It was only in Profiles (the wizard runs the
+  same checks itself and stays).
+- Doctor.svelte picks its profile itself (a chip, starting with the sidebar's profile; checks clear on a change) and
+  is the first block of Diagnostics. Removed from Profiles. The wizard's "server did not answer" hint, README and
+  GUIDE point to Settings → Diagnostics.
+- Checked in the mock: not in Profiles, in Diagnostics with "local", Run checks lists three checks; vitest 43,
+  svelte-check clean.

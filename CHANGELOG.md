@@ -10,6 +10,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Doctor moved to Settings → Diagnostics** (from under the profile in Profiles), with a choice of profile that
+  starts with the one in the sidebar.
+
 - **Bots tab in two groups:** "My bots" and "Open-source bots" are each a heading block with one card per bot, and
   can stand out in colour (Settings → Appearance: grey, colourful, own colours). Both have their **Add…** in the
   heading.

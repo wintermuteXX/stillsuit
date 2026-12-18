@@ -313,7 +313,8 @@ reference, offline, with search (`/`) and the official examples.
   tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices (appearance among them). Logins (tokens,
   passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first
   which settings are new or would be replaced, lets you pick, and keeps a copy of every file it replaces.
-- **Diagnostics:** the log file, a summary to copy into a bug report (without logins), and **Report a problem**.
+- **Diagnostics:** the **Doctor** (checks one profile: Docker, the server, the login, the tick rate and more, each with
+  how to fix it), the log file, a summary to copy into a bug report (without logins), and **Report a problem**.
 - **About:** the version, the licence and the third-party licences.
 
 ## The room view
@@ -381,7 +382,7 @@ updates signed with the project's key.
 
 ## When something does not work
 
-1. **Doctor** (Profiles tab, "Run checks") checks Docker, the server, the login, the tick rate and more, and says
+1. **Doctor** (Settings → Diagnostics, pick the profile, "Run checks") checks Docker, the server, the login, the tick rate and more, and says
    how to fix each problem.
 2. **Help** (`?`) lists every key and what each tab is for.
 3. **Settings → Diagnostics** shows the log file and copies a summary for a bug report. It leaves out your logins.

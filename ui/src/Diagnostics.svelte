@@ -1,6 +1,7 @@
 <script lang="ts">
   import { commands as ipc } from './bindings';
   import ReportLinks from './ReportLinks.svelte';
+  import Doctor from './Doctor.svelte';
 
   // For bug reports: version, system, folders, profiles and the last log lines, and the same as text to copy.
   // Passwords and tokens are never in it: they stay in the system keychain; only "login yes/no" is shown.
@@ -37,6 +38,7 @@
 {#if view}
   {@const i = view.info}
   <div class="diag">
+    <Doctor />
     <section>
       <h3>About</h3>
       <dl>

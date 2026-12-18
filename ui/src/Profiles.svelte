@@ -5,7 +5,6 @@
   import { listen } from '@tauri-apps/api/event';
   import { api, setup, openExternal, mybots, type Auth, type Check, type Kind, type LocalServer, type MyBot, type ProfileDetail, servers } from './api';
   import ShardColors from './ShardColors.svelte';
-  import Doctor from './Doctor.svelte';
 
   // `select`: the profile to open (e.g. right after a server was moved in).
   // `onbots`: opens Bots → My bots.
@@ -425,7 +424,6 @@
         </section>
       {/if}
 
-      <Doctor profile={current.name} />
     {/if}
   </div>
 </div>

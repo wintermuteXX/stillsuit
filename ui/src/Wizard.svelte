@@ -95,7 +95,7 @@
         if (kind !== 'local') throw new Error(`no answer from ${url}: ${s.error ?? ''}`);
         info = 'Starting the server (the first start downloads the server, a few minutes)…';
         await api.serverUp(name);
-        if (!(await waitForServer(300))) throw new Error('the server did not answer within 5 minutes; check Doctor in the Profiles tab');
+        if (!(await waitForServer(300))) throw new Error('the server did not answer within 5 minutes; check Doctor in Settings → Diagnostics');
       }
       info = 'The server answers.';
     }

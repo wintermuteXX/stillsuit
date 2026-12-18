@@ -17,8 +17,8 @@ It works with the official MMO, with any private server, and with a local test s
 - **Room view** with the *fishbowl*, which picks the liveliest room by itself; move around with the
   keyboard, look at any object, and act by hand: flags, construction sites, safe mode, killing a creep, destroying a
   structure, giving up a room, placing the first spawn.
-- **Control:** status tiles, the live console, starting, stopping and updating the local server, and a doctor that checks
-  everything and says how to fix it.
+- **Control:** status tiles, the live console, starting, stopping and updating the local server.
+- **Doctor** (Settings → Diagnostics): checks everything for a profile and says how to fix it.
 - **Empire** and **Power creeps:** all your rooms and power creeps across the shards at a glance.
 - **World map:** who owns which room, minerals, player badges, sources, ranks; double-click opens the room.
 - **Stats:** the official server's statistics per room, and what STILLSUIT records over time (CPU, memory, GCL,
