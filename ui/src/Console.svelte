@@ -74,7 +74,9 @@
       if (current === name) push('info', [`connected to ${name} as ${user}`]);
     } catch (e) {
       conn = 'off';
-      push('error', [`console: ${e}`]);
+      // E.g. a server whose websocket does not answer (its HTTP API may still): try again now and then.
+      push('error', [`console: ${e}; trying again in 30 s`]);
+      reconnectTimer = setTimeout(() => current === name && connect(name), 30_000);
     }
   }
 

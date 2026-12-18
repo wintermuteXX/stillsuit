@@ -183,10 +183,20 @@ pub async fn connect(base: &str, token: &str, user_id: &str) -> Result<ConsoleSt
 type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 /// Connects and signs in.
+/// How long a server may take to accept the websocket. Without a limit a server that takes the connection but never
+/// answers (the seasonal server, 2026-12-18, while its HTTP API answered) kept the console at "connecting" and the
+/// room view on the last room of the profile before, for good.
+pub const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+
 async fn open(base: &str, token: &str) -> Result<Ws> {
+    open_within(base, token, CONNECT_TIMEOUT).await
+}
+
+async fn open_within(base: &str, token: &str, limit: std::time::Duration) -> Result<Ws> {
     let url = socket_url(base);
-    let (mut ws, _) = tokio_tungstenite::connect_async(&url)
+    let (mut ws, _) = tokio::time::timeout(limit, tokio_tungstenite::connect_async(&url))
         .await
+        .map_err(|_| Error::Api(format!("websocket: the server did not answer within {} s", limit.as_secs_f32())))?
         .map_err(|e| Error::Http { url: url.clone(), message: e.to_string() })?;
     let ws_err = |e: tokio_tungstenite::tungstenite::Error| Error::Http { url: url.clone(), message: e.to_string() };
 
@@ -308,6 +318,7 @@ mod tests {
     fn urls() {
         assert_eq!(socket_url("http://127.0.0.1:21025"), "ws://127.0.0.1:21025/socket/websocket");
         assert_eq!(socket_url("https://screeps.com/"), "wss://screeps.com/socket/websocket");
+        assert_eq!(socket_url("https://screeps.com/season"), "wss://screeps.com/season/socket/websocket");
     }
 
     #[test]
@@ -349,5 +360,22 @@ mod tests {
         let b64 = base64::engine::general_purpose::STANDARD.encode(gz.finish().unwrap());
         assert_eq!(parse_frame(&format!("gz:{b64}")), vec![SocketEvent::Cpu { shard: None, cpu: 3.0, memory: 1 }]);
         assert_eq!(unpack("gz:H4sIAAAAAAAAA6uuBQBDv6ajAgAAAA==").as_deref(), Some("{}"));
+    }
+
+    /// A server that takes the connection and then says nothing (the seasonal server, 2026-12-18) must not keep the
+    /// caller waiting for good.
+    #[tokio::test]
+    async fn silent_server_gives_up() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let hold = tokio::spawn(async move {
+            let (_conn, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        });
+        let t = std::time::Instant::now();
+        let Err(err) = open_within(&format!("http://{addr}"), "token", std::time::Duration::from_millis(300)).await else { panic!("an error") };
+        assert!(t.elapsed() < std::time::Duration::from_secs(3), "gave up in time");
+        assert!(err.to_string().contains("did not answer"), "{err}");
+        hold.abort();
     }
 }

@@ -385,7 +385,11 @@ updates signed with the project's key.
    how to fix each problem.
 2. **Help** (`?`) lists every key and what each tab is for.
 3. **Settings → Diagnostics** shows the log file and copies a summary for a bug report. It leaves out your logins.
-4. Report bugs and ideas as [issues](https://github.com/wintermuteXX/stillsuit/issues). **Report a problem…** (in Help
+4. **Status "up", but the console stays at "connecting" and the room view shows nothing new:** the server's HTTP API
+   answers, its live connection (websocket) does not. That is the server's side (it happened on the seasonal server
+   in December 2026). After 15 s the room view asks the server every few seconds instead (slower, but it moves) and
+   says so; the console says so and tries again every 30 s.
+5. Report bugs and ideas as [issues](https://github.com/wintermuteXX/stillsuit/issues). **Report a problem…** (in Help
    and in Settings → Diagnostics) opens the bug report form in your browser with the version filled in and copies the
    diagnostics: look them over, then paste them into the form. You need a GitHub account. Security problems please
    privately: **report it privately** beside that button (also in Settings → About) opens GitHub's private report,

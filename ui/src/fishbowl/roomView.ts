@@ -1270,6 +1270,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     $('error').textContent = '';
     let now = await ipc.fishbowlStatus();
     if (!now.profile || (name && now.profile !== name) || (shard && now.shard !== shard)) {
+      // Another profile: its first room may take a while (a slow server); the last profile's room must not stay
+      // on screen meanwhile as if it were this one's.
+      if (now.profile && name && now.profile !== name) {
+        $('veil').classList.remove('open');
+        renderer?.erase();
+        ($('room') as HTMLInputElement).value = '';
+        $('reason').textContent = '';
+      }
       shown = '';
       await ipc.fishbowlStart(name, shard ?? null);
       now = await refreshPicker();

@@ -34,6 +34,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- **A server whose live connection does not answer** (its HTTP API does) no longer leaves the room view frozen on the
+  last profile's room and the console at "connecting" for good: after 15 s the room view asks the server every few
+  seconds instead and says so, and the console reports it and tries again every 30 s. Switching profile clears the
+  old room at once.
+
 - **Newer engine, no update offered:** the game engine has version numbers of its own (4.4.x while the server is
   4.3.4) and is published before a server release includes it. An update cannot bring it yet, so none was offered,
   which looked like a missed update. Local server (and `stillsuit server version`) now says when a newer engine is

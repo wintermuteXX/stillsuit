@@ -2598,3 +2598,18 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Follow-up: "Add a bot" moved from the end of the list into the Open-source head block as **Add…** (right, like
   My bots); its form opens in the head, with the note on the TOML files. Checked in the mock (colourful), vitest 43,
   svelte-check clean.
+
+## 2026-12-18: Seasonal server: websocket silent, room view frozen
+
+- The user: on the seasonal profile (status "up") the room view showed the MMO's last room, frozen; the console
+  said "connecting"; "Jump to…" listed the season's room. No errors in the log or the web console.
+- Checked without login: `screeps.com/season/api/version` answered in 0.16 s, the websocket handshake on
+  `screeps.com/season/socket/websocket` got no answer in 25 s (on `screeps.com` 101 at once). The user then found on
+  Discord that the developers confirmed socket problems (and reports of a node change, bots using more CPU).
+- Why STILLSUIT froze: `socket::open` had a limit for the auth answer but none for `connect_async`; the fishbowl's
+  feed loop awaits the connect before its loop starts, so the chooser never decided a room and the old one stayed.
+- Fix: `CONNECT_TIMEOUT` 15 s for the connect (test: a local server that accepts and says nothing). The existing
+  fallback then polls room-objects: every 1 s on private servers, every 3 s on the MMO (new `POLL_EVERY_MMO`), with
+  the note "No live connection (…); asking the server every N s instead". The room view clears the last profile's
+  room on a profile switch. The console reports the failure and tries again every 30 s.
+- Not checked against the seasonal server itself (that needs the user's login); the logic is covered by the test.

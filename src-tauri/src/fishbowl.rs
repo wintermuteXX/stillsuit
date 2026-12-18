@@ -24,6 +24,7 @@ use tokio::sync::{mpsc, Mutex};
 
 const SCAN_EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_secs(1);
+const POLL_EVERY_MMO: Duration = Duration::from_secs(3);
 /// The map asks the server for room owners at most this often per area.
 const MAP_STATS_EVERY: Duration = Duration::from_secs(60);
 
@@ -508,7 +509,8 @@ async fn feed_loop(
         Some(s) => match socket::connect_rooms(&profile.url, &s.token, profile.shard.as_deref()).await {
             Ok(stream) => Feed::Socket(stream),
             Err(e) => {
-                let _ = app.emit("fishbowl-error", format!("websocket: {e}; polling instead"));
+                let every = if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY }.as_secs();
+                let _ = app.emit("fishbowl-error", format!("No live connection ({e}); asking the server every {every} s instead"));
                 Feed::Poll
             }
         },
@@ -516,7 +518,8 @@ async fn feed_loop(
     };
     let mut state: Option<RoomState> = None;
     let mut decide = tokio::time::interval(Duration::from_secs(1));
-    let mut poll = tokio::time::interval(POLL_EVERY);
+    // Polling the official servers (their websocket did not answer): every few seconds, a tick there takes as long.
+    let mut poll = tokio::time::interval(if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY });
 
     enum Step {
         Decide(Option<Decision>),
