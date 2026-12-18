@@ -2461,3 +2461,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Wizard: "Seasonal server" (an mmo profile "season", url and shard filled in); Profiles says "the seasonal server".
 - Not tried: login with a token and the live parts (console, rooms, deploy) on the season server; no credentials
   used. The user's first login there is the test.
+- Later the same day: the user set up the season profile through the wizard; it works (login and use on the
+  seasonal server confirmed by the user).
