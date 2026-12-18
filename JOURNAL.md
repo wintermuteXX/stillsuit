@@ -2613,3 +2613,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the note "No live connection (…); asking the server every N s instead". The room view clears the last profile's
   room on a profile switch. The console reports the failure and tries again every 30 s.
 - Not checked against the seasonal server itself (that needs the user's login); the logic is covered by the test.
+- Confirmed by the user in the real app on the seasonal profile: the note "No live connection …" appears.
