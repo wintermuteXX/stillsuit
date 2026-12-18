@@ -2674,3 +2674,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   has it (a creep is followed; given up after 20 s).
 - Tests: the idiom read (and a bad id refused), `data-select` only with a room link (vitest 44). Mock: a demo line
   `creep harvester-1 is full` — click: W7N7 shows, Room data shows harvester-1. The user confirmed it in the app.
+
+## 2026-12-18: release 0.4.3
+
+- At the user's request. Version 0.4.3 in Cargo.toml (and Cargo.lock), the CLI's core dependency, package.json (and
+  its lock) and tauri.conf.json. CHANGELOG: "Unreleased" became "0.4.3 — 2026-12-18", Changed ordered by weight
+  (Tests tab first), blank lines between items removed, one internal name replaced by plain words;
+  `release-notes.mjs 0.4.3 --release` accepts it.
+- Checks: clippy, Rust tests (161 + 1), vitest 44, svelte-check, UI build; CI green on 9be0e33 before.

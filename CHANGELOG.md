@@ -6,34 +6,9 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
-## Unreleased
+## 0.4.3 — 2026-12-18
 
 ### Changed
-
-- **Room links open in this window:** a room link in the console, a room in Market's deals and in Settings → Rooms
-  show the room in the Control tab's room view instead of opening the separate room view window.
-- **Console links select their object:** a link to a creep or structure in the style of the official client
-  (`RoomViewPendingSelector`) opens its room and selects it, a creep followed.
-
-- **Deploy moved to Bots → My bots:** each of your bots has **Deploy to…** with a choice of profile (from Settings →
-  Profiles, where it was). `stillsuit deploy` is unchanged.
-
-- **Doctor moved to Settings → Diagnostics** (from under the profile in Profiles), with a choice of profile that
-  starts with the one in the sidebar.
-
-- **Bots tab in two groups:** "My bots" and "Open-source bots" are each a heading block with one card per bot, and
-  can stand out in colour (Settings → Appearance: grey, colourful, own colours). Both have their **Add…** in the
-  heading.
-
-- **Profile in the sidebar:** a card with a dot for whether the server answers, the profile's name and its server; a
-  click lists the profiles to switch to and "Add profile".
-- **Every dropdown is a chip:** a small rounded button with its choice and a ▾, with a list in the app's colours
-  (light and dark, and dark in the room view) instead of the system's; keys as before.
-
-- **Tests → Scenarios, tidier:** the bot and the world to run in share one line, "World after a run" is a
-  three-way switch, and the long explanations moved into tooltips. A duel picks its opponent in its own row. Each
-  scenario shows its rooms, and a click opens one in the room view; benchmarks and duels show the start rooms the
-  benchmark server chose for them (or that it will choose them at the first run).
 
 - **Tests tab:** Scenarios and Highscores are one tab now, with the parts **Results** and **Scenarios**.
   Benchmarks and duels (new, below) are scenarios now: one list, one format, run like any scenario, marked
@@ -42,6 +17,25 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   `stillsuit bench run` and `stillsuit duel` are now `stillsuit scenario run` (with `--opponent` for a duel). Results shows scenario runs, benchmark scores and duels together,
   always with the bot and version that played: *by bot* every test over its newest versions, *by test* a board of bots and versions and the test's
   history (also `stillsuit results`).
+- **Tests → Scenarios, tidier:** the bot and the world to run in share one line, "World after a run" is a
+  three-way switch, and the long explanations moved into tooltips. A duel picks its opponent in its own row. Each
+  scenario shows its rooms, and a click opens one in the room view; benchmarks and duels show the start rooms the
+  benchmark server chose for them (or that it will choose them at the first run).
+- **Profile in the sidebar:** a card with a dot for whether the server answers, the profile's name and its server; a
+  click lists the profiles to switch to and "Add profile".
+- **Every dropdown is a chip:** a small rounded button with its choice and a ▾, with a list in the app's colours
+  (light and dark, and dark in the room view) instead of the system's; keys as before.
+- **Bots tab in two groups:** "My bots" and "Open-source bots" are each a heading block with one card per bot, and
+  can stand out in colour (Settings → Appearance: grey, colourful, own colours). Both have their **Add…** in the
+  heading.
+- **Deploy moved to Bots → My bots:** each of your bots has **Deploy to…** with a choice of profile (from Settings →
+  Profiles, where it was). `stillsuit deploy` is unchanged.
+- **Doctor moved to Settings → Diagnostics** (from under the profile in Profiles), with a choice of profile that
+  starts with the one in the sidebar.
+- **Room links open in this window:** a room link in the console, a room in Market's deals and in Settings → Rooms
+  show the room in the Control tab's room view instead of opening the separate room view window.
+- **Console links select their object:** a link to a creep or structure, as bots write it for the official client, opens
+  its room and selects it there (a creep is followed).
 
 ### Fixed
 
@@ -49,7 +43,6 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   last profile's room and the console at "connecting" for good: after 15 s the room view asks the server every few
   seconds instead and says so, and the console reports it and tries again every 30 s. Switching profile clears the
   old room at once.
-
 - **Newer engine, no update offered:** the game engine has version numbers of its own (4.4.x while the server is
   4.3.4) and is published before a server release includes it. An update cannot bring it yet, so none was offered,
   which looked like a missed update. Local server (and `stillsuit server version`) now says when a newer engine is
@@ -66,11 +59,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **Room data in colour:** Settings → Appearance can give the Tools and Memory cards of a clicked tile a colour of
   their own (Tools brown, Memory green, or your own colours), so they are easier to find. Grey stays the default.
   The tags in Tests (scenario, benchmark, duel, shipped) can be coloured the same way.
-
 - **Creep body in the room view:** the part boxes are bigger and easier to read; boosted parts have a thicker frame.
   A small button beside them switches to the official client's look: a circle per part in its colour and order, a
   boosted part with a thick ring, a destroyed one hollow. The choice is kept.
-
 - **Seasonal server:** the setup wizard offers the official seasonal server (screeps.com/season) next to the MMO.
   The world map shows the current season's own map; before, a seasonal profile got the terrain of an old one.
   The room view shows the season's terminal nodes (one per room, in a wall), with hits and whether the node
