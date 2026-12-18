@@ -1179,6 +1179,8 @@ export type Overview = {
 	totals: { [key in string]: number },
 	/**  Per room, rooms with the most first. */
 	series: Series[],
+	/**  The shards the answer named (also those without rooms), so an empty answer can say what it had. */
+	shards: string[],
 };
 
 export type Page = Page_Serialize | Page_Deserialize;

@@ -56,16 +56,26 @@ pub struct Overview {
     pub totals: BTreeMap<String, f64>,
     /// Per room, rooms with the most first.
     pub series: Vec<Series>,
+    /// The shards the answer named (also those without rooms), so an empty answer can say what it had.
+    pub shards: Vec<String>,
 }
 
-pub fn parse(v: &Value, interval: u32, stat: &str) -> Overview {
+/// Reads an answer; one without `totals` and `shards` is not an overview (e.g. a server that does not keep them).
+pub fn parse(v: &Value, interval: u32, stat: &str) -> Result<Overview> {
+    if !v["totals"].is_object() && !v["shards"].is_object() {
+        let text = v.to_string();
+        let short: String = text.chars().take(160).collect();
+        return Err(Error::Api(format!("the server's answer has no statistics in it: {short}{}", if text.len() > short.len() { "…" } else { "" })));
+    }
     let totals = v["totals"]
         .as_object()
         .map(|m| m.iter().filter_map(|(k, n)| Some((k.clone(), n.as_f64()?))).collect())
         .unwrap_or_default();
     let mut series = Vec::new();
+    let mut shard_names = Vec::new();
     if let Some(shards) = v["shards"].as_object() {
         for (shard, sv) in shards {
+            shard_names.push(shard.clone());
             let Some(stats) = sv["stats"].as_object() else { continue };
             for (room, points) in stats {
                 let points: Vec<(i64, f64)> = points
@@ -81,7 +91,7 @@ pub fn parse(v: &Value, interval: u32, stat: &str) -> Overview {
         }
     }
     series.sort_by(|a, b| b.total.total_cmp(&a.total).then_with(|| a.room.cmp(&b.room)));
-    Overview { interval, stat: stat.to_string(), totals, series }
+    Ok(Overview { interval, stat: stat.to_string(), totals, series, shards: shard_names })
 }
 
 fn cache() -> &'static Mutex<HashMap<String, (Instant, Overview)>> {
@@ -103,7 +113,7 @@ pub async fn load(s: &Session, interval: u32, stat: &str, fresh: bool) -> Result
         }
     }
     let v = s.get(&format!("/api/user/overview?interval={interval}&statName={stat}")).await?;
-    let o = parse(&v, interval, stat);
+    let o = parse(&v, interval, stat)?;
     cache().lock().unwrap().insert(key, (Instant::now(), o.clone()));
     Ok(o)
 }
@@ -124,13 +134,22 @@ mod tests {
                     "W2N2": [{"endTime": 100, "value": 100}, {"endTime": 101, "value": 170}]
                 }}
             }});
-        let o = parse(&v, 180, "energyHarvested");
+        let o = parse(&v, 180, "energyHarvested").unwrap();
         assert_eq!(o.totals["energyHarvested"], 300.0);
         assert_eq!(o.series.len(), 2);
         assert_eq!(o.series[0].room, "W2N2", "most first");
         assert_eq!(o.series[0].total, 270.0);
         assert_eq!(o.series[1].points[0], (100 * 180 * 60, 10.0), "endTime × interval minutes");
         assert_eq!(o.series[1].shard, "shard3");
+        assert_eq!(o.shards, ["shard0", "shard3"]);
+    }
+
+    #[test]
+    fn says_when_an_answer_is_no_overview() {
+        let e = parse(&json!({"ok": 1}), 8, "energyHarvested").unwrap_err().to_string();
+        assert!(e.contains("no statistics") && e.contains("\"ok\""), "{e}");
+        let empty = parse(&json!({"ok": 1, "totals": {}, "shards": {}}), 8, "energyHarvested").unwrap();
+        assert!(empty.series.is_empty() && empty.shards.is_empty());
     }
 
     #[test]

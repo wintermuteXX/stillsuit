@@ -9,6 +9,7 @@
   type Part = 'official' | 'recorded';
   const KEY = 'stillsuit.stats.part';
   const mmo = $derived(current()?.kind === 'mmo');
+  const season = $derived(/\/season\/?$/.test(current()?.url ?? ''));
   let picked = $state<Part>((localStorage.getItem(KEY) as Part) || 'official');
   const part = $derived<Part>(mmo ? picked : 'recorded');
   function pick(p: Part) {
@@ -23,7 +24,7 @@
     <span class="muted small">{scope.profile}{multi() ? ` · ${scope.shard || 'all shards'}` : ''}</span>
     <div class="parts" role="tablist" aria-label="Kind of stats">
       <button role="tab" aria-selected={part === 'official'} class:active={part === 'official'} disabled={!mmo}
-        title={mmo ? 'What the official server keeps per room' : 'The official MMO only'} onclick={() => pick('official')}>Screeps.com</button>
+        title={mmo ? 'What the official server keeps per room' : 'The official MMO only'} onclick={() => pick('official')}>{season ? 'Season' : 'Screeps.com'}</button>
       <button role="tab" aria-selected={part === 'recorded'} class:active={part === 'recorded'} onclick={() => pick('recorded')}>Recorded by STILLSUIT</button>
     </div>
   </div>

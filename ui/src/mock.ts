@@ -612,7 +612,9 @@ export function installMock() {
             return { shard, room, points, total: points.reduce((a, p) => a + p[1], 0) };
           }).sort((a, b) => b.total - a.total);
           const f = interval / 8;
-          return { interval, stat, series, totals: {
+          // ?emptystats: a server that answers without numbers (as a new season can).
+          if (location.search.includes('emptystats')) return { interval, stat, series: [], totals: {}, shards: [] };
+          return { interval, stat, series, shards: ['shard1', 'shard3'], totals: {
             energyHarvested: Math.round(37_000 * f), energyControl: Math.round(20_000 * f), energyCreeps: Math.round(11_000 * f),
             energyConstruction: Math.round(3_000 * f), creepsProduced: Math.round(70 * f), creepsLost: Math.round(3 * f) } };
         }

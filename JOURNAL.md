@@ -2499,3 +2499,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   a duel report (1–1, runs B · A) and Results. CLI: `scenario list` shows the bench ones, a duel without
   `--opponent` refuses. Not run: a real bench run (the bench server is not set up on this machine; its first start
   downloads the server packages).
+
+## 2026-12-18: official stats on the seasonal server said nothing
+
+- Reported by the user: on the season profile Stats → Screeps.com showed no official statistics and no error.
+- Checked without a login: `screeps.com/season/api/user/overview` exists (401 unauthorized, not 404), so the
+  request goes to the right place. The real answer could not be seen here (the user's login is not used).
+- Possible silent cases, all made visible now: an answer without `totals` and `shards` was read as empty → now an
+  error with the start of the answer; an answer with no numbers at all → a note naming the server and the shards
+  the answer had ("either it keeps no statistics there, or your rooms had nothing to count yet"); rooms on a shard
+  named differently than the sidebar's → all rooms shown with a note instead of none. The part is called "Season"
+  and the text names screeps.com/season on the seasonal server. Overview has `shards` (bindings regenerated).
+- Checks: overview tests (new: an answer that is no overview), clippy, svelte-check; mock `?mock&emptystats` shows
+  the note. Not fixed for sure: the cause is known only once the user looks again with this build.

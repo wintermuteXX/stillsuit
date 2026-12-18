@@ -25,13 +25,15 @@
   const MAX_LINES = 8;
 
   type Series = { shard: string; room: string; points: [number, number][]; total: number };
-  type Overview = { interval: number; stat: string; totals: Record<string, number>; series: Series[] };
+  type Overview = { interval: number; stat: string; totals: Record<string, number>; series: Series[]; shards: string[] };
 
   const IKEY = 'stillsuit.stats.interval';
   const SKEY = 'stillsuit.stats.stat';
   let interval = $state(INTERVALS.find((i) => String(i.id) === localStorage.getItem(IKEY)) ?? INTERVALS[1]);
   let stat = $state(STATS.find((s) => s.id === localStorage.getItem(SKEY)) ?? STATS[0]);
   const profile = $derived(current()?.login ? scope.profile : '');
+  // Which official server: screeps.com, or e.g. screeps.com/season.
+  const where = $derived((current()?.url ?? 'https://screeps.com').replace(/^https?:\/\//, '').replace(/\/$/, ''));
   let data = $state<Overview | null>(null);
   let loading = $state(false);
   let error = $state('');
@@ -60,8 +62,12 @@
   });
 
   const k = (v: number) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(0)}k` : Math.round(v).toLocaleString());
-  // The sidebar's shard filters the rooms; the totals are the server's, for all shards.
-  const rooms = $derived((data?.series ?? []).filter((s) => !scope.shard || s.shard === scope.shard));
+  // The sidebar's shard filters the rooms; the totals are the server's, for all shards. When the answer names the
+  // shards differently than the sidebar (none of its rooms on that shard), all rooms show rather than none.
+  const onShard = $derived((data?.series ?? []).filter((s) => !scope.shard || s.shard === scope.shard));
+  const shardMismatch = $derived(!!scope.shard && !onShard.length && !!data?.series.length);
+  const rooms = $derived(shardMismatch ? (data?.series ?? []) : onShard);
+  const anyTotal = $derived(Object.values(data?.totals ?? {}).some((v) => v));
   // Lost creeps per room: on the MMO the server put all of them in one room (checked), so per room it says nothing.
   const perRoom = $derived(stat.id !== 'creepsLost');
   const sum = $derived(rooms.reduce((a, s) => a + s.total, 0));
@@ -90,7 +96,7 @@
     <button onclick={() => load(true)} disabled={loading || !profile}>{loading ? 'Loading…' : 'Refresh'}</button>
   </div>
   <p class="small muted">
-    What screeps.com keeps per room, also for the time STILLSUIT was not running; one value every {interval.step}.
+    What {where} keeps per room, also for the time STILLSUIT was not running; one value every {interval.step}.
     Kept here for 5 minutes.
   </p>
   {#if !profile}<p class="muted">The server's stats need a profile with a login (pick one in the sidebar; Settings → Profiles).</p>{/if}
@@ -107,8 +113,13 @@
     </div>
     <p class="small muted">The tiles: all rooms{multi() ? ' on all shards' : ''} in the last {interval.label}. Click one to see it per room.</p>
 
-    {#if !rooms.length || !sum}
-      <p class="muted">No {stat.label.toLowerCase()} in the last {interval.label}{scope.shard ? ` on ${scope.shard}` : ''}.</p>
+    {#if shardMismatch}<p class="small muted">{where} has no rooms of yours on {scope.shard} in its answer; these are on {[...new Set(data.series.map((s) => s.shard))].join(', ')}.</p>{/if}
+    {#if !data.series.length && !anyTotal}
+      <p class="warn small">{where} answered, but with no numbers at all for your player in the last {interval.label}
+        (shards in the answer: {data.shards.length ? data.shards.join(', ') : 'none'}). Either it keeps no statistics there, or your rooms had nothing
+        to count yet; Refresh asks again.</p>
+    {:else if !rooms.length || !sum}
+      <p class="muted">No {stat.label.toLowerCase()} in the last {interval.label}{scope.shard && !shardMismatch ? ` on ${scope.shard}` : ''}.</p>
     {:else}
       <div class="charts">
         <section>
@@ -154,6 +165,7 @@
 
 <style>
   .official { display: flex; flex-direction: column; gap: 10px; }
+  .warn { color: var(--warn); }
   .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .chips { display: flex; gap: 4px; }
   .chips button { padding: 3px 10px; }
