@@ -35,6 +35,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 - **Room data in colour:** Settings → Appearance can give the Tools and Memory cards of a clicked tile a colour of
   their own (Tools brown, Memory green, or your own colours), so they are easier to find. Grey stays the default.
+  The tags in Tests (scenario, benchmark, duel, shipped) can be coloured the same way.
 
 - **Creep body in the room view:** the part boxes are bigger and easier to read; boosted parts have a thicker frame.
   A small button beside them switches to the official client's look: a circle per part in its colour and order, a

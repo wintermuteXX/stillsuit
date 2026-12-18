@@ -297,7 +297,9 @@ reference, offline, with search (`/`) and the official examples.
   to read). Takes effect at once in every window; the room view stays dark. Also the **shard colours** of your MMO
   profiles (as in Profiles), with ↺ to go back to the colour STILLSUIT picks. **Room data: Tools and Memory**: grey
   like the other cards (the default), colourful (Tools brown, Memory green) or your own two colours; they then get a
-  frame and a light tint in the Room data panel and in the room view window, so they are easier to find.
+  frame and a light tint in the Room data panel and in the room view window, so they are easier to find. **Tags in
+  Tests** (scenario, benchmark, duel, shipped in Scenarios and Results): the same three choices, colourful being
+  teal, blue, red and violet.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
   tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices (appearance among them). Logins (tokens,
   passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first

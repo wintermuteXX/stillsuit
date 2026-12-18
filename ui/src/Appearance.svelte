@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings → Appearance: light or dark and the highlight colour. Takes effect at once, in every window.
-  import { CARD_DEFAULTS, DEFAULT_ACCENT, PRESETS, nearWarning, setAccent, setCards, setTheme, storedAccent, storedCards, storedTheme, type CardColors, type Theme } from './theme';
+  import { CARDS, DEFAULT_ACCENT, PRESETS, TAGS, nearWarning, setAccent, setTheme, storedAccent, storedTheme, type Theme } from './theme';
+  import ColorChoices from './ColorChoices.svelte';
   import type { ProfileView } from './api';
   import ShardColors from './ShardColors.svelte';
 
@@ -29,28 +30,6 @@
   function pickAccent(c: string) {
     accent = c.toLowerCase();
     setAccent(accent);
-  }
-
-  // The room data panel (Control → Room data, and the room view window): Tools and Memory in a colour of their own.
-  const CARD_MODES: { id: CardColors; label: string; hint: string }[] = [
-    { id: 'grey', label: 'Grey', hint: 'like the other cards (default)' },
-    { id: 'colourful', label: 'Colourful', hint: 'Tools brown, Memory green' },
-    { id: 'custom', label: 'Own colours', hint: '' },
-  ];
-  const cardsNow = storedCards();
-  let cardMode = $state<CardColors>(cardsNow.mode);
-  let toolsColor = $state(cardsNow.tools);
-  let memoryColor = $state(cardsNow.memory);
-  const shownCards = $derived(cardMode === 'grey' ? null : cardMode === 'colourful' ? CARD_DEFAULTS : { tools: toolsColor, memory: memoryColor });
-  function pickCards(m: CardColors) {
-    cardMode = m;
-    setCards(m);
-  }
-  function ownCard(which: 'tools' | 'memory', c: string) {
-    if (which === 'tools') toolsColor = c.toLowerCase();
-    else memoryColor = c.toLowerCase();
-    cardMode = 'custom';
-    setCards('custom', { [which]: c });
   }
 </script>
 
@@ -88,32 +67,13 @@
     </div>
   </section>
 
-  <section>
-    <h3>Room data: Tools and Memory</h3>
-    <p class="small muted">The panel of a clicked tile (Control → Room data, and the room view window) lists what is there, then
-      Tools and Memory. In a colour of their own they are easier to find.</p>
-    <div class="choices" role="radiogroup" aria-label="Colours of Tools and Memory">
-      {#each CARD_MODES as m (m.id)}
-        <label class="check">
-          <input type="radio" name="cards" checked={cardMode === m.id} onchange={() => pickCards(m.id)} />
-          {m.label}{#if m.hint}<span class="small muted"> — {m.hint}</span>{/if}
-        </label>
-      {/each}
-    </div>
-    {#if cardMode === 'custom'}
-      <div class="row own-cards">
-        <label class="own">Tools <input type="color" value={toolsColor} oninput={(e) => ownCard('tools', (e.target as HTMLInputElement).value)} /></label>
-        <label class="own">Memory <input type="color" value={memoryColor} oninput={(e) => ownCard('memory', (e.target as HTMLInputElement).value)} /></label>
-        <button onclick={() => { ownCard('tools', CARD_DEFAULTS.tools); ownCard('memory', CARD_DEFAULTS.memory); }}
-          disabled={toolsColor === CARD_DEFAULTS.tools && memoryColor === CARD_DEFAULTS.memory}>Reset</button>
-      </div>
-    {/if}
-    <div class="row sample cards">
-      {#each [['Tools', shownCards?.tools], ['Memory', shownCards?.memory]] as [name, c] (name)}
-        <span class="card-sample" class:tinted={!!c} style:--card={c}>{name}</span>
-      {/each}
-    </div>
-  </section>
+  <ColorChoices group={CARDS} title="Room data: Tools and Memory" look="card" colourful="Tools brown, Memory green"
+    labels={{ tools: 'Tools', memory: 'Memory' }}
+    intro="The panel of a clicked tile (Control → Room data, and the room view window) lists what is there, then Tools and Memory. In a colour of their own they are easier to find." />
+
+  <ColorChoices group={TAGS} title="Tags in Tests" look="tag" colourful="scenario teal, benchmark blue, duel red, shipped violet"
+    labels={{ scenario: 'scenario', benchmark: 'benchmark', duel: 'duel', shipped: 'shipped' }}
+    intro="The marks beside a test in Tests → Scenarios and Results: what kind it is, and whether it ships with STILLSUIT." />
 
   <section>
     <h3>Shard colours</h3>
@@ -156,9 +116,4 @@
   .check { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
   .small { font-size: 12.5px; }
   .pick { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-  .own-cards { margin-top: 6px; }
-  .own-cards .own { margin-left: 0; }
-  .card-sample { flex: 1; max-width: 180px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; font-size: 13px; }
-  .card-sample.tinted { border-color: color-mix(in srgb, var(--card) 75%, transparent); background: color-mix(in srgb, var(--card) 12%, transparent);
-    color: color-mix(in srgb, var(--card) 70%, var(--text)); }
 </style>

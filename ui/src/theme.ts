@@ -5,8 +5,16 @@
 // event. The CSS reads `data-theme` on <html> and the `--accent*` variables set here.
 
 export type Theme = 'auto' | 'light' | 'dark';
-/** How the Tools and Memory cards of the room data panel stand out: grey like the rest, colourful, or own colours. */
+/** How a group of marks stands out (Settings → Appearance): grey like the rest, colourful, or own colours. */
 export type CardColors = 'grey' | 'colourful' | 'custom';
+export type ColorMode = CardColors;
+
+/**
+ * A group of things that can have colours of their own: the room data cards (Tools, Memory) and the tags in Tests
+ * (scenario, benchmark, duel, shipped). Stored as `<mode key>` and `<colour key>.<name>`; when not grey, <html> gets
+ * `data-<attr>` and the CSS variables `--<prefix>-<name>`.
+ */
+export type ColorGroup = { modeKey: string; colorKey: string; attr: string; prefix: string; defaults: Record<string, string> };
 
 export const THEME_KEY = 'stillsuit.theme';
 export const ACCENT_KEY = 'stillsuit.accent';
@@ -15,6 +23,11 @@ export const TOOLS_KEY = 'stillsuit.cardColor.tools';
 export const MEMORY_KEY = 'stillsuit.cardColor.memory';
 /** "Colourful": Tools brown, Memory green; also where own colours start. */
 export const CARD_DEFAULTS = { tools: '#b07a45', memory: '#4fae6a' };
+export const CARDS: ColorGroup = { modeKey: CARDS_KEY, colorKey: 'stillsuit.cardColor', attr: 'cards', prefix: 'card', defaults: CARD_DEFAULTS };
+/** Tags in Tests: what kind a test is, and whether it ships with STILLSUIT. */
+export const TAG_DEFAULTS = { scenario: '#3fc1b0', benchmark: '#5aa9e6', duel: '#e06c75', shipped: '#b18cf0' };
+export const TAGS: ColorGroup = { modeKey: 'stillsuit.tagColors', colorKey: 'stillsuit.tagColor', attr: 'tags', prefix: 'tag', defaults: TAG_DEFAULTS };
+const GROUPS = [CARDS, TAGS];
 /** The default highlight colour (on dark; app.css has its light-mode shade). */
 export const DEFAULT_ACCENT = '#f0b43c';
 /** Offered in Settings → Appearance; any other colour comes from the colour picker. */
@@ -98,28 +111,37 @@ export function storedTheme(): Theme {
   return v === 'light' || v === 'dark' ? v : 'auto';
 }
 
-export function storedCards(): { mode: CardColors; tools: string; memory: string } {
-  const v = localStorage.getItem(CARDS_KEY);
-  const mode: CardColors = v === 'colourful' || v === 'custom' ? v : 'grey';
-  const own = (k: string, d: string) => {
-    const c = localStorage.getItem(k);
-    return c && parseHex(c) ? c.toLowerCase() : d;
-  };
-  return { mode, tools: own(TOOLS_KEY, CARD_DEFAULTS.tools), memory: own(MEMORY_KEY, CARD_DEFAULTS.memory) };
+export function storedColors(g: ColorGroup): { mode: ColorMode; colors: Record<string, string> } {
+  const v = localStorage.getItem(g.modeKey);
+  const mode: ColorMode = v === 'colourful' || v === 'custom' ? v : 'grey';
+  const colors: Record<string, string> = {};
+  for (const [name, d] of Object.entries(g.defaults)) {
+    const c = localStorage.getItem(`${g.colorKey}.${name}`);
+    colors[name] = c && parseHex(c) ? c.toLowerCase() : d;
+  }
+  return { mode, colors };
 }
 
-/** The colours the cards get, or null for grey. */
-export function cardColors(): { tools: string; memory: string } | null {
-  const s = storedCards();
-  return s.mode === 'grey' ? null : s.mode === 'colourful' ? CARD_DEFAULTS : { tools: s.tools, memory: s.memory };
+/** The colours in use, or null for grey. */
+export function groupColors(g: ColorGroup): Record<string, string> | null {
+  const s = storedColors(g);
+  return s.mode === 'grey' ? null : s.mode === 'colourful' ? { ...g.defaults } : s.colors;
 }
 
-export function setCards(mode: CardColors, own?: { tools?: string; memory?: string }) {
-  if (mode === 'grey') localStorage.removeItem(CARDS_KEY);
-  else localStorage.setItem(CARDS_KEY, mode);
-  if (own?.tools && parseHex(own.tools)) localStorage.setItem(TOOLS_KEY, own.tools.toLowerCase());
-  if (own?.memory && parseHex(own.memory)) localStorage.setItem(MEMORY_KEY, own.memory.toLowerCase());
+export function setColors(g: ColorGroup, mode: ColorMode, own?: Record<string, string>) {
+  if (mode === 'grey') localStorage.removeItem(g.modeKey);
+  else localStorage.setItem(g.modeKey, mode);
+  for (const [name, c] of Object.entries(own ?? {})) if (name in g.defaults && parseHex(c)) localStorage.setItem(`${g.colorKey}.${name}`, c.toLowerCase());
   applyAppearance();
+}
+
+export function storedCards(): { mode: CardColors; tools: string; memory: string } {
+  const s = storedColors(CARDS);
+  return { mode: s.mode, tools: s.colors.tools, memory: s.colors.memory };
+}
+
+export function cardColors(): { tools: string; memory: string } | null {
+  return groupColors(CARDS) as { tools: string; memory: string } | null;
 }
 
 export function storedAccent(): string | null {
@@ -139,13 +161,16 @@ export function applyAppearance(doc: Document = document) {
   const accent = mode === 'light' ? light : dark;
   // `--accent-dark`: the highlight on a dark surface, for the room view (always dark).
   for (const [k, v] of [['--accent', accent], ['--accent-text', textOn(accent)], ['--accent-dark', dark]] as const) root.style.setProperty(k, v);
-  // The room data panel's Tools and Memory cards (roomView.css): unset means grey like the other cards.
-  const cards = cardColors();
-  if (cards) root.dataset.cards = 'on';
-  else delete root.dataset.cards;
-  for (const [k, v] of [['--card-tools', cards?.tools], ['--card-memory', cards?.memory]] as const) {
-    if (v) root.style.setProperty(k, v);
-    else root.style.removeProperty(k);
+  // Colour groups (room data cards, tags in Tests): unset means grey like the rest.
+  for (const g of GROUPS) {
+    const colors = groupColors(g);
+    if (colors) root.dataset[g.attr] = 'on';
+    else delete root.dataset[g.attr];
+    for (const name of Object.keys(g.defaults)) {
+      const k = `--${g.prefix}-${name}`;
+      if (colors) root.style.setProperty(k, colors[name]);
+      else root.style.removeProperty(k);
+    }
   }
   nativeTheme(theme);
 }
@@ -177,6 +202,6 @@ export function watchAppearance() {
   applyAppearance();
   window.matchMedia?.('(prefers-color-scheme: light)').addEventListener('change', () => applyAppearance());
   window.addEventListener('storage', (e) => {
-    if (e.key === null || e.key === THEME_KEY || e.key === ACCENT_KEY || e.key?.startsWith('stillsuit.card')) applyAppearance();
+    if (e.key === null || e.key === THEME_KEY || e.key === ACCENT_KEY || e.key?.startsWith('stillsuit.card') || e.key?.startsWith('stillsuit.tag')) applyAppearance();
   });
 }

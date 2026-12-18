@@ -265,8 +265,8 @@
       <li>
         <div class="row">
           <button class="link" onclick={() => toggle(s.name)} aria-expanded={open === s.name}>{s.name}</button>
-          {#if s.kind !== 'scenario'}<span class="tag" title={s.kind === 'duel' ? 'Two bots against each other on the benchmark server' : 'A measured value on the benchmark server'}>{s.kind}</span>{/if}
-          {#if s.shipped}<span class="tag" title="Shipped with STILLSUIT, read only. Copy to edit makes one of yours; one of yours with the same name replaces it.">shipped</span>{/if}
+          {#if s.kind !== 'scenario'}<span class="tag tag-{s.kind}" title={s.kind === 'duel' ? 'Two bots against each other on the benchmark server' : 'A measured value on the benchmark server'}>{s.kind}</span>{/if}
+          {#if s.shipped}<span class="tag tag-shipped" title="Shipped with STILLSUIT, read only. Copy to edit makes one of yours; one of yours with the same name replaces it.">shipped</span>{/if}
           {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{verdict(s.last)}</span><span class="muted small">{s.last.value != null ? `${num(s.last.value)} · ` : ''}{playedBy(s.last) ? `${playedBy(s.last)}${s.last.opponent ? ` against ${s.last.opponent.label} ${s.last.opponent.version}` : ''} · ` : ''}{ago(s.last.started)}</span>
           {:else if s.needs_bot && bot && !s.error}<span class="muted small" title="Results belong to the bot that played; pick another bot above to see its runs">not run with {botName} yet</span>{/if}
           <span class="spacer"></span>

@@ -94,7 +94,7 @@
         <tbody>
           {#each matrix.rows as r (r.kind + r.test)}
             <tr>
-              <td><button class="link" onclick={() => showTest(r.kind, r.test)} title="Its board and history">{r.test}</button> <span class="tag">{r.kind}</span></td>
+              <td><button class="link" onclick={() => showTest(r.kind, r.test)} title="Its board and history">{r.test}</button> <span class="tag tag-{r.kind}">{r.kind}</span></td>
               {#each r.cells as c, i (i)}
                 <td class={c ? (c.last_ok ? 'ok' : 'fail') : 'muted'}>
                   {#if c}{rate(c.passed, c.runs)}{#if c.best != null}<div class="small">{ticks(c.best)}</div>{/if}{:else}—{/if}

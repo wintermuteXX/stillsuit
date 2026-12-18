@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CARD_DEFAULTS, DEFAULT_ACCENT, accentShades, cardColors, storedCards, contrast, nearWarning, parseHex, readableOn, textOn } from './theme';
+import { CARD_DEFAULTS, DEFAULT_ACCENT, TAGS, TAG_DEFAULTS, groupColors, accentShades, cardColors, storedCards, contrast, nearWarning, parseHex, readableOn, textOn } from './theme';
 
 describe('theme colours', () => {
   it('parses six-digit hex only', () => {
@@ -54,6 +54,21 @@ describe('room data card colours', () => {
     expect(cardColors()).toEqual({ tools: '#112233', memory: CARD_DEFAULTS.memory });
     store.set('stillsuit.cardColors', 'nonsense');
     expect(storedCards().mode).toBe('grey');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('tag colours', () => {
+  it('follow their own setting, apart from the cards', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    store.set('stillsuit.cardColors', 'colourful');
+    expect(groupColors(TAGS)).toBeNull();
+    store.set('stillsuit.tagColors', 'colourful');
+    expect(groupColors(TAGS)).toEqual(TAG_DEFAULTS);
+    store.set('stillsuit.tagColors', 'custom');
+    store.set('stillsuit.tagColor.duel', '#ff0000');
+    expect(groupColors(TAGS)).toEqual({ ...TAG_DEFAULTS, duel: '#ff0000' });
     vi.unstubAllGlobals();
   });
 });

@@ -2540,3 +2540,15 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   choices, two colour pickers with Reset, a preview.
 - Checks: theme test (grey unless chosen, invalid colours fall back), vitest 42, svelte-check; mock: Control sidebar
   dark and light, back to grey removes it.
+
+## 2026-12-18: tags in Tests in colour
+
+- Asked by the user: the tags in Tests → Scenarios (shipped, duel, …) in colour, configurable in Settings.
+- theme.ts: the card colours became one case of `ColorGroup` (mode key, colour key prefix, `data-<attr>`,
+  `--<prefix>-<name>`, defaults); `TAGS` is the second: scenario teal, benchmark blue, duel red, shipped violet,
+  keys `stillsuit.tagColors` / `stillsuit.tagColor.<name>`. The card keys stay as they were.
+- Settings → Appearance: both sections are `ColorChoices.svelte` (grey / colourful / own colours with pickers,
+  Reset and a preview). Tags have `tag-<kind>` / `tag-shipped` in Scenarios and Results; app.css colours them under
+  `[data-tags]`.
+- Checks: theme tests (tags apart from cards), vitest 43, svelte-check; mock: Scenarios and Results tags coloured,
+  cards still coloured after the change, grey removes both.
