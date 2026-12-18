@@ -2682,3 +2682,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   (Tests tab first), blank lines between items removed, one internal name replaced by plain words;
   `release-notes.mjs 0.4.3 --release` accepts it.
 - Checks: clippy, Rust tests (161 + 1), vitest 44, svelte-check, UI build; CI green on 9be0e33 before.
+- Tagged `v0.4.3`. CI green; release run: all five jobs passed (Linux, Windows, both macOS) on the first try. Draft
+  with 17 assets; latest.json lists 0.4.3 for all eleven platform keys, each signed. Not published yet.
