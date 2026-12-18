@@ -6,7 +6,8 @@ A desktop companion for [Screeps](https://screeps.com) players, for Linux, Windo
 records how it does over time, and runs a private test server for scenarios and benchmarks. It never plays on its
 own: your bot does that. What you do by hand, like a trade or a flag, you see and confirm first.
 
-It works with the official MMO, with any private server, and with a local test server it sets up for you.
+It works with **the official MMO**, **the seasonal server**, **any private server**, and **a local test server** it
+sets up for you.
 
 **[⬇ Download the newest version](https://github.com/wintermuteXX/stillsuit/releases/latest)** for Linux, Windows
 and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT offers its updates itself.
@@ -23,6 +24,10 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
 - **Voice:** STILLSUIT talks to you. It says out loud when you are attacked, a nuke is coming, a room is lost or
   your code throws errors, and whatever your bot asks it to say, so you can follow your colony without looking.
   The speech runs on your own computer (the system's voices or Piper); your rules say what is spoken and when.
+- **Tests:** scenarios (test situations on the local server), benchmarks (how fast a bot reaches a goal on a
+  separate server), duels of two bots, and their results: each bot over its versions, and a board and history
+  for every test.
+- **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
 - **Control:** status tiles, the live console, starting, stopping and updating the local server.
 - **Empire** and **Power creeps:** all your rooms and power creeps across the shards at a glance.
 - **World map:** who owns which room, minerals, player badges, sources, ranks; double-click opens the room.
@@ -30,10 +35,6 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
   storage). **Memory:** your bot's Memory and segments, searchable and editable (each write is shown first).
 - **Market:** prices, history and your orders; buy, sell and place or change orders, with the costs shown first.
 - **Rankings:** the MMO's leaderboards, with your place by season.
-- **Tests:** scenarios (test situations on the local server), benchmarks (how fast a bot reaches a goal on a
-  separate server), duels of two bots, and their results: each bot over its versions, and a board and history
-  for every test.
-- **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
 - **Doctor** (Settings → Diagnostics): checks everything for a profile and says how to fix it.
 - Plus a request brake that keeps it gentle with the official server, updates from GitHub (it asks first), and
   the `stillsuit` command line.
