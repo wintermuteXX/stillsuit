@@ -1950,6 +1950,12 @@ export type ScenarioItem_Deserialize = {
 	kind: TestKind,
 	/**  How often it runs (bench). */
 	runs: number,
+	/**
+	 *  Where it plays: the rooms it names. On the bench the rooms chosen for `@room1..` at the first run, or the
+	 *  placeholders before that (`rooms_chosen` false).
+	 */
+	rooms: string[],
+	rooms_chosen: boolean,
 	/**  Uploads that bot as your player's code first. */
 	deploy: boolean,
 	/**  Puts the world back after a run (`restore = true`), unless the run says otherwise. */
@@ -1973,6 +1979,12 @@ export type ScenarioItem_Serialize = {
 	kind: TestKind,
 	/**  How often it runs (bench). */
 	runs: number,
+	/**
+	 *  Where it plays: the rooms it names. On the bench the rooms chosen for `@room1..` at the first run, or the
+	 *  placeholders before that (`rooms_chosen` false).
+	 */
+	rooms: string[],
+	rooms_chosen: boolean,
 	/**  Uploads that bot as your player's code first. */
 	deploy: boolean,
 	/**  Puts the world back after a run (`restore = true`), unless the run says otherwise. */

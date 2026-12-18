@@ -193,18 +193,13 @@
         <Results />
       {:else}
       <div class="narrow">
-        {#if locals.length}
-          <label class="pick">World of
-            <select bind:value={scenarioProfile}>
-              {#each locals as p (p.name)}<option value={p.name}>{p.name} · {p.url}</option>{/each}
-            </select>
-          </label>
-        {:else}
+        {#if !locals.length}
           <p class="muted small">Scenarios in the world change it, so they run only on local test servers: add a local profile in
             <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.
             Benchmarks and duels run on the benchmark server without one.</p>
         {/if}
-        <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} onprofile={showProfile} onbots={() => (tab = 'bots')} />
+        <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} worlds={locals.map((p) => ({ name: p.name, url: p.url }))}
+          onworld={(n) => (scenarioProfile = n)} onroom={(p, r) => showRoom(p, r)} onprofile={showProfile} onbots={() => (tab = 'bots')} />
       </div>
       {/if}
       </div>
@@ -279,6 +274,5 @@
   .parts { display: flex; gap: 4px; margin-bottom: 12px; }
   .parts button { background: none; border: 1px solid var(--line); padding: 3px 10px; }
   .parts button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
-  .pick { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 </style>

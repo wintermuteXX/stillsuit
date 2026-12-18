@@ -235,16 +235,19 @@ yours or a fetched open-source bot), runs a number of ticks,
 watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
 again and compare the two runs. Results belong to the bot picked above the list: a scenario shows that bot's last
 result and version ("PASS · mybot c09a182", or "not run with … yet"), and the comparison shows its last two
-versions. **World after a run** says whether the world is put back afterwards (a snapshot
+versions. Above the list: the **Bot**, **in the world of** which local server scenarios run (benchmarks and duels
+always run on the benchmark server), and **World after a run**, whether the world is put back afterwards (a snapshot
 before the run, restored after it, so every run starts the same; STILLSUIT's servers only): as the scenario says,
-always, or never. **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
+put back, or keep. Each scenario shows where it plays: its rooms (a click opens one in the room view), or for a
+benchmark or duel its start rooms, chosen at its first run and then kept. A duel picks its second bot in its own
+row (**against**). **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
 it with its test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open
 folder** are there too. All options are in [SCENARIOS.md](SCENARIOS.md).
 
 **Benchmarks** (tag *benchmark*) are scenarios on a separate benchmark server (the server "bench" in Settings →
 Servers, made when the first one needs it): how fast your code and open-source bots reach a goal, e.g. room level 4,
 over several runs; the value is the median. **Duels** (tag *duel*) put the bot picked above the list (A) against the
-one picked under **Against** (B) there: the last with a spawn wins, else the higher GCL, and the bots swap rooms
+one picked in its row under **against** (B) there: the last with a spawn wins, else the higher GCL, and the bots swap rooms
 every other run. Both start on fresh rooms each run, need no local profile, and one scenario runs at a time. Make
 your own like any scenario (`place = "bench"`, see [SCENARIOS.md](SCENARIOS.md#benchmarks-and-duels)).
 

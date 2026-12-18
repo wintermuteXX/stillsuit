@@ -1214,6 +1214,18 @@ fn first_number(s: &str) -> Option<u64> {
 
 /// Runs a scenario file against a local profile. `log` gets progress lines. The report is saved and returned.
 /// Whether a scenario needs a bot (it uploads one, or a player plays the bot under test).
+/// The rooms a scenario names (players first, then checks), each once and in that order. On the bench these are the
+/// placeholders `@room1..`; [`crate::bench_run::kept_rooms`] has the rooms chosen for them.
+pub fn rooms_of(sc: &Scenario) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for r in sc.players.iter().map(|p| p.room.as_str()).chain(sc.checks.iter().filter_map(|c| c.room.as_deref())) {
+        if !out.iter().any(|o| o == r) {
+            out.push(r.to_string());
+        }
+    }
+    out
+}
+
 pub fn needs_bot(sc: &Scenario) -> bool {
     sc.deploy || sc.players.iter().any(|p| p.code.as_deref() == Some("@profile"))
 }
@@ -1633,6 +1645,9 @@ expect = "== 0"
         assert_eq!(p.checks[0].room.as_deref(), Some("W3N1"));
         assert_eq!(p.checks[0].count.as_ref().unwrap().user.as_deref(), Some("BenchB"));
         assert_eq!(p.steps[0].cli.as_deref(), Some("x(\"W1N1\")"));
+        // The rooms it names: players first, each once.
+        assert_eq!(rooms_of(&ok), ["@room1", "@room2"]);
+        assert_eq!(rooms_of(&p), ["W1N1", "W3N1"]);
         // What the bench refuses.
         assert!(bench("[[player]]\nname = \"A\"\nroom = \"@room3\"\nbot = \"zeswarm\"\n").unwrap_err().contains("player"));
         assert!(bench(players).unwrap_err().contains("@opponent"), "@opponent needs duel = true");

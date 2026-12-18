@@ -48,6 +48,12 @@ pub fn pick_rooms(free: &[String], count: usize, distance: Option<u8>) -> Option
     None
 }
 
+/// The start rooms kept for a bench scenario (chosen at its first run), `@room1` first; None before that.
+pub fn kept_rooms(name: &str) -> Option<Vec<String>> {
+    let known: BTreeMap<String, String> = std::fs::read_to_string(benchmark::rooms_path()).ok().and_then(|t| serde_json::from_str(&t).ok())?;
+    known.get(&format!("scenario:{name}")).map(|v| v.split(' ').map(String::from).collect())
+}
+
 /// The scenario's start rooms: chosen once, then kept (in the benchmark server's room file, as `scenario:<name>`),
 /// so every bot plays on the same map.
 async fn start_rooms(api: &Api, sc: &Scenario) -> Result<Vec<String>> {

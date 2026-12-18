@@ -113,20 +113,20 @@ const mockSnapshots = new Map<string, { name: string; created: number; bytes: nu
 
 function mockScenarioList() {
   return [
-            { name: 'smoke', kind: 'scenario', runs: 1, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
-            { name: 'rcl4', kind: 'benchmark', runs: 3, about: 'From a fresh spawn to RCL 4', path: '/x/rcl4.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
+            { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
+            { name: 'rcl4', kind: 'benchmark', runs: 3, rooms: ['W5N3'], rooms_chosen: true, about: 'From a fresh spawn to RCL 4', path: '/x/rcl4.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
               last: { scenario: 'rcl4', profile: 'bench', started: now - 3000, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 9050, seconds: 1900, ended_by: '3 of 3 runs passed', ok: true,
                 checks: [{ name: 'RCL', expect: '>= 4', value: 4, ok: true }], events: [], error: null, place: 'bench', better: 'lower', value: 9120, duel: null, opponent: null,
                 runs: [9120, 9400, 8900].map((t) => ({ rooms: ['W1N3'], ok: true, ticks: t, ended_by: 'stop: RCL', value: t, winner: null, seconds: 600, error: null })) } },
-            { name: 'duel-near', kind: 'duel', runs: 2, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
+            { name: 'duel-near', kind: 'duel', runs: 2, rooms: ['@room1', '@room2'], rooms_chosen: false, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
               last: { scenario: 'duel-near', profile: 'bench', started: now - 3600, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 20000, seconds: 2000, ended_by: 'A 1, B 1', ok: false,
                 checks: [], events: [], error: null, place: 'bench', better: 'lower', value: null, duel: { a: 1, b: 1, draws: 0 }, opponent: { key: 'bot:tooangel', label: 'TooAngel', version: '1.4.0' },
                 runs: [
                   { rooms: ['W1N1', 'W3N1'], ok: false, ticks: 8420, ended_by: 'duel: no spawn left', value: null, winner: 'b', seconds: 600, error: null },
                   { rooms: ['W3N1', 'W1N1'], ok: true, ticks: 20000, ended_by: 'duel: GCL', value: null, winner: 'a', seconds: 1400, error: null },
                 ] } },
-            { name: 'tower-target', kind: 'scenario', runs: 1, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
-            { name: 'broken', kind: 'scenario', runs: 1, about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
+            { name: 'tower-target', kind: 'scenario', runs: 1, rooms: ['W1N3'], rooms_chosen: true, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
+            { name: 'broken', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: false, about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
   ];
 }
 

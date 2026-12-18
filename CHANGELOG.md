@@ -10,6 +10,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Tests → Scenarios, tidier:** the bot and the world to run in share one line, "World after a run" is a
+  three-way switch, and the long explanations moved into tooltips. A duel picks its opponent in its own row. Each
+  scenario shows its rooms, and a click opens one in the room view; benchmarks and duels show the start rooms the
+  benchmark server chose for them (or that it will choose them at the first run).
+
 - **Tests tab:** Scenarios and Highscores are one tab now, with the parts **Results** and **Scenarios**.
   Benchmarks and duels (new, below) are scenarios now: one list, one format, run like any scenario, marked
   *benchmark* or *duel*. Their files are scenario files with `place = "bench"` (runs, start rooms, a value and which

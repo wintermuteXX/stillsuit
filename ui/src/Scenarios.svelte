@@ -5,7 +5,25 @@
   import { api, ago, bench, mybots, setup, type ProfileDetail, type ScenarioItem, type ScenarioReport } from './api';
   import ScenarioEditor from './ScenarioEditor.svelte';
 
-  let { profile, local, onprofile, onbots }: { profile: string; local: boolean; onprofile: (name: string) => void; onbots: () => void } = $props();
+  let { profile, local, worlds = [], onworld, onroom, onprofile, onbots }: {
+    profile: string;
+    local: boolean;
+    /** The local profiles whose world a scenario can run in; picked here, kept by the Shell. */
+    worlds?: { name: string; url: string }[];
+    onworld?: (name: string) => void;
+    /** Opens a room in the room view of a profile (bench rooms: the benchmark server's profile). */
+    onroom?: (profile: string, room: string) => void;
+    onprofile: (name: string) => void;
+    onbots: () => void;
+  } = $props();
+  const WORLD_CHOICES = [
+    { id: 'scenario', label: 'as the scenario says', tip: 'Each scenario says itself whether its world is put back (restore = true)' },
+    { id: 'restore', label: 'put back', tip: "A snapshot of the server's world before the run is restored afterwards, so every run starts the same (STILLSUIT's servers; Settings → Servers lists the snapshots)" },
+    { id: 'keep', label: 'keep', tip: 'The changes of a run stay in the world' },
+  ];
+  /** Placeholders like @room1 are not rooms yet. */
+  const realRoom = (r: string) => !r.startsWith('@');
+  const roomsProfile = (s: ScenarioItem) => (s.kind === 'scenario' ? profile : 'bench');
 
   // What plays: one of your bots or a fetched catalogue bot (`mine:<name>` / `bot:<id>`), remembered here.
   let choices = $state<{ key: string; label: string }[]>([]);
@@ -91,7 +109,6 @@
   let errorFor = $state<string | null>(null);
 
   let items = $state<ScenarioItem[]>([]);
-  const hasDuels = $derived(items.some((i) => i.kind === 'duel'));
   let running = $state<string | null>(null);
   let log = $state<string[]>([]);
   let error = $state('');
@@ -222,37 +239,36 @@
     </div>
   {/if}
 
-  {#if !local}<p class="muted small">Scenarios in the world change it; they run only on local profiles. Benchmarks and duels run on the benchmark server.</p>{/if}
-  <div class="botpick">
-    <label>Bot
-      <select bind:value={bot} disabled={!choices.length}>
-        {#if !choices.length}<option value="">none yet</option>{/if}
-        {#each choices as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
-      </select>
-    </label>
-    <span class="muted small">plays as your player in scenarios that need one, and in benchmarks; A in duels</span>
-    <button class="link small" onclick={onbots}>{choices.length ? 'My bots' : 'Add your bot under Bots → My bots'}</button>
-  </div>
-  {#if hasDuels}
-    <div class="botpick">
-      <label>Against
-        <select bind:value={opponent} disabled={choices.length < 2}>
-          {#if choices.length < 2}<option value="">needs a second bot</option>{/if}
-          {#each choices.filter((c) => c.key !== bot) as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
+  <div class="setup">
+    <div class="line">
+      <label class="field">Bot
+        <select bind:value={bot} disabled={!choices.length} title="Plays as your player in scenarios that need one, and in benchmarks; A in duels">
+          {#if !choices.length}<option value="">none yet</option>{/if}
+          {#each choices as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
         </select>
       </label>
-      <span class="muted small">B in duels (fetch more bots under Bots)</span>
+      {#if worlds.length}
+        <label class="field">in the world of
+          <select value={profile} onchange={(e) => onworld?.((e.target as HTMLSelectElement).value)}
+            title="The local server whose world scenarios run in. Benchmarks and duels always run on the benchmark server.">
+            {#each worlds as w (w.name)}<option value={w.name}>{w.name} · {w.url.replace(/^https?:\/\//, '')}</option>{/each}
+          </select>
+        </label>
+      {:else}
+        <span class="muted small">no local server: only benchmarks and duels run</span>
+      {/if}
+      <span class="spacer"></span>
+      <button class="link small" onclick={onbots}>{choices.length ? 'My bots' : 'Add your bot under Bots → My bots'}</button>
     </div>
-  {/if}
-  <div class="botpick">
-    <label>World after a run
-      <select bind:value={world}>
-        <option value="scenario">as the scenario says</option>
-        <option value="restore">put back</option>
-        <option value="keep">keep the changes</option>
-      </select>
-    </label>
-    <span class="muted small">put back: a snapshot of the server's world before the run is restored afterwards, so every run starts the same (STILLSUIT's servers; Settings → Servers lists the snapshots)</span>
+    <div class="line">
+      <span class="field">World after a run</span>
+      <div class="seg" role="radiogroup" aria-label="World after a run">
+        {#each WORLD_CHOICES as w (w.id)}
+          <button role="radio" aria-checked={world === w.id} class:on={world === w.id} title={w.tip} onclick={() => (world = w.id)}>{w.label}</button>
+        {/each}
+      </div>
+      <span class="muted small">in the world only</span>
+    </div>
   </div>
   {#if noLogin}
     <p class="warn small">Profile {profile} has no login: a run plays as its player.
@@ -275,7 +291,28 @@
           {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
           <button onclick={() => run(s)} disabled={!!running || !!s.error || !!blocker(s)} title={blocker(s) || (onBench(s) ? 'Run on the benchmark server' : 'Run on ' + profile)}>{running === s.name ? 'Running…' : 'Run'}</button>
         </div>
-        {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks.toLocaleString()} ticks{where(s)}</div>{/if}
+        {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks.toLocaleString()} ticks{where(s)}</div>
+          <div class="where small">
+            {#if s.kind === 'duel'}
+              <label class="against">against
+                <select bind:value={opponent} disabled={choices.length < 2} title="Bot B; fetch more bots under Bots">
+                  {#if choices.length < 2}<option value="">needs a second bot</option>{/if}
+                  {#each choices.filter((c) => c.key !== bot) as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
+                </select>
+              </label>
+            {/if}
+            {#if s.rooms.length}
+              <span class="muted">in</span>
+              {#if s.rooms_chosen}
+                {#each s.rooms as r (r)}
+                  {#if realRoom(r) && onroom}<button class="room" title="Open {r} in the room view ({roomsProfile(s)})" onclick={() => onroom(roomsProfile(s), r)}>{r}</button>{:else}<span class="room">{r}</span>{/if}
+                {/each}
+              {:else}
+                <span class="muted" title="Free rooms with a controller and two sources, chosen at the first run and then kept, so every bot plays on the same map">{s.rooms.length} start room{s.rooms.length === 1 ? '' : 's'}, chosen at the first run</span>
+              {/if}
+            {/if}
+          </div>
+        {/if}
 
         {#if error && errorFor === s.name}<p class="fail small">{error}</p>{/if}
         {#if running === s.name && log.length}
@@ -349,8 +386,19 @@
   .make input { flex: 1; min-width: 140px; }
   .danger { color: #ef8a80; }
   .warn { color: var(--warn); }
-  .botpick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 2px 0 6px; }
-  .botpick label { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
+  .setup { display: flex; flex-direction: column; gap: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 4px 0 10px; }
+  .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .field { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .field select { color: var(--text); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; background: none; padding: 3px 10px; font-size: 12.5px; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: none; }
+  .seg button.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .where { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+  .against { display: flex; gap: 6px; align-items: center; color: var(--muted); margin-right: 6px; }
+  .against select { font-size: 12px; padding: 1px 4px; }
+  .room { font: 11.5px var(--mono); padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--text); }
+  button.room:hover { border-color: var(--accent); color: var(--accent); }
   .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }

@@ -28,6 +28,10 @@ pub struct ScenarioItem {
     pub kind: stillsuit_core::results::TestKind,
     /// How often it runs (bench).
     pub runs: u8,
+    /// Where it plays: the rooms it names. On the bench the rooms chosen for `@room1..` at the first run, or the
+    /// placeholders before that (`rooms_chosen` false).
+    pub rooms: Vec<String>,
+    pub rooms_chosen: bool,
     /// Uploads that bot as your player's code first.
     pub deploy: bool,
     /// Puts the world back after a run (`restore = true`), unless the run says otherwise.
@@ -65,6 +69,11 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     needs_bot: scenario::needs_bot(&s),
                     kind: stillsuit_core::results::kind_of(s.place, s.duel),
                     runs: s.runs,
+                    rooms_chosen: s.place != scenario::Place::Bench || stillsuit_core::bench_run::kept_rooms(&s.name).is_some(),
+                    rooms: match s.place {
+                        scenario::Place::Bench => stillsuit_core::bench_run::kept_rooms(&s.name).unwrap_or_else(|| scenario::rooms_of(&s)),
+                        scenario::Place::World => scenario::rooms_of(&s),
+                    },
                     editable,
                     shipped: l.shipped,
                     last: match bot {
@@ -87,6 +96,8 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     needs_bot: false,
                     kind: stillsuit_core::results::TestKind::Scenario,
                     runs: 1,
+                    rooms: vec![],
+                    rooms_chosen: false,
                     deploy: false,
                     restore: false,
                     editable,

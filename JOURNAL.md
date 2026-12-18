@@ -2552,3 +2552,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   `[data-tags]`.
 - Checks: theme tests (tags apart from cards), vitest 43, svelte-check; mock: Scenarios and Results tags coloured,
   cards still coloured after the change, grey removes both.
+
+## 2026-12-18: Tests → Scenarios, layout C with rooms
+
+- The user found the settings above the scenario list cluttered; of three mockups (one toolbar line, a labelled
+  card, C: bot row + world switch + opponent in the duel row) they chose C, together with showing where each
+  scenario plays. Asked first how the map and start rooms are chosen: a server has one world (no map per scenario);
+  world scenarios name their rooms, bench scenarios get `@roomN` chosen at the first run and kept.
+- Core: `scenario::rooms_of` (players first, then checks, each once), `bench_run::kept_rooms(name)`. App:
+  ScenarioItem has `rooms` and `rooms_chosen` (bench: kept rooms, or the placeholders before the first run).
+- UI: one framed setup box: Bot · in the world of <local profile> (moved from the Shell) · My bots; World after a
+  run as a three-way switch, explanations as tooltips. Per scenario a line with `against <bot>` for duels and its
+  rooms; a room opens the room view (`showRoom`, bench rooms on the bench profile).
+- Checks: bench_format test (rooms_of), core 160, vitest 43, clippy, svelte-check; mock: the list and a room click
+  that opens Control with the room view.
