@@ -33,6 +33,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **Creep body in the room view:** the part boxes are bigger and easier to read; boosted parts have a thicker frame.
+  A small button beside them switches to the official client's look: a circle per part in its colour and order, a
+  boosted part with a thick ring, a destroyed one hollow. The choice is kept.
+
 - **Seasonal server:** the setup wizard offers the official seasonal server (screeps.com/season) next to the MMO.
   The world map shows the current season's own map; before, a seasonal profile got the terrain of an old one.
   The room view shows the season's terminal nodes (one per room, in a wall), with hits and whether the node

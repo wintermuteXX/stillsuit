@@ -146,6 +146,12 @@ export function demoState(t: number) {
     creep(`hauler-${i + 1}`, `demo-c${i}`, at.x, at.y, HAULER, { store: k < way.length ? {} : { energy: 300 } });
   });
   creep('builder-1', 'demo-b1', 30, 22, ['work', 'work', 'carry', 'carry', 'move', 'move'], { store: { energy: 80 }, actionLog: { build: { x: 31, y: 21 } } });
+  // A boosted defender with one tough part shot away: shows boosts and lost parts in the body.
+  creep('defender-1', 'demo-d1', 28, 24, ['tough', 'tough', 'ranged_attack', 'ranged_attack', 'heal', 'move', 'move', 'move'], {
+    body: [{ type: 'tough', hits: 0, boost: 'XGHO2' }, { type: 'tough', hits: 60, boost: 'XGHO2' }, { type: 'ranged_attack', hits: 100, boost: 'KO' },
+      { type: 'ranged_attack', hits: 100 }, { type: 'heal', hits: 100, boost: 'LO' }, { type: 'move', hits: 100 }, { type: 'move', hits: 100 }, { type: 'move', hits: 100 }],
+    hits: 660,
+  });
   return objects;
 }
 

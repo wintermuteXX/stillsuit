@@ -317,7 +317,10 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   lists your rooms, bookmarks and the liveliest rooms; `M` shows a map of the rooms around; `L` stays in this room;
   `B` bookmarks it.
 - **Zoom:** `+`, `-` and `0` (whole room), or the mouse wheel; drag to move while zoomed.
-- **Tiles:** click a tile to see what is there: owner, hits, store, timers, a creep's body, where a portal leads.
+- **Tiles:** click a tile to see what is there: owner, hits, store, timers, a creep's body, where a portal leads. The body
+  shows as boxes with counts ("work 3", boosted ones with a thicker frame and ★), or, with the small button beside
+  it, as the official client draws it: a circle per part in its order, a boosted part with a thick ring, a
+  destroyed one hollow.
   A clicked creep is followed while it moves. `Esc` closes the panel.
 - **Acting by hand** (with a login): below what is on a clicked tile, the panel offers what you can do there, as the
   game's client does: place a flag (and change its colours or remove it), place a construction site, remove one, kill

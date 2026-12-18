@@ -549,12 +549,37 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   const PART_COLORS: Record<string, string> = { move: '#a9b7c6', work: '#ffe56d', carry: '#777', attack: '#f93842',
     ranged_attack: '#5d80b2', heal: '#65fd62', tough: '#fff', claim: '#b99cfb' };
 
+  // The body as boxes with counts ("work 3"), or as the official client draws it: a circle per part in its colour, a
+  // boosted part with a thick ring, a destroyed one (0 hits) hollow. The choice is kept.
+  let bodyCircles = (() => {
+    try {
+      return localStorage.getItem('stillsuit.bodyParts') === 'circles';
+    } catch {
+      return false;
+    }
+  })();
+  function toggleBodyStyle() {
+    bodyCircles = !bodyCircles;
+    try {
+      localStorage.setItem('stillsuit.bodyParts', bodyCircles ? 'circles' : 'boxes');
+    } catch {}
+    lastInfoHtml = '';
+    showInfo();
+  }
+
   function cardHtml(c: Card) {
-    const body = c.body?.length
-      ? `<div class="body">${c.body
-          .map((b) => `<span class="part" style="border-color:${PART_COLORS[b.part] ?? '#888'}" title="${esc(b.part)}${b.boosted ? `, ${b.boosted} boosted` : ''}">${esc(b.part.replace('_attack', ''))} ${b.count}${b.boosted ? '★' : ''}</span>`)
-          .join('')}</div>`
-      : '';
+    const color = (part: string) => PART_COLORS[part] ?? '#888';
+    const name = (part: string) => part.replace('_', ' ');
+    const switcher = `<button class="bodystyle" data-bodystyle title="${bodyCircles ? 'Show the parts as boxes with counts' : 'Show every part as a circle, like the official client'}" aria-label="Switch how the body is shown">${bodyCircles ? '▭' : '●'}</button>`;
+    const body = !c.body?.length
+      ? ''
+      : bodyCircles && c.parts?.length
+        ? `<div class="body circles">${c.parts
+            .map((p) => `<span class="dot${p.boost ? ' boosted' : ''}${p.hits <= 0 ? ' gone' : ''}" style="--c:${color(p.part)}" title="${esc(name(p.part))}${p.boost ? `, boosted (${esc(p.boost)})` : ''}${p.hits < 100 ? `, ${p.hits} hits` : ''}"></span>`)
+            .join('')}${switcher}</div>`
+        : `<div class="body">${c.body
+            .map((b) => `<span class="part${b.boosted ? ' boosted' : ''}" style="border-color:${color(b.part)}" title="${esc(name(b.part))}${b.boosted ? `, ${b.boosted} boosted` : ''}">${esc(b.part.replace('_attack', ''))} <b>${b.count}</b>${b.boosted ? ` <span class="star">★${b.boosted}</span>` : ''}</span>`)
+            .join('')}${switcher}</div>`;
     const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === 'ID' ? ' class="id" title="Click to copy"' : ''}>${esc(v)}</dd>`).join('');
     // The game's resource icons (as in the client); the full name shows on hover, the code if an icon is missing.
     // A few resources: a small table with names. Many: groups in the game's order, three aligned columns each.
@@ -968,6 +993,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   on(infoEl, 'click', (e: MouseEvent) => {
     const target = e.target as Element;
     if (target.closest('.close')) select(null);
+    if (target.closest('[data-bodystyle]')) toggleBodyStyle();
     const id = target.closest('dd.id');
     if (id?.textContent) copy(id.textContent.trim());
   });

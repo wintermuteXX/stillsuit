@@ -9,6 +9,8 @@ export type Held = { res: string; amount: number };
 export type Card = {
   title: string; kind: string; rows: Row[]; more: Row[];
   body?: { part: string; count: number; boosted: number }[];
+  /** The body part by part, in its order (as the official client draws it): type, boost (compound) and hits. */
+  parts?: { part: string; boost: string | null; hits: number }[];
   /** Resources held (store, mineral, dropped resource), biggest first; shown with the game's icons. */
   store?: Held[];
 };
@@ -124,6 +126,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const until = (time: unknown) => (typeof time === 'number' && gameTime ? time - t : null);
 
   let body: Card['body'];
+  let parts: Card['parts'];
   let store: Held[] | undefined;
   switch (o.type) {
     case 'creep':
@@ -142,6 +145,8 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
         counts.set(p.type, c);
       }
       if (counts.size) body = [...counts.values()];
+      const list = (o.body ?? []) as { type: string; hits: number; boost?: string | null }[];
+      if (list.length) parts = list.map((p) => ({ part: p.type, boost: p.boost || null, hits: p.hits ?? 100 }));
       break;
     }
     case 'controller':
@@ -256,7 +261,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const label = dropped
     ? `Dropped ${resourceName(String(o.resourceType ?? 'energy')).toLowerCase()}`
     : o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
-  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, store, more };
+  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, parts, store, more };
 }
 
 /** Topmost first, as the client lists them: creeps, then structures, then the rest. */

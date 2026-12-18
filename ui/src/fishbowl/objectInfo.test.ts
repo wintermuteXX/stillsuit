@@ -34,6 +34,7 @@ describe('tile cards', () => {
     expect(c.rows).toContainEqual(['Time to live', '500 ticks']);
     expect(c.rows).toContainEqual(['ID', 'c']);
     expect(c.body).toEqual([{ part: 'work', count: 1, boosted: 0 }, { part: 'move', count: 2, boosted: 1 }]);
+    expect(c.parts).toEqual([{ part: 'work', boost: null, hits: 100 }, { part: 'move', boost: 'ZO', hits: 100 }, { part: 'move', boost: null, hits: 100 }]);
     expect(c.store).toEqual([{ res: 'energy', amount: 50 }]);
   });
   it('names NPC owners and lists creeps first on a tile', () => {

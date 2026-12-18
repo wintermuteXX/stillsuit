@@ -2516,3 +2516,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   picked) looked like a hint, not a button: unpicked parts had no border and no background. Now every part switcher
   (Stats, Tests, Results, Settings, Memory) has a thin border on each part and the accent border on the picked one,
   like the range chips. Checked in the mock (Stats). The commit above stays: it makes empty answers say so.
+
+## 2026-12-18: creep body in the room view, boxes or circles
+
+- Asked by the user: the part boxes ("work 1") were small and hard to read; optionally the official client's look,
+  a circle per part in its colour, boosted ones with a thicker frame.
+- objectInfo: the card also has `parts` (the body part by part: type, boost, hits). roomView: boxes now 2 px frame,
+  12.5 px text, the count bold, boosted 3 px frame and ★N; or circles (18 px, the part's colour, in body order;
+  boosted: a 3 px ring in the same colour, 2 px apart, so it shows on white tough too; 0 hits: hollow). A small
+  button beside the body switches; kept in localStorage `stillsuit.bodyParts`.
+- Demo room: a boosted defender with a tough part shot away (28,24). Checks: objectInfo test, vitest 41,
+  svelte-check; standalone room view in the mock, both looks.

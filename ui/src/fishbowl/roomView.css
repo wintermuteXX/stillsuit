@@ -134,8 +134,17 @@
 .rv-info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
 .rv-info dt { color: var(--rv-muted); white-space: nowrap; }
 .rv-info dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.rv-info .body { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
-.rv-info .part { border: 1px solid; border-radius: 3px; padding: 0 4px; font: 11px ui-monospace, monospace; }
+.rv-info .body { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
+.rv-info .part { border: 2px solid; border-radius: 4px; padding: 2px 7px; font: 12.5px/1.3 ui-monospace, monospace; }
+.rv-info .part.boosted { border-width: 3px; padding: 1px 6px; }
+.rv-info .part .star { color: var(--rv-accent); }
+/* As in the official client: a circle per part, in its order. */
+.rv-info .body.circles { gap: 9px; padding: 3px; }
+.rv-info .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-sizing: border-box; }
+/* Boosted: a thick ring in the part's colour, a little apart, so it shows on every colour (also white tough). */
+.rv-info .dot.boosted { outline: 3px solid var(--c); outline-offset: 2px; }
+.rv-info .dot.gone { background: transparent; border: 2px solid var(--c); opacity: 0.55; }
+.rv-info .bodystyle { margin-left: auto; padding: 0 5px; line-height: 1.3; font-size: 11px; color: var(--rv-muted); }
 .rv-info details { margin-top: 4px; }
 .rv-info summary { cursor: pointer; color: var(--rv-muted); }
 .roomview.embedded .info { width: min(250px, calc(100% - 20px)); }
