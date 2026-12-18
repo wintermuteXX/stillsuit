@@ -2685,3 +2685,11 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Tagged `v0.4.3`. CI green; release run: all five jobs passed (Linux, Windows, both macOS) on the first try. Draft
   with 17 assets; latest.json lists 0.4.3 for all eleven platform keys, each signed. Not published yet.
 - Published as latest at the user's request (2026-12-18 18:38 UTC); the live updater file answers 0.4.3.
+
+## 2026-12-18: Download easier to find on GitHub
+
+- The user found the download page hidden and asked for a tab of its own beside README, Contributing, License and
+  Security. Those tabs come only from GitHub's fixed files; no own tabs. Instead, as agreed: a bold download line at
+  the top of the README (to `releases/latest`, plus a pointer to Install), and the repository's website (About box)
+  set to `https://github.com/wintermuteXX/stillsuit/releases/latest` (it was empty).
+- Checked: vitest 44 (the docs link test among them); the website field reads back the new address.

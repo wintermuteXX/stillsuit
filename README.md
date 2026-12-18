@@ -8,6 +8,9 @@ own: your bot does that. What you do by hand, like a trade or a flag, you see an
 
 It works with the official MMO, with any private server, and with a local test server it sets up for you.
 
+**[⬇ Download the newest version](https://github.com/wintermuteXX/stillsuit/releases/latest)** for Linux, Windows
+and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT offers its updates itself.
+
 ![The world map](docs/images/world-map.png)
 
 ![The room view in the Control tab, with a factory selected](docs/images/room-view.png)
