@@ -2463,3 +2463,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   used. The user's first login there is the test.
 - Later the same day: the user set up the season profile through the wizard; it works (login and use on the
   seasonal server confirmed by the user).
+
+## 2026-12-18: terminal nodes in the room view
+
+- Season 12 rooms have an object `terminalNode` (`{x, y, hits, hitsMax: 2000000, active}`, one per room in a wall
+  tile; docs-season.screeps.com: relays terminal transfers along a chain of active nodes; regrows 400 hits per
+  tick, active at full hits). The room view's `@screeps/renderer`/`-metadata` 1.6.10 (April) did not know the type,
+  so it was not drawn. With the user's OK: renderer 1.7.1, renderer-metadata 1.7.2 (pinned exactly; same
+  dependencies, ISC); the metadata has `terminalNode` with an active and an inactive picture.
+- Info card: "Terminal node", row "Relays" (yes, or "not yet: active in N ticks" from the missing hits / 400);
+  `active` no longer in "more". Demo room: a node on the east edge (49,10), so the mock shows one.
+- Checks: objectInfo test; mock room view shows the node and its card; THIRD_PARTY_LICENSES regenerated.

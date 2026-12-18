@@ -105,6 +105,8 @@ function build() {
   add('link', CONTROLLER.x + 2, CONTROLLER.y - 2, mine(1000, energy(780, 800)));
   add('mineral', MINERAL.x, MINERAL.y, { mineralType: 'H', mineralAmount: 61_000, density: 3 });
   add('extractor', MINERAL.x, MINERAL.y, mine(500), true);
+  // Seasonal servers: a terminal node in a wall tile (the room's edge is wall away from the exits).
+  add('terminalNode', 49, 10, { hits: 2_000_000, hitsMax: 2_000_000, active: true });
 
   // Roads from the core to the sources, the controller and the mineral.
   const roadTo = (t: { x: number; y: number }) => {

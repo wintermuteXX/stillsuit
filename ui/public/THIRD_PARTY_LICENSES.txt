@@ -22,8 +22,8 @@ Packages
 @pixi/settings 7.4.3 (npm package) — MIT — https://www.npmjs.com/package/@pixi/settings
 @pixi/ticker 7.4.3 (npm package) — MIT — https://www.npmjs.com/package/@pixi/ticker
 @pixi/utils 7.4.3 (npm package) — MIT — https://www.npmjs.com/package/@pixi/utils
-@screeps/renderer 1.6.10 (npm package) — ISC — https://www.npmjs.com/package/@screeps/renderer
-@screeps/renderer-metadata 1.6.10 (npm package) — ISC — https://www.npmjs.com/package/@screeps/renderer-metadata
+@screeps/renderer 1.7.1 (npm package) — ISC — https://www.npmjs.com/package/@screeps/renderer
+@screeps/renderer-metadata 1.7.2 (npm package) — ISC — https://www.npmjs.com/package/@screeps/renderer-metadata
 @tauri-apps/api 2.12.4 (npm package) — Apache-2.0 OR MIT — https://www.npmjs.com/package/@tauri-apps/api
 @types/css-font-loading-module 0.0.12 (npm package) — MIT — https://www.npmjs.com/package/@types/css-font-loading-module
 @types/earcut 2.1.4 (npm package) — MIT — https://www.npmjs.com/package/@types/earcut
@@ -776,7 +776,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@screeps/renderer 1.6.10, @screeps/renderer-metadata 1.6.10
+@screeps/renderer 1.7.1, @screeps/renderer-metadata 1.7.2
 ------------------------------------------------------------------------------
 From https://github.com/screeps/renderer/blob/master/LICENSE.txt
 

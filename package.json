@@ -17,8 +17,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@screeps/renderer": "1.6.10",
-    "@screeps/renderer-metadata": "1.6.10",
+    "@screeps/renderer": "1.7.1",
+    "@screeps/renderer-metadata": "1.7.2",
     "@tauri-apps/api": "2.12.4",
     "dompurify": "3.5.1",
     "highlight.js": "11.11.1"

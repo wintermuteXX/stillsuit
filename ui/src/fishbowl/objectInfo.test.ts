@@ -63,6 +63,10 @@ describe('tile cards', () => {
   it('turns game times into ticks from now', () => {
     expect(more({ type: 'keeperLair', nextSpawnTime: 1120 }).rows).toContainEqual(['Keeper', 'spawns in 120 ticks']);
     expect(more({ type: 'keeperLair', nextSpawnTime: null }).rows).toContainEqual(['Keeper', 'out']);
+    expect(more({ type: 'terminalNode', hits: 2_000_000, hitsMax: 2_000_000, active: true }).rows).toContainEqual(['Relays', 'yes']);
+    const young = more({ type: 'terminalNode', hits: 400_000, hitsMax: 2_000_000, active: false });
+    expect(young.rows).toContainEqual(['Relays', 'not yet: active in 4001 ticks']);
+    expect(young.more).toEqual([]);
     const core = more({ type: 'invaderCore', user: '2', level: 2, templateName: 'bunker2', depositType: 'biomass', deployTime: 1428, nextExpandTime: 4928, strongholdId: 'W1N1_1', strongholdBehavior: 'bunker2', effects: [] });
     expect(core.rows).toEqual(expect.arrayContaining([['Level', '2'], ['Stronghold', 'bunker2'], ['Deposit', 'Biomass'], ['Deploys in', '428 ticks'], ['Expands in', '3928 ticks']]));
     expect(core.more).toEqual([]);

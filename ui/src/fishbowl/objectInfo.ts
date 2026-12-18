@@ -67,6 +67,7 @@ export function resourceName(code: string): string {
 const NAMES: Record<string, string> = {
   constructedWall: 'Wall', constructionSite: 'Construction site', powerSpawn: 'Power spawn', powerBank: 'Power bank',
   powerCreep: 'Power creep', invaderCore: 'Invader core', keeperLair: 'Keeper lair', resource: 'Dropped resource',
+  terminalNode: 'Terminal node',
 };
 const NPC: Record<string, string> = { '2': 'Invader', '3': 'Source Keeper' };
 // Fields shown in their own rows (or not at all); everything else simple goes into "more". `$loki` and `meta` are the
@@ -75,7 +76,7 @@ const HANDLED = new Set(['_id', '$loki', 'type', 'x', 'y', 'room', 'user', 'name
   'storeCapacityResource', 'body', 'ageTime', 'fatigue', 'spawning', 'level', 'progress', 'progressTotal', 'downgradeTime',
   'reservation', 'safeMode', 'safeModeAvailable', 'safeModeCooldown', 'sign', 'energy', 'energyCapacity',
   'nextRegenerationTime', 'mineralType', 'mineralAmount', 'density', 'decayTime', 'nextDecayTime', 'cooldownTime',
-  'cooldown', 'isPublic', 'structureType', 'resourceType', 'amount', 'actionLog', 'meta', 'notifyWhenAttacked',
+  'cooldown', 'isPublic', 'active', 'structureType', 'resourceType', 'amount', 'actionLog', 'meta', 'notifyWhenAttacked',
   'invaderHarvested', 'deathTime', 'destroyTime', 'creepName', 'creepBody', 'creepTicksToLive', 'creepSaying',
   'memory_move', 'memory_sourceId', 'spawnTime', 'depositType', 'harvested', 'lastCooldown', 'upgradeBlocked',
   'isPowerEnabled', 'effects', 'ticksToLive', 'saying', 'interRoom', 'powers', 'className', 'shard', 'ops',
@@ -183,6 +184,13 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       if (o.depositType) rows.push(['Deposit', resourceName(String(o.depositType))]);
       if (o.harvested) rows.push(['Harvested', n(o.harvested)]);
       break;
+    case 'terminalNode': {
+      // Seasonal: relays terminal transfers while active; a new one regrows by TERMINAL_NODE_REPAIR_PER_TICK (400).
+      const missing = Number(o.hitsMax ?? 0) - Number(o.hits ?? 0);
+      if (o.active === false) rows.push(['Relays', missing > 0 ? `not yet: active in ${ticks(Math.ceil(missing / 400) + 1)}` : 'not yet']);
+      else rows.push(['Relays', 'yes']);
+      break;
+    }
     case 'keeperLair': {
       const s = until(o.nextSpawnTime);
       rows.push(['Keeper', s != null && s > 0 ? `spawns in ${ticks(s)}` : 'out']);
