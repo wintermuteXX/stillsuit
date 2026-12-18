@@ -216,7 +216,7 @@
     const img = new Image();
     img.onload = () => draw();
     img.onerror = () => pics.set(key, 'failed');
-    img.src = shard ? `${PIC}${shard}/${room}.png` : `${SRV}lmap/${profile}/${room}.png`;
+    img.src = shard ? `${PIC}${profile}/${shard}/${room}.png` : `${SRV}lmap/${profile}/${room}.png`;
     pics.set(key, img);
     return null;
   }

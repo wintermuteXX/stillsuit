@@ -30,6 +30,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **Seasonal server:** the setup wizard offers the official seasonal server (screeps.com/season) next to the MMO.
+  The world map shows the current season's own map; before, a seasonal profile got the terrain of an old one.
 - **Duels:** Tests → Duels sets two bots against each other on the benchmark server, each in a room of its own. The
   last one with a spawn wins; when the ticks run out, the higher GCL. They swap rooms every run. Results show the
   score and how each run ended, and appear in Tests → Results for both bots (also `stillsuit duel`).

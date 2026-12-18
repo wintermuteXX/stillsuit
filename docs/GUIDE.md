@@ -67,7 +67,8 @@ What else you may need:
 A setup wizard asks what to connect:
 
 1. **What:** a local test server (on this computer, in Docker), another private server (e.g. a community server),
-   or the official MMO.
+   the official MMO, or the official seasonal server (screeps.com/season, shard `shardSeason`: an MMO profile
+   with that address; your screeps.com account and an API token).
 2. **Server:** the address, for private servers.
 3. **Login:** for the MMO an API token: create one on screeps.com under Account → Auth tokens (full access) and
    paste it; the wizard has a button that opens the page. For private servers your username and password.
@@ -149,7 +150,8 @@ creating, upgrading, renaming and deleting stay with the game.
 
 ![World map](images/world-map.png)
 
-The shard or server of the chosen profile as a map (the MMO, or a private or local server you are logged in to):
+The shard or server of the chosen profile as a map (the MMO, the seasonal server with its season's own map, or a
+private or local server you are logged in to):
 the terrain, who owns or reserves each room (your rooms in the shard's colour with a white
 frame, every other player in a colour of their own, invaders in red, reserved rooms dashed), controller levels, novice and respawn
 zones. Drag to move, zoom with the wheel or the buttons, type a room into "Go to room" or jump back with "Your

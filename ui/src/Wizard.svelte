@@ -34,10 +34,12 @@
 
   const index = $derived(STEPS.indexOf(step));
 
-  function choose(k: Kind) {
+  /** `season`: the official seasonal server, an MMO profile at screeps.com/season with its one shard. */
+  function choose(k: Kind, season = false) {
     kind = k;
-    name = k === 'local' ? 'local' : k === 'mmo' ? 'mmo' : 'private';
-    url = k === 'local' ? 'http://127.0.0.1:21025' : k === 'mmo' ? 'https://screeps.com' : 'http://';
+    name = season ? 'season' : k === 'local' ? 'local' : k === 'mmo' ? 'mmo' : 'private';
+    url = season ? 'https://screeps.com/season' : k === 'local' ? 'http://127.0.0.1:21025' : k === 'mmo' ? 'https://screeps.com' : 'http://';
+    shard = season ? 'shardSeason' : '';
     loginMode = 'existing';
     step = 'server';
     if (k === 'local') {
@@ -156,6 +158,7 @@
         <button onclick={() => choose('local')}><b>Local test server</b><span>Runs on this computer in Docker. For testing code and scenarios.</span></button>
         <button onclick={() => choose('private')}><b>Other private server</b><span>A server someone else runs, e.g. a community server.</span></button>
         <button onclick={() => choose('mmo')}><b>Official MMO</b><span>screeps.com, with an API token.</span></button>
+        <button onclick={() => choose('mmo', true)}><b>Seasonal server</b><span>screeps.com/season, the current season: your screeps.com account, with an API token.</span></button>
       </div>
     {:else if step === 'server'}
       <div class="grid">

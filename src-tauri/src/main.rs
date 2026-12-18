@@ -599,10 +599,16 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
                 .body(body)
                 .unwrap()
         };
-        // The official map pictures: /map/<shard>/<room>.png.
+        // The official map pictures: /map/<profile>/<shard>/<room>.png (a seasonal server names a source of its own).
         if let Some(rest) = path.strip_prefix("/map/").and_then(|p| p.strip_suffix(".png")) {
-            let (shard, room) = rest.split_once('/').unwrap_or_default();
-            return match stillsuit_core::worldmap::terrain_png(shard, room).await {
+            let mut parts = rest.splitn(3, '/');
+            let (prof, shard, room) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+            let server = Some(prof).filter(|p| stillsuit_core::profile::valid_name(p)).and_then(|p| profile(Some(p)).ok()).map(|(_, p)| p.url);
+            let base = match server {
+                Some(url) => stillsuit_core::worldmap::map_source(&url).await,
+                None => return responder.respond(reply(404, "text/plain", b"not found".to_vec())),
+            };
+            return match stillsuit_core::worldmap::terrain_png_from(&base, shard, room).await {
                 Ok(png) => responder.respond(reply(200, "image/png", png)),
                 Err(e) => responder.respond(reply(404, "text/plain", e.to_string().into_bytes())),
             };

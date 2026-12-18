@@ -201,7 +201,7 @@
     const p = current;
     const bot = bots.find((b) => b.name === form.bot);
     if (!p || !bot) return;
-    const where = p.profile.kind === 'mmo' ? `the MMO${p.profile.shard ? ` (${p.profile.shard})` : ''}` : p.profile.url;
+    const where = p.profile.kind === 'mmo' ? `the ${p.profile.url.includes('/season') ? 'seasonal server' : 'MMO'}${p.profile.shard ? ` (${p.profile.shard})` : ''}` : p.profile.url;
     const ok = await ask(
       `Upload ${bot.name}${bot.git ? ` (${bot.git.commit}${bot.git.dirty ? ' with uncommitted changes' : ''})` : ''} to ${p.name} on ${where}, branch "${p.profile.branch}"?\n\n` +
         `The code in that branch is replaced${bot.build ? `; "${bot.build}" runs first` : ''}.` +

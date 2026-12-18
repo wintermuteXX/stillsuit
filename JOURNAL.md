@@ -2447,3 +2447,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checks: unit test (engine of a release with `^`, ahead or not); CLI on the real local server (read only):
   "engine 4.4.3 is published, but no server release has it yet (screeps 4.3.4 comes with engine 4.3.4)"; mock shows
   the line.
+
+## 2026-12-18: the seasonal server (Season 12)
+
+- Checked publicly (no login): `https://screeps.com/season/api/version` has the features season12,
+  `map-url-replace` (mapUrl `…/static.screeps.com/seasons/season12/map/`), market, season-world, …; one shard
+  `shardSeason` (102 × 102 rooms, ~4.3 s/tick, 83 players). A throwaway profile (kind mmo, url …/season, shard
+  shardSeason) in a temporary config dir: `status` and `doctor` fine; API and socket keep the `/season` path.
+- Gap: map pictures came from the CDN `…/map/<shard>/<room>.png`, which has *old* season pictures for
+  `shardSeason` (different from season 12's). Now `worldmap::map_source(server)` reads `map-url-replace` from the
+  server's `/api/version` (https only, once per session), else the CDN; pictures cached under
+  `map/<source folder>/<shard>/` when not from the CDN. The srv route is `/map/<profile>/<shard>/<room>.png`.
+- Wizard: "Seasonal server" (an mmo profile "season", url and shard filled in); Profiles says "the seasonal server".
+- Not tried: login with a token and the live parts (console, rooms, deploy) on the season server; no credentials
+  used. The user's first login there is the test.

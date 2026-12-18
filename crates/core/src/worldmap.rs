@@ -190,8 +190,47 @@ pub fn valid_shard(s: &str) -> bool {
     !s.is_empty() && s.len() <= 20 && s.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
-fn terrain_file(shard: &str, room: &str) -> PathBuf {
-    paths::data_dir().join("map").join(shard).join(format!("{room}.png"))
+fn terrain_file(base: &str, shard: &str, room: &str) -> PathBuf {
+    let dir = paths::data_dir().join("map");
+    // The official pictures as before; another source (a season's map) in a folder of its own.
+    let dir = if base == CDN { dir } else { dir.join(source_folder(base)) };
+    dir.join(shard).join(format!("{room}.png"))
+}
+
+/// A folder name for a picture source: its address without the scheme, letters and digits only.
+fn source_folder(base: &str) -> String {
+    let rest = base.split_once("://").map(|(_, r)| r).unwrap_or(base);
+    let clean: String = rest.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    let clean = clean.trim_matches('_');
+    clean[clean.len().saturating_sub(60)..].to_string()
+}
+
+/// The address of a server's map pictures when it names one (`map-url-replace` in `/api/version`, as the seasonal
+/// server does: each season has a map of its own), without the trailing `/`.
+pub fn parse_map_url(version: &Value) -> Option<String> {
+    version["serverData"]["features"]
+        .as_array()?
+        .iter()
+        .find(|f| f["name"] == "map-url-replace")?["mapUrl"]
+        .as_str()
+        .filter(|u| u.starts_with("https://"))
+        .map(|u| u.trim_end_matches('/').to_string())
+}
+
+/// Where the map pictures of an official server are: the address the server names, else the usual one. Asked once
+/// per server and session.
+pub async fn map_source(server: &str) -> String {
+    static KNOWN: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let known = KNOWN.get_or_init(Default::default);
+    if let Some(b) = known.lock().unwrap().get(server) {
+        return b.clone();
+    }
+    let Ok(v) = crate::api::Api::new(server).get_public("/api/version").await else {
+        return CDN.into();
+    };
+    let base = parse_map_url(&v).unwrap_or_else(|| CDN.into());
+    known.lock().unwrap().insert(server.to_string(), base.clone());
+    base
 }
 
 /// Pixels per terrain tile in the drawn pictures (150 × 150 like the official ones).
@@ -261,16 +300,16 @@ pub async fn server_terrain_png(base_url: &str, room: &str) -> Result<Vec<u8>> {
     Ok(png)
 }
 
-/// The official map picture of a room (MMO), from the disk cache or fetched once.
-pub async fn terrain_png(shard: &str, room: &str) -> Result<Vec<u8>> {
+/// A room's map picture (MMO) from a picture source (see [`map_source`]), from the disk cache or fetched once.
+pub async fn terrain_png_from(base: &str, shard: &str, room: &str) -> Result<Vec<u8>> {
     if !valid_shard(shard) || !crate::profile::valid_room_name(room) {
         return Err(Error::Profile(format!("no map picture for {shard}/{room}")));
     }
-    let file = terrain_file(shard, room);
+    let file = terrain_file(base, shard, room);
     if let Ok(b) = std::fs::read(&file) {
         return Ok(b);
     }
-    let url = format!("{CDN}/{shard}/{room}.png");
+    let url = format!("{base}/{shard}/{room}.png");
     let res = reqwest::Client::new().get(&url).timeout(Duration::from_secs(20)).send().await.map_err(|e| Error::Http { url: url.clone(), message: e.to_string() })?;
     if !res.status().is_success() {
         return Err(Error::Http { url, message: res.status().to_string() });
@@ -289,6 +328,18 @@ pub async fn terrain_png(shard: &str, room: &str) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod drawing_tests {
     use super::*;
+
+    #[test]
+    fn map_sources() {
+        let season = json!({"serverData": {"features": [{"name": "season12", "version": 1},
+            {"name": "map-url-replace", "version": 1, "mapUrl": "https://s3.amazonaws.com/static.screeps.com/seasons/season12/map/"}]}});
+        let url = parse_map_url(&season).unwrap();
+        assert_eq!(url, "https://s3.amazonaws.com/static.screeps.com/seasons/season12/map");
+        assert_eq!(parse_map_url(&json!({"serverData": {"features": []}})), None);
+        assert_eq!(parse_map_url(&json!({"serverData": {"features": [{"name": "map-url-replace", "mapUrl": "file:///etc"}]}})), None);
+        assert!(terrain_file(CDN, "shard3", "W1N1").ends_with("map/shard3/W1N1.png"));
+        assert!(terrain_file(&url, "shardSeason", "W1N1").ends_with("map/s3_amazonaws_com_static_screeps_com_seasons_season12_map/shardSeason/W1N1.png"));
+    }
 
     #[test]
     fn draws_a_png() {
