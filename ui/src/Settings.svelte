@@ -165,8 +165,8 @@
   .settings { display: flex; flex-direction: column; gap: 12px; }
   .voice { display: flex; flex-direction: column; gap: 12px; }
   .sections { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-  .sections button { background: none; border: 1px solid transparent; padding: 4px 10px; }
-  .sections button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .sections button { background: none; border: 1px solid var(--line); padding: 4px 10px; }
+  .sections button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   .tabs { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   h3 { font-size: 13.5px; margin: 0 0 8px; }

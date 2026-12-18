@@ -277,8 +277,8 @@
   .pane.fill { overflow: hidden; }
   .narrow { max-width: 760px; }
   .parts { display: flex; gap: 4px; margin-bottom: 12px; }
-  .parts button { background: none; border: 1px solid transparent; padding: 3px 10px; }
-  .parts button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .parts button { background: none; border: 1px solid var(--line); padding: 3px 10px; }
+  .parts button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   .pick { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 </style>

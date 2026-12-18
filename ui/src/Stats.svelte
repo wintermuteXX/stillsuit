@@ -37,7 +37,7 @@
   h2 { font-size: 18px; margin: 0; }
   .small { font-size: 12.5px; }
   .parts { display: flex; gap: 4px; }
-  .parts button { background: none; border: 1px solid transparent; padding: 3px 10px; }
-  .parts button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .parts button { background: none; border: 1px solid var(--line); padding: 3px 10px; }
+  .parts button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   .parts button:disabled { opacity: 0.5; cursor: default; }
 </style>

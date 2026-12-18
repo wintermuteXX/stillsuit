@@ -2512,3 +2512,7 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   and the text names screeps.com/season on the seasonal server. Overview has `shards` (bindings regenerated).
 - Checks: overview tests (new: an answer that is no overview), clippy, svelte-check; mock `?mock&emptystats` shows
   the note. Not fixed for sure: the cause is known only once the user looks again with this build.
+- Resolved the same day: the user's mistake, and the UI's. The stats were fine; "Recorded by STILLSUIT" (the part not
+  picked) looked like a hint, not a button: unpicked parts had no border and no background. Now every part switcher
+  (Stats, Tests, Results, Settings, Memory) has a thin border on each part and the accent border on the picked one,
+  like the range chips. Checked in the mock (Stats). The commit above stays: it makes empty answers say so.

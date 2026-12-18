@@ -148,8 +148,8 @@
   .results { display: flex; flex-direction: column; gap: 10px; }
   .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .parts { display: flex; gap: 4px; }
-  .parts button { background: none; border: 1px solid transparent; padding: 3px 10px; }
-  .parts button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .parts button { background: none; border: 1px solid var(--line); padding: 3px 10px; }
+  .parts button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   h3 { font-size: 14px; margin: 8px 0 0; }
   table { border-collapse: collapse; }
   th, td { text-align: left; padding: 3px 10px 3px 0; vertical-align: top; }

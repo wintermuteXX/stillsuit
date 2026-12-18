@@ -508,8 +508,8 @@
   .memory { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
   .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .sections { display: flex; gap: 4px; }
-  .sections button { background: none; border: 1px solid transparent; padding: 3px 10px; }
-  .sections button.active { border-color: var(--line); background: var(--panel-2); color: var(--accent); }
+  .sections button { background: none; border: 1px solid var(--line); padding: 3px 10px; }
+  .sections button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .path { flex: 1; min-width: 260px; font-family: var(--mono); }
   .num { width: 70px; }
