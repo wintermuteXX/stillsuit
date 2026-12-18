@@ -2474,3 +2474,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Info card: "Terminal node", row "Relays" (yes, or "not yet: active in N ticks" from the missing hits / 400);
   `active` no longer in "more". Demo room: a node on the east edge (49,10), so the mock shows one.
 - Checks: objectInfo test; mock room view shows the node and its card; THIRD_PARTY_LICENSES regenerated.
+- Confirmed by the user on the seasonal server: terminal nodes show in the room view.
