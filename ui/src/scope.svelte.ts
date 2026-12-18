@@ -18,6 +18,8 @@ export const scope = $state({
   view: null as ViewContext | null,
   /** Whether the picked profile's server answers (null: not known yet); kept by the Control tab's status. */
   reachable: null as boolean | null,
+  /** An object to select in the Control tab's room view once its room shows (a console link); taken by Control. */
+  select: null as { room: string; id: string } | null,
 });
 
 const PICK = 'stillsuit.scope';
@@ -82,7 +84,8 @@ export async function loadShards() {
  * its own buttons (⧉, "Open room view").
  */
 export const roomView = {
-  show: async (_profile: string, _room: string, _shard: string | null = null): Promise<void> => {
+  /** `select`: the id of an object to select there (a creep is followed). */
+  show: async (_profile: string, _room: string, _shard: string | null = null, _select: string | null = null): Promise<void> => {
     throw new Error('the room view is not ready yet');
   },
 };

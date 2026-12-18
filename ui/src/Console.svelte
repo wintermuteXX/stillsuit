@@ -215,7 +215,7 @@
     } else if (d.room) {
       try {
         // In this window's room view, next to the console, not in a window of its own.
-        await roomView.show(profile, d.room, lineShard);
+        await roomView.show(profile, d.room, lineShard, d.select ?? null);
       } catch (e) {
         push('error', [`room view: ${e}`]);
       }

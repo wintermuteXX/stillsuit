@@ -259,6 +259,8 @@ export function installMock() {
                 `<a onclick="var e=document.querySelector('.console-input .ace_editor'),d=e&&e.env&&e.env.editor;if(d){d.setValue('Game.rooms[\\'W1N4\\']',1)}" style="text-decoration:underline;cursor:pointer">inspect W1N4</a>`,
               '<img src="x" onerror="alert(1)" alt="[blocked image]"> <script>alert(2)</script><span style="position:fixed;top:0;background:url(https://evil.example/x)">styled text stays, the tricks go</span>',
               'Error: demo\n    at loop (<runtime>:15:7) — a < b stays text',
+              // A creep link as bots write it (the official client's RoomViewPendingSelector): opens W7N7, selects the creep.
+              `creep <a href="#!/room/W7N7" onclick="angular.element($('body')).injector().get('RoomViewPendingSelector').set('c0ffee03')">harvester-1</a> is full`,
             ] } });
             emit('console', { profile, event: { kind: 'cpu', cpu: 12.4, memory: 20480 } });
             emit('bot-event', { profile, event: { source: 'bot', kind: 'stats', room: null, text: '', fields: { type: 'stats', bucket: String(9200 + (t % 7) * 100) } } });

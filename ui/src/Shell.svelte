@@ -109,8 +109,9 @@
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   }
   // The same for links elsewhere in this window, which report a failed pick themselves.
-  roomView.show = async (profile, room, shard = null) => {
+  roomView.show = async (profile, room, shard = null, select = null) => {
     await fishbowl.follow(profile, shard);
+    if (select) scope.select = { room, id: select };
     await fishbowl.pick(room);
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   };

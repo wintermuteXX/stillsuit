@@ -12,7 +12,7 @@ import DOMPurify from 'dompurify';
 const TAGS = ['span', 'font', 'b', 'i', 'u', 's', 'em', 'strong', 'small', 'big', 'sub', 'sup', 'br', 'hr', 'div', 'p', 'pre', 'code',
   'a', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'caption', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'img', 'center'];
 const ATTRS = ['style', 'color', 'title', 'alt', 'src', 'colspan', 'rowspan', 'align', 'valign', 'width', 'height', 'size',
-  'data-run', 'data-fill', 'data-room', 'data-url'];
+  'data-run', 'data-fill', 'data-room', 'data-url', 'data-select'];
 const STYLE_PROPS = new Set(['color', 'background', 'background-color', 'font-weight', 'font-style', 'font-size', 'font-family',
   'text-decoration', 'text-align', 'vertical-align', 'white-space', 'line-height', 'cursor', 'opacity', 'display',
   'width', 'min-width', 'max-width', 'height', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
@@ -40,8 +40,16 @@ function literalAt(s: string, i: number): string | null {
   return null;
 }
 
-/** What a client `onclick` does, if it is one of the idioms STILLSUIT understands. */
-export function clickAction(js: string): { run?: string; fill?: string } {
+/** What a client `onclick` does, if it is one of the idioms STILLSUIT understands. `select`: the id of an object to
+ *  select once its room shows (`…get('RoomViewPendingSelector').set('<id>')`, with a room link). */
+export function clickAction(js: string): { run?: string; fill?: string; select?: string } {
+  const pending = js.indexOf('RoomViewPendingSelector');
+  if (pending >= 0) {
+    const set = js.indexOf('.set(', pending);
+    const v = set >= 0 ? literalAt(js, set + '.set('.length) : null;
+    // Object ids are hex on the servers (letters, digits, - and _ allowed); anything else is not one.
+    if (v != null && /^[\w-]{1,40}$/.test(v)) return { select: v };
+  }
   const run = js.indexOf('sendCommand(');
   if (run >= 0) {
     const v = literalAt(js, run + 'sendCommand('.length);
@@ -72,7 +80,7 @@ function safeStyle(css: string): string {
 const purify = DOMPurify(window);
 // The action attributes are ours: written below from what was recognised, never taken from the bot's text. A bot
 // that logs another player's text (a room sign, a creep name) would otherwise pass on a link that runs a command.
-const ACTIONS = ['data-run', 'data-fill', 'data-room', 'data-url'];
+const ACTIONS = ['data-run', 'data-fill', 'data-room', 'data-url', 'data-select'];
 purify.addHook('beforeSanitizeAttributes', (node) => {
   if (!(node instanceof Element)) return;
   for (const a of ACTIONS) node.removeAttribute(a);
@@ -84,6 +92,8 @@ purify.addHook('beforeSanitizeAttributes', (node) => {
     const click = clickAction(node.getAttribute('onclick') ?? '');
     if (click.run != null) node.setAttribute('data-run', click.run);
     if (click.fill != null) node.setAttribute('data-fill', click.fill);
+    // Selecting needs the room to go to: only with a room link.
+    if (click.select != null && room) node.setAttribute('data-select', click.select);
     if (click.run != null || click.fill != null) node.setAttribute('title', `${click.run != null ? 'Run' : 'Fill in'}: ${click.run ?? click.fill}`);
   }
   if (node.tagName === 'IMG' && !(node.getAttribute('src') ?? '').startsWith(ICONS)) node.removeAttribute('src');

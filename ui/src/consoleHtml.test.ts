@@ -59,7 +59,7 @@ describe('console HTML', () => {
   it('never takes action attributes from the bot text', () => {
     const d = dom('<a data-run="Game.market.deal(\'x\',1)" data-fill="x" data-url="http://evil.example" data-room="W1N1">a</a><span data-run="y">s</span>');
     for (const el of d.querySelectorAll('*')) {
-      for (const a of ['run', 'fill', 'url', 'room']) expect((el as HTMLElement).dataset[a]).toBeUndefined();
+      for (const a of ['run', 'fill', 'url', 'room', 'select']) expect((el as HTMLElement).dataset[a]).toBeUndefined();
     }
     // A recognised idiom always says what a click does.
     const run = dom(`<a data-run="evil()" onclick="i.get('Console').sendCommand('Game.time')">t</a>`).querySelector('a')!;
@@ -71,5 +71,17 @@ describe('console HTML', () => {
     expect(clickAction(`i.get('Console').sendCommand('os.plan.show(\\'W1N1\\')',x)`)).toEqual({ run: "os.plan.show('W1N1')" });
     expect(clickAction(`d.setValue("Game.rooms['W1N4']",1)`)).toEqual({ fill: "Game.rooms['W1N4']" });
     expect(clickAction('alert(1)')).toEqual({});
+    expect(clickAction(`angular.element($('body')).injector().get('RoomViewPendingSelector').set('5bbcab1d9099fc012e63a3f1')`))
+      .toEqual({ select: '5bbcab1d9099fc012e63a3f1' });
+    expect(clickAction(`x.get('RoomViewPendingSelector').set('a b')`)).toEqual({});
+  });
+
+  it('selects an object only together with its room link', () => {
+    const sel = `angular.element($('body')).injector().get('RoomViewPendingSelector').set('abc123')`;
+    const a = dom(`<a href="#!/room/shard3/W1N1" onclick="${sel}">Harvester1</a>`).querySelector('a')!;
+    expect(a.dataset.room).toBe('W1N1');
+    expect(a.dataset.select).toBe('abc123');
+    const lone = dom(`<a onclick="${sel}">Harvester1</a>`).querySelector('a')!;
+    expect(lone.dataset.select).toBeUndefined();
   });
 });

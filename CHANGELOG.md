@@ -12,6 +12,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 - **Room links open in this window:** a room link in the console, a room in Market's deals and in Settings → Rooms
   show the room in the Control tab's room view instead of opening the separate room view window.
+- **Console links select their object:** a link to a creep or structure in the style of the official client
+  (`RoomViewPendingSelector`) opens its room and selects it, a creep followed.
 
 - **Deploy moved to Bots → My bots:** each of your bots has **Deploy to…** with a choice of profile (from Settings →
   Profiles, where it was). `stillsuit deploy` is unchanged.

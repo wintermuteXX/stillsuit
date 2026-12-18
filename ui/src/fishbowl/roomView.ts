@@ -122,7 +122,12 @@ export type RoomViewOptions = {
 };
 
 /** `shard`: the MMO shard to show (none: the one it shows, or the profile's start shard). */
-export type RoomView = { setProfile: (name: string, shard?: string | null) => Promise<void>; destroy: () => void };
+export type RoomView = {
+  setProfile: (name: string, shard?: string | null) => Promise<void>;
+  /** Selects the object with this id once `room` shows (a console link of the bot), as a click on its tile would. */
+  selectObject: (room: string, id: string) => void;
+  destroy: () => void;
+};
 
 /** Builds the room view inside `root`. */
 export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {}): Promise<RoomView> {
@@ -482,6 +487,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         selected.y = o.y;
       }
     }
+    trySelectPending();
     if (selected) showInfo();
     reportContext();
     if (s.visual !== undefined && s.visual !== lastVisual) {
@@ -672,6 +678,24 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     Object.assign(m.style, { left: `${c.left - r.left + left}px`, top: `${c.top - r.top + top}px`, width: `${cell}px`, height: `${cell}px` });
     // Zoomed in, the tile may be out of view.
     m.hidden = left + cell <= 0 || top + cell <= 0 || left >= c.width || top >= c.height;
+  }
+
+  // An object to select once its room shows; dropped after a while if it never turns up (died, wrong room).
+  let pendingSelect: { room: string; id: string; until: number } | null = null;
+  function trySelectPending() {
+    const p = pendingSelect;
+    if (!p) return;
+    if (performance.now() > p.until) {
+      pendingSelect = null;
+      return;
+    }
+    if (shown !== p.room || !lastState || lastState.room !== p.room) return;
+    const o = (lastState.objects as { _id?: string; x?: number; y?: number }[]).find((o) => o._id === p.id);
+    if (!o || o.x == null || o.y == null) return;
+    pendingSelect = null;
+    select({ x: o.x, y: o.y });
+    // A creep on that tile is followed by `select`; anything else (a structure under a creep) is followed too.
+    if (selected && !selected.follow) selected.follow = p.id;
   }
 
   function select(tile: { x: number; y: number } | null) {
@@ -1379,6 +1403,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
 
   return {
     setProfile: (name: string, shard?: string | null) => setProfile(name, shard).catch((e) => { showError(e); }),
+    selectObject: (room: string, id: string) => {
+      pendingSelect = { room, id, until: performance.now() + 20_000 };
+      trySelectPending();
+    },
     destroy: () => {
       alive = false;
       unlisteners.forEach((u) => u());

@@ -110,6 +110,14 @@
     });
   });
 
+  // An object to select from a console link: handed to the room view once it runs.
+  $effect(() => {
+    const s = scope.select;
+    if (!s || !viewUp || !view) return;
+    view.selectObject(s.room, s.id);
+    scope.select = null;
+  });
+
   onDestroy(() => {
     view?.destroy();
     scope.view = null;

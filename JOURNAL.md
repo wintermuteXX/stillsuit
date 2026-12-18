@@ -2662,3 +2662,15 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   go to the caller); the three places use it. The window still opens from its own buttons (⧉, "Open room view").
 - Checked in the mock: a console link (W1N4) — commands sent fishbowl_status, fishbowl_pick, fishbowl_terrain, no
   fishbowl_open; the Control room view shows W1N4. vitest 43, svelte-check clean.
+
+## 2026-12-18: Console links select the creep
+
+- The user: a click on a creep link opens the room, but does not select the creep. Bots write those links as the
+  official client does: `#!/room/…` plus an onclick `…get('RoomViewPendingSelector').set('<id>')`; consoleHtml kept
+  only the room.
+- consoleHtml: `clickAction` also reads the id (letters, digits, - and _, at most 40) as `select`; `data-select` is set
+  only with a room link. Console → `roomView.show(…, select)` → the Shell puts `scope.select` → Control hands it to
+  the room view's new `selectObject(room, id)`, which selects the object as a click on its tile once the room's state
+  has it (a creep is followed; given up after 20 s).
+- Tests: the idiom read (and a bad id refused), `data-select` only with a room link (vitest 44). Mock: a demo line
+  `creep harvester-1 is full` — click: W7N7 shows, Room data shows harvester-1. The user confirmed it in the app.
