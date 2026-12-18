@@ -77,8 +77,8 @@ const MARKUP = `
     </div>
     <div class="grp">
       <div class="glabel">Navigation</div>
-      <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
       <div class="controls">
+        <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
         <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
         <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
       </div>

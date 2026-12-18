@@ -36,7 +36,7 @@
 .roomview .controls { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
 /* The menu in groups: Fishbowl, Navigation, View, each under a small label. */
 .roomview .grp { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--rv-line, rgba(255, 255, 255, 0.12)); }
-.roomview .grp .controls, .roomview .grp .picker { margin-top: 4px; }
+.roomview .grp .controls { margin-top: 4px; }
 .roomview .glabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rv-muted); }
 .roomview .room .spacer { flex: 1; }
 .roomview .room .icon-btn, .roomview .room .home { font-size: 13px; font-weight: 400; letter-spacing: 0; padding: 2px 8px; }
@@ -62,7 +62,8 @@
 .roomview select:hover { border-color: #4a505a; }
 .roomview option, .roomview optgroup { background: #1d2026; color: #e3e5e8; }
 .roomview .reason:empty { display: none; }
-.roomview select.picker { display: block; width: 100%; max-width: none; margin-top: 6px; }
+/* Jump to, Map and Lock share a row; the list takes what the buttons leave. */
+.roomview select.picker { flex: 1; min-width: 0; max-width: none; }
 .roomview button[aria-pressed='true'] { border-color: var(--rv-accent); color: var(--rv-accent); }
 .roomview button:focus-visible, .roomview select:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 1px; }
 .roomview .debug { margin-top: 6px; font: 12px/1.4 ui-monospace, monospace; color: var(--rv-muted); }
