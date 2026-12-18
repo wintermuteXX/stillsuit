@@ -2714,3 +2714,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 
 - The user: voice sets STILLSUIT apart, so it goes to place 2 of "What it does" (after the room view) with a longer
   line: what it says out loud, that it runs on the computer (system voices or Piper), and that rules decide.
+- Doctor moved down in the same list, to the last place before "Plus …" (the user's wish).

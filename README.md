@@ -24,7 +24,6 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
   your code throws errors, and whatever your bot asks it to say, so you can follow your colony without looking.
   The speech runs on your own computer (the system's voices or Piper); your rules say what is spoken and when.
 - **Control:** status tiles, the live console, starting, stopping and updating the local server.
-- **Doctor** (Settings → Diagnostics): checks everything for a profile and says how to fix it.
 - **Empire** and **Power creeps:** all your rooms and power creeps across the shards at a glance.
 - **World map:** who owns which room, minerals, player badges, sources, ranks; double-click opens the room.
 - **Stats:** the official server's statistics per room, and what STILLSUIT records over time (CPU, memory, GCL,
@@ -35,6 +34,7 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
   separate server), duels of two bots, and their results: each bot over its versions, and a board and history
   for every test.
 - **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
+- **Doctor** (Settings → Diagnostics): checks everything for a profile and says how to fix it.
 - Plus a request brake that keeps it gentle with the official server, updates from GitHub (it asks first), and
   the `stillsuit` command line.
 
