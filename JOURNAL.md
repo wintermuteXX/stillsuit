@@ -2693,3 +2693,18 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the top of the README (to `releases/latest`, plus a pointer to Install), and the repository's website (About box)
   set to `https://github.com/wintermuteXX/stillsuit/releases/latest` (it was empty).
 - Checked: vitest 44 (the docs link test among them); the website field reads back the new address.
+
+## 2026-12-18: New screenshots; issue #40 retitled
+
+- The user asked for new README screenshots. `scripts/guide-shots` brought up to date and all 12 pictures in
+  docs/images taken again from the mock (only demo data in them):
+  - The offscreen shot had hung: saving went through cairo, and Python's GTK–cairo bridge (python3-gi-cairo) is not
+    installed. snap.py now saves the offscreen window's own picture (GdkPixbuf); the cairo way stays for `REALWIN`.
+  - snap.py takes `file=Tab/Part+script.js` (Tests has the parts Results and Scenarios now, Highscores is gone),
+    a window size (`SIZE`), and clicks the update notice's "Later" before every picture.
+  - pre.js picks the profile through the new sidebar card instead of a select.
+  - The room view is now pictured too (WebGL works offscreen): room.js clicks the demo room's factory tile, so the
+    picture shows Room data for it, like the old one that had been made by hand from a real room.
+  - highscores.png is no longer used anywhere; left in place.
+- Issue #40 (testers wanted) was still titled "try STILLSUIT 0.4.1": now 0.4.3. Its text links to the latest
+  release and needed nothing.

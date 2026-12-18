@@ -21,7 +21,7 @@ what was done when in [JOURNAL.md](JOURNAL.md).
 | `crates/cli` | The `stillsuit` command line ([docs/CLI.md](docs/CLI.md)), a thin layer over the core. |
 | `src-tauri` | The desktop app: Tauri commands the UI calls, the console socket, the fishbowl (room view autopilot), history recording, the tray, updates. |
 | `ui/src` | The Svelte 5 UI; `ui/src/fishbowl` is the room view (`@screeps/renderer`). `mock.ts` is canned data for working without Tauri. |
-| `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `release-notes.mjs` (release text from the changelog), `app-smoke.sh` (start test of the real app), `guide-shots/run.sh` (the user guide's pictures). |
+| `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `release-notes.mjs` (release text from the changelog), `app-smoke.sh` (start test of the real app), `guide-shots/run.sh` (the README's and the user guide's pictures). |
 | `docs` | The user guide, the CLI reference, voice rules, scenarios, and the guide's pictures. |
 | `scenarios`, `benchmarks`, `bots`, `links`, `rules`, `templates` | Data the app ships: scenario and benchmark definitions, the bot catalogue, checked links, the default voice rules. |
 | `prototype` | The step 0 room view prototype ([prototype/README.md](prototype/README.md)); not part of the app. |
@@ -119,8 +119,8 @@ run `npm run licenses` and commit `ui/public/THIRD_PARTY_LICENSES.txt`; CI check
 
 The pictures in [docs/images](docs/images) come from the mock UI. Start it on port 1431
 (`npm run dev -- --port 1431`), then run `scripts/guide-shots/run.sh` from the repository root. It needs Python
-with GTK 3 and WebKit2GTK 4.1 (the app's own system libraries). The room view is not pictured: offscreen there is no
-WebGL.
+with GTK 3 and WebKit2GTK 4.1 (the app's own system libraries), and draws offscreen: nothing shows on the screen.
+The README's room view is the demo room with its factory selected (`room.js` clicks its tile).
 
 ## Releases (maintainers)
 
