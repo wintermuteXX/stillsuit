@@ -20,7 +20,7 @@
   import Results from './Results.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
-  import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf, jumpToMemory } from './scope.svelte';
+  import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf, jumpToMemory, roomView } from './scope.svelte';
 
   // The sidebar's groups; each fixed tab can be hidden in Settings → Tabs, own tabs (web pages) go to Reference.
   // Lab is for local test servers: shown only when there is a local profile.
@@ -108,6 +108,12 @@
     await fishbowl.pick(room).catch(() => {});
     if (TABS.some((t) => t.id === 'control')) tab = 'control';
   }
+  // The same for links elsewhere in this window, which report a failed pick themselves.
+  roomView.show = async (profile, room, shard = null) => {
+    await fishbowl.follow(profile, shard);
+    await fishbowl.pick(room);
+    if (TABS.some((t) => t.id === 'control')) tab = 'control';
+  };
 
   // From the room view (also its own window): a memory path to show in the Memory tab.
   listen<{ profile: string; shard: string | null; path: string }>('open-memory', async (e) => {

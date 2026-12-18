@@ -10,6 +10,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Room links open in this window:** a room link in the console, a room in Market's deals and in Settings → Rooms
+  show the room in the Control tab's room view instead of opening the separate room view window.
+
 - **Deploy moved to Bots → My bots:** each of your bots has **Deploy to…** with a choice of profile (from Settings →
   Profiles, where it was). `stillsuit deploy` is unchanged.
 

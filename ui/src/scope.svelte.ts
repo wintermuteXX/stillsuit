@@ -75,3 +75,14 @@ export async function loadShards() {
     // No login or the server is away: no shard chips; everything works on the start shard.
   }
 }
+
+/**
+ * Shows a room in this window's room view (the Control tab), for links anywhere in the main window: the console's
+ * room links, Market deals, Settings → Rooms. The Shell puts its own in; a separate room view window opens only from
+ * its own buttons (⧉, "Open room view").
+ */
+export const roomView = {
+  show: async (_profile: string, _room: string, _shard: string | null = null): Promise<void> => {
+    throw new Error('the room view is not ready yet');
+  },
+};

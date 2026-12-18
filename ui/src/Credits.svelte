@@ -15,9 +15,9 @@
 </script>
 
 <script lang="ts">
-  import { api, fishbowl, ago } from './api';
+  import { ago } from './api';
   import { resourceName } from './fishbowl/objectInfo';
-  import { multi, colorOf } from './scope.svelte';
+  import { multi, colorOf, roomView } from './scope.svelte';
   import LineChart from './LineChart.svelte';
   import { short as n, full, price } from './format';
 
@@ -158,9 +158,7 @@
   /** The other player's room (or yours) in the room view, on the deal's shard. */
   async function showRoom(room: string, shard: string | undefined) {
     try {
-      await fishbowl.follow(profile, shard ?? null);
-      await api.fishbowlOpen(profile);
-      await fishbowl.pick(room);
+      await roomView.show(profile, room, shard ?? null);
     } catch (e) {
       error = `room view: ${e}`;
     }

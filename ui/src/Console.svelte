@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-  import { api, fishbowl, openExternal, type ConsoleEvent } from './api';
+  import { api, openExternal, type ConsoleEvent } from './api';
   import { consoleHtml } from './consoleHtml';
-  import { scope, inUse, multi, colorOf, target } from './scope.svelte';
+  import { scope, inUse, multi, colorOf, target, roomView } from './scope.svelte';
   import { fill, hint } from './placeholders';
   import { readHistory, step, withEntry, writeHistory } from './consoleHistory';
   import ConsoleCommands from './ConsoleCommands.svelte';
@@ -214,9 +214,8 @@
       input?.focus();
     } else if (d.room) {
       try {
-        await fishbowl.follow(profile, lineShard);
-        await api.fishbowlOpen(profile);
-        await fishbowl.pick(d.room);
+        // In this window's room view, next to the console, not in a window of its own.
+        await roomView.show(profile, d.room, lineShard);
       } catch (e) {
         push('error', [`room view: ${e}`]);
       }

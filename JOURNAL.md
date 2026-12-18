@@ -2650,3 +2650,15 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   no longer be set in the app, only in the profile file.
 - Checked in the mock: panel with "local", the question (the pane answers Cancel: nothing uploaded), with the
   question answered yes: "Deployed: 2 modules, 47 KB to local, branch default"; Profiles without Deploy.
+
+## 2026-12-18: Room links open in the window they are in
+
+- The user: room links in the bots' console output open the room, but in a new window; wanted in the window that is
+  active, where the console runs.
+- Three places called `fishbowlOpen` (the separate room view window) before picking the room: the console's room
+  links, Market's deals (Credits) and the room list in Settings → Rooms. Empire, Power creeps, World map and
+  Scenarios already used the Shell's `showRoom` (Control tab).
+- `roomView.show(profile, room, shard)` in scope.svelte.ts, filled in by the Shell (follow, pick, Control tab; errors
+  go to the caller); the three places use it. The window still opens from its own buttons (⧉, "Open room view").
+- Checked in the mock: a console link (W1N4) — commands sent fishbowl_status, fishbowl_pick, fishbowl_terrain, no
+  fishbowl_open; the Control room view shows W1N4. vitest 43, svelte-check clean.

@@ -102,7 +102,9 @@ The start page: STILLSUIT's version at the top right (an update shows below it);
 and CPU on top; the room view with the live console below it; on
 the right the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
-console. A click on a tile in the room view shows what is there in the sidebar. More in [The room view](#the-room-view).
+console. A room link in your bot's console output (and a room in Market or Settings → Rooms) shows that room in the
+room view right here, not in a window of its own (⧉ opens that). A click on a tile in the room view shows what is
+there in the sidebar. More in [The room view](#the-room-view).
 
 **Private server version:** the Server tile shows which version of the server package (`screeps`) a private server
 runs (the server says it, or, for a local server, STILLSUIT reads it in the container: screepsmod-admin-utils leaves it

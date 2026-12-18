@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
+  import { roomView } from './scope.svelte';
   import { api, fishbowl, type FishbowlConfig, type FishbowlStatus, type Preset, type ProfileView, type Weights } from './api';
 
   let { profiles }: { profiles: ProfileView[] } = $props();
@@ -146,8 +147,7 @@
   }
   async function showRoom(room: string) {
     try {
-      await api.fishbowlOpen(profile);
-      await fishbowl.pick(room);
+      await roomView.show(profile, room);
     } catch (e) {
       roomMsg = { text: String(e), error: true };
     }
