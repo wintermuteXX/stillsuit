@@ -84,8 +84,12 @@ from the tray menu. STILLSUIT runs only once: starting it again brings the runni
 
 ## The window
 
-- **Sidebar, top:** the profile you look at and, on the MMO, its shards. STILLSUIT finds the shards you have rooms
-  or CPU on and gives each a colour. Pick one to see only that shard, or "All shards".
+- **Sidebar, top:** the profile you look at, as a card: a dot for whether its server answers (green yes, red no),
+  its name and its server. A click (or ↓) lists your profiles to switch to, and "Add profile". On the MMO its shards
+  follow: STILLSUIT finds the shards you have rooms or CPU on and gives each a colour. Pick one to see only that
+  shard, or "All shards".
+- **Choices** in the app are small rounded chips with a ▾; a click opens their list (↑ ↓, Enter, Esc, or type a
+  letter to jump).
 - **Sidebar, tabs:** grouped into *Live*, *Bot data*, *Lab · local servers* (only with a local profile) and
   *Reference*. Hide tabs you do not need, or add web pages as own tabs, in Settings → Tabs.
 - **Bottom left:** Settings, Help (`?`, it lists all keys) and the setup wizard.

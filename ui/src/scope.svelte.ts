@@ -16,6 +16,8 @@ export const scope = $state({
   jump: null as { profile: string; shard: string | null; path: string } | null,
   /** What the Control tab's room view shows and has selected (the console's placeholders). */
   view: null as ViewContext | null,
+  /** Whether the picked profile's server answers (null: not known yet); kept by the Control tab's status. */
+  reachable: null as boolean | null,
 });
 
 const PICK = 'stillsuit.scope';

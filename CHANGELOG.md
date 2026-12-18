@@ -10,6 +10,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Profile in the sidebar:** a card with a dot for whether the server answers, the profile's name and its server; a
+  click lists the profiles to switch to and "Add profile".
+- **Every dropdown is a chip:** a small rounded button with its choice and a ▾, with a list in the app's colours
+  (light and dark, and dark in the room view) instead of the system's; keys as before.
+
 - **Tests → Scenarios, tidier:** the bot and the world to run in share one line, "World after a run" is a
   three-way switch, and the long explanations moved into tooltips. A duel picks its opponent in its own row. Each
   scenario shows its rooms, and a click opens one in the room view; benchmarks and duels show the start rooms the

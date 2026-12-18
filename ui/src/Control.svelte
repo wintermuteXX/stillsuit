@@ -36,11 +36,13 @@
     } catch (e) {
       if (name === selected) status = { reachable: false, error: String(e) } as Status;
     }
+    if (name === selected) scope.reachable = status?.reachable ?? null;
   }
 
   $effect(() => {
     selected;
     status = null;
+    scope.reachable = null;
     cpu = null;
     refresh();
   });

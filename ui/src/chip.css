@@ -1,0 +1,27 @@
+/* Dropdowns as chips (chip.ts). The app's colours, with the room view's dark ones inside it. */
+.chip-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+.chip-select {
+  --cs-line: var(--line, #2c3138); --cs-text: var(--text, #e6e6e6); --cs-muted: var(--muted, #9aa3ad);
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0;
+  padding: 2px 9px 2px 11px; border: 1px solid var(--cs-line); border-radius: 999px; background: none;
+  color: var(--cs-text); font: inherit; font-size: 12.5px; line-height: 1.5; cursor: pointer; text-align: left; vertical-align: middle;
+}
+.chip-select:hover:not(:disabled), .chip-select.open { border-color: var(--accent, #f0b43c); }
+.chip-select:disabled { opacity: 0.5; cursor: default; }
+.chip-select .cs-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chip-select .cs-caret { color: var(--cs-muted); font-size: 10px; flex: none; }
+.chip-list {
+  position: fixed; z-index: 1000; overflow: auto; padding: 4px; box-sizing: border-box; max-width: min(420px, 90vw);
+  background: var(--panel, #1b1e23); color: var(--text, #e6e6e6); border: 1px solid var(--line, #2c3138); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); font-size: 12.5px;
+}
+.chip-list .cl-group { padding: 6px 8px 2px; font-size: 11px; color: var(--muted, #9aa3ad); }
+.chip-list .cl-item { padding: 4px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-list .cl-item.active { background: color-mix(in srgb, var(--accent, #f0b43c) 14%, transparent); }
+.chip-list .cl-item[aria-selected='true'] { color: var(--accent, #f0b43c); }
+.chip-list .cl-item[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+/* The room view is always dark. */
+.roomview .chip-select, .rv-info .chip-select { --cs-line: var(--rv-line, #3a3f47); --cs-text: #e6e6e6; --cs-muted: var(--rv-muted, #9aa3ad); }
+.roomview .chip-list, .rv-info .chip-list { background: #16181c; color: #e6e6e6; border-color: #3a3f47; }
+.rv-info.docked .chip-select { --cs-line: var(--line); --cs-text: var(--text); }
+.rv-info.docked .chip-list { background: var(--panel); color: var(--text); border-color: var(--line); }

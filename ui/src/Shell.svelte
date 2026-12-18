@@ -11,6 +11,7 @@
   import Stats from './Stats.svelte';
   import PowerCreeps from './PowerCreeps.svelte';
   import WorldMap from './WorldMap.svelte';
+  import ProfileSwitcher from './ProfileSwitcher.svelte';
   import Market from './Market.svelte';
   import Rankings from './Rankings.svelte';
   import Help from './Help.svelte';
@@ -139,10 +140,8 @@
 <div class="shell">
   <nav aria-label="Sections">
     <abbr class="brand" title={ACRONYM}>STILLSUIT</abbr>
-    <label class="side-label" for="scope-profile">Profile</label>
-    <select id="scope-profile" value={scope.profile} onchange={(e) => pickProfile((e.target as HTMLSelectElement).value)}>
-      {#each scope.profiles as p (p.name)}<option value={p.name}>{p.name} · {p.kind}</option>{/each}
-    </select>
+    <span class="side-label">Profile</span>
+    <ProfileSwitcher onpick={pickProfile} onadd={() => { settingsSection = 'profiles'; tab = 'settings'; }} />
     {#if multi()}
       <div class="shards" role="group" aria-label="Shard">
         <button class="chip" class:on={scope.shard === ''} aria-pressed={scope.shard === ''} onclick={() => (scope.shard = '')}>All shards</button>
@@ -249,7 +248,6 @@
   nav { flex: none; width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
   .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); text-decoration: none; cursor: help; margin: 0 6px 6px; }
   .side-label { font-size: 11px; color: var(--muted); margin: 0 6px; }
-  nav select { margin: 0 4px; }
   .shards { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 4px 0; }
   .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: none; display: inline-flex; align-items: center; gap: 5px; }
   .chip.on { border-color: var(--c, var(--accent)); color: var(--text); background: var(--panel-2); }

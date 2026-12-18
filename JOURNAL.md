@@ -2566,3 +2566,21 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   rooms; a room opens the room view (`showRoom`, bench rooms on the bench profile).
 - Checks: bench_format test (rooms_of), core 160, vitest 43, clippy, svelte-check; mock: the list and a room click
   that opens Control with the room view.
+
+## 2026-12-18: Profile card (A) and dropdowns as chips (C)
+
+- The user found the sidebar's profile dropdown ugly; of three mockups (A card with list, B rows, C chip) they chose
+  A for the profile and C for every other dropdown in the app.
+- `ProfileSwitcher.svelte`: a card (dot up/down/unknown, name, host · kind, "no login"), a list of its own with the
+  profiles and "+ Add profile" (→ Settings → Profiles), keys ↑↓ Enter Esc. `scope.reachable` is kept by the Control
+  tab's status poll, so the dot needs no extra requests.
+- `chip.ts` + `chip.css`: instead of rewriting 25 selects in 12 files, every `<select>` gets a chip button in front
+  of it and stays (hidden) the source of truth, so `bind:value`, `onchange` and the room view's own code keep
+  working. A MutationObserver finds selects added later and drops chips of removed ones. Values set from code show
+  at once: `select.value`/`selectedIndex` are wrapped per element, and `option.selected` on the prototype, since
+  Svelte's bind:value picks that way. Optgroups become headings; `data-native` keeps a select as it is.
+- Bug found while testing: the list closed by itself in the Control tab, because the console scrolls on every new
+  line. Now only a scroll of something around the chip closes it.
+- Checks: mock — profile card and list, switching, light theme, the fishbowl chips (click, change event, value from
+  code), Tests → Scenarios (5 chips, optgroups), Settings → Profiles (chips follow a switch of profile), the room
+  view window; vitest 43, svelte-check clean.

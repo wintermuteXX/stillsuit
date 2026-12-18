@@ -3,6 +3,7 @@ import { mount } from 'svelte';
 import App from './Shell.svelte';
 import './app.css';
 import { watchAppearance } from './theme';
+import { enhanceSelects } from './chip';
 
 // Light or dark and the highlight colour (Settings → Appearance), before anything is drawn.
 watchAppearance();
@@ -27,6 +28,8 @@ async function boot() {
     document.body.append(note);
   }
   mount(App, { target: document.getElementById('app')! });
+  // Every dropdown as a chip with a list of its own (chip.ts).
+  enhanceSelects();
   // In development, and in builds made for the CI's start test (VITE_SELFTEST=1); the app's self-test commands
   // exist only in debug builds anyway.
   if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST === '1') (await import('./selftest')).maybeSelftest();
