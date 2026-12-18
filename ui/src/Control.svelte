@@ -133,11 +133,17 @@
 
   // The server package: which version runs (private servers report it) and the newest release (npm, once a day).
   let latest = $state<string | null>(null);
+  // The engine (@screeps/engine) has its own versions; one newer than the newest server release has is no update yet.
+  let serverEngine = $state<string | null>(null);
+  let engineAhead = $state<string | null>(null);
   let latestError = $state('');
   async function checkLatest(force = false) {
     latestError = '';
     try {
-      latest = await api.serverLatest(force);
+      const l = await api.serverLatest(force);
+      latest = l.server;
+      serverEngine = l.server_engine;
+      engineAhead = l.engine && l.server_engine && isNewer(l.engine, l.server_engine) ? l.engine : null;
     } catch (e) {
       latestError = String(e);
     }
@@ -263,6 +269,8 @@
             {#if outdated}<span class="warn"> · update available</span>{:else if latest && status?.package_version}<span class="ok"> · up to date</span>{/if}
             <button class="link" onclick={() => checkLatest(true)} title="Ask npm for the newest release now">check</button>
           </p>
+          {#if engineAhead}<p class="small muted">The game engine has its own version numbers: engine {engineAhead} is published, but no server
+            release has it yet ({latest} comes with engine {serverEngine}). An update brings it once a server release does.</p>{/if}
           {#if latestError}<p class="small fail">Could not check: {latestError}</p>{/if}
           {#if !current.managed}<p class="small muted">Your own compose file: update it there (in the launcher: <code>screeps-launcher upgrade</code>).</p>{/if}
           {#if updateLog.length}

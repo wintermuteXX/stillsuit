@@ -10,7 +10,7 @@ export const commands = {
 	runDoctor: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Check_Serialize[]>("run_doctor", { name }, options),
 	serverUp: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_up", { name }, options),
 	serverDown: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_down", { name }, options),
-	serverLatest: (force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_latest", { force }, options),
+	serverLatest: (force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Latest_Serialize>("server_latest", { force }, options),
 	/**  Updates the server STILLSUIT runs (see `server::update`); its output comes as `server-update` events. */
 	serverUpdate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_update", { name }, options),
 	/**  The servers STILLSUIT runs, with their state and the profiles using them. */
@@ -1071,6 +1071,29 @@ export type Kind =
 "private" | 
 /**  The official MMO. */
 "mmo";
+
+/**  The newest server release, and the engine: the one that release comes with, and the newest engine published. */
+export type Latest = Latest_Serialize | Latest_Deserialize;
+
+/**  The newest server release, and the engine: the one that release comes with, and the newest engine published. */
+export type Latest_Deserialize = {
+	/**  The newest `screeps` (server package) release. */
+	server: string,
+	/**  The `@screeps/engine` version that release comes with (it fixes one). */
+	server_engine?: string | null,
+	/**  The newest `@screeps/engine` published; newer than `server_engine` when no server release has it yet. */
+	engine?: string | null,
+};
+
+/**  The newest server release, and the engine: the one that release comes with, and the newest engine published. */
+export type Latest_Serialize = {
+	/**  The newest `screeps` (server package) release. */
+	server: string,
+	/**  The `@screeps/engine` version that release comes with (it fixes one). */
+	server_engine: string | null,
+	/**  The newest `@screeps/engine` published; newer than `server_engine` when no server release has it yet. */
+	engine: string | null,
+};
 
 export type Level = "ok" | "warn" | "fail" | 
 /**  Not applicable, or optional and absent. */

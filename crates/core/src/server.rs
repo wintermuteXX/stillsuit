@@ -5,6 +5,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::{Error, Result};
@@ -145,16 +146,53 @@ pub fn stop(name: &str, profile: &crate::profile::Profile) -> Result<PathBuf> {
 /// the `screeps` package on npm (the developers announce releases on Discord; GitHub releases are not kept up).
 pub const NPM_LATEST: &str = "https://registry.npmjs.org/screeps/latest";
 
-/// The newest released version of the `screeps` server package. One request to npm; nothing about the user is sent.
-pub async fn latest_release() -> Result<String> {
-    let http_err = |e: reqwest::Error| Error::Http { url: NPM_LATEST.into(), message: e.to_string() };
+/// The game engine's own package; it has its own version numbers and is released ahead of the server at times.
+pub const NPM_ENGINE_LATEST: &str = "https://registry.npmjs.org/@screeps/engine/latest";
+
+/// The newest server release, and the engine: the one that release comes with, and the newest engine published.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Latest {
+    /// The newest `screeps` (server package) release.
+    pub server: String,
+    /// The `@screeps/engine` version that release comes with (it fixes one).
+    pub server_engine: Option<String>,
+    /// The newest `@screeps/engine` published; newer than `server_engine` when no server release has it yet.
+    pub engine: Option<String>,
+}
+
+impl Latest {
+    /// A newer engine than the newest server release comes with: one an update would not bring.
+    pub fn engine_ahead(&self) -> Option<&str> {
+        match (self.engine.as_deref(), self.server_engine.as_deref()) {
+            (Some(e), Some(s)) if is_newer(e, s) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+async fn npm_json(client: &reqwest::Client, url: &str) -> Result<Value> {
+    let http_err = |e: reqwest::Error| Error::Http { url: url.into(), message: e.to_string() };
+    client.get(url).send().await.map_err(http_err)?.error_for_status().map_err(http_err)?.json().await.map_err(http_err)
+}
+
+/// The newest released version of the `screeps` server package and of the engine. Two requests to npm; nothing
+/// about the user is sent. Only the server's version is needed: the engine's are left out when npm does not answer.
+pub async fn latest_release() -> Result<Latest> {
     let client = reqwest::Client::builder()
         .user_agent(concat!("stillsuit/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(15))
         .build()
-        .map_err(http_err)?;
-    let v: Value = client.get(NPM_LATEST).send().await.map_err(http_err)?.error_for_status().map_err(http_err)?.json().await.map_err(http_err)?;
-    parse_npm_latest(&v).ok_or_else(|| Error::Http { url: NPM_LATEST.into(), message: "no version in the answer".into() })
+        .map_err(|e| Error::Http { url: NPM_LATEST.into(), message: e.to_string() })?;
+    let v = npm_json(&client, NPM_LATEST).await?;
+    let server = parse_npm_latest(&v).ok_or_else(|| Error::Http { url: NPM_LATEST.into(), message: "no version in the answer".into() })?;
+    let engine = npm_json(&client, NPM_ENGINE_LATEST).await.ok().and_then(|e| parse_npm_latest(&e));
+    Ok(Latest { server_engine: release_engine(&v), server, engine })
+}
+
+/// The engine a server release comes with (its `@screeps/engine` dependency), without `^`/`~`.
+pub fn release_engine(release: &Value) -> Option<String> {
+    release["dependencies"]["@screeps/engine"].as_str().map(|s| s.trim_start_matches(['^', '~', '=']).to_string()).filter(|s| !s.is_empty())
 }
 
 pub fn parse_npm_latest(v: &Value) -> Option<String> {
@@ -408,6 +446,13 @@ mod tests {
         assert!(!is_newer("garbage", "4.3.4"));
         assert_eq!(parse_npm_latest(&serde_json::json!({"name":"screeps","version":"4.3.4"})).as_deref(), Some("4.3.4"));
         assert_eq!(parse_npm_latest(&serde_json::json!({"error":"Not found"})), None);
+        let release = serde_json::json!({"version":"4.3.4","dependencies":{"@screeps/engine":"4.3.4","@screeps/driver":"5.3.0"}});
+        assert_eq!(release_engine(&release).as_deref(), Some("4.3.4"));
+        assert_eq!(release_engine(&serde_json::json!({"dependencies":{"@screeps/engine":"^4.2.0"}})).as_deref(), Some("4.2.0"));
+        let l = |e: Option<&str>| Latest { server: "4.3.4".into(), server_engine: Some("4.3.4".into()), engine: e.map(String::from) };
+        assert_eq!(l(Some("4.4.3")).engine_ahead(), Some("4.4.3"));
+        assert_eq!(l(Some("4.3.4")).engine_ahead(), None);
+        assert_eq!(l(None).engine_ahead(), None);
     }
 
     #[test]

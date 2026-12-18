@@ -809,10 +809,19 @@ async fn server_version(profile: Option<&str>) -> Result<ExitCode> {
     };
     let latest = server::latest_release().await;
     match (&installed, &latest) {
-        (Some(i), Ok(l)) if server::is_newer(l, i) => println!("{name}: screeps {i}; {l} is out (stillsuit server update)"),
+        (Some(i), Ok(l)) if server::is_newer(&l.server, i) => println!("{name}: screeps {i}; {} is out (stillsuit server update)", l.server),
         (Some(i), Ok(_)) => println!("{name}: screeps {i}, up to date"),
         (Some(i), Err(e)) => println!("{name}: screeps {i} (could not check npm: {e})"),
         (None, _) => println!("{name}: the server does not report its version"),
+    }
+    if let Ok(l) = &latest {
+        if let Some(e) = l.engine_ahead() {
+            println!(
+                "  engine {e} is published, but no server release has it yet (screeps {} comes with engine {}); an update brings it once one does",
+                l.server,
+                l.server_engine.as_deref().unwrap_or("?")
+            );
+        }
     }
     Ok(ExitCode::SUCCESS)
 }

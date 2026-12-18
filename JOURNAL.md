@@ -2432,3 +2432,18 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   "two different bots" refusal; cargo test 155, clippy, svelte-check 0, vitest 41, vite build; mock: Duels part
   with its results. **Not run for real yet:** the benchmark server was down and no catalogue bot fetched; first real
   duel by the user (or next session) is the live test.
+
+## 2026-12-18: why "server 4.4.2" was not offered as an update
+
+- The user saw "4.4.2 (with Terminal Nodes)" and no update in STILLSUIT. npm: `screeps` (the server package the
+  launcher installs, what STILLSUIT checks) is at 4.3.4, and it fixes `@screeps/engine` 4.3.4 (tagged `lts`).
+  `@screeps/engine` has its own versions: 4.4.0 (11-28) … 4.4.3 (12-16), `latest`, in no server release yet. So
+  the check was right; a `yarn upgrade` would not bring it either (the server's dependency fixes the version).
+- `server::latest_release` returns `Latest { server, server_engine, engine }` now (second npm request for
+  `@screeps/engine/latest`, optional); `release_engine` reads the engine dependency of a release, `engine_ahead`
+  says when a newer engine is out. `server_latest` (app) returns that; Local server shows a line when the engine is
+  ahead; `stillsuit server version` too. Pinning the engine (launcher `pinnedPackages`) deliberately not offered:
+  no one says engine 4.4 works with the rest of server 4.3.4 (the user chose "only show").
+- Checks: unit test (engine of a release with `^`, ahead or not); CLI on the real local server (read only):
+  "engine 4.4.3 is published, but no server release has it yet (screeps 4.3.4 comes with engine 4.3.4)"; mock shows
+  the line.

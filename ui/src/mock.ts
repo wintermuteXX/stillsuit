@@ -126,7 +126,7 @@ export function installMock() {
             user: { id: 'abc', username: 'stillsuit-test', cpu: 100, gcl_level: 3, gcl_progress: 0.42 }, login_error: null,
           };
         case 'server_latest':
-          return '4.3.4';
+          return { server: '4.3.4', server_engine: '4.3.4', engine: '4.4.3' };
         case 'server_update': {
           // A short version of what the real update prints; the server then reports the new version.
           const name = (args as { name: string }).name;

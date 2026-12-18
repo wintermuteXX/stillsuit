@@ -265,12 +265,12 @@ async fn server_down(name: String) -> CmdResult<String> {
 }
 
 /// The newest release of the server package (npm), asked at most once a day unless `force`.
-static LATEST_SERVER: std::sync::Mutex<Option<(std::time::Instant, String)>> = std::sync::Mutex::new(None);
+static LATEST_SERVER: std::sync::Mutex<Option<(std::time::Instant, server::Latest)>> = std::sync::Mutex::new(None);
 
 #[tauri::command]
 
 #[specta::specta]
-async fn server_latest(force: bool) -> CmdResult<String> {
+async fn server_latest(force: bool) -> CmdResult<server::Latest> {
     const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
     if !force {
         if let Some((at, v)) = LATEST_SERVER.lock().unwrap().as_ref() {

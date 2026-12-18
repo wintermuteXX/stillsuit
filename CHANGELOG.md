@@ -17,6 +17,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- **Newer engine, no update offered:** the game engine has version numbers of its own (4.4.x while the server is
+  4.3.4) and is published before a server release includes it. An update cannot bring it yet, so none was offered,
+  which looked like a missed update. Local server (and `stillsuit server version`) now says when a newer engine is
+  out and that no server release has it yet.
 - **Scenario results say which bot played:** a "PASS" in the Scenarios list was the last run of any bot. Now each
   run keeps the bot and its version, and the list and the comparison show the runs of the bot you picked
   (`stillsuit scenario report|compare --bot …` in the command line).

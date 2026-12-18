@@ -107,6 +107,10 @@ Update** brings it up to date: after you confirm, it stops the server, fetches t
 `screeps-launcher upgrade` is meant to do; its current release has a bug there), and starts it again, showing the output as
 it goes. The world, users and code are kept. A restart alone does not update: the launcher keeps the installed
 versions. With your own compose file, update it there.
+The game engine (`@screeps/engine`) has version numbers of its own and is sometimes published before any server
+release includes it (the MMO gets new features first). A server release fixes one engine version, so an update
+brings only that one. When a newer engine is out, Local server says so (e.g. "engine 4.4.3 is published, but no
+server release has it yet"); `stillsuit server version` says it too.
 
 **Console commands.** `↑` and `↓` in the console's input bring back what you ran before. **Commands** next to Run
 shows instead of the lines:
