@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start test of the real app: runs a debug build (with the UI built in) against an empty config, lets its self-test
-# (ui/src/selftest.ts, STILLSUIT_BENCH_TEST: catalogue, benchmarks, links, API examples, header, refusals) run and
+# (ui/src/selftest.ts, STILLSUIT_BENCH_TEST: catalogue, benchmark scenarios, links, API examples, header, refusals) run and
 # checks that every step reported. Needs a display; CI runs it under xvfb-run.
 #   scripts/app-smoke.sh [path/to/stillsuit-app]
 set -euo pipefail
@@ -23,9 +23,14 @@ expect() { # step name, and whether it must succeed (ok) or must be refused (ref
   fi
 }
 expect bots_list ok
-expect bench_list ok
-expect "bench_scores rcl2" ok
-expect "bench_run without contenders refused" refused
+# Benchmarks and duels are scenarios since #55 step 4: listed with the scenarios, scored on the results board.
+expect "bench scenarios listed" ok
+for s in rcl2:benchmark rcl4:benchmark duel-near:duel; do
+  grep -F '"step":"bench scenarios listed"' "$log" | grep -qF "\"$s:" || { echo "MISSING in the scenario list: $s"; fail=1; }
+done
+expect "results_board rcl2" ok
+expect bench_server_status ok
+expect api_examples ok
 expect links_list ok
 expect "bot_detect folder" refused
 expect "open_url refuses non-https" refused

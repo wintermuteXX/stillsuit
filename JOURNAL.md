@@ -2614,3 +2614,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   room on a profile switch. The console reports the failure and tries again every 30 s.
 - Not checked against the seasonal server itself (that needs the user's login); the logic is covered by the test.
 - Confirmed by the user in the real app on the seasonal profile: the note "No live connection …" appears.
+
+## 2026-12-18: CI red since #55 step 4 — the start test expected old steps
+
+- The user saw CI failing. Every run since 369e297 (#55 step 4, 14:09 UTC) failed in "app-start": the app started and
+  its self-test ran, but `scripts/app-smoke.sh` still expected `bench_list`, `bench_scores rcl2` and `bench_run
+  without contenders refused`, which step 4 replaced in selftest.ts (I updated the self-test, not the script).
+- Fix: the script expects the steps the self-test reports now: "bench scenarios listed" (and in it rcl2, rcl4 and
+  duel-near with their kinds), "results_board rcl2", bench_server_status, api_examples. No new refusal for a bench
+  run: running one would download the server packages in CI.
+- Checked: the script's checks against the self-test lines of the failed CI run (passes), and with duel-near removed
+  from them (fails, as it should). The full start test not run locally (no xvfb here); CI runs it on the push.
