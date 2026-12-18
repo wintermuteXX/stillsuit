@@ -2708,3 +2708,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   - highscores.png is no longer used anywhere; left in place.
 - Issue #40 (testers wanted) was still titled "try STILLSUIT 0.4.1": now 0.4.3. Its text links to the latest
   release and needed nothing.
+- highscores.png removed at the user's word (no longer used anywhere).
