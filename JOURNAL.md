@@ -2527,3 +2527,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   button beside the body switches; kept in localStorage `stillsuit.bodyParts`.
 - Demo room: a boosted defender with a tough part shot away (28,24). Checks: objectInfo test, vitest 41,
   svelte-check; standalone room view in the mock, both looks.
+
+## 2026-12-18: Room data, Tools and Memory in colour
+
+- Asked by the user: the Room data panel got crowded; Tools brown and Memory green, set in Settings (grey default,
+  colourful, own colours).
+- theme.ts: `stillsuit.cardColors` (grey / colourful / custom) and `stillsuit.cardColor.tools|memory`; applyAppearance
+  sets `data-cards` on <html> and `--card-tools` / `--card-memory` only when not grey, so the grey look is exactly the
+  old one. Follows other windows by the storage event; goes along with export (all `stillsuit.*` keys).
+- roomView: the Tools card has the class `rv-tools-card`; CSS under `[data-cards]`: frame at 75 %, tint 12 %, the
+  heading in the colour; over the room the coloured cards get a frame and padding. Settings → Appearance: three
+  choices, two colour pickers with Reset, a preview.
+- Checks: theme test (grey unless chosen, invalid colours fall back), vitest 42, svelte-check; mock: Control sidebar
+  dark and light, back to grey removes it.

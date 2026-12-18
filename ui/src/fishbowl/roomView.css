@@ -191,6 +191,17 @@
 .rv-info .rv-row { display: flex; gap: 6px; }
 .rv-info .rv-warn { margin: 0; color: #f0b43c; }
 .rv-info .rv-note { margin: 0; color: var(--rv-muted); font-size: 11.5px; }
+/* Tools and Memory can stand out in a colour of their own (Settings → Appearance sets `data-cards` and the colours):
+   a frame, a light tint and the heading in that colour. Without, they look like the other cards. */
+[data-cards] .rv-info .rv-tools-card { --card: var(--card-tools); }
+[data-cards] .rv-info .rv-mem-card { --card: var(--card-memory); }
+[data-cards] .rv-info .rv-tools-card, [data-cards] .rv-info .rv-mem-card {
+  border: 1px solid color-mix(in srgb, var(--card) 75%, transparent); border-radius: 6px;
+  background: color-mix(in srgb, var(--card) 12%, transparent);
+}
+[data-cards] .rv-info .rv-tools-card h4, [data-cards] .rv-info .rv-mem-card h4 { color: color-mix(in srgb, var(--card) 70%, currentColor); }
+/* Over the room the cards are only divided by a line: a coloured one needs room inside its frame. */
+[data-cards] .roomview > .rv-info .rv-tools-card, [data-cards] .roomview > .rv-info .rv-mem-card { padding: 6px 8px; margin-top: 6px; }
 /* The memory of what is on the tile, read on request. */
 .rv-info .rv-mem-card { display: flex; flex-direction: column; gap: 5px; }
 .rv-info .rv-mem-card h4 { margin-bottom: 0; }

@@ -33,6 +33,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- **Room data in colour:** Settings → Appearance can give the Tools and Memory cards of a clicked tile a colour of
+  their own (Tools brown, Memory green, or your own colours), so they are easier to find. Grey stays the default.
+
 - **Creep body in the room view:** the part boxes are bigger and easier to read; boosted parts have a thicker frame.
   A small button beside them switches to the official client's look: a circle per part in its colour and order, a
   boosted part with a thick ring, a destroyed one hollow. The choice is kept.

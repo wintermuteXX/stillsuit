@@ -5,9 +5,16 @@
 // event. The CSS reads `data-theme` on <html> and the `--accent*` variables set here.
 
 export type Theme = 'auto' | 'light' | 'dark';
+/** How the Tools and Memory cards of the room data panel stand out: grey like the rest, colourful, or own colours. */
+export type CardColors = 'grey' | 'colourful' | 'custom';
 
 export const THEME_KEY = 'stillsuit.theme';
 export const ACCENT_KEY = 'stillsuit.accent';
+export const CARDS_KEY = 'stillsuit.cardColors';
+export const TOOLS_KEY = 'stillsuit.cardColor.tools';
+export const MEMORY_KEY = 'stillsuit.cardColor.memory';
+/** "Colourful": Tools brown, Memory green; also where own colours start. */
+export const CARD_DEFAULTS = { tools: '#b07a45', memory: '#4fae6a' };
 /** The default highlight colour (on dark; app.css has its light-mode shade). */
 export const DEFAULT_ACCENT = '#f0b43c';
 /** Offered in Settings → Appearance; any other colour comes from the colour picker. */
@@ -91,6 +98,30 @@ export function storedTheme(): Theme {
   return v === 'light' || v === 'dark' ? v : 'auto';
 }
 
+export function storedCards(): { mode: CardColors; tools: string; memory: string } {
+  const v = localStorage.getItem(CARDS_KEY);
+  const mode: CardColors = v === 'colourful' || v === 'custom' ? v : 'grey';
+  const own = (k: string, d: string) => {
+    const c = localStorage.getItem(k);
+    return c && parseHex(c) ? c.toLowerCase() : d;
+  };
+  return { mode, tools: own(TOOLS_KEY, CARD_DEFAULTS.tools), memory: own(MEMORY_KEY, CARD_DEFAULTS.memory) };
+}
+
+/** The colours the cards get, or null for grey. */
+export function cardColors(): { tools: string; memory: string } | null {
+  const s = storedCards();
+  return s.mode === 'grey' ? null : s.mode === 'colourful' ? CARD_DEFAULTS : { tools: s.tools, memory: s.memory };
+}
+
+export function setCards(mode: CardColors, own?: { tools?: string; memory?: string }) {
+  if (mode === 'grey') localStorage.removeItem(CARDS_KEY);
+  else localStorage.setItem(CARDS_KEY, mode);
+  if (own?.tools && parseHex(own.tools)) localStorage.setItem(TOOLS_KEY, own.tools.toLowerCase());
+  if (own?.memory && parseHex(own.memory)) localStorage.setItem(MEMORY_KEY, own.memory.toLowerCase());
+  applyAppearance();
+}
+
 export function storedAccent(): string | null {
   const v = localStorage.getItem(ACCENT_KEY);
   return v && parseHex(v) ? v.toLowerCase() : null;
@@ -108,6 +139,14 @@ export function applyAppearance(doc: Document = document) {
   const accent = mode === 'light' ? light : dark;
   // `--accent-dark`: the highlight on a dark surface, for the room view (always dark).
   for (const [k, v] of [['--accent', accent], ['--accent-text', textOn(accent)], ['--accent-dark', dark]] as const) root.style.setProperty(k, v);
+  // The room data panel's Tools and Memory cards (roomView.css): unset means grey like the other cards.
+  const cards = cardColors();
+  if (cards) root.dataset.cards = 'on';
+  else delete root.dataset.cards;
+  for (const [k, v] of [['--card-tools', cards?.tools], ['--card-memory', cards?.memory]] as const) {
+    if (v) root.style.setProperty(k, v);
+    else root.style.removeProperty(k);
+  }
   nativeTheme(theme);
 }
 
@@ -138,6 +177,6 @@ export function watchAppearance() {
   applyAppearance();
   window.matchMedia?.('(prefers-color-scheme: light)').addEventListener('change', () => applyAppearance());
   window.addEventListener('storage', (e) => {
-    if (e.key === null || e.key === THEME_KEY || e.key === ACCENT_KEY) applyAppearance();
+    if (e.key === null || e.key === THEME_KEY || e.key === ACCENT_KEY || e.key?.startsWith('stillsuit.card')) applyAppearance();
   });
 }

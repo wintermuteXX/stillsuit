@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_ACCENT, accentShades, contrast, nearWarning, parseHex, readableOn, textOn } from './theme';
+import { describe, expect, it, vi } from 'vitest';
+import { CARD_DEFAULTS, DEFAULT_ACCENT, accentShades, cardColors, storedCards, contrast, nearWarning, parseHex, readableOn, textOn } from './theme';
 
 describe('theme colours', () => {
   it('parses six-digit hex only', () => {
@@ -38,5 +38,22 @@ describe('theme colours', () => {
     expect(nearWarning('#e8a040')).toBe(true);
     expect(nearWarning('#5aa9e6')).toBe(false);
     expect(nearWarning(DEFAULT_ACCENT)).toBe(false);
+  });
+});
+
+describe('room data card colours', () => {
+  it('is grey unless chosen; own colours only when valid', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    expect(cardColors()).toBeNull();
+    store.set('stillsuit.cardColors', 'colourful');
+    expect(cardColors()).toEqual(CARD_DEFAULTS);
+    store.set('stillsuit.cardColors', 'custom');
+    store.set('stillsuit.cardColor.tools', '#112233');
+    store.set('stillsuit.cardColor.memory', 'green');
+    expect(cardColors()).toEqual({ tools: '#112233', memory: CARD_DEFAULTS.memory });
+    store.set('stillsuit.cardColors', 'nonsense');
+    expect(storedCards().mode).toBe('grey');
+    vi.unstubAllGlobals();
   });
 });

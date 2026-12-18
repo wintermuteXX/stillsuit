@@ -823,7 +823,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         ${form.typed ? `<label>Type <b>${esc(form.typed)}</b> to confirm <input data-f="typed" autocomplete="off" /></label>` : ''}
         <div class="rv-row"><button type="submit" class="danger">Do it</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
     }
-    actionsEl.innerHTML = `<section class="card"><h4>Tools</h4>${html}</section>`;
+    actionsEl.innerHTML = `<section class="card rv-tools-card"><h4>Tools</h4>${html}</section>`;
     actionsEl.querySelector<HTMLInputElement>('form input')?.focus();
   }
 
