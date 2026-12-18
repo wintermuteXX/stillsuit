@@ -116,7 +116,7 @@
 
 <div class="bots">
   <MyBots />
-  <section class="intro">
+  <section class="intro ghead" data-group="open">
     <h2>Open-source bots</h2>
     <p class="muted small">
       Fetched on request from their original source, never shipped with STILLSUIT. Bot code only ever runs inside a
@@ -126,7 +126,7 @@
   </section>
 
   {#each bots as b (b.entry.id)}
-    <section class="bot">
+    <section class="bot member" data-group="open">
       <div class="head">
         <div>
           <h3>{b.entry.name}{#if b.entry.author}{' '}<span class="muted small">by {b.entry.author}</span>{/if}</h3>
@@ -169,7 +169,7 @@
   {/each}
   {#if msg}<p class="small {msg.error ? 'fail' : 'ok'}" role="status">{msg.text}</p>{/if}
 
-  <section class="add">
+  <section class="add member" data-group="open">
     {#if !adding}
       <div class="row"><button onclick={() => (adding = true)}>+ Add a bot</button><span class="muted small">from a folder on this computer or a web address</span></div>
     {:else}

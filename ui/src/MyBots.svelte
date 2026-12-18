@@ -65,7 +65,7 @@
   }
 </script>
 
-<section class="mine">
+<section class="ghead" data-group="mine">
   <div class="head">
     <div>
       <h2>My bots</h2>
@@ -76,22 +76,6 @@
   </div>
 
   {#if !list.length && !form}<p class="small muted">None yet.</p>{/if}
-  {#each list as b (b.name)}
-    <div class="item">
-      <div class="row">
-        <strong>{b.name}</strong>
-        {#if b.git}<span class="small muted mono">{b.git.commit}{b.git.dirty ? '+' : ''} {b.git.subject}</span>{/if}
-        <span class="grow"></span>
-        <button onclick={() => build(b)} disabled={!!busy || !b.found}>{busy === b.name ? 'Building…' : b.build ? 'Test build' : 'Check'}</button>
-        <button onclick={() => (form = { original: b.name, name: b.name, dir: b.dir, build: b.build ?? '' })} disabled={!!form}>Edit</button>
-        <button class="danger" onclick={() => remove(b)}>Remove</button>
-      </div>
-      <p class="small mono" class:warn={!b.found}>{b.dir}{b.found ? '' : ' (folder not found)'}{b.build ? ` · build: ${b.build}` : ''}</p>
-      {#if b.profiles.length}<p class="small muted">Deploy suggestion of {b.profiles.join(', ')}</p>{/if}
-      {#if built?.bot === b.name}<p class="small ok">{built.r.modules.length} modules ({built.r.modules.join(', ')}), {Math.round(built.r.bytes / 1024)} KB</p>{/if}
-      {#if msg?.bot === b.name}<p class="small fail">{msg.text}</p>{/if}
-    </div>
-  {/each}
 
   {#if form}
     <div class="form">
@@ -107,6 +91,22 @@
   {/if}
   {#if msg && !msg.bot}<p class="small fail">{msg.text}</p>{/if}
 </section>
+  {#each list as b (b.name)}
+    <section class="member" data-group="mine">
+      <div class="row">
+        <strong>{b.name}</strong>
+        {#if b.git}<span class="small muted mono">{b.git.commit}{b.git.dirty ? '+' : ''} {b.git.subject}</span>{/if}
+        <span class="grow"></span>
+        <button onclick={() => build(b)} disabled={!!busy || !b.found}>{busy === b.name ? 'Building…' : b.build ? 'Test build' : 'Check'}</button>
+        <button onclick={() => (form = { original: b.name, name: b.name, dir: b.dir, build: b.build ?? '' })} disabled={!!form}>Edit</button>
+        <button class="danger" onclick={() => remove(b)}>Remove</button>
+      </div>
+      <p class="small mono" class:warn={!b.found}>{b.dir}{b.found ? '' : ' (folder not found)'}{b.build ? ` · build: ${b.build}` : ''}</p>
+      {#if b.profiles.length}<p class="small muted">Deploy suggestion of {b.profiles.join(', ')}</p>{/if}
+      {#if built?.bot === b.name}<p class="small ok">{built.r.modules.length} modules ({built.r.modules.join(', ')}), {Math.round(built.r.bytes / 1024)} KB</p>{/if}
+      {#if msg?.bot === b.name}<p class="small fail">{msg.text}</p>{/if}
+    </section>
+  {/each}
 
 <style>
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
@@ -114,7 +114,6 @@
   .head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
   .small { font-size: 12.5px; margin: 4px 0; }
   .mono, code { font-family: var(--mono); font-size: 12px; }
-  .item { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .grow { flex: 1; }
   .form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }

@@ -10,8 +10,8 @@ export type CardColors = 'grey' | 'colourful' | 'custom';
 export type ColorMode = CardColors;
 
 /**
- * A group of things that can have colours of their own: the room data cards (Tools, Memory) and the tags in Tests
- * (scenario, benchmark, duel, shipped). Stored as `<mode key>` and `<colour key>.<name>`; when not grey, <html> gets
+ * A group of things that can have colours of their own: the room data cards (Tools, Memory), the tags in Tests
+ * (scenario, benchmark, duel, shipped) and the bot groups in Bots (mine, open-source). Stored as `<mode key>` and `<colour key>.<name>`; when not grey, <html> gets
  * `data-<attr>` and the CSS variables `--<prefix>-<name>`.
  */
 export type ColorGroup = { modeKey: string; colorKey: string; attr: string; prefix: string; defaults: Record<string, string> };
@@ -27,7 +27,10 @@ export const CARDS: ColorGroup = { modeKey: CARDS_KEY, colorKey: 'stillsuit.card
 /** Tags in Tests: what kind a test is, and whether it ships with STILLSUIT. */
 export const TAG_DEFAULTS = { scenario: '#3fc1b0', benchmark: '#5aa9e6', duel: '#e06c75', shipped: '#b18cf0' };
 export const TAGS: ColorGroup = { modeKey: 'stillsuit.tagColors', colorKey: 'stillsuit.tagColor', attr: 'tags', prefix: 'tag', defaults: TAG_DEFAULTS };
-const GROUPS = [CARDS, TAGS];
+/** The two kinds of bots in the Bots tab: your own, and the open-source ones STILLSUIT can fetch. */
+export const BOT_DEFAULTS = { mine: '#5aa9e6', open: '#b18cf0' };
+export const BOTS: ColorGroup = { modeKey: 'stillsuit.botColors', colorKey: 'stillsuit.botColor', attr: 'bots', prefix: 'bots', defaults: BOT_DEFAULTS };
+const GROUPS = [CARDS, TAGS, BOTS];
 /** The default highlight colour (on dark; app.css has its light-mode shade). */
 export const DEFAULT_ACCENT = '#f0b43c';
 /** Offered in Settings → Appearance; any other colour comes from the colour picker. */

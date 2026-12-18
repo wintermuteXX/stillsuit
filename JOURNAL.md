@@ -2584,3 +2584,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checks: mock — profile card and list, switching, light theme, the fishbowl chips (click, change event, value from
   code), Tests → Scenarios (5 chips, optgroups), Settings → Profiles (chips follow a switch of profile), the room
   view window; vitest 43, svelte-check clean.
+
+## 2026-12-18: Bots tab, My bots and Open-source bots as coloured groups
+
+- The user wanted "Open-source bots" set apart in colour and "My bots" as a heading block of its own, colours chosen
+  like the other groups (grey, colourful, custom).
+- MyBots.svelte: the head (heading, text, Add…, the form) is its own block; each bot is a card of its own under it.
+  Bots.svelte: the open-source intro is the head of its group, each bot and "Add a bot" are its cards.
+- theme.ts: a third ColorGroup `BOTS` (`stillsuit.botColors`, mine blue #5aa9e6, open violet #b18cf0), in Settings →
+  Appearance. app.css: `.ghead` is a little set apart even in grey; in colour the head is tinted and each `.member`
+  of the group has a 3px edge in its colour (`data-group` = mine / open).
+- Checks: mock in colour and in grey, the setting; vitest 43, svelte-check clean.

@@ -259,7 +259,7 @@ your own like any scenario (`place = "bench"`, see [SCENARIOS.md](SCENARIOS.md#b
 
 ![Bots](images/bots.png)
 
-**My bots** at the top: your own bots, each the folder with its built code and the command that builds it (several
+Two groups, each a heading block with one card per bot under it. **My bots** at the top: your own bots, each the folder with its built code and the command that builds it (several
 are fine, e.g. two versions to compare); **Test build** builds and counts the modules. Scenarios and benchmarks pick
 from them, and Settings → Profiles → **Deploy** uploads one to a server.
 
@@ -306,7 +306,9 @@ reference, offline, with search (`/`) and the official examples.
   like the other cards (the default), colourful (Tools brown, Memory green) or your own two colours; they then get a
   frame and a light tint in the Room data panel and in the room view window, so they are easier to find. **Tags in
   Tests** (scenario, benchmark, duel, shipped in Scenarios and Results): the same three choices, colourful being
-  teal, blue, red and violet.
+  teal, blue, red and violet. **Bots: my bots and open-source bots**: the same again for the two groups in the Bots
+  tab (colourful: my bots blue, open-source bots violet); each group's heading block is tinted and each of its bots
+  gets an edge in that colour.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,
   tabs, room view settings, voice rules, own links, own console commands, scenarios, benchmarks and view choices (appearance among them). Logins (tokens,
   passwords) and the Steam key are not in it: on a new computer, log in to each profile once. Importing shows first

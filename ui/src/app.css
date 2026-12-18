@@ -67,6 +67,21 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .fail { color: var(--fail); }
 .muted { color: var(--muted); }
 
+/* The groups in the Bots tab (My bots, Open-source bots): a heading block, then one card per bot. In grey the head
+   block is only a little set apart; in colour (Settings → Appearance; theme.ts sets data-bots and --bots-<name>)
+   the head is tinted and each bot card has an edge in the group's colour. */
+.ghead { background: var(--panel-2) !important; }
+.ghead h2 { font-size: 15px !important; }
+[data-group='open'].ghead { margin-top: 8px; }
+[data-bots] [data-group='mine'] { --grp: var(--bots-mine); }
+[data-bots] [data-group='open'] { --grp: var(--bots-open); }
+[data-bots] .ghead[data-group] {
+  border-color: color-mix(in srgb, var(--grp) 70%, transparent);
+  background: color-mix(in srgb, var(--grp) 12%, var(--panel)) !important;
+}
+[data-bots] .ghead[data-group] h2 { color: color-mix(in srgb, var(--grp) 75%, var(--text)); }
+[data-bots] .member[data-group] { border-left: 3px solid color-mix(in srgb, var(--grp) 75%, transparent); }
+
 /* Tags in Tests (scenario, benchmark, duel, shipped) in colours of their own, when Settings → Appearance says so
    (theme.ts sets data-tags and --tag-<name>). */
 [data-tags] .tag.tag-scenario { --tag: var(--tag-scenario); }

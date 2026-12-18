@@ -1,6 +1,6 @@
 <script lang="ts">
   // Settings → Appearance: light or dark and the highlight colour. Takes effect at once, in every window.
-  import { CARDS, DEFAULT_ACCENT, PRESETS, TAGS, nearWarning, setAccent, setTheme, storedAccent, storedTheme, type Theme } from './theme';
+  import { BOTS, CARDS, DEFAULT_ACCENT, PRESETS, TAGS, nearWarning, setAccent, setTheme, storedAccent, storedTheme, type Theme } from './theme';
   import ColorChoices from './ColorChoices.svelte';
   import type { ProfileView } from './api';
   import ShardColors from './ShardColors.svelte';
@@ -74,6 +74,10 @@
   <ColorChoices group={TAGS} title="Tags in Tests" look="tag" colourful="scenario teal, benchmark blue, duel red, shipped violet"
     labels={{ scenario: 'scenario', benchmark: 'benchmark', duel: 'duel', shipped: 'shipped' }}
     intro="The marks beside a test in Tests → Scenarios and Results: what kind it is, and whether it ships with STILLSUIT." />
+
+  <ColorChoices group={BOTS} title="Bots: my bots and open-source bots" look="card" colourful="my bots blue, open-source bots violet"
+    labels={{ mine: 'My bots', open: 'Open-source bots' }}
+    intro="The two groups in the Bots tab: a heading block in their colour, and a coloured edge on each bot of the group." />
 
   <section>
     <h3>Shard colours</h3>
