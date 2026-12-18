@@ -10,6 +10,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Deploy moved to Bots → My bots:** each of your bots has **Deploy to…** with a choice of profile (from Settings →
+  Profiles, where it was). `stillsuit deploy` is unchanged.
+
 - **Doctor moved to Settings → Diagnostics** (from under the profile in Profiles), with a choice of profile that
   starts with the one in the sidebar.
 

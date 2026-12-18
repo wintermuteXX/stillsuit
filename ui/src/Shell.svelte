@@ -223,7 +223,7 @@
     {:else if tab === 'api'}
       <div class="pane fill"><ApiRef /></div>
     {:else if tab === 'settings'}
-      <div class="pane"><Settings bind:section={settingsSection} bind:openProfile onbots={() => (tab = 'bots')} {profiles} onprofiles={changed} {prefs} onprefs={(p) => (prefs = p)} /></div>
+      <div class="pane"><Settings bind:section={settingsSection} bind:openProfile {profiles} onprofiles={changed} {prefs} onprefs={(p) => (prefs = p)} /></div>
     {:else if webTab(tab)}
       <div class="pane fill"><WebTab tab={webTab(tab)!} /></div>
     {/if}

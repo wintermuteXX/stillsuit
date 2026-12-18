@@ -261,7 +261,9 @@ your own like any scenario (`place = "bench"`, see [SCENARIOS.md](SCENARIOS.md#b
 
 Two groups, each a heading block with one card per bot under it. **My bots** at the top: your own bots, each the folder with its built code and the command that builds it (several
 are fine, e.g. two versions to compare); **Test build** builds and counts the modules. Scenarios and benchmarks pick
-from them, and Settings → Profiles → **Deploy** uploads one to a server.
+from them. **Deploy to…** on a bot uploads it to a profile's branch: pick the profile (it starts with one that
+suggests this bot, else the sidebar's), then **Deploy…** asks first and says what is replaced; never on its own, also
+not on the MMO.
 
 Below, open-source bots to fetch for scenarios and benchmarks, with where they come from. **Add…** in their heading adds one from a folder, an
 npm page, a GitHub repository or a `.tar.gz` address. Fetched bots are checked against their recorded version and
@@ -277,8 +279,7 @@ reference, offline, with search (`/`) and the official examples.
 ![Settings](images/settings.png)
 
 - **Profiles:** servers and logins (on a local server, **Log in automatically** needs no password: STILLSUIT sets a random one for the
-  profile's player, or makes the player "player"; **Forgot the password? Set a new one** sets one you choose, both through the server's own CLI), **Deploy** (uploads one of your bots to the profile's
-  branch, after a question that says what is replaced; never on its own, also not on the MMO), the start shard on the MMO and the shard
+  profile's player, or makes the player "player"; **Forgot the password? Set a new one** sets one you choose, both through the server's own CLI), the start shard on the MMO and the shard
   colours. **Start over** respawns (everything of yours goes; type RESPAWN to confirm); then place a new first spawn
   from the room view.
 - **Servers:** the local servers STILLSUIT runs. Each has its own world and port (the first on 21025, more on

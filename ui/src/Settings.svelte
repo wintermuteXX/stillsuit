@@ -18,8 +18,7 @@
     onprofiles,
     prefs,
     onprefs,
-    onbots,
-}: { section?: Section; openProfile?: string | null; onbots?: () => void; profiles: ProfileView[]; onprofiles: () => void; prefs: UiPrefs; onprefs: (p: UiPrefs) => void } = $props();
+}: { section?: Section; openProfile?: string | null; profiles: ProfileView[]; onprofiles: () => void; prefs: UiPrefs; onprefs: (p: UiPrefs) => void } = $props();
 
   // openProfile: a profile to open in Profiles (Servers after moving a server in, Scenarios when one lacks a login).
 
@@ -104,7 +103,7 @@
   </div>
 
   {#if section === 'profiles'}
-    {#key openProfile}<Profiles onchange={onprofiles} select={openProfile} {onbots} />{/key}
+    {#key openProfile}<Profiles onchange={onprofiles} select={openProfile} />{/key}
   {:else if section === 'rooms'}
     <Rooms {profiles} />
   {:else if section === 'voice'}

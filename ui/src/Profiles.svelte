@@ -2,13 +2,11 @@
   import { commands as ipc } from './bindings';
   import { ask } from './ask';
   import { untrack } from 'svelte';
-  import { listen } from '@tauri-apps/api/event';
-  import { api, setup, openExternal, mybots, type Auth, type Check, type Kind, type LocalServer, type MyBot, type ProfileDetail, servers } from './api';
+  import { api, setup, openExternal, type Auth, type Check, type Kind, type LocalServer, type ProfileDetail, servers } from './api';
   import ShardColors from './ShardColors.svelte';
 
   // `select`: the profile to open (e.g. right after a server was moved in).
-  // `onbots`: opens Bots → My bots.
-  let { onchange, select = null, onbots }: { onchange: () => void; select?: string | null; onbots?: () => void } = $props();
+  let { onchange, select = null }: { onchange: () => void; select?: string | null } = $props();
 
   type Form = {
     name: string;
@@ -38,9 +36,6 @@
   let steamKey = $state('');
   let steamStored = $state(false);
   let docker = $state<Check[]>([]);
-  let bots = $state<MyBot[]>([]);
-  mybots.list().then((l) => (bots = l)).catch(() => {});
-  let deployLog = $state<string[]>([]);
   let busy = $state('');
   let ours = $state<LocalServer[]>([]);
   servers.list().then((l) => (ours = l)).catch(() => {});
@@ -64,7 +59,6 @@
   function edit(p: ProfileDetail | null) {
     msg = null;
     secret = '';
-    deployLog = [];
     account = { username: '', password: '', open: false };
     if (!p) {
       original = null;
@@ -193,34 +187,6 @@
       onchange();
       return u;
     }, 'Logged in as');
-  }
-
-  /** Uploads the chosen bot to this profile's branch, after a question that says what gets replaced. */
-  async function deploy() {
-    const p = current;
-    const bot = bots.find((b) => b.name === form.bot);
-    if (!p || !bot) return;
-    const where = p.profile.kind === 'mmo' ? `the ${p.profile.url.includes('/season') ? 'seasonal server' : 'MMO'}${p.profile.shard ? ` (${p.profile.shard})` : ''}` : p.profile.url;
-    const ok = await ask(
-      `Upload ${bot.name}${bot.git ? ` (${bot.git.commit}${bot.git.dirty ? ' with uncommitted changes' : ''})` : ''} to ${p.name} on ${where}, branch "${p.profile.branch}"?\n\n` +
-        `The code in that branch is replaced${bot.build ? `; "${bot.build}" runs first` : ''}.` +
-        (p.profile.kind === 'mmo' ? ' If it is your active branch, your rooms run it from the next tick.' : ''),
-      'Deploy',
-      'Cancel',
-    );
-    if (!ok) return;
-    deployLog = [];
-    const un = await listen<{ profile: string; line: string }>('deploy-log', (e) => {
-      if (e.payload.profile === p.name) deployLog = [...deployLog, e.payload.line];
-    });
-    try {
-      await act('deploy', async () => {
-        const r = await mybots.deploy(`mine:${bot.name}`, p.name);
-        return `${r.modules.length} modules, ${Math.round(r.bytes / 1024)} KB to branch ${r.branch}`;
-      }, 'Deployed');
-    } finally {
-      un();
-    }
   }
 
   const writeServer = () => act('server-files', async () => {
@@ -358,22 +324,6 @@
         </section>
       {/if}
 
-      <section>
-        <h3>Deploy</h3>
-        <p class="small muted">Uploads one of your bots to this profile's branch ({current.profile.branch}), only when you press Deploy.
-          Scenarios and benchmarks pick their bot themselves.</p>
-        <div class="row">
-          <select bind:value={form.bot} aria-label="Bot to deploy">
-            <option value="">— pick a bot —</option>
-            {#each bots as b (b.name)}<option value={b.name}>{b.name}{b.found ? '' : ' (folder missing)'}</option>{/each}
-          </select>
-          <button onclick={deploy} disabled={!!busy || !form.bot || !current.has_login} title={current.has_login ? '' : 'Log in first'}>
-            {busy === 'deploy' ? 'Deploying…' : 'Deploy…'}</button>
-          {#if form.bot !== (current.profile.bot ?? '')}<button onclick={save} disabled={!!busy}>Remember for this profile</button>{/if}
-          {#if onbots}<button class="link" onclick={onbots}>{bots.length ? 'My bots' : 'Add your bot under Bots → My bots'}</button>{/if}
-        </div>
-        {#if deployLog.length}<pre class="log small">{deployLog.join('\n')}</pre>{/if}
-      </section>
 
       {#if current.profile.kind === 'local'}
         <section>

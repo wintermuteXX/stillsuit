@@ -2636,3 +2636,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   GUIDE point to Settings → Diagnostics.
 - Checked in the mock: not in Profiles, in Diagnostics with "local", Run checks lists three checks; vitest 43,
   svelte-check clean.
+
+## 2026-12-18: Deploy moves from Settings → Profiles to Bots → My bots
+
+- The user asked whether Deploy in Profiles could go, as unused. It is not unused: the only way in the app to upload
+  a bot by hand (scenarios and benchmarks upload theirs themselves; deploys.json had one deploy, 12 December), and
+  `stillsuit deploy` does the same. The user chose to move it to the Bots tab.
+- MyBots.svelte: **Deploy to…** on each bot opens a panel: profile (chip; a profile that suggests this bot, else the
+  sidebar's; "(no login)" marked), host · branch, **Deploy…** with the same question as before, the deploy log and
+  the result in the card. Data from `scope.profiles` (name, kind, url, shard, branch, login).
+- Profiles.svelte: the Deploy section, its code and the bot list gone; `onbots` gone from Profiles, Settings and
+  Shell. The profile's `bot` (the suggestion for `stillsuit deploy`) is still kept when a profile is saved; it can
+  no longer be set in the app, only in the profile file.
+- Checked in the mock: panel with "local", the question (the pane answers Cancel: nothing uploaded), with the
+  question answered yes: "Deployed: 2 modules, 47 KB to local, branch default"; Profiles without Deploy.
