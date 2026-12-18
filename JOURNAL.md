@@ -2709,3 +2709,8 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Issue #40 (testers wanted) was still titled "try STILLSUIT 0.4.1": now 0.4.3. Its text links to the latest
   release and needed nothing.
 - highscores.png removed at the user's word (no longer used anywhere).
+
+## 2026-12-18: Voice second in the README
+
+- The user: voice sets STILLSUIT apart, so it goes to place 2 of "What it does" (after the room view) with a longer
+  line: what it says out loud, that it runs on the computer (system voices or Piper), and that rules decide.
