@@ -140,15 +140,10 @@ enum Cmd {
         #[arg(long)]
         yes: bool,
     },
-    /// Benchmarks on a separate benchmark server: run, show highscores, start or stop the server
+    /// The benchmark server (where benchmarks and duels run: scenarios with place = "bench"): start or stop it
     Bench {
         #[command(subcommand)]
         action: BenchCmd,
-    },
-    /// Duels of two bots on the benchmark server: list, run, results
-    Duel {
-        #[command(subcommand)]
-        action: DuelCmd,
     },
     /// Follow one room over the websocket and print what changes each tick (for debugging)
     Room {
@@ -239,30 +234,10 @@ enum MybotCmd {
 
 #[derive(Subcommand)]
 enum BenchCmd {
-    /// Benchmarks and their best result
-    List,
-    /// Run a benchmark for catalogue bots (ids) and/or your bots (mine:<name>)
-    Run {
-        benchmark: String,
-        #[arg(required = true)]
-        contenders: Vec<String>,
-    },
-    /// Highscores of a benchmark
-    Scores { benchmark: String },
     /// Start the benchmark server
     Up,
     /// Stop the benchmark server
     Down,
-}
-
-#[derive(Subcommand)]
-enum DuelCmd {
-    /// Duels and how many results each has
-    List,
-    /// Run a duel: two bots (catalogue ids or mine:<name>); they swap start rooms every run
-    Run { duel: String, a: String, b: String },
-    /// Results of a duel, newest first
-    Results { duel: String },
 }
 
 #[derive(Subcommand)]
@@ -279,6 +254,9 @@ enum ScenarioCmd {
         /// What plays: mine:<name> or bot:<id>; default: the bot the profile suggests
         #[arg(short, long)]
         bot: Option<String>,
+        /// A duel's second bot (B): mine:<name> or bot:<id>
+        #[arg(long)]
+        opponent: Option<String>,
         /// Snapshot the world before the run and put it back afterwards (default: as the scenario says)
         #[arg(long, conflicts_with = "keep_world")]
         restore: bool,
@@ -558,7 +536,6 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Results { bot, test } => results_cmd(bot, test),
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
-        Cmd::Duel { action } => duel_cmd(action).await,
         Cmd::Mybot { action } => mybot_cmd(action),
         Cmd::Deploy { profile, bot, yes } => {
             use stillsuit_core::mybots::{self, BotRef};
@@ -1036,69 +1013,8 @@ async fn bots_cmd(action: BotsCmd) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-async fn duel_cmd(action: DuelCmd) -> Result<ExitCode> {
-    use stillsuit_core::duel;
-    let show = |r: &duel::DuelResult| {
-        let runs: Vec<String> = r
-            .runs
-            .iter()
-            .map(|x| match (x.error.as_deref(), x.winner.as_deref()) {
-                (Some(e), _) => format!("error: {e}"),
-                (_, Some("a")) => format!("A ({}, {} ticks)", x.by, x.ticks),
-                (_, Some("b")) => format!("B ({}, {} ticks)", x.by, x.ticks),
-                _ => format!("draw ({}, {} ticks)", x.by, x.ticks),
-            })
-            .collect();
-        println!("A {} {} – B {} {}: {}–{}{}  [{}]", r.a.label, r.a.version, r.b.label, r.b.version, r.wins_a, r.wins_b,
-            if r.draws > 0 { format!(" ({} drawn)", r.draws) } else { String::new() }, runs.join(" · "));
-    };
-    match action {
-        DuelCmd::List => {
-            for d in duel::list() {
-                println!("{:12} {:60} {} runs · {} rooms apart · max {} ticks · {} results", d.name, d.about, d.runs, d.distance, d.max_ticks, duel::results(&d.name).len());
-            }
-        }
-        DuelCmd::Run { duel: name, a, b } => {
-            let spec = duel::find(&name)?;
-            let (a, b) = (benchmark::Contender::parse(&a)?, benchmark::Contender::parse(&b)?);
-            println!("== {} · {} against {}", spec.name, a.key(), b.key());
-            let r = duel::run(&spec, &a, &b, std::sync::Arc::new(Keyring), |l| println!("  {l}")).await?;
-            show(&r);
-        }
-        DuelCmd::Results { duel: name } => {
-            duel::find(&name)?;
-            let all = duel::results(&name);
-            if all.is_empty() {
-                println!("No results for {name} yet.");
-            }
-            for r in all.iter().rev() {
-                show(r);
-            }
-        }
-    }
-    Ok(ExitCode::SUCCESS)
-}
-
 async fn bench_cmd(action: BenchCmd) -> Result<ExitCode> {
     match action {
-        BenchCmd::List => {
-            for b in benchmark::list() {
-                let best = benchmark::highscores(&b.name).into_iter().find(|s| s.median.is_some());
-                let best = best.map(|s| format!("best: {} in {} ticks", s.label, s.median.unwrap())).unwrap_or_default();
-                println!("{:8} {:40} RCL {} · {} runs · max {} ticks  {best}", b.name, b.about, b.target_rcl, b.runs, b.max_ticks);
-            }
-        }
-        BenchCmd::Run { benchmark: name, contenders } => {
-            let spec = benchmark::find(&name)?;
-            for c in &contenders {
-                let c = benchmark::Contender::parse(c)?;
-                println!("== {} · {}", spec.name, c.key());
-                let s = benchmark::run(&spec, &c, std::sync::Arc::new(Keyring), |l| println!("  {l}")).await?;
-                println!("  median: {}", s.median.map(|m| format!("{m} ticks to RCL {}", spec.target_rcl)).unwrap_or_else(|| "target not reached in most runs".into()));
-            }
-            print_scores(&name);
-        }
-        BenchCmd::Scores { benchmark: name } => print_scores(&name),
         BenchCmd::Up => {
             benchmark::ensure_running(&Keyring, |l| println!("{l}")).await?;
             println!("benchmark server up at {}", benchmark::bench_url());
@@ -1109,14 +1025,6 @@ async fn bench_cmd(action: BenchCmd) -> Result<ExitCode> {
         }
     }
     Ok(ExitCode::SUCCESS)
-}
-
-fn print_scores(name: &str) {
-    println!("#   contender              version              median  per run (ticks to target)      date");
-    for (i, s) in benchmark::highscores(name).iter().enumerate() {
-        let runs: Vec<String> = s.runs.iter().map(|r| if r.reached { r.ticks_to.get(&s.target_rcl).map(|t| t.to_string()).unwrap_or_default() } else { format!("–({})", r.ticks_run) }).collect();
-        println!("{:3} {:22} {:16} {:>10}  {:30} {}", i + 1, s.label, s.version, s.median.map(|m| m.to_string()).unwrap_or_else(|| "—".into()), runs.join(" "), ago(s.date));
-    }
 }
 
 fn scenario_dirs() -> Vec<PathBuf> {
@@ -1180,7 +1088,7 @@ fn snapshot_cmd(action: ServerCmd, info: &stillsuit_core::servers::ServerInfo) -
 fn results_cmd(bot: Option<String>, test: Option<String>) -> Result<ExitCode> {
     use stillsuit_core::results;
     let extra = scenario_dirs();
-    let ticks = |v: Option<u64>| v.map(|t| format!("{t} ticks")).unwrap_or_default();
+    let ticks = |v: Option<f64>| v.map(num).unwrap_or_default();
     if let Some(b) = bot {
         let key = stillsuit_core::mybots::BotRef::parse(&b)?.key();
         let m = results::matrix(&results::all(&extra), &key, 6);
@@ -1201,7 +1109,7 @@ fn results_cmd(bot: Option<String>, test: Option<String>) -> Result<ExitCode> {
                     None => "—".to_string(),
                     Some(c) => {
                         let rate = if c.runs == 1 { (if c.passed == 1 { "PASS" } else { "FAIL" }).to_string() } else { format!("{}/{}", c.passed, c.runs) };
-                        c.best.map(|b| format!("{rate} {b}")).unwrap_or(rate)
+                        c.best.map(|b| format!("{rate} {}", num(b))).unwrap_or(rate)
                     }
                 };
                 print!(" {text:>14}");
@@ -1209,8 +1117,8 @@ fn results_cmd(bot: Option<String>, test: Option<String>) -> Result<ExitCode> {
             println!();
         }
     } else if let Some(name) = test {
-        let found = results::tests(&extra).into_iter().find(|t| t.name == name).ok_or_else(|| anyhow::anyhow!("no scenario or benchmark {name}"))?;
-        let b = results::board(results::of_test(found.kind, &found.name));
+        let found = results::tests(&extra).into_iter().find(|t| t.name == name).ok_or_else(|| anyhow::anyhow!("no scenario {name}"))?;
+        let b = results::board(results::of_test(&found.name));
         println!("{} ({:?}): {}", found.name, found.kind, found.about);
         for (i, r) in b.rows.iter().enumerate() {
             println!("{:>3}. {:20} {:12} {:>3}/{:<3} {:>12}  {}", i + 1, r.label, r.version, r.passed, r.runs, ticks(r.best), ago(r.last.date));
@@ -1243,6 +1151,11 @@ fn runs_of(name: &str, bot: Option<&str>) -> Result<Vec<scenario::Report>> {
     })
 }
 
+/// A value without needless decimals.
+fn num(v: f64) -> String {
+    if v.fract() == 0.0 && v.abs() < 1e15 { format!("{}", v as i64) } else { format!("{v:.2}") }
+}
+
 fn print_report(r: &scenario::Report) {
     let commit = r.git.as_ref().map(|g| format!("{}{} {}", g.commit, if g.dirty { "+" } else { "" }, g.subject)).unwrap_or_else(|| "no git".into());
     println!("{} {}  (started {}, {} ticks in {} s, ended by {})", if r.ok { "PASS" } else { "FAIL" }, r.scenario, ago(r.started), r.ticks_run, r.seconds, r.ended_by);
@@ -1251,6 +1164,23 @@ fn print_report(r: &scenario::Report) {
         println!("  played by: {} {} ({})", p.label, p.version, p.key);
     } else if let Some(b) = &r.bot {
         println!("  played by: {b}");
+    }
+    if let Some(o) = &r.opponent {
+        println!("  against: {} {} ({})", o.label, o.version, o.key);
+    }
+    if r.runs.len() > 1 || r.duel.is_some() {
+        for (i, run) in r.runs.iter().enumerate() {
+            let how = match (run.error.as_deref(), run.winner.as_deref()) {
+                (Some(e), _) => format!("error: {e}"),
+                (_, Some(w)) => format!("{} won", w.to_uppercase()),
+                _ if r.duel.is_some() => "draw".into(),
+                _ => (if run.ok { "passed" } else { "failed" }).into(),
+            };
+            println!("  run {}: {how} ({}, {} ticks{}) in {}", i + 1, run.ended_by, run.ticks, run.value.map(|v| format!(", value {}", num(v))).unwrap_or_default(), run.rooms.join(", "));
+        }
+    }
+    if let Some(v) = r.value {
+        println!("  value: {} ({} is better)", num(v), if r.better == scenario::Better::Lower { "lower" } else { "higher" });
     }
     for c in &r.checks {
         println!("  {} {:24} {:>10}   expected {}", if c.ok { "✔" } else { "✘" }, c.name, value_text(&c.value), c.expect);
@@ -1290,14 +1220,21 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("examples already there: {}", paths::config_dir().join("scenarios").display());
             }
         }
-        ScenarioCmd::Run { scenario: arg, profile, bot, restore, keep_world } => {
+        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world } => {
             let bot = bot.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
+            let opponent = opponent.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let path = find_scenario(&arg)?;
             let profiles = Profiles::load()?;
-            let (name, p) = profiles.resolve(profile.as_deref())?;
             let s = scenario::Scenario::load(&path)?;
+            let (name, p) = if s.place == scenario::Place::Bench {
+                // On the benchmark server; no profile of yours is used.
+                ("bench".to_string(), profiles.resolve(profile.as_deref()).map(|(_, p)| p.clone()).unwrap_or_else(|_| Profile::local_default()))
+            } else {
+                let (n, p) = profiles.resolve(profile.as_deref())?;
+                (n.to_string(), p.clone())
+            };
             println!("scenario {} on {name}: {}", s.name, s.about);
-            let r = scenario::run(&path, &name, p, bot, (restore || keep_world).then_some(restore), std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });

@@ -1,13 +1,14 @@
-//! TestInfo results in one model: scenario runs and benchmark scores, each tied to the bot (and version) that played.
+//! Test results in one model, each tied to the bot (and version) that played.
 //!
-//! Nothing new is stored: scenario reports (`scenario::load_reports`) and benchmark highscores
-//! (`benchmark::highscores`) are read and turned into [`ResultEntry`]s. From them come a board per test (bots and versions
-//! ranked, with their history) and a matrix per bot (all tests over its recent versions).
+//! Every test is a scenario (#55): in the world, a benchmark (`place = "bench"`, a measured value) or a duel. Their
+//! reports (`scenario::load_reports`) are read and turned into [`ResultEntry`]s, and so are the results of before
+//! benchmarks and duels were scenarios (`benchmark::highscores`, `duel::results`; under the same test name). From
+//! them come a board per test (bots and versions ranked, with their history) and a matrix per bot (all tests over
+//! its recent versions).
 //!
-//! What a result is: a scenario run passes or fails; its value is the tick at which a `stop` check ended it (how
-//! fast it passed), if one did. A benchmark score passes when most runs reached the target; its value is the median
-//! of ticks to the target. Lower values are better in both. A duel gives a result to each of its two bots: passed
-//! when it won more runs than it lost; no value.
+//! What a result is: a run passes or fails; its value is the scenario's `score` (by default the ticks until a stop
+//! check held; with several runs the median), better as the scenario says (`better`, lower by default). A duel
+//! gives a result to each of its two bots: passed when it won more runs than it lost; no value.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +16,7 @@ use serde::Serialize;
 
 use crate::benchmark::{self, Contender, Score};
 use crate::duel::{self, DuelResult};
-use crate::scenario::{self, Report};
+use crate::scenario::{self, Better, Place, Report, Scenario};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -26,7 +27,16 @@ pub enum TestKind {
     Duel,
 }
 
-/// A test that can be run: a scenario or a benchmark.
+/// What kind of scenario a test is (for showing it).
+pub fn kind_of(place: Place, duel: bool) -> TestKind {
+    match (place, duel) {
+        (Place::Bench, true) => TestKind::Duel,
+        (Place::Bench, false) => TestKind::Benchmark,
+        _ => TestKind::Scenario,
+    }
+}
+
+/// A test that can be run (a scenario: in the world, a benchmark or a duel).
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct TestInfo {
@@ -53,14 +63,39 @@ pub struct ResultEntry {
     /// Unix seconds.
     pub date: u64,
     pub ok: bool,
-    /// Ticks: until a stop check held (scenario), median to the target (benchmark). Lower is better.
-    pub value: Option<u64>,
+    /// The test's value (ticks until a stop check held by default; the median when there were several runs).
+    pub value: Option<f64>,
+    pub better: Better,
     /// Short: failed checks, runs that reached the target, or the error.
     pub note: String,
 }
 
-/// A scenario run as a result.
-pub fn from_report(r: &Report) -> ResultEntry {
+/// A scenario's report as results: one, or two for a duel (one per bot).
+pub fn from_report(r: &Report) -> Vec<ResultEntry> {
+    let first = entry_of(r);
+    match (&r.duel, &r.opponent) {
+        (Some(d), Some(b)) => {
+            let note = |won: u32, lost: u32, other: &str| {
+                let how = if won > lost { "won" } else if won < lost { "lost" } else { "drew" };
+                format!("{how} {won}–{lost}{} against {other}", if d.draws > 0 { format!(" ({} drawn)", d.draws) } else { String::new() })
+            };
+            let a = ResultEntry { ok: d.a > d.b, value: None, note: note(d.a, d.b, &format!("{} {}", b.label, b.version)), ..first.clone() };
+            let b_entry = ResultEntry {
+                bot: Some(b.key.clone()),
+                label: b.label.clone(),
+                version: b.version.clone(),
+                ok: d.b > d.a,
+                value: None,
+                note: note(d.b, d.a, &format!("{} {}", first.label, first.version)),
+                ..first
+            };
+            vec![a, b_entry]
+        }
+        _ => vec![first],
+    }
+}
+
+fn entry_of(r: &Report) -> ResultEntry {
     let (bot, label, version) = match (&r.played, &r.bot) {
         (Some(p), _) => (Some(p.key.clone()), p.label.clone(), p.version.clone()),
         // Before `played`: only "name version".
@@ -76,15 +111,18 @@ pub fn from_report(r: &Report) -> ResultEntry {
         (None, false) => format!("failed: {}", failed.join(", ")),
         (None, true) => r.ended_by.clone(),
     };
+    // Reports before `runs` kept no value: the tick a stop check ended a passed run.
+    let value = if r.runs.is_empty() { (r.ok && r.ended_by.starts_with("stop")).then_some(r.ticks_run as f64) } else { r.value };
     ResultEntry {
-        kind: TestKind::Scenario,
+        kind: kind_of(r.place, r.duel.is_some()),
         test: r.scenario.clone(),
         bot,
         label,
         version,
         date: r.started,
         ok: r.ok,
-        value: (r.ok && r.ended_by.starts_with("stop")).then_some(r.ticks_run),
+        value,
+        better: r.better,
         note,
     }
 }
@@ -105,7 +143,8 @@ pub fn from_score(s: &Score) -> ResultEntry {
         version: s.version.clone(),
         date: s.date,
         ok: s.median.is_some(),
-        value: s.median,
+        value: s.median.map(|m| m as f64),
+        better: Better::Lower,
         note: format!("{reached}/{} runs reached RCL {}", s.runs.len(), s.target_rcl),
     }
 }
@@ -123,6 +162,7 @@ pub fn from_duel(d: &DuelResult) -> [ResultEntry; 2] {
             date: d.date,
             ok: won > lost,
             value: None,
+            better: Better::Lower,
             note: format!("{how} {won}–{lost}{} against {} {}", if d.draws > 0 { format!(" ({} drawn)", d.draws) } else { String::new() }, other.label, other.version),
         }
     };
@@ -138,8 +178,8 @@ pub struct ResultRow {
     pub version: String,
     pub runs: u32,
     pub passed: u32,
-    /// The lowest value of its passing results.
-    pub best: Option<u64>,
+    /// The best value of its passing results.
+    pub best: Option<f64>,
     /// Its newest result.
     pub last: ResultEntry,
 }
@@ -166,20 +206,39 @@ pub fn board(entries: Vec<ResultEntry>) -> ResultBoard {
             version,
             runs: es.len() as u32,
             passed: es.iter().filter(|e| e.ok).count() as u32,
-            best: es.iter().filter(|e| e.ok).filter_map(|e| e.value).min(),
+            best: best_of(&es),
             last: es.iter().max_by_key(|e| e.date).cloned().expect("a group has entries"),
         })
         .collect();
+    let better = entries.first().map(|e| e.better).unwrap_or_default();
+    // Unset values last; then the better one first.
+    let key = |v: Option<f64>| match (v, better) {
+        (None, _) => f64::INFINITY,
+        (Some(v), Better::Lower) => v,
+        (Some(v), Better::Higher) => -v,
+    };
     rows.sort_by(|a, b| {
         // Pass rate a.passed/a.runs against b.passed/b.runs, without floats.
         (b.passed as u64 * a.runs as u64)
             .cmp(&(a.passed as u64 * b.runs as u64))
-            .then(a.best.unwrap_or(u64::MAX).cmp(&b.best.unwrap_or(u64::MAX)))
+            .then(key(a.best).total_cmp(&key(b.best)))
             .then(b.last.date.cmp(&a.last.date))
     });
     let mut history = entries;
     history.sort_by_key(|e| std::cmp::Reverse(e.date));
     ResultBoard { rows, history }
+}
+
+/// The best value of the passed results among `es` (lowest or highest, as the test says).
+fn best_of<E: std::borrow::Borrow<ResultEntry>>(es: &[E]) -> Option<f64> {
+    let vals = es.iter().map(|e| e.borrow()).filter(|e| e.ok).filter_map(|e| e.value.map(|v| (v, e.better)));
+    vals.fold(None, |best: Option<f64>, (v, b)| {
+        Some(match (best, b) {
+            (None, _) => v,
+            (Some(x), Better::Lower) => x.min(v),
+            (Some(x), Better::Higher) => x.max(v),
+        })
+    })
 }
 
 /// One test's results for one version of a bot.
@@ -188,7 +247,7 @@ pub fn board(entries: Vec<ResultEntry>) -> ResultBoard {
 pub struct ResultCell {
     pub runs: u32,
     pub passed: u32,
-    pub best: Option<u64>,
+    pub best: Option<f64>,
     /// Its newest result passed.
     pub last_ok: bool,
 }
@@ -239,7 +298,7 @@ pub fn matrix(entries: &[ResultEntry], bot: &str, max_versions: usize) -> Result
                     (!of.is_empty()).then(|| ResultCell {
                         runs: of.len() as u32,
                         passed: of.iter().filter(|e| e.ok).count() as u32,
-                        best: of.iter().filter(|e| e.ok).filter_map(|e| e.value).min(),
+                        best: best_of(&of.iter().map(|e| **e).collect::<Vec<&ResultEntry>>()),
                         last_ok: of.iter().max_by_key(|e| e.date).is_some_and(|e| e.ok),
                     })
                 })
@@ -280,49 +339,44 @@ pub fn bots(entries: &[ResultEntry]) -> Vec<BotSeen> {
 
 // ---- reading what is stored ----
 
-/// The tests: scenarios (yours and the shipped ones; `extra` folders too) and benchmarks, with how many results each
-/// has.
+/// The tests: the scenarios (yours, those in `extra` folders and the shipped ones), with how many results each has.
 pub fn tests(extra: &[std::path::PathBuf]) -> Vec<TestInfo> {
     let mut out: Vec<TestInfo> = Vec::new();
     for l in scenario::list(extra) {
         if let Ok(s) = l.scenario {
-            if out.iter().any(|t| t.kind == TestKind::Scenario && t.name == s.name) {
+            if out.iter().any(|t| t.name == s.name) {
                 continue;
             }
-            let results = scenario::load_reports(&s.name).len() as u32;
-            out.push(TestInfo { kind: TestKind::Scenario, with_bot: scenario::needs_bot(&s), name: s.name, about: s.about, results });
+            out.push(info(&s));
         }
-    }
-    for b in benchmark::list() {
-        let results = benchmark::highscores(&b.name).len() as u32;
-        out.push(TestInfo { kind: TestKind::Benchmark, name: b.name, about: b.about, with_bot: true, results });
-    }
-    for d in duel::list() {
-        let results = duel::results(&d.name).len() as u32;
-        out.push(TestInfo { kind: TestKind::Duel, name: d.name, about: d.about, with_bot: true, results });
     }
     out
 }
 
-/// The results of one test.
-pub fn of_test(kind: TestKind, name: &str) -> Vec<ResultEntry> {
-    match kind {
-        TestKind::Scenario => scenario::load_reports(name).iter().map(from_report).collect(),
-        TestKind::Benchmark => benchmark::highscores(name).iter().map(from_score).collect(),
-        TestKind::Duel => duel::results(name).iter().flat_map(from_duel).collect(),
-    }
+fn info(s: &Scenario) -> TestInfo {
+    let results = (scenario::load_reports(&s.name).len() + benchmark::highscores(&s.name).len() + duel::results(&s.name).len()) as u32;
+    TestInfo { kind: kind_of(s.place, s.duel), with_bot: scenario::needs_bot(s), name: s.name.clone(), about: s.about.clone(), results }
+}
+
+/// The results of one test: its reports, and what benchmarks and duels of the same name kept before they were
+/// scenarios.
+pub fn of_test(name: &str) -> Vec<ResultEntry> {
+    let mut out: Vec<ResultEntry> = scenario::load_reports(name).iter().flat_map(from_report).collect();
+    out.extend(benchmark::highscores(name).iter().map(from_score));
+    out.extend(duel::results(name).iter().flat_map(from_duel));
+    out
 }
 
 /// All results of all tests.
 pub fn all(extra: &[std::path::PathBuf]) -> Vec<ResultEntry> {
-    tests(extra).iter().flat_map(|t| of_test(t.kind, &t.name)).collect()
+    tests(extra).iter().flat_map(|t| of_test(&t.name)).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn e(test: &str, bot: Option<&str>, version: &str, date: u64, ok: bool, value: Option<u64>) -> ResultEntry {
+    fn e(test: &str, bot: Option<&str>, version: &str, date: u64, ok: bool, value: Option<f64>) -> ResultEntry {
         ResultEntry {
             kind: TestKind::Scenario,
             test: test.into(),
@@ -332,6 +386,7 @@ mod tests {
             date,
             ok,
             value,
+            better: Better::Lower,
             note: String::new(),
         }
     }
@@ -340,14 +395,14 @@ mod tests {
     fn board_ranks_by_pass_rate_then_value() {
         let b = board(vec![
             e("s", Some("mine:a"), "v1", 1, false, None),
-            e("s", Some("mine:a"), "v1", 2, true, Some(90)),
-            e("s", Some("mine:a"), "v2", 3, true, Some(80)),
-            e("s", Some("mine:b"), "x", 4, true, Some(50)),
-            e("s", Some("mine:b"), "x", 5, true, Some(70)),
+            e("s", Some("mine:a"), "v1", 2, true, Some(90.0)),
+            e("s", Some("mine:a"), "v2", 3, true, Some(80.0)),
+            e("s", Some("mine:b"), "x", 4, true, Some(50.0)),
+            e("s", Some("mine:b"), "x", 5, true, Some(70.0)),
         ]);
         let order: Vec<(&str, &str)> = b.rows.iter().map(|r| (r.label.as_str(), r.version.as_str())).collect();
         assert_eq!(order, [("b", "x"), ("a", "v2"), ("a", "v1")]);
-        assert_eq!(b.rows[0].best, Some(50));
+        assert_eq!(b.rows[0].best, Some(50.0));
         assert_eq!((b.rows[2].runs, b.rows[2].passed), (2, 1));
         assert_eq!(b.history.first().unwrap().date, 5);
     }
@@ -357,7 +412,7 @@ mod tests {
         let all = vec![
             e("smoke", Some("mine:a"), "v1", 1, false, None),
             e("smoke", Some("mine:a"), "v2", 5, true, None),
-            e("raid", Some("mine:a"), "v2", 6, true, Some(300)),
+            e("raid", Some("mine:a"), "v2", 6, true, Some(300.0)),
             e("smoke", Some("mine:b"), "z", 7, true, None),
             e("old", Some("mine:a"), "v0", 0, true, None),
         ];
@@ -367,7 +422,7 @@ mod tests {
         assert_eq!(names, ["old", "raid", "smoke"]);
         // "old" only ran with v0, which is not among the two newest versions.
         assert_eq!(m.rows[0].cells, [None, None]);
-        assert_eq!(m.rows[1].cells[0].as_ref().unwrap().best, Some(300));
+        assert_eq!(m.rows[1].cells[0].as_ref().unwrap().best, Some(300.0));
         let smoke = &m.rows[2].cells;
         assert!(smoke[0].as_ref().unwrap().last_ok && !smoke[1].as_ref().unwrap().last_ok);
         let seen = bots(&all);
@@ -380,13 +435,30 @@ mod tests {
         let text = r#"{"scenario":"s","file":"f","profile":"p","started":9,"git":null,"bot":"mybot abc1234","ticks_run":40,
             "seconds":3,"ended_by":"stop: done","ok":true,"checks":[],"samples":[],"events":[],"error":null}"#;
         let old: Report = serde_json::from_str(text).unwrap();
-        let x = from_report(&old);
-        assert_eq!((x.bot.as_deref(), x.label.as_str(), x.version.as_str(), x.value), (None, "mybot", "abc1234", Some(40)));
+        let x = from_report(&old).remove(0);
+        assert_eq!((x.bot.as_deref(), x.label.as_str(), x.version.as_str(), x.value), (None, "mybot", "abc1234", Some(40.0)));
         let mut new = old.clone();
         new.played = Some(scenario::Played { key: "mine:mybot".into(), label: "mybot".into(), version: "def".into() });
         new.ended_by = "ticks".into();
-        let y = from_report(&new);
+        let y = from_report(&new).remove(0);
         assert_eq!((y.bot.as_deref(), y.value), (Some("mine:mybot"), None));
+        // A duel as a scenario: one result per bot.
+        let mut duel_report = new.clone();
+        duel_report.place = Place::Bench;
+        duel_report.runs = vec![];
+        duel_report.duel = Some(scenario::DuelScore { a: 1, b: 2, draws: 0 });
+        duel_report.opponent = Some(scenario::Played { key: "bot:tooangel".into(), label: "TooAngel".into(), version: "1.5".into() });
+        let two = from_report(&duel_report);
+        assert_eq!(two.len(), 2);
+        assert_eq!((two[0].kind, two[0].ok, two[0].note.as_str()), (TestKind::Duel, false, "lost 1–2 against TooAngel 1.5"));
+        assert_eq!((two[1].bot.as_deref(), two[1].ok, two[1].note.as_str()), (Some("bot:tooangel"), true, "won 2–1 against mybot def"));
+        // A benchmark as a scenario: its value is the median the report keeps.
+        let mut bench = new.clone();
+        bench.place = Place::Bench;
+        bench.runs = vec![scenario::RunOutcome { rooms: vec![], ok: true, ticks: 10, ended_by: "stop: RCL".into(), value: Some(10.0), winner: None, seconds: 1, error: None }];
+        bench.value = Some(4200.0);
+        let b = from_report(&bench).remove(0);
+        assert_eq!((b.kind, b.value), (TestKind::Benchmark, Some(4200.0)));
         let score: Score = serde_json::from_value(serde_json::json!({
             "benchmark": "rcl4", "contender": { "kind": "bot", "id": "tooangel" }, "label": "TooAngel", "version": "1.2",
             "room": "W1N1", "target_rcl": 4, "median": 4000, "date": 3, "tick_duration": null,
@@ -408,6 +480,6 @@ mod tests {
         assert_eq!((da.bot.as_deref(), da.ok, da.note.as_str()), (Some("mine:mybot"), true, "won 2–1 (1 drawn) against TooAngel 1.5"));
         assert_eq!((db.bot.as_deref(), db.ok, db.note.as_str()), (Some("bot:tooangel"), false, "lost 1–2 (1 drawn) against mybot abc"));
         let z = from_score(&score);
-        assert_eq!((z.bot.as_deref(), z.ok, z.value, z.note.as_str()), (Some("bot:tooangel"), true, Some(4000), "1/1 runs reached RCL 4"));
+        assert_eq!((z.bot.as_deref(), z.ok, z.value, z.note.as_str()), (Some("bot:tooangel"), true, Some(4000.0), "1/1 runs reached RCL 4"));
     }
 }

@@ -30,10 +30,9 @@ export async function maybeSelftest() {
   if (await invoke<boolean>('dev_bench_only').catch(() => false)) {
     const { bench } = await import('./api');
     await step('bots_list', bench.bots, (b) => b.map((x) => `${x.entry.id}:${x.installed ? x.installed.version : 'no'}:copyleft=${x.copyleft}`));
-    await step('bench_list', bench.list, (b) => b.map((x) => `${x.spec.name}:results=${x.results}:best=${x.best?.label ?? '-'}`));
-    await step('bench_scores rcl2', () => bench.scores('rcl2'), (s) => s.map((x) => `${x.label}:${x.median}:${x.room}`));
+    await step('bench scenarios listed', () => invoke<{ name: string; kind: string; runs: number }[]>('scenario_list', { bot: null }), (l) => l.filter((x) => x.kind !== 'scenario').map((x) => `${x.name}:${x.kind}:${x.runs}`));
+    await step('results_board rcl2', () => invoke<{ rows: unknown[] }>('results_board', { name: 'rcl2' }), (b) => ({ rows: b.rows.length }));
     await step('bench_server_status', bench.server);
-    await step('bench_run without contenders refused', () => bench.run('rcl2', []));
     await step('links_list', () => invoke<{ groups: { name: string; links: unknown[] }[]; problem: string | null }>('links_list'), (v) => ({ groups: v.groups.map((g) => `${g.name}:${g.links.length}`), problem: v.problem }));
     await step('api_examples', () => invoke<{ examples: Record<string, string[]>; fetched: number; problem?: string | null }>('api_examples', { refresh: false }), (v) => ({ anchors: Object.keys(v.examples).length, moveTo: v.examples['Creep.moveTo']?.length, problem: v.problem ?? null }));
     await step('bot_detect folder', () => invoke('bot_detect', { input: '/definitely/not/here' }));

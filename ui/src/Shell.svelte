@@ -16,9 +16,7 @@
   import Help from './Help.svelte';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
-  import Highscores from './Highscores.svelte';
   import Results from './Results.svelte';
-  import Duels from './Duels.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
   import { scope, loadProfiles as loadScope, pickProfile, loadShards, inUse, multi, colorOf, jumpToMemory } from './scope.svelte';
@@ -61,8 +59,10 @@
 
   let tab = $state('control');
   // Tests: results of scenarios and benchmarks, then each to run.
-  type TestsPart = 'results' | 'scenarios' | 'benchmarks' | 'duels';
-  let testsPart = $state<TestsPart>((localStorage.getItem('stillsuit.testsPart') as TestsPart) ?? 'results');
+  type TestsPart = 'results' | 'scenarios';
+  // Benchmarks and duels were parts of their own; they are scenarios now.
+  const savedPart = localStorage.getItem('stillsuit.testsPart');
+  let testsPart = $state<TestsPart>(savedPart === 'results' ? 'results' : savedPart ? 'scenarios' : 'results');
   $effect(() => localStorage.setItem('stillsuit.testsPart', testsPart));
   let settingsSection = $state<'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
@@ -185,33 +185,26 @@
       <div class="pane">
         <div class="parts" role="tablist" aria-label="Tests">
           <button role="tab" aria-selected={testsPart === 'results'} class:active={testsPart === 'results'} onclick={() => (testsPart = 'results')}
-            title="Results of scenarios and benchmarks, by bot and by test">Results</button>
+            title="Results of all tests, by bot and by test">Results</button>
           <button role="tab" aria-selected={testsPart === 'scenarios'} class:active={testsPart === 'scenarios'} onclick={() => (testsPart = 'scenarios')}
-            title="Run, make and edit scenarios">Scenarios</button>
-          <button role="tab" aria-selected={testsPart === 'benchmarks'} class:active={testsPart === 'benchmarks'} onclick={() => (testsPart = 'benchmarks')}
-            title="Run benchmarks on the benchmark server">Benchmarks</button>
-          <button role="tab" aria-selected={testsPart === 'duels'} class:active={testsPart === 'duels'} onclick={() => (testsPart = 'duels')}
-            title="Two bots against each other on the benchmark server">Duels</button>
+            title="Run, make and edit scenarios: in the world, benchmarks and duels">Scenarios</button>
         </div>
       {#if testsPart === 'results'}
         <Results />
-      {:else if testsPart === 'benchmarks'}
-        <Highscores />
-      {:else if testsPart === 'duels'}
-        <Duels />
       {:else}
       <div class="narrow">
         {#if locals.length}
-          <label class="pick">Run on
+          <label class="pick">World of
             <select bind:value={scenarioProfile}>
               {#each locals as p (p.name)}<option value={p.name}>{p.name} · {p.url}</option>{/each}
             </select>
           </label>
-          <Scenarios profile={scenarioProfile} local={true} onprofile={showProfile} onbots={() => (tab = 'bots')} />
         {:else}
-          <p class="muted">Scenarios change the world, so they run only on local test servers. Add a local profile in
-            <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
+          <p class="muted small">Scenarios in the world change it, so they run only on local test servers: add a local profile in
+            <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.
+            Benchmarks and duels run on the benchmark server without one.</p>
         {/if}
+        <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} onprofile={showProfile} onbots={() => (tab = 'bots')} />
       </div>
       {/if}
       </div>

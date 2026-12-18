@@ -1,0 +1,23 @@
+# A short benchmark: from a fresh spawn to RCL 2, on the benchmark server.
+name = "rcl2"
+about = "From a fresh spawn to RCL 2 (short)"
+place = "bench"
+rooms = { count = 1 }
+runs = 1
+ticks = 5000
+tick_duration = 50
+sample_every = 5
+deploy = false
+
+[[player]]
+name = "Bot"
+room = "@room1"
+bot = "zeswarm"
+code = "@profile"
+
+[[check]]
+name = "RCL"
+room = "@room1"
+rcl = true
+expect = ">= 2"
+stop = true

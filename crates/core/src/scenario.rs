@@ -1,7 +1,11 @@
-//! Scenarios: repeatable test runs on a local private server. A TOML file sets up players (foreign bots or
-//! test code), deploys your code, runs console or server-CLI steps at given ticks, samples checks, and ends
-//! after a number of ticks or when a `stop` check holds. Every run is saved as a JSON report, so runs before
-//! and after a code change can be compared.
+//! Scenarios: repeatable tests. A TOML file sets up players (foreign bots or test code), deploys your code, runs
+//! console or server-CLI steps at given ticks, samples checks, and ends after a number of ticks or when a `stop`
+//! check holds. Every run is saved as a JSON report, so runs before and after a code change can be compared.
+//!
+//! Where: `place = "world"` (the default) is your local server's world, with your player. `place = "bench"` is the
+//! benchmark server: fresh start rooms (`rooms = { count, distance }`, chosen once and kept, `@room1`… in the file),
+//! players only, reset before each run; with `runs` several times. That is what benchmarks (a measured value: `score`,
+//! `better`) and duels (`duel = true`: `@profile` against `@opponent`) are; one format, one runner (#55).
 //!
 //! ```toml
 //! name = "tower-target"
@@ -69,6 +73,43 @@ fn default_sample() -> u64 {
 fn yes() -> bool {
     true
 }
+fn one() -> u8 {
+    1
+}
+
+/// Where a scenario runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    /// The local server's world (a local profile), with your player.
+    #[default]
+    World,
+    /// The benchmark server: fresh start rooms, players only.
+    Bench,
+}
+
+/// Which way a scenario's value is better.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum Better {
+    #[default]
+    Lower,
+    Higher,
+}
+
+/// Start rooms on the benchmark server: free rooms with a controller and two sources, `distance` rooms apart.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(deny_unknown_fields)]
+pub struct AutoRooms {
+    #[serde(default = "one")]
+    pub count: u8,
+    /// Rooms between neighbouring start rooms (1: they share a side); none: any free rooms.
+    #[serde(default)]
+    pub distance: Option<u8>,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -94,6 +135,23 @@ pub struct Scenario {
     pub steps: Vec<Step>,
     #[serde(default, rename = "check")]
     pub checks: Vec<CheckSpec>,
+    #[serde(default)]
+    pub place: Place,
+    /// How often to run it (bench); the value of the scenario is then the median of the passed runs.
+    #[serde(default = "one")]
+    pub runs: u8,
+    /// A run's value: "ticks" (until a stop check held; the default) or a check's name (its value at the end).
+    #[serde(default)]
+    pub score: Option<String>,
+    #[serde(default)]
+    pub better: Better,
+    /// Bench: the start rooms, `@room1`, `@room2`… in players, checks and steps.
+    #[serde(default)]
+    pub rooms: Option<AutoRooms>,
+    /// Bench: two bots, the players with code `@profile` (A) and `@opponent` (B). They swap rooms every run; out is
+    /// who has no spawn left, and when the ticks run out the higher GCL wins.
+    #[serde(default)]
+    pub duel: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -238,6 +296,14 @@ impl Scenario {
         Self::parse(&text, path)
     }
 
+    /// A room in the file: a room name, or on the bench `@room1`… up to the number of start rooms.
+    fn valid_room(&self, room: &str) -> bool {
+        match room.strip_prefix("@room").and_then(|n| n.parse::<u8>().ok()) {
+            Some(n) => self.place == Place::Bench && n >= 1 && n <= self.rooms.as_ref().map_or(0, |r| r.count),
+            None => valid_room_name(room),
+        }
+    }
+
     fn validate(&self) -> Result<()> {
         let bad = |m: String| Err(Error::Profile(m));
         if !valid_name(&self.name) {
@@ -246,9 +312,48 @@ impl Scenario {
         if self.ticks == 0 || self.sample_every == 0 {
             return bad("ticks and sample_every must be above 0".into());
         }
+        if self.runs == 0 || self.runs > 10 {
+            return bad("runs: 1 to 10".into());
+        }
+        if let Some(r) = &self.rooms {
+            if self.place != Place::Bench || !(1..=4).contains(&r.count) || r.distance.is_some_and(|d| !(1..=5).contains(&d)) {
+                return bad("rooms: only with place = \"bench\"; count 1–4, distance 1–5".into());
+            }
+        }
+        if let Some(sc) = &self.score {
+            if sc != "ticks" && !self.checks.iter().any(|c| &c.name == sc) {
+                return bad(format!("score {sc:?}: \"ticks\" or the name of a check"));
+            }
+        }
         for p in &self.players {
-            if !valid_name(&p.name) || !valid_room_name(&p.room) || !valid_name(&p.bot) {
+            if !valid_name(&p.name) || !self.valid_room(&p.room) || !valid_name(&p.bot) {
                 return bad(format!("player {:?}: check name, room and bot", p.name));
+            }
+            if p.code.as_deref() == Some("@opponent") && !self.duel {
+                return bad(format!("player {:?}: code = \"@opponent\" is for duels (duel = true)", p.name));
+            }
+        }
+        if self.place == Place::Bench {
+            // The benchmark server has no player of yours: no upload, nothing that needs your login or yourself.
+            if self.deploy || self.restore {
+                return bad("place = \"bench\": deploy and restore are for the world (set deploy = false)".into());
+            }
+            if self.steps.iter().any(|s| s.console.is_some()) {
+                return bad("place = \"bench\": console steps need your player; use cli steps".into());
+            }
+            for c in &self.checks {
+                if c.errors || c.event.is_some() || c.console.is_some() || c.memory.is_some() || c.count.as_ref().is_some_and(|n| n.user.as_deref() == Some("me")) {
+                    return bad(format!("check {:?}: on the bench there is no player of yours (count, rcl, and players by name)", c.name));
+                }
+            }
+            if self.players.is_empty() {
+                return bad("place = \"bench\": give at least one player".into());
+            }
+        }
+        if self.duel {
+            let n = |code: &str| self.players.iter().filter(|p| p.code.as_deref() == Some(code)).count();
+            if self.place != Place::Bench || n("@profile") != 1 || n("@opponent") != 1 {
+                return bad("duel = true: place = \"bench\" and one player each with code \"@profile\" and \"@opponent\"".into());
             }
         }
         for s in &self.steps {
@@ -262,7 +367,7 @@ impl Scenario {
             if kinds.iter().filter(|k| **k).count() != 1 {
                 return bad(format!("check {:?}: give exactly one of count, rcl, errors, event, console, memory", c.name));
             }
-            if (c.count.is_some() || c.rcl) && !c.room.as_deref().is_some_and(valid_room_name) {
+            if (c.count.is_some() || c.rcl) && !c.room.as_deref().is_some_and(|r| self.valid_room(r)) {
                 return bad(format!("check {:?}: needs a room", c.name));
             }
             if let Some(re) = &c.console {
@@ -270,6 +375,41 @@ impl Scenario {
             }
         }
         Ok(())
+    }
+}
+
+impl Scenario {
+    /// The scenario with its start rooms filled in (`@room1` → `rooms[0]`, …) and, on the bench, its players named
+    /// `Bench…`: the bench's reset removes those, should a run leave one behind. Checks follow the new names.
+    pub(crate) fn placed(&self, rooms: &[String]) -> Scenario {
+        let fill = |t: &str| rooms.iter().enumerate().rev().fold(t.to_string(), |t, (i, r)| t.replace(&format!("@room{}", i + 1), r));
+        let bench = self.place == Place::Bench;
+        let renamed = |n: &str| if bench && !n.starts_with("Bench") { format!("Bench{n}") } else { n.to_string() };
+        let mut sc = self.clone();
+        for p in &mut sc.players {
+            p.room = fill(&p.room);
+            p.name = renamed(&p.name);
+        }
+        for c in &mut sc.checks {
+            c.room = c.room.as_deref().map(fill);
+            if let Some(n) = &mut c.count {
+                if let Some(u) = &n.user {
+                    if self.players.iter().any(|p| &p.name == u) {
+                        n.user = Some(renamed(u));
+                    }
+                }
+            }
+        }
+        for st in &mut sc.steps {
+            st.console = st.console.as_deref().map(fill);
+            st.cli = st.cli.as_deref().map(fill);
+        }
+        sc
+    }
+
+    /// The bots a run needs: the bot under test (`@profile`, or an upload), and a duel's opponent.
+    pub fn needs_opponent(&self) -> bool {
+        self.duel
     }
 }
 
@@ -281,6 +421,9 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("fresh-start.toml", include_str!("../../../scenarios/fresh-start.toml")),
     ("raid-drain.toml", include_str!("../../../scenarios/raid-drain.toml")),
     ("keeper-gap.toml", include_str!("../../../scenarios/keeper-gap.toml")),
+    ("rcl4.toml", include_str!("../../../scenarios/rcl4.toml")),
+    ("rcl2.toml", include_str!("../../../scenarios/rcl2.toml")),
+    ("duel-near.toml", include_str!("../../../scenarios/duel-near.toml")),
 ];
 
 /// Copies the examples into `<config>/scenarios`, keeping files that exist. Returns the files written.
@@ -333,9 +476,32 @@ fn toml_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// Benchmark and duel files of before (`<config>/benchmarks`, `<config>/duels`) become scenarios in [`own_dir`],
+/// once: a file is written only when none of that name is there. The old files are left as they are (no longer
+/// read). Returns the files written.
+pub fn adopt_legacy() -> Vec<PathBuf> {
+    let specs: Vec<(String, String)> = crate::benchmark::legacy_specs()
+        .into_iter()
+        .map(|b| (b.name.clone(), b.to_scenario()))
+        .chain(crate::duel::legacy_specs().into_iter().map(|d| (d.name.clone(), d.to_scenario())))
+        .collect();
+    let mut written = Vec::new();
+    for (name, text) in specs {
+        let p = own_dir().join(format!("{name}.toml"));
+        if p.exists() || std::fs::create_dir_all(own_dir()).is_err() {
+            continue;
+        }
+        if std::fs::write(&p, text).is_ok() {
+            written.push(p);
+        }
+    }
+    written
+}
+
 /// The scenarios: yours (`scenarios/` in the config folder), those in the given extra folders, then the shipped
 /// examples, except those one of yours replaces (same name or file name).
 pub fn list(extra: &[PathBuf]) -> Vec<Listed> {
+    adopt_legacy();
     let mut out: Vec<Listed> = std::iter::once(own_dir())
         .chain(extra.iter().cloned())
         .flat_map(|d| toml_files(&d))
@@ -369,8 +535,15 @@ sample_every = 10            # seconds between checks
 tick_duration = 200          # ms per tick during the run
 deploy = true                # upload the bot picked for the run first
 restore = false              # true: put the world back after the run
+# On the benchmark server instead (a benchmark or duel; no deploy/restore there):
+# place = "bench"            # rooms are "@room1", "@room2", … picked once, reset each run
+# rooms = { count = 2, distance = 2 }
+# runs = 3                   # the value: median of the passed runs
+# score = "RCL"              # a check's value instead of the ticks
+# better = "lower"           # or "higher"
+# duel = true                # code "@profile" (A) against code "@opponent" (B)
 
-[[player]]                   # another player, any number
+[[player]]                 # another player, any number
 name = "Target"
 room = "W1N3"
 bot = "zeswarm"              # a bot AI the server has
@@ -601,6 +774,64 @@ pub struct Report {
     /// The snapshot the world was put back to after the run (none: the run's changes stay).
     #[serde(default)]
     pub restored: Option<String>,
+    #[serde(default)]
+    pub place: Place,
+    /// A duel's second bot (B; `played` is A).
+    #[serde(default)]
+    pub opponent: Option<Played>,
+    /// Every run (one in the world; `runs` on the bench). The fields above describe the last one.
+    #[serde(default)]
+    pub runs: Vec<RunOutcome>,
+    /// The scenario's value: the run's (see `score`), or the median of the passed runs; none when it failed.
+    #[serde(default)]
+    pub value: Option<f64>,
+    #[serde(default)]
+    pub better: Better,
+    /// A duel's score: runs won by A and by B, and drawn.
+    #[serde(default)]
+    pub duel: Option<DuelScore>,
+}
+
+/// One run of a scenario.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RunOutcome {
+    /// The start rooms (bench), in order; in a duel A's room first.
+    pub rooms: Vec<String>,
+    pub ok: bool,
+    pub ticks: u64,
+    pub ended_by: String,
+    pub value: Option<f64>,
+    /// Duels: "a", "b", or none (a draw, or an error).
+    pub winner: Option<String>,
+    pub seconds: u64,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct DuelScore {
+    pub a: u32,
+    pub b: u32,
+    pub draws: u32,
+}
+
+/// A run's value: ticks until a stop check held (`score` unset or "ticks"), or a check's value at the end.
+pub fn run_value(sc: &Scenario, ended_by: &str, ticks: u64, checks: &[CheckResult]) -> Option<f64> {
+    match sc.score.as_deref() {
+        None | Some("ticks") => ended_by.starts_with("stop").then_some(ticks as f64),
+        Some(name) => checks.iter().find(|c| c.name == name).and_then(|c| c.value.as_f64()),
+    }
+}
+
+/// The median of the values of the passed runs, when more than half passed (as benchmarks had it).
+pub fn median_value(runs: &[RunOutcome]) -> Option<f64> {
+    let mut v: Vec<f64> = runs.iter().filter(|r| r.ok).filter_map(|r| r.value).collect();
+    if v.is_empty() || v.len() * 2 <= runs.len() {
+        return None;
+    }
+    v.sort_by(|a, b| a.total_cmp(b));
+    Some(if v.len() % 2 == 1 { v[v.len() / 2] } else { (v[v.len() / 2 - 1] + v[v.len() / 2]) / 2.0 })
 }
 
 pub fn reports_dir(scenario: &str) -> PathBuf {
@@ -744,8 +975,15 @@ impl Ctx<'_> {
     }
 
     /// Creates a test player; returns its user id. `code`: a file next to the scenario, `@profile` (the bot under
-    /// test, `under_test`) or `@bot:<id>` (a fetched bot from the catalogue).
-    pub(crate) async fn create_player(&self, p: &PlayerSpec, base: &Path, under_test: Option<&serde_json::Map<String, Value>>, log: &mut impl FnMut(&str)) -> Result<String> {
+    /// test, `under_test`), `@opponent` (a duel's second bot) or `@bot:<id>` (a fetched bot from the catalogue).
+    pub(crate) async fn create_player(
+        &self,
+        p: &PlayerSpec,
+        base: &Path,
+        under_test: Option<&serde_json::Map<String, Value>>,
+        opponent: Option<&serde_json::Map<String, Value>>,
+        log: &mut impl FnMut(&str),
+    ) -> Result<String> {
         let objects = self.objects(&p.room).await?;
         let ctl = objects.iter().find(|o| o["type"] == "controller").ok_or_else(|| Error::Command(format!("{} has no controller", p.room)))?;
         if ctl["user"].is_string() || ctl["reservation"].is_object() {
@@ -766,6 +1004,8 @@ impl Ctx<'_> {
         if let Some(code) = &p.code {
             let modules = if code == "@profile" {
                 under_test.cloned().ok_or_else(|| Error::Profile("code = \"@profile\": pick a bot for the run".into()))?
+            } else if code == "@opponent" {
+                opponent.cloned().ok_or_else(|| Error::Profile("code = \"@opponent\": pick the second bot for the duel".into()))?
             } else if let Some(id) = code.strip_prefix("@bot:") {
                 crate::bots::load_modules(id)?
             } else {
@@ -848,6 +1088,121 @@ impl Ctx<'_> {
     }
 }
 
+/// What watching a run gave.
+pub(crate) struct Watched {
+    pub(crate) samples: Vec<Sample>,
+    pub(crate) last: Vec<Value>,
+    pub(crate) specs: Vec<Expect>,
+    pub(crate) ended_by: String,
+    /// Duels: 'a', 'b', or none (a draw).
+    pub(crate) winner: Option<char>,
+    pub(crate) gcl: (u64, u64),
+}
+
+/// One CLI expression: spawns and GCL (control points) of two players, `[[spawns, gcl], [spawns, gcl]]`.
+fn duel_look(a: &str, b: &str) -> String {
+    format!(
+        "Promise.all([{a}, {b}].map((id) => Promise.all([storage.db['rooms.objects'].find({{ type: 'spawn', user: id }}), storage.db.users.findOne({{ _id: id }})]).then(([s, u]) => [s.length, (u && u.gcl) || 0])))",
+        a = js(a),
+        b = js(b)
+    )
+}
+
+/// Watches a run from tick 0: steps at their ticks, a sample of every check every `sample_every` seconds, until a
+/// stop check holds, the ticks are up, or (`duel`: the two players' ids) one side has no spawn left.
+pub(crate) async fn watch(
+    ctx: &Ctx<'_>,
+    sc: &Scenario,
+    session: Option<&Session>,
+    events: &Arc<Mutex<Vec<(u64, Event)>>>,
+    tick_now: &AtomicU64,
+    duel: Option<(&str, &str)>,
+    log: &mut (impl FnMut(&str) + Send),
+) -> Result<Watched> {
+    let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
+    let t0 = game_time().await?;
+    let clock = Instant::now();
+    let deadline = clock + Duration::from_secs(sc.ticks * 5 + 300);
+    let specs: Vec<Expect> = sc.checks.iter().map(|c| parse_expect(&c.expect)).collect::<Result<_>>()?;
+    let mut done = vec![false; sc.steps.len()];
+    let mut samples = Vec::new();
+    let mut last: Vec<Value>;
+    let ended_by;
+    let mut winner = None;
+    let mut gcl = (0, 0);
+    loop {
+        let tick = game_time().await?.saturating_sub(t0);
+        tick_now.store(tick, Ordering::Relaxed);
+        for (i, s) in sc.steps.iter().enumerate() {
+            if done[i] || s.at > tick {
+                continue;
+            }
+            done[i] = true;
+            if let Some(c) = &s.console {
+                session.ok_or_else(|| Error::Profile("console steps need your player".into()))?.console(c).await?;
+                log(&format!("tick {tick}: console {c}"));
+            } else if let Some(c) = &s.cli {
+                let out = cli_run(&ctx.cli, cli_command(c, &ctx.me_id)).await?;
+                log(&format!("tick {tick}: cli → {}", out.chars().take(120).collect::<String>()));
+            }
+            events.lock().unwrap().push((tick, Event::new(Source::Server, "step", None, format!("step at {}", s.at))));
+        }
+        let snapshot = events.lock().unwrap().clone();
+        let mut values = Vec::new();
+        for c in &sc.checks {
+            values.push(ctx.value(c, &snapshot).await.unwrap_or_else(|e| json!(format!("error: {e}"))));
+        }
+        let summary: Vec<String> = sc.checks.iter().zip(&values).map(|(c, v)| format!("{}={}", c.name, v)).collect();
+        log(&format!("tick {tick}: {}", summary.join(", ")));
+        samples.push(Sample { tick, values: values.clone() });
+        last = values;
+        if let Some((a, b)) = duel {
+            let v = cli_json(&ctx.cli, duel_look(a, b)).await?;
+            let n = |i: usize, j: usize| v[i][j].as_f64().unwrap_or(0.0) as u64;
+            let (sa, ga, sb, gb) = (n(0, 0), n(0, 1), n(1, 0), n(1, 1));
+            gcl = (ga, gb);
+            let out = tick >= sc.ticks || Instant::now() > deadline;
+            if let Some((w, by)) = crate::duel::decide(sa, sb, ga, gb, out) {
+                winner = w;
+                ended_by = format!("duel: {by}");
+                break;
+            }
+            log(&format!("tick {tick}: spawns {sa}:{sb}, GCL {ga}:{gb}"));
+        }
+        if let Some(c) = sc.checks.iter().zip(&specs).zip(&last).find(|((c, e), v)| c.stop && holds(e, v)).map(|((c, _), _)| c) {
+            ended_by = format!("stop: {}", c.name);
+            break;
+        }
+        if tick >= sc.ticks {
+            ended_by = "ticks".to_string();
+            break;
+        }
+        if Instant::now() > deadline {
+            ended_by = "time limit (server too slow)".to_string();
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(sc.sample_every)).await;
+    }
+    Ok(Watched { samples, last, specs, ended_by, winner, gcl })
+}
+
+/// The checks' results at the end of a run (`always` ones: the first sample where they broke, if any).
+pub(crate) fn check_results(sc: &Scenario, samples: &[Sample], last: Vec<Value>, specs: &[Expect]) -> Vec<CheckResult> {
+    sc.checks
+        .iter()
+        .zip(specs)
+        .zip(last)
+        .enumerate()
+        .map(|(i, ((c, e), v))| {
+            let broken = c.always.then(|| samples.iter().find_map(|s: &Sample| s.values.get(i).filter(|v| !holds(e, v)).cloned())).flatten();
+            match broken {
+                Some(bad) => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: false, value: bad },
+                None => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: holds(e, &v), value: v },
+            }
+        })
+        .collect()
+}
+
 fn now_unix() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -872,16 +1227,23 @@ pub fn snapshot_name(scenario: &str) -> String {
 /// Runs a scenario on a local profile. `bot`: what plays as your player (and as players with `code = "@profile"`);
 /// without one, the bot the profile suggests for deploy. `restore`: put the world back afterwards (none: as the
 /// scenario says).
+/// Runs a scenario: in the world of a local profile (`name`, `profile`), or on the benchmark server (`place =
+/// "bench"`; the profile is not used). `bot`: the bot picked for the run; `opponent`: a duel's second bot.
+#[allow(clippy::too_many_arguments)]
 pub async fn run(
     path: &Path,
     name: &str,
     profile: &Profile,
     bot: Option<crate::mybots::BotRef>,
+    opponent: Option<crate::mybots::BotRef>,
     restore: Option<bool>,
     secrets: Arc<dyn SecretStore>,
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
     let sc = Scenario::load(path)?;
+    if sc.place == Place::Bench {
+        return crate::bench_run::run(path, sc, bot, opponent, secrets, log).await;
+    }
     let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
     if profile.kind != Kind::Local {
         return Err(Error::Profile(format!("scenarios change the world; profile {name} is not local")));
@@ -952,7 +1314,7 @@ pub async fn run(
             }
         }
         for p in &sc.players {
-            ctx.create_player(p, &base, code.as_ref().map(|c| &c.modules), &mut log).await?;
+            ctx.create_player(p, &base, code.as_ref().map(|c| &c.modules), None, &mut log).await?;
             created.push(p);
         }
         if let Some(d) = sc.tick_duration {
@@ -961,56 +1323,8 @@ pub async fn run(
         }
         // Give the monitor a moment to connect before tick 0.
         tokio::time::sleep(Duration::from_secs(2)).await;
-
-        let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
-        let t0 = game_time().await?;
-        let deadline = clock + Duration::from_secs(sc.ticks * 5 + 300);
-        let specs: Vec<Expect> = sc.checks.iter().map(|c| parse_expect(&c.expect)).collect::<Result<_>>()?;
-        let mut done = vec![false; sc.steps.len()];
-        let mut samples = Vec::new();
-        let mut last: Vec<Value>;
-        let ended_by;
-        loop {
-            let tick = game_time().await?.saturating_sub(t0);
-            tick_now.store(tick, Ordering::Relaxed);
-            for (i, s) in sc.steps.iter().enumerate() {
-                if done[i] || s.at > tick {
-                    continue;
-                }
-                done[i] = true;
-                if let Some(c) = &s.console {
-                    session.console(c).await?;
-                    log(&format!("tick {tick}: console {c}"));
-                } else if let Some(c) = &s.cli {
-                    let out = cli_run(&ctx.cli, cli_command(c, &ctx.me_id)).await?;
-                    log(&format!("tick {tick}: cli → {}", out.chars().take(120).collect::<String>()));
-                }
-                events.lock().unwrap().push((tick, Event::new(Source::Server, "step", None, format!("step at {}", s.at))));
-            }
-            let snapshot = events.lock().unwrap().clone();
-            let mut values = Vec::new();
-            for c in &sc.checks {
-                values.push(ctx.value(c, &snapshot).await.unwrap_or_else(|e| json!(format!("error: {e}"))));
-            }
-            let summary: Vec<String> = sc.checks.iter().zip(&values).map(|(c, v)| format!("{}={}", c.name, v)).collect();
-            log(&format!("tick {tick}: {}", summary.join(", ")));
-            samples.push(Sample { tick, values: values.clone() });
-            last = values;
-            if let Some(c) = sc.checks.iter().zip(&specs).zip(&last).find(|((c, e), v)| c.stop && holds(e, v)).map(|((c, _), _)| c) {
-                ended_by = format!("stop: {}", c.name);
-                break;
-            }
-            if tick >= sc.ticks {
-                ended_by = "ticks".to_string();
-                break;
-            }
-            if Instant::now() > deadline {
-                ended_by = "time limit (server too slow)".to_string();
-                break;
-            }
-            tokio::time::sleep(Duration::from_secs(sc.sample_every)).await;
-        }
-        Ok::<_, Error>((samples, last, specs, ended_by))
+        let w = watch(&ctx, &sc, Some(&session), &events, &tick_now, None, &mut log).await?;
+        Ok::<_, Error>((w.samples, w.last, w.specs, w.ended_by))
     };
     let outcome = body.await;
 
@@ -1058,21 +1372,7 @@ pub async fn run(
         .collect();
     let (samples, checks, ended_by, error) = match outcome {
         Ok((samples, last, specs, ended_by)) => {
-            let checks = sc
-                .checks
-                .iter()
-                .zip(&specs)
-                .zip(last)
-                .enumerate()
-                .map(|(i, ((c, e), v))| {
-                    // `always`: the first sample where it did not hold, if any, is the result.
-                    let broken = c.always.then(|| samples.iter().find_map(|s: &Sample| s.values.get(i).filter(|v| !holds(e, v)).cloned())).flatten();
-                    match broken {
-                        Some(bad) => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: false, value: bad },
-                        None => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: holds(e, &v), value: v },
-                    }
-                })
-                .collect();
+            let checks = check_results(&sc, &samples, last, &specs);
             (samples, checks, ended_by, None)
         }
         Err(e) => (vec![], vec![], "error".to_string(), Some(e.to_string())),
@@ -1083,6 +1383,8 @@ pub async fn run(
         (None, true) => None,
     };
     let ok = error.is_none() && checks.iter().all(|c: &CheckResult| c.ok);
+    let value = if ok { run_value(&sc, &ended_by, ticks_run, &checks) } else { None };
+    let ended_by_copy = ended_by.clone();
     let report = Report {
         scenario: sc.name.clone(),
         file: path.display().to_string(),
@@ -1098,8 +1400,14 @@ pub async fn run(
         checks,
         samples,
         events: event_lines,
-        error,
+        error: error.clone(),
         restored,
+        place: Place::World,
+        opponent: None,
+        runs: vec![RunOutcome { rooms: vec![], ok, ticks: ticks_run, ended_by: ended_by_copy, value, winner: None, seconds: clock.elapsed().as_secs(), error }],
+        value,
+        better: sc.better,
+        duel: None,
     };
     save_report(&report)?;
     Ok(report)
@@ -1166,10 +1474,8 @@ mod editing_tests {
         std::env::set_var("STILLSUIT_DATA_DIR", data.path());
         let names = |l: &[Listed]| l.iter().map(|x| (x.scenario.as_ref().unwrap().name.clone(), x.shipped)).collect::<Vec<_>>();
         let all = list(&[]);
-        assert_eq!(
-            names(&all),
-            [("fresh-start".into(), true), ("keeper-gap".into(), true), ("raid-drain".into(), true), ("smoke".into(), true), ("tower-target".into(), true)]
-        );
+        let shipped = ["duel-near", "fresh-start", "keeper-gap", "raid-drain", "rcl2", "rcl4", "smoke", "tower-target"];
+        assert_eq!(names(&all), shipped.map(|n| (n.to_string(), true)));
         create("smoke", template("smoke").unwrap(), None).unwrap();
         create("mine", EMPTY, None).unwrap();
         let all = list(&[]);
@@ -1178,12 +1484,24 @@ mod editing_tests {
             [
                 ("mine".into(), false),
                 ("smoke".into(), false),
+                ("duel-near".into(), true),
                 ("fresh-start".into(), true),
                 ("keeper-gap".into(), true),
                 ("raid-drain".into(), true),
+                ("rcl2".into(), true),
+                ("rcl4".into(), true),
                 ("tower-target".into(), true)
             ]
         );
+        // A benchmark file of before becomes one of your scenarios, once; the old file stays.
+        let old = cfg.path().join("benchmarks");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("rcl6.toml"), "name='rcl6'\nroom='auto'\ntarget_rcl=6\nmax_ticks=90000\nruns=1").unwrap();
+        let all = list(&[]);
+        let rcl6 = all.iter().find(|l| l.scenario.as_ref().is_ok_and(|s| s.name == "rcl6")).expect("adopted");
+        assert!(!rcl6.shipped && rcl6.scenario.as_ref().unwrap().place == Place::Bench);
+        assert!(old.join("rcl6.toml").exists());
+        assert!(adopt_legacy().is_empty(), "only once");
         std::env::remove_var("STILLSUIT_CONFIG_DIR");
         std::env::remove_var("STILLSUIT_DATA_DIR");
     }
@@ -1284,13 +1602,60 @@ expect = "== 0"
             error: None,
             restored: None,
             played: Some(Played { key: "mine:a".into(), label: "a".into(), version: "abc1234".into() }),
+            place: Place::Bench,
+            opponent: None,
+            runs: vec![RunOutcome { rooms: vec!["W1N1".into()], ok: true, ticks: 10, ended_by: "ticks".into(), value: None, winner: None, seconds: 3, error: None }],
+            value: Some(10.0),
+            better: Better::Higher,
+            duel: Some(DuelScore { a: 1, b: 0, draws: 1 }),
         };
         let text = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Report>(&text).unwrap(), r);
         // Reports from before `played` and `restored` still read.
         let mut old: Value = serde_json::from_str(&text).unwrap();
-        old.as_object_mut().unwrap().retain(|k, _| k != "played" && k != "restored");
+        old.as_object_mut().unwrap().retain(|k, _| !["played", "restored", "place", "opponent", "runs", "value", "better", "duel"].contains(&k.as_str()));
         let old: Report = serde_json::from_value(old).unwrap();
-        assert_eq!(old.played, None);
+        assert_eq!((old.played, old.place, old.runs.len(), old.better), (None, Place::World, 0, Better::Lower));
+    }
+
+    fn bench(extra: &str) -> std::result::Result<Scenario, String> {
+        let text = format!("name = \"b\"\nplace = \"bench\"\nticks = 100\ndeploy = false\nrooms = {{ count = 2, distance = 2 }}\n{extra}");
+        Scenario::parse(&text, Path::new("t")).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn bench_format() {
+        let players = "[[player]]\nname = \"A\"\nroom = \"@room1\"\nbot = \"zeswarm\"\ncode = \"@profile\"\n[[player]]\nname = \"B\"\nroom = \"@room2\"\nbot = \"zeswarm\"\ncode = \"@opponent\"\n";
+        let ok = bench(&format!("duel = true\nruns = 2\n{players}[[check]]\nname = \"towers\"\nroom = \"@room2\"\ncount = {{ type = \"tower\", user = \"B\" }}\nexpect = \">= 0\"\n[[step]]\nat = 5\ncli = 'x(\"@room1\")'\n")).unwrap();
+        // Rooms filled in, players named Bench…, checks follow the names.
+        let p = ok.placed(&["W1N1".into(), "W3N1".into()]);
+        assert_eq!((p.players[0].name.as_str(), p.players[0].room.as_str(), p.players[1].room.as_str()), ("BenchA", "W1N1", "W3N1"));
+        assert_eq!(p.checks[0].room.as_deref(), Some("W3N1"));
+        assert_eq!(p.checks[0].count.as_ref().unwrap().user.as_deref(), Some("BenchB"));
+        assert_eq!(p.steps[0].cli.as_deref(), Some("x(\"W1N1\")"));
+        // What the bench refuses.
+        assert!(bench("[[player]]\nname = \"A\"\nroom = \"@room3\"\nbot = \"zeswarm\"\n").unwrap_err().contains("player"));
+        assert!(bench(players).unwrap_err().contains("@opponent"), "@opponent needs duel = true");
+        assert!(bench("deploy = true\n[[player]]\nname = \"A\"\nroom = \"@room1\"\nbot = \"zeswarm\"\n").is_err());
+        assert!(bench("[[player]]\nname = \"A\"\nroom = \"@room1\"\nbot = \"zeswarm\"\n[[check]]\nname = \"e\"\nerrors = true\nexpect = \"== 0\"\n").unwrap_err().contains("no player of yours"));
+        assert!(bench("score = \"nope\"\n[[player]]\nname = \"A\"\nroom = \"@room1\"\nbot = \"zeswarm\"\n").unwrap_err().contains("score"));
+        // @room… only on the bench.
+        assert!(Scenario::parse("name = \"w\"\nticks = 9\n[[player]]\nname = \"A\"\nroom = \"@room1\"\nbot = \"zeswarm\"\n", Path::new("t")).is_err());
+    }
+
+    #[test]
+    fn values_and_medians() {
+        let sc = Scenario::parse("name = \"v\"\nticks = 9\n", Path::new("t")).unwrap();
+        assert_eq!(run_value(&sc, "stop: RCL", 120, &[]), Some(120.0));
+        assert_eq!(run_value(&sc, "ticks", 120, &[]), None);
+        let mut by_check = sc.clone();
+        by_check.score = Some("energy".into());
+        let c = CheckResult { name: "energy".into(), expect: ">= 0".into(), value: json!(4500), ok: true };
+        assert_eq!(run_value(&by_check, "ticks", 9, &[c]), Some(4500.0));
+        let o = |ok: bool, v: Option<f64>| RunOutcome { rooms: vec![], ok, ticks: 0, ended_by: String::new(), value: v, winner: None, seconds: 0, error: None };
+        assert_eq!(median_value(&[o(true, Some(300.0)), o(true, Some(100.0)), o(true, Some(200.0))]), Some(200.0));
+        assert_eq!(median_value(&[o(true, Some(300.0)), o(false, None), o(true, Some(100.0))]), Some(200.0), "2 of 3 passed: median of those");
+        assert_eq!(median_value(&[o(true, Some(300.0)), o(false, None)]), None, "half is not enough");
+        assert_eq!(median_value(&[o(true, Some(7.0))]), Some(7.0));
     }
 }

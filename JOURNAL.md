@@ -2475,3 +2475,27 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   `active` no longer in "more". Demo room: a node on the east edge (49,10), so the mock shows one.
 - Checks: objectInfo test; mock room view shows the node and its card; THIRD_PARTY_LICENSES regenerated.
 - Confirmed by the user on the seasonal server: terminal nodes show in the room view.
+
+## 2026-12-18: #55 step 4, benchmarks and duels are scenarios
+
+- The user chose option A: one format, one runner. A scenario has `place` ("world" default, or "bench"), `runs`
+  (1–10), `score` (a check's value instead of the ticks), `better` (lower/higher), `rooms = { count, distance }`
+  and `duel = true`. On the bench: rooms `@room1..` (picked once per scenario, kept in the bench rooms.json as
+  `scenario:<name>`, reset before each run), players renamed `Bench<name>`, `code = "@opponent"` for bot B; no
+  deploy/restore, no console steps, no checks on your own player.
+- Core: `scenario::run` gets the opponent and hands bench scenarios to the new `bench_run` (each run: reset
+  rooms, create players, the same `watch` as in the world with a duel look, remove players; duel sides swap rooms
+  on odd runs). Report has `place`, `opponent`, `runs`, `value` (median of passed runs), `better`, `duel` (A, B,
+  draws). `benchmark.rs` keeps the server, rooms, catalogue bots and old highscores; `duel.rs` only the old files
+  and results. Old files in `<config>/benchmarks|duels/` become scenarios of the user's once; old results show
+  under the same test names (results: value is f64, plus `better`).
+- Shipped: scenarios/rcl2, rcl4, duel-near (the old benchmarks/ and duels/ files removed).
+- CLI: `scenario run … --opponent`; `bench list|run|scores` and `duel` removed (`bench up|down` stays).
+- App: `scenario_run` with opponent (bench scenarios need no local profile); bench_list/scores/run and duel_*
+  removed; `results_board(name)`. UI: Tests has Results and Scenarios; the list tags *benchmark*/*duel*, an
+  **Against** picker for duels, value, score and runs in the list and report. Highscores.svelte and Duels.svelte
+  removed. Docs: SCENARIOS (Benchmarks and duels), GUIDE, CLI, CHANGELOG, Help, the format in short.
+- Checks: cargo test (159 core) and clippy -D warnings clean, vitest 41, svelte-check clean; mock shows the list,
+  a duel report (1–1, runs B · A) and Results. CLI: `scenario list` shows the bench ones, a duel without
+  `--opponent` refuses. Not run: a real bench run (the bench server is not set up on this machine; its first start
+  downloads the server packages).

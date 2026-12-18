@@ -10,8 +10,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
-- **Tests tab:** Scenarios and Highscores are one tab now, with the parts **Results**, **Scenarios**,
-  **Benchmarks** and **Duels** (new, below). Results shows scenario runs, benchmark scores and duels together,
+- **Tests tab:** Scenarios and Highscores are one tab now, with the parts **Results** and **Scenarios**.
+  Benchmarks and duels (new, below) are scenarios now: one list, one format, run like any scenario, marked
+  *benchmark* or *duel*. Their files are scenario files with `place = "bench"` (runs, start rooms, a value and which
+  way is better, `duel = true`); yours from before are taken over on the first start, and their results stay.
+  `stillsuit bench run` and `stillsuit duel` are now `stillsuit scenario run` (with `--opponent` for a duel). Results shows scenario runs, benchmark scores and duels together,
   always with the bot and version that played: *by bot* every test over its newest versions, *by test* a board of bots and versions and the test's
   history (also `stillsuit results`).
 
@@ -34,9 +37,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   The world map shows the current season's own map; before, a seasonal profile got the terrain of an old one.
   The room view shows the season's terminal nodes (one per room, in a wall), with hits and whether the node
   relays transfers yet; the room view's renderer is updated to the official 1.7 release for this.
-- **Duels:** Tests → Duels sets two bots against each other on the benchmark server, each in a room of its own. The
+- **Duels:** a duel sets two bots against each other on the benchmark server, each in a room of its own. The
   last one with a spawn wins; when the ticks run out, the higher GCL. They swap rooms every run. Results show the
-  score and how each run ended, and appear in Tests → Results for both bots (also `stillsuit duel`).
+  score and how each run ended, and appear in Tests → Results for both bots (also `stillsuit scenario run duel-near --opponent …`).
 - **World snapshots:** Settings → Servers → **Snapshots** keeps copies of a local server's world and puts one back
   when you want (also `stillsuit server snapshot`/`restore`). Scenarios can put the world back after each run, so
   every run starts from the same world: `restore = true` in the scenario, or **World after a run** in the

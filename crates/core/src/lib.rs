@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod announce;
+pub mod bench_run;
 pub mod benchmark;
 pub mod api;
 pub mod bots;

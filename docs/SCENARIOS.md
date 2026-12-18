@@ -85,6 +85,57 @@ the version of a catalogue bot). `--bot mine:<name>` or `--bot bot:<id>` on `rep
 bot's runs, so `compare --bot mine:mybot` puts two versions of your bot side by side. In the app the list shows the
 last result of the bot picked above it ("PASS · mybot c09a182"); scenarios where no bot plays show their last run.
 
-Benchmarks are related: they run open-source bots against your code on a separate server and keep highscores
-(`stillsuit bench`, Tests → Benchmarks). Tests → Results (`stillsuit results`) shows both together: by bot over
-its versions, or by test as a board with its history.
+Tests → Results (`stillsuit results`) shows every result together: by bot over its versions, or by test as a board
+with its history.
+
+## Benchmarks and duels
+
+Benchmarks and duels are scenarios too, with `place = "bench"`: they run on a separate benchmark server (the server
+"bench" in Settings → Servers, made when the first one needs it; `stillsuit bench up|down` starts and stops it), not in
+your profile's world, so they need no local profile and no login.
+
+```toml
+name = "rcl4"
+place = "bench"        # the benchmark server
+rooms = { count = 1 }  # free start rooms: @room1, @room2, … (count 1–4; distance 1–5 rooms between them)
+runs = 3               # 1–10; the value is the median of the passed runs
+ticks = 40000
+
+[[player]]
+name = "Bot"
+room = "@room1"
+bot = "zeswarm"        # places the spawn
+code = "@profile"      # then the bot picked for the run takes over
+
+[[check]]
+name = "RCL"
+room = "@room1"
+rcl = true
+expect = ">= 4"
+stop = true
+```
+
+- **Rooms:** `@room1`, `@room2`, … stand for start rooms the benchmark server picks once per scenario (free, with a
+  controller and two sources; `distance` rooms apart) and keeps, so every bot plays on the same map. Before each run
+  they are reset.
+- **Runs and value:** a bench scenario runs `runs` times. Each run has a value: the ticks until a `stop` check held,
+  or with `score = "<check name>"` that check's value. The scenario's value is the median of the passed runs (it
+  passes when more than half of them did); `better = "lower"` (default) or `"higher"` says which way is better, for
+  the board in Tests → Results.
+- **Duels:** `duel = true` and two players, `code = "@profile"` (bot A, the one picked for the run) and
+  `code = "@opponent"` (bot B: `--opponent` on the command line, **Against** in the app). A bot is out when it has no
+  spawn left; when the ticks run out, the higher GCL wins. The sides swap rooms every other run, so a better room
+  does not decide it; the result is the score, e.g. 1–1.
+- **What the bench leaves out:** deploy and restore (every run starts on fresh rooms), console steps, and checks on
+  your own player (errors, events, console, memory, `user = "me"`); players are named `Bench<name>` there.
+
+The shipped ones: **rcl2**, **rcl4** (from a fresh spawn to room level 2 or 4) and **duel-near** (one room between
+two bots).
+
+```bash
+stillsuit scenario run rcl4 --bot mine:mybot
+stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
+```
+
+Benchmark and duel files from before (`<config>/benchmarks/`, `<config>/duels/`) become scenarios of yours on the
+first start, and their results stay under the same test names in Tests → Results.

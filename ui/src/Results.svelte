@@ -42,8 +42,8 @@
     const t = test;
     if (!t) return void (board = null);
     localStorage.setItem('stillsuit.resultsTest', t);
-    const { kind, name } = parseKey(t);
-    ipc.resultsBoard(kind, name).then((b) => (board = b)).catch((e) => (error = String(e)));
+    const { name } = parseKey(t);
+    ipc.resultsBoard(name).then((b) => (board = b)).catch((e) => (error = String(e)));
   });
 
   const current = $derived(tests.find((t) => testKey(t) === test));
@@ -56,7 +56,8 @@
     bot = b;
     view = 'bot';
   };
-  const ticks = (v: number | null) => (v == null ? '' : `${v.toLocaleString()} ticks`);
+  // A test's value: ticks until its stop check held unless the scenario counts something else (`score`).
+  const ticks = (v: number | null) => (v == null ? '' : Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2));
   const rate = (passed: number, runs: number) => (runs === 1 ? (passed ? 'PASS' : 'FAIL') : `${passed}/${runs}`);
 </script>
 
@@ -86,7 +87,7 @@
 
   {#if view === 'bot'}
     <p class="muted small">Every scenario and benchmark this bot played, over its newest versions (the git commit of yours, the version of
-      a catalogue bot). A cell: PASS/FAIL, or passed/runs when it ran more than once; ticks where a value counts (lower is better).</p>
+      a catalogue bot). A cell: PASS/FAIL, or passed/runs when it ran more than once; and its value where one counts (by default the ticks until the scenario's goal held; lower is better unless the scenario says otherwise).</p>
     {#if matrix && matrix.rows.length}
       <table>
         <thead><tr><th>Test</th>{#each matrix.versions as v, i (v)}<th class="mono">{v}{i === 0 ? ' (newest)' : ''}</th>{/each}</tr></thead>
@@ -104,7 +105,7 @@
         </tbody>
       </table>
     {:else if bots.length}<p class="muted small">No results for this bot.</p>
-    {:else}<p class="muted small">No results yet: run a scenario or a benchmark with a bot (Scenarios, Benchmarks).</p>{/if}
+    {:else}<p class="muted small">No results yet: run a scenario with a bot (Scenarios).</p>{/if}
   {:else}
     {#if current}<p class="muted small">{current.about || current.name} · {current.kind}{current.with_bot ? '' : ' · no bot plays: test code only'}</p>{/if}
     {#if board && board.rows.length}

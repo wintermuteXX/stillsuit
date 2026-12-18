@@ -102,7 +102,7 @@ export const commands = {
 	/**  The scenarios and benchmarks, with how many results each has. */
 	resultsTests: (options?: InvokeOptions) => __TAURI_INVOKE<TestInfo[]>("results_tests", undefined, options),
 	/**  One test's board: bots and versions ranked, and its history. */
-	resultsBoard: (kind: TestKind, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ResultBoard_Serialize>("results_board", { kind, name }, options),
+	resultsBoard: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<ResultBoard_Serialize>("results_board", { name }, options),
 	/**  The bots that have results, the most recently tested first. */
 	resultsBots: (options?: InvokeOptions) => __TAURI_INVOKE<BotSeen[]>("results_bots", undefined, options),
 	/**  A bot over its six newest versions: every test it ran. */
@@ -112,7 +112,7 @@ export const commands = {
 	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
 	scenarioRunning: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("scenario_running", undefined, options),
 	/**  Runs a listed scenario (the UI can only pick files from the list, not any path). */
-	scenarioRun: (path: string, profile: string | null, bot: string | null, restore: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, restore }, options),
+	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore }, options),
 	/**  Reads a scenario file or its test code. */
 	scenarioRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioFile>("scenario_read", { path }, options),
 	/**  Checks a scenario's text as the runner would: `None` when it is fine, else what is wrong. */
@@ -136,18 +136,8 @@ export const commands = {
 	botSave: (entry: BotEntry_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("bot_save", { entry }, options),
 	/**  Removes a user entry from the list (and its fetched code). */
 	botDeleteEntry: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("bot_delete_entry", { id }, options),
-	benchList: (options?: InvokeOptions) => __TAURI_INVOKE<BenchView_Serialize[]>("bench_list", undefined, options),
-	benchScores: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Score_Serialize[]>("bench_scores", { name }, options),
-	benchServerStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BenchServerView_Serialize>("bench_server_status", undefined, options),
+	benchServerStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BenchServerView>("bench_server_status", undefined, options),
 	benchServer: (up: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("bench_server", { up }, options),
-	/**  Runs a benchmark for each contender in turn (bot ids, or `@profile:<name>`). */
-	benchRun: (name: string, contenders: string[], options?: InvokeOptions) => __TAURI_INVOKE<Score_Serialize[]>("bench_run", { name, contenders }, options),
-	/**  The duels: shipped ones and `<config>/duels/*.toml`. */
-	duelList: (options?: InvokeOptions) => __TAURI_INVOKE<DuelSpec_Serialize[]>("duel_list", undefined, options),
-	/**  The results of a duel, newest first. */
-	duelResults: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<DuelResult_Serialize[]>("duel_results", { name }, options),
-	/**  Runs a duel between two bots (`mine:<name>` / `bot:<id>`); its lines come as `bench-log` events (topic "duel"). */
-	duelRun: (name: string, a: string, b: string, options?: InvokeOptions) => __TAURI_INVOKE<DuelResult_Serialize>("duel_run", { name, a, b }, options),
 	/**  Downloads, verifies the signature, installs and restarts. */
 	updateInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("update_install", undefined, options),
 	/**  True before the first profile was ever saved (the wizard then opens). */
@@ -306,59 +296,13 @@ export type Backend = "auto" | "speech-dispatcher" | "espeak" | "say" | "windows
 /**  Piper voices downloaded into STILLSUIT's data folder (see `piper`). */
 "piper" | "none";
 
-export type BenchServerView = BenchServerView_Serialize | BenchServerView_Deserialize;
-
-export type BenchServerView_Deserialize = {
+export type BenchServerView = {
 	url: string,
 	up: boolean,
-	running?: string | null,
 };
 
-export type BenchServerView_Serialize = {
-	url: string,
-	up: boolean,
-	running: string | null,
-};
-
-export type BenchView = BenchView_Serialize | BenchView_Deserialize;
-
-export type BenchView_Deserialize = {
-	spec: BenchmarkSpec_Deserialize,
-	best?: Score_Deserialize | null,
-	results: number,
-};
-
-export type BenchView_Serialize = {
-	spec: BenchmarkSpec_Serialize,
-	best: Score_Serialize | null,
-	results: number,
-};
-
-export type BenchmarkSpec = BenchmarkSpec_Serialize | BenchmarkSpec_Deserialize;
-
-export type BenchmarkSpec_Deserialize = {
-	name: string,
-	about?: string,
-	/**  A room name, or `auto`: the first free room with a controller and two sources. */
-	room: string,
-	target_rcl: number,
-	max_ticks: number,
-	runs: number,
-	tick_duration?: number | null,
-	sample_every?: number,
-};
-
-export type BenchmarkSpec_Serialize = {
-	name: string,
-	about: string,
-	/**  A room name, or `auto`: the first free room with a controller and two sources. */
-	room: string,
-	target_rcl: number,
-	max_ticks: number,
-	runs: number,
-	tick_duration: number | null,
-	sample_every: number,
-};
+/**  Which way a scenario's value is better. */
+export type Better = "lower" | "higher";
 
 /**  A console rule: a line matching `pattern` boosts the room in its named group `room`. */
 export type BoostRule = BoostRule_Serialize | BoostRule_Deserialize;
@@ -544,18 +488,6 @@ export type ConsoleCommands_Serialize = {
 	own: Command_Serialize[],
 };
 
-/**  Who is measured. */
-export type Contender = 
-/**  A fetched bot from the catalogue. */
-{ kind: "bot"; id: string } | 
-/**  One of your bots (Bots → My bots). */
-{ kind: "mine"; id: string } | 
-/**
- *  Before bots were their own thing: a profile's code folder (now the bot that profile suggests). Kept so older
- *  highscores still read.
- */
-{ kind: "profile"; id: string };
-
 export type Created = Created_Serialize | Created_Deserialize;
 
 export type Created_Deserialize = {
@@ -643,88 +575,10 @@ export type Diagnostics_Serialize = {
 	requests_last_minute: ([string, number])[],
 };
 
-export type DuelResult = DuelResult_Serialize | DuelResult_Deserialize;
-
-export type DuelResult_Deserialize = {
-	duel: string,
-	a: Side,
-	b: Side,
-	runs: DuelRun_Deserialize[],
-	wins_a: number,
-	wins_b: number,
+export type DuelScore = {
+	a: number,
+	b: number,
 	draws: number,
-	/**  Unix seconds. */
-	date: number,
-	tick_duration?: number | null,
-};
-
-export type DuelResult_Serialize = {
-	duel: string,
-	a: Side,
-	b: Side,
-	runs: DuelRun_Serialize[],
-	wins_a: number,
-	wins_b: number,
-	draws: number,
-	/**  Unix seconds. */
-	date: number,
-	tick_duration: number | null,
-};
-
-export type DuelRun = DuelRun_Serialize | DuelRun_Deserialize;
-
-export type DuelRun_Deserialize = {
-	/**  Where A and B started (they swap every run). */
-	room_a: string,
-	room_b: string,
-	/**  "a", "b", or none: a draw (or an error). */
-	winner?: string | null,
-	/**  "no spawn left", "GCL", "both lost their spawns", "equal GCL". */
-	by: string,
-	ticks: number,
-	gcl_a: number,
-	gcl_b: number,
-	seconds: number,
-	error?: string | null,
-};
-
-export type DuelRun_Serialize = {
-	/**  Where A and B started (they swap every run). */
-	room_a: string,
-	room_b: string,
-	/**  "a", "b", or none: a draw (or an error). */
-	winner: string | null,
-	/**  "no spawn left", "GCL", "both lost their spawns", "equal GCL". */
-	by: string,
-	ticks: number,
-	gcl_a: number,
-	gcl_b: number,
-	seconds: number,
-	error: string | null,
-};
-
-export type DuelSpec = DuelSpec_Serialize | DuelSpec_Deserialize;
-
-export type DuelSpec_Deserialize = {
-	name: string,
-	about?: string,
-	/**  Rooms from one start room to the other (Chebyshev distance on the map). */
-	distance: number,
-	max_ticks: number,
-	runs?: number,
-	tick_duration?: number | null,
-	sample_every?: number,
-};
-
-export type DuelSpec_Serialize = {
-	name: string,
-	about: string,
-	/**  Rooms from one start room to the other (Chebyshev distance on the map). */
-	distance: number,
-	max_ticks: number,
-	runs: number,
-	tick_duration: number | null,
-	sample_every: number,
 };
 
 /**  Where a profile's rules come from, for the editor. */
@@ -1379,6 +1233,13 @@ export type PiperVoiceView = {
 	installed: boolean,
 } & Voice;
 
+/**  Where a scenario runs. */
+export type Place = 
+/**  The local server's world (a local profile), with your player. */
+"world" | 
+/**  The benchmark server: fresh start rooms, players only. */
+"bench";
+
 /**  The bot that played a run. */
 export type Played = {
 	/**  `mine:<name>` or `bot:<id>` (as picked for the run). */
@@ -1717,6 +1578,16 @@ export type Report_Deserialize = {
 	error?: string | null,
 	/**  The snapshot the world was put back to after the run (none: the run's changes stay). */
 	restored?: string | null,
+	place?: Place,
+	/**  A duel's second bot (B; `played` is A). */
+	opponent?: Played | null,
+	/**  Every run (one in the world; `runs` on the bench). The fields above describe the last one. */
+	runs?: RunOutcome_Deserialize[],
+	/**  The scenario's value: the run's (see `score`), or the median of the passed runs; none when it failed. */
+	value?: number | null,
+	better?: Better,
+	/**  A duel's score: runs won by A and by B, and drawn. */
+	duel?: DuelScore | null,
 };
 
 export type Report_Serialize = {
@@ -1740,6 +1611,16 @@ export type Report_Serialize = {
 	error: string | null,
 	/**  The snapshot the world was put back to after the run (none: the run's changes stay). */
 	restored: string | null,
+	place: Place,
+	/**  A duel's second bot (B; `played` is A). */
+	opponent: Played | null,
+	/**  Every run (one in the world; `runs` on the bench). The fields above describe the last one. */
+	runs: RunOutcome_Serialize[],
+	/**  The scenario's value: the run's (see `score`), or the median of the passed runs; none when it failed. */
+	value: number | null,
+	better: Better,
+	/**  A duel's score: runs won by A and by B, and drawn. */
+	duel: DuelScore | null,
 };
 
 /**
@@ -1802,8 +1683,9 @@ export type ResultEntry_Deserialize = {
 	/**  Unix seconds. */
 	date: number,
 	ok: boolean,
-	/**  Ticks: until a stop check held (scenario), median to the target (benchmark). Lower is better. */
+	/**  The test's value (ticks until a stop check held by default; the median when there were several runs). */
 	value?: number | null,
+	better: Better,
 	/**  Short: failed checks, runs that reached the target, or the error. */
 	note: string,
 };
@@ -1820,8 +1702,9 @@ export type ResultEntry_Serialize = {
 	/**  Unix seconds. */
 	date: number,
 	ok: boolean,
-	/**  Ticks: until a stop check held (scenario), median to the target (benchmark). Lower is better. */
+	/**  The test's value (ticks until a stop check held by default; the median when there were several runs). */
 	value: number | null,
+	better: Better,
 	/**  Short: failed checks, runs that reached the target, or the error. */
 	note: string,
 };
@@ -1871,7 +1754,7 @@ export type ResultRow_Deserialize = {
 	version: string,
 	runs: number,
 	passed: number,
-	/**  The lowest value of its passing results. */
+	/**  The best value of its passing results. */
 	best?: number | null,
 	/**  Its newest result. */
 	last: ResultEntry_Deserialize,
@@ -1884,7 +1767,7 @@ export type ResultRow_Serialize = {
 	version: string,
 	runs: number,
 	passed: number,
-	/**  The lowest value of its passing results. */
+	/**  The best value of its passing results. */
 	best: number | null,
 	/**  Its newest result. */
 	last: ResultEntry_Serialize,
@@ -2006,22 +1889,33 @@ export type RulesPattern = {
 	hits: PatternHit[],
 };
 
-export type RunResult = RunResult_Serialize | RunResult_Deserialize;
+/**  One run of a scenario. */
+export type RunOutcome = RunOutcome_Serialize | RunOutcome_Deserialize;
 
-export type RunResult_Deserialize = {
-	/**  Tick (since the start of the run) at which each RCL was first reached. */
-	ticks_to: { [key in number]: number },
-	reached: boolean,
-	ticks_run: number,
+/**  One run of a scenario. */
+export type RunOutcome_Deserialize = {
+	/**  The start rooms (bench), in order; in a duel A's room first. */
+	rooms: string[],
+	ok: boolean,
+	ticks: number,
+	ended_by: string,
+	value?: number | null,
+	/**  Duels: "a", "b", or none (a draw, or an error). */
+	winner?: string | null,
 	seconds: number,
 	error?: string | null,
 };
 
-export type RunResult_Serialize = {
-	/**  Tick (since the start of the run) at which each RCL was first reached. */
-	ticks_to: { [key in number]: number },
-	reached: boolean,
-	ticks_run: number,
+/**  One run of a scenario. */
+export type RunOutcome_Serialize = {
+	/**  The start rooms (bench), in order; in a duel A's room first. */
+	rooms: string[],
+	ok: boolean,
+	ticks: number,
+	ended_by: string,
+	value: number | null,
+	/**  Duels: "a", "b", or none (a draw, or an error). */
+	winner: string | null,
 	seconds: number,
 	error: string | null,
 };
@@ -2050,6 +1944,10 @@ export type ScenarioItem_Deserialize = {
 	ticks: number,
 	/**  A bot plays (your player, or players with `code = "@profile"`): the run needs one picked. */
 	needs_bot: boolean,
+	/**  In the world, a benchmark (on the benchmark server, a measured value) or a duel (needs a second bot). */
+	kind: TestKind,
+	/**  How often it runs (bench). */
+	runs: number,
 	/**  Uploads that bot as your player's code first. */
 	deploy: boolean,
 	/**  Puts the world back after a run (`restore = true`), unless the run says otherwise. */
@@ -2069,6 +1967,10 @@ export type ScenarioItem_Serialize = {
 	ticks: number,
 	/**  A bot plays (your player, or players with `code = "@profile"`): the run needs one picked. */
 	needs_bot: boolean,
+	/**  In the world, a benchmark (on the benchmark server, a measured value) or a duel (needs a second bot). */
+	kind: TestKind,
+	/**  How often it runs (bench). */
+	runs: number,
 	/**  Uploads that bot as your player's code first. */
 	deploy: boolean,
 	/**  Puts the world back after a run (`restore = true`), unless the run says otherwise. */
@@ -2079,38 +1981,6 @@ export type ScenarioItem_Serialize = {
 	shipped: boolean,
 	error: string | null,
 	last: Report_Serialize | null,
-};
-
-export type Score = Score_Serialize | Score_Deserialize;
-
-export type Score_Deserialize = {
-	benchmark: string,
-	contender: Contender,
-	label: string,
-	/**  npm version, Git commit, or the own code's commit. */
-	version: string,
-	room: string,
-	target_rcl: number,
-	runs: RunResult_Deserialize[],
-	/**  Median ticks to the target over the runs that reached it, if most did. */
-	median?: number | null,
-	date: number,
-	tick_duration?: number | null,
-};
-
-export type Score_Serialize = {
-	benchmark: string,
-	contender: Contender,
-	label: string,
-	/**  npm version, Git commit, or the own code's commit. */
-	version: string,
-	room: string,
-	target_rcl: number,
-	runs: RunResult_Serialize[],
-	/**  Median ticks to the target over the runs that reached it, if most did. */
-	median: number | null,
-	date: number,
-	tick_duration: number | null,
 };
 
 export type Season = {
@@ -2229,13 +2099,6 @@ export type ShardsView_Serialize = {
 	shards: ShardUse_Serialize[],
 };
 
-/**  One side of a duel: who played, in what version. */
-export type Side = {
-	contender: Contender,
-	label: string,
-	version: string,
-};
-
 export type Snapshot = {
 	name: string,
 	/**  Unix seconds. */
@@ -2326,7 +2189,7 @@ export type Terminal = {
 	cooldown: number,
 };
 
-/**  A test that can be run: a scenario or a benchmark. */
+/**  A test that can be run (a scenario: in the world, a benchmark or a duel). */
 export type TestInfo = {
 	kind: TestKind,
 	name: string,

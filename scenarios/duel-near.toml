@@ -1,0 +1,24 @@
+# A duel: the bot picked for the run (A) against a second one (B), on the benchmark server, one room between their
+# start rooms. Out is who has no spawn left; when the ticks run out, the higher GCL wins. They swap rooms each run.
+name = "duel-near"
+about = "One room between them: the last with a spawn wins, else the higher GCL"
+place = "bench"
+rooms = { count = 2, distance = 2 }   # two start rooms, 2 rooms apart
+duel = true
+runs = 2                              # sides swap each run: two runs are a fair pair
+ticks = 20000
+tick_duration = 50
+sample_every = 10
+deploy = false
+
+[[player]]
+name = "A"
+room = "@room1"
+bot = "zeswarm"
+code = "@profile"
+
+[[player]]
+name = "B"
+room = "@room2"
+bot = "zeswarm"
+code = "@opponent"

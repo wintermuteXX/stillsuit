@@ -27,15 +27,14 @@ target/release/stillsuit doctor
 | `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them ([VOICE.md](VOICE.md)) |
-| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios on a local server: run one (`--restore` / `--keep-world`: put the world back afterwards or not), see its report, compare the last two runs ([SCENARIOS.md](SCENARIOS.md)) |
+| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios: run one (`--restore` / `--keep-world`: put the world back afterwards or not; `--opponent mine:<name>\|bot:<id>`: bot B of a duel), see its report, compare the last two runs. Benchmarks and duels are scenarios on the benchmark server, e.g. `scenario run rcl4 --bot bot:tooangel` ([SCENARIOS.md](SCENARIOS.md)) |
 | `stillsuit results [--bot mine:<name>\|bot:<id>] [--test NAME]` | results of scenarios, benchmarks and duels: the bots and tests with results; one bot over its newest versions; one test's board and history |
 | `stillsuit room ROOM [-p NAME] [--dump]` | follows one room over the websocket and prints the changes (`--dump`: every frame as JSON), for debugging |
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
 | `stillsuit mybot list\|add\|remove` | your own bots: a name, the folder with the built code, `--build "npm run build"` |
 | `stillsuit deploy [-p NAME] [--bot mine:<name>\|bot:<id>] [--yes]` | uploads a bot to the profile's branch (asks first; default: the bot the profile suggests) |
-| `stillsuit bench list\|run\|scores\|up\|down` | benchmarks on a separate server: e.g. `bench run rcl4 tooangel mine:mybot` |
-| `stillsuit duel list\|run\|results` | duels of two bots on the benchmark server: e.g. `duel run duel-near mine:mybot tooangel` |
+| `stillsuit bench up\|down` | starts or stops the benchmark server (benchmarks and duels start it themselves) |
 | `stillsuit settings export [FILE]` | writes the settings into one file, for another computer (no logins in it) |
 | `stillsuit settings import FILE [--yes]` | shows what importing the file would change; with `--yes` imports it, keeping a copy of replaced files |
 | `stillsuit api PATH [--post JSON]` | signed-in API request, for debugging |

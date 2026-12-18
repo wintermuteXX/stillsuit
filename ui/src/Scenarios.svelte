@@ -27,6 +27,14 @@
     if (open) toggle(open, true);
   });
   const botName = $derived(choices.find((c) => c.key === bot)?.label ?? bot.replace(/^(mine|bot):/, ''));
+  // A duel's second bot (B), remembered here.
+  let opponent = $state(localStorage.getItem('stillsuit.scenarioOpponent') ?? '');
+  $effect(() => {
+    if (opponent) localStorage.setItem('stillsuit.scenarioOpponent', opponent);
+  });
+  /** Benchmarks and duels run on the benchmark server, not in the profile's world. */
+  const onBench = (s: ScenarioItem) => s.kind !== 'scenario';
+
   /** Whose runs to show for a scenario: the picked bot's where a bot plays. */
   const forBot = (s: ScenarioItem | undefined) => (s?.needs_bot && bot ? bot : null);
 
@@ -47,12 +55,18 @@
           const suggested = detail?.profile.bot ? `mine:${detail.profile.bot}` : '';
           bot = choices.find((c) => c.key === suggested)?.key ?? choices[0]?.key ?? '';
         }
+        if (!choices.some((c) => c.key === opponent) || opponent === bot) opponent = choices.find((c) => c.key !== bot)?.key ?? '';
       })
       .catch(() => (detail = null));
   });
   const noLogin = $derived(!!detail && !detail.has_login);
   // A local server lets STILLSUIT log in on its own, so no login is only a question at Run, not a stop.
-  const blocker = (s: ScenarioItem) => (noLogin && !local ? `Profile ${profile} has no login` : s.needs_bot && !bot ? 'Pick a bot first' : '');
+  const blocker = (s: ScenarioItem) =>
+    !onBench(s) && !local ? 'Scenarios in the world run only on local profiles'
+    : !onBench(s) && noLogin && !local ? `Profile ${profile} has no login`
+    : s.needs_bot && !bot ? 'Pick a bot first'
+    : s.kind === 'duel' && (!opponent || opponent === bot) ? 'Pick a second, different bot for duels'
+    : '';
   const player = $derived(detail?.profile.username || 'player');
 
   /** Logs the profile in on its own after a question; true when it is logged in. */
@@ -77,6 +91,7 @@
   let errorFor = $state<string | null>(null);
 
   let items = $state<ScenarioItem[]>([]);
+  const hasDuels = $derived(items.some((i) => i.kind === 'duel'));
   let running = $state<string | null>(null);
   let log = $state<string[]>([]);
   let error = $state('');
@@ -95,12 +110,12 @@
   async function run(item: ScenarioItem) {
     error = '';
     errorFor = item.name;
-    if (noLogin && !(await autoLogin())) return;
+    if (!onBench(item) && noLogin && !(await autoLogin())) return;
     log = [];
     running = item.name;
     open = item.name;
     try {
-      await api.scenarioRun(item.path, profile, item.needs_bot ? bot : null, world === 'scenario' ? null : world === 'restore');
+      await api.scenarioRun(item.path, profile, item.needs_bot ? bot : null, item.kind === 'duel' ? opponent : null, onBench(item) || world === 'scenario' ? null : world === 'restore');
     } catch (e) {
       error = String(e);
     } finally {
@@ -165,6 +180,12 @@
   const commit = (r: ScenarioReport) => (r.played ? r.played.version : r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—'));
   const playedBy = (r: ScenarioReport) => (r.played ? `${r.played.label} ${r.played.version}` : r.bot ?? null);
   const errorCount = (r: ScenarioReport) => r.events.filter((e) => e.kind === 'error').length;
+  const num = (v: number) => (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2));
+  /** The result in one word: PASS/FAIL, or a duel's score from A's side. */
+  const verdict = (r: ScenarioReport) => (r.duel ? `${r.duel.a}–${r.duel.b}${r.duel.draws ? ` (${r.duel.draws} drawn)` : ''}` : r.ok ? 'PASS' : 'FAIL');
+  const where = (s: ScenarioItem) =>
+    s.kind === 'scenario' ? (restoreFor(s) ? ' · world put back afterwards' : '')
+    : ` · benchmark server · ${s.runs} run${s.runs === 1 ? '' : 's'}${s.kind === 'duel' ? ', sides swap' : ''}`;
 
   const sub = listen<{ scenario: string; line: string }>('scenario-log', (e) => {
     log.push(e.payload.line);
@@ -201,7 +222,7 @@
     </div>
   {/if}
 
-  {#if !local}<p class="muted small">Scenarios change the world; they run only on local profiles.</p>{/if}
+  {#if !local}<p class="muted small">Scenarios in the world change it; they run only on local profiles. Benchmarks and duels run on the benchmark server.</p>{/if}
   <div class="botpick">
     <label>Bot
       <select bind:value={bot} disabled={!choices.length}>
@@ -209,9 +230,20 @@
         {#each choices as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
       </select>
     </label>
-    <span class="muted small">plays as your player in scenarios that need one</span>
+    <span class="muted small">plays as your player in scenarios that need one, and in benchmarks; A in duels</span>
     <button class="link small" onclick={onbots}>{choices.length ? 'My bots' : 'Add your bot under Bots → My bots'}</button>
   </div>
+  {#if hasDuels}
+    <div class="botpick">
+      <label>Against
+        <select bind:value={opponent} disabled={choices.length < 2}>
+          {#if choices.length < 2}<option value="">needs a second bot</option>{/if}
+          {#each choices.filter((c) => c.key !== bot) as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
+        </select>
+      </label>
+      <span class="muted small">B in duels (fetch more bots under Bots)</span>
+    </div>
+  {/if}
   <div class="botpick">
     <label>World after a run
       <select bind:value={world}>
@@ -233,16 +265,17 @@
       <li>
         <div class="row">
           <button class="link" onclick={() => toggle(s.name)} aria-expanded={open === s.name}>{s.name}</button>
+          {#if s.kind !== 'scenario'}<span class="tag" title={s.kind === 'duel' ? 'Two bots against each other on the benchmark server' : 'A measured value on the benchmark server'}>{s.kind}</span>{/if}
           {#if s.shipped}<span class="tag" title="Shipped with STILLSUIT, read only. Copy to edit makes one of yours; one of yours with the same name replaces it.">shipped</span>{/if}
-          {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{s.last.ok ? 'PASS' : 'FAIL'}</span><span class="muted small">{playedBy(s.last) ? `${playedBy(s.last)} · ` : ''}{ago(s.last.started)}</span>
+          {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{verdict(s.last)}</span><span class="muted small">{s.last.value != null ? `${num(s.last.value)} · ` : ''}{playedBy(s.last) ? `${playedBy(s.last)}${s.last.opponent ? ` against ${s.last.opponent.label} ${s.last.opponent.version}` : ''} · ` : ''}{ago(s.last.started)}</span>
           {:else if s.needs_bot && bot && !s.error}<span class="muted small" title="Results belong to the bot that played; pick another bot above to see its runs">not run with {botName} yet</span>{/if}
           <span class="spacer"></span>
           <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
           <button onclick={() => copyOf(s.path, s.name)} title="A new scenario of yours from this one">Duplicate</button>
           {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
-          <button onclick={() => run(s)} disabled={!local || !!running || !!s.error || !!blocker(s)} title={blocker(s) || 'Run on ' + profile}>{running === s.name ? 'Running…' : 'Run'}</button>
+          <button onclick={() => run(s)} disabled={!!running || !!s.error || !!blocker(s)} title={blocker(s) || (onBench(s) ? 'Run on the benchmark server' : 'Run on ' + profile)}>{running === s.name ? 'Running…' : 'Run'}</button>
         </div>
-        {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks} ticks{restoreFor(s) ? ' · world put back afterwards' : ''}</div>{/if}
+        {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks.toLocaleString()} ticks{where(s)}</div>{/if}
 
         {#if error && errorFor === s.name}<p class="fail small">{error}</p>{/if}
         {#if running === s.name && log.length}
@@ -259,9 +292,23 @@
             <tbody>
               <tr>
                 <td>result</td>
-                {#if prev}<td class={prev.ok ? 'ok' : 'fail'}>{prev.ok ? 'PASS' : 'FAIL'}</td>{/if}
-                <td class={last.ok ? 'ok' : 'fail'}>{last.ok ? 'PASS' : 'FAIL'}</td>
+                {#if prev}<td class={prev.ok ? 'ok' : 'fail'}>{verdict(prev)}</td>{/if}
+                <td class={last.ok ? 'ok' : 'fail'}>{verdict(last)}</td>
               </tr>
+              {#if last.value != null || prev?.value != null}
+                <tr>
+                  <td title="{last.better} is better">value</td>
+                  {#if prev}<td>{prev.value != null ? num(prev.value) : '—'}</td>{/if}
+                  <td>{last.value != null ? num(last.value) : '—'}</td>
+                </tr>
+              {/if}
+              {#if last.runs.length > 1}
+                <tr>
+                  <td>runs</td>
+                  {#if prev}<td class="small">{prev.runs.map((x) => (x.error ? '✘' : x.winner ? x.winner.toUpperCase() : x.value != null ? num(x.value) : x.ok ? '✔' : '–')).join(' · ')}</td>{/if}
+                  <td class="small">{last.runs.map((x) => (x.error ? '✘' : x.winner ? x.winner.toUpperCase() : x.value != null ? num(x.value) : x.ok ? '✔' : '–')).join(' · ')}</td>
+                </tr>
+              {/if}
               {#each last.checks as c (c.name)}
                 {@const p = prev?.checks.find((x) => x.name === c.name)}
                 <tr>
@@ -277,7 +324,7 @@
               </tr>
             </tbody>
           </table>
-          <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}</p>
+          <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)}${last.opponent ? ` against ${last.opponent.label} ${last.opponent.version}` : ''} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}</p>
         {/if}
       </li>
     {/each}

@@ -1,6 +1,6 @@
 //! Tests → Results: scenario runs and benchmark scores in one model (see stillsuit_core::results).
 
-use stillsuit_core::results::{self, ResultBoard, BotSeen, ResultMatrix, TestInfo, TestKind};
+use stillsuit_core::results::{self, ResultBoard, BotSeen, ResultMatrix, TestInfo};
 
 /// The scenarios and benchmarks, with how many results each has.
 #[tauri::command]
@@ -12,8 +12,8 @@ pub async fn results_tests() -> Result<Vec<TestInfo>, String> {
 /// One test's board: bots and versions ranked, and its history.
 #[tauri::command]
 #[specta::specta]
-pub async fn results_board(kind: TestKind, name: String) -> Result<ResultBoard, String> {
-    tauri::async_runtime::spawn_blocking(move || results::board(results::of_test(kind, &name))).await.map_err(|e| e.to_string())
+pub async fn results_board(name: String) -> Result<ResultBoard, String> {
+    tauri::async_runtime::spawn_blocking(move || results::board(results::of_test(&name))).await.map_err(|e| e.to_string())
 }
 
 /// The bots that have results, the most recently tested first.

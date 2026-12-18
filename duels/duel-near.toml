@@ -1,9 +1,0 @@
-# Two bots, one room between their start rooms, on the benchmark server. The last one with a spawn wins; when the
-# ticks run out, the higher GCL (control points). They swap rooms after each run, so two runs are a fair pair.
-name = "duel-near"
-about = "One room between them: the last with a spawn wins, else the higher GCL"
-distance = 2         # rooms from one start room to the other (1: neighbours)
-max_ticks = 20000
-runs = 2             # sides swap each run
-tick_duration = 50
-sample_every = 10    # seconds between looks

@@ -111,6 +111,25 @@ const mockSnapshots = new Map<string, { name: string; created: number; bytes: nu
   ['default', [{ name: 'before-tower-target', created: Math.floor(Date.now() / 1000) - 3600, bytes: 405_112 }]],
 ]);
 
+function mockScenarioList() {
+  return [
+            { name: 'smoke', kind: 'scenario', runs: 1, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
+            { name: 'rcl4', kind: 'benchmark', runs: 3, about: 'From a fresh spawn to RCL 4', path: '/x/rcl4.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
+              last: { scenario: 'rcl4', profile: 'bench', started: now - 3000, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 9050, seconds: 1900, ended_by: '3 of 3 runs passed', ok: true,
+                checks: [{ name: 'RCL', expect: '>= 4', value: 4, ok: true }], events: [], error: null, place: 'bench', better: 'lower', value: 9120, duel: null, opponent: null,
+                runs: [9120, 9400, 8900].map((t) => ({ rooms: ['W1N3'], ok: true, ticks: t, ended_by: 'stop: RCL', value: t, winner: null, seconds: 600, error: null })) } },
+            { name: 'duel-near', kind: 'duel', runs: 2, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
+              last: { scenario: 'duel-near', profile: 'bench', started: now - 3600, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 20000, seconds: 2000, ended_by: 'A 1, B 1', ok: false,
+                checks: [], events: [], error: null, place: 'bench', better: 'lower', value: null, duel: { a: 1, b: 1, draws: 0 }, opponent: { key: 'bot:tooangel', label: 'TooAngel', version: '1.4.0' },
+                runs: [
+                  { rooms: ['W1N1', 'W3N1'], ok: false, ticks: 8420, ended_by: 'duel: no spawn left', value: null, winner: 'b', seconds: 600, error: null },
+                  { rooms: ['W3N1', 'W1N1'], ok: true, ticks: 20000, ended_by: 'duel: GCL', value: null, winner: 'a', seconds: 1400, error: null },
+                ] } },
+            { name: 'tower-target', kind: 'scenario', runs: 1, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
+            { name: 'broken', kind: 'scenario', runs: 1, about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
+  ];
+}
+
 export function installMock() {
   mockIPC(
     async (cmd, args) => {
@@ -340,28 +359,9 @@ export function installMock() {
         case 'scenario_list': {
           // Results belong to a bot: another bot sees no last run of the scenarios a bot plays in.
           const bot = (args as { bot: string | null }).bot;
-          const list = [
-            { name: 'smoke', about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null } },
-            { name: 'tower-target', about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
-            { name: 'broken', about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
-          ];
+          const list = mockScenarioList();
           return list.map((x) => (bot && x.needs_bot && x.last?.played?.key !== bot ? { ...x, last: null } : x));
         }
-        case 'duel_list':
-          return [{ name: 'duel-near', about: 'One room between them: the last with a spawn wins, else the higher GCL', distance: 2, max_ticks: 20000, runs: 2, tick_duration: 50, sample_every: 10 }];
-        case 'duel_results':
-          return [{
-            duel: 'duel-near', date: now - 3600, tick_duration: 50, wins_a: 1, wins_b: 1, draws: 0,
-            a: { contender: { kind: 'mine', id: 'mybot' }, label: 'mybot', version: 'c09a182' },
-            b: { contender: { kind: 'bot', id: 'tooangel' }, label: 'TooAngel', version: '1.4.0' },
-            runs: [
-              { room_a: 'W1N1', room_b: 'W3N1', winner: 'b', by: 'no spawn left', ticks: 8420, gcl_a: 12000, gcl_b: 30500, seconds: 600, error: null },
-              { room_a: 'W3N1', room_b: 'W1N1', winner: 'a', by: 'GCL', ticks: 20000, gcl_a: 61000, gcl_b: 58000, seconds: 1400, error: null },
-            ],
-          }];
-        case 'duel_run':
-          await new Promise((r) => setTimeout(r, 500));
-          throw `mock: would run ${(args as { a: string }).a} against ${(args as { b: string }).b}`;
         case 'results_tests':
           return [
             { kind: 'scenario', name: 'smoke', about: 'Deploy and run 60 ticks without code errors', with_bot: true, results: 3 },
@@ -385,7 +385,7 @@ export function installMock() {
               ] };
         case 'results_board': {
           const e = (label: string, bot: string | null, version: string, date: number, ok: boolean, value: number | null, note: string) =>
-            ({ kind: 'scenario', test: 'smoke', bot, label, version, date, ok, value, note });
+            ({ kind: 'scenario', test: 'smoke', bot, label, version, date, ok, value, better: 'lower', note });
           const hist = [e('mybot', 'mine:mybot', 'c09a182', now - 120, true, null, 'ticks'), e('mybot', 'mine:mybot', 'b3bccba', now - 900, false, null, 'failed: code errors'),
             e('mybot', 'mine:mybot', 'b3bccba', now - 4000, true, null, 'ticks')];
           return { rows: [
@@ -734,19 +734,8 @@ export function installMock() {
             source: { kind: 'local', path: String((args as { input?: string })?.input ?? '/home/me/my-bot'), modules: 'dist' } };
         case 'bot_save':
           return '/home/me/.config/stillsuit/bots/my-bot.toml';
-        case 'bench_list':
-          return [{ spec: { name: 'rcl4', about: 'From a fresh spawn to RCL 4', room: 'auto', target_rcl: 4, max_ticks: 40000, runs: 3, tick_duration: 50, sample_every: 5 }, best: null, results: 3 }];
-        case 'bench_scores':
-          return [
-            { benchmark: 'rcl4', contender: { kind: 'bot', id: 'tooangel' }, label: 'TooAngel', version: '1.5.2', room: 'W1N3', target_rcl: 4, median: 9120, date: now - 600, tick_duration: 50,
-              runs: [{ ticks_to: { 2: 610, 3: 3200, 4: 9120 }, reached: true, ticks_run: 9120, seconds: 600, error: null }, { ticks_to: { 2: 640, 3: 3300, 4: 9400 }, reached: true, ticks_run: 9400, seconds: 600, error: null }, { ticks_to: { 2: 600, 3: 3100, 4: 8900 }, reached: true, ticks_run: 8900, seconds: 600, error: null }] },
-            { benchmark: 'rcl4', contender: { kind: 'profile', id: 'local' }, label: 'Own code (local)', version: 'c09a182', room: 'W1N3', target_rcl: 4, median: 11200, date: now - 300, tick_duration: 50,
-              runs: [{ ticks_to: { 2: 700, 3: 4000, 4: 11200 }, reached: true, ticks_run: 11200, seconds: 700, error: null }] },
-            { benchmark: 'rcl4', contender: { kind: 'bot', id: 'zeswarm' }, label: 'ZeSwarm', version: '1.0.3', room: 'W1N3', target_rcl: 4, median: null, date: now - 900, tick_duration: 50,
-              runs: [{ ticks_to: { 2: 1500 }, reached: false, ticks_run: 40000, seconds: 900, error: null }] },
-          ];
         case 'bench_server_status':
-          return { url: 'http://127.0.0.1:21035', up: true, running: null };
+          return { url: 'http://127.0.0.1:21035', up: true };
         case 'first_run':
           return location.search.includes('wizard');
         case 'profile_details':
@@ -803,12 +792,19 @@ export function installMock() {
         case 'scenario_run':
           await new Promise((r) => setTimeout(r, 400));
           throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}, restore ${(args as { restore: boolean | null }).restore ?? 'as the scenario says'}`;
-        case 'scenario_reports':
+        case 'scenario_reports': {
           if ((args as { bot: string | null }).bot && (args as { bot: string }).bot !== `mine:${mockBots[0]?.name ?? 'mybot'}`) return [];
+          const name = (args as { name: string }).name;
+          if (name !== 'smoke') {
+            const item = mockScenarioList().find((x) => x.name === name);
+            return item?.last ? [item.last] : [];
+          }
+          const more = { runs: [], value: null, better: 'lower', duel: null, opponent: null, place: 'world' };
           return [
-            { scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'b3bccba' }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },
-            { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'v3', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [{ name: 'code errors', expect: '== 0', value: 0, ok: true }], events: [], error: null },
+            { ...more, scenario: 'smoke', profile: 'local', started: now - 900, git: { commit: 'b3bccba', subject: 'v2', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'b3bccba' }, ticks_run: 65, seconds: 53, ended_by: 'ticks', ok: false, checks: [{ name: 'code errors', expect: '== 0', value: 2, ok: false }], events: [{ tick: 7, kind: 'error', text: 'Error: x' }, { tick: 52, kind: 'error', text: 'Error: x' }], error: null },
+            { ...more, scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'v3', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [{ name: 'code errors', expect: '== 0', value: 0, ok: true }], events: [], error: null },
           ];
+        }
         default:
           return null;
       }

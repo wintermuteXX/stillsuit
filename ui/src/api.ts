@@ -139,11 +139,7 @@ export type BotSource = B.BotSource_Serialize;
 export type BotEntry = B.BotEntry_Serialize;
 export type Installed = B.Installed;
 export type BotView = B.BotView_Serialize;
-export type BenchmarkSpec = B.BenchmarkSpec_Serialize;
-export type RunResult = B.RunResult_Serialize;
-export type Score = B.Score_Serialize;
-export type BenchView = B.BenchView_Serialize;
-export type BenchServer = B.BenchServerView_Serialize;
+export type BenchServer = B.BenchServerView;
 
 export type CustomTab = B.CustomTab;
 export type UiPrefs = B.UiPrefs_Serialize;
@@ -162,11 +158,8 @@ export const bench = {
   detect: (input: string) => ipc.botDetect(input),
   save: (entry: B.BotEntry_Deserialize) => ipc.botSave(entry),
   forget: (id: string) => ipc.botDeleteEntry(id),
-  list: () => ipc.benchList(),
-  scores: (name: string) => ipc.benchScores(name),
   server: () => ipc.benchServerStatus(),
   serverUp: (up: boolean) => ipc.benchServer(up),
-  run: (name: string, contenders: string[]) => ipc.benchRun(name, contenders),
 };
 
 /** An MMO shard of the player (see crates/core/src/shards.rs). */
@@ -183,7 +176,7 @@ export const api = {
   /** The last ten runs; with `bot`, only that bot's. */
   scenarioReports: (name: string, bot: string | null = null) => ipc.scenarioReports(name, bot),
   scenarioRunning: () => ipc.scenarioRunning(),
-  scenarioRun: (path: string, profile: string, bot: string | null, restore: boolean | null = null) => ipc.scenarioRun(path, profile, bot, restore),
+  scenarioRun: (path: string, profile: string, bot: string | null, opponent: string | null = null, restore: boolean | null = null) => ipc.scenarioRun(path, profile, bot, opponent, restore),
   scenarioRead: (path: string) => ipc.scenarioRead(path),
   /** null when the text is a valid scenario, else what is wrong. */
   scenarioCheck: (text: string) => ipc.scenarioCheck(text),

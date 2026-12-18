@@ -3,22 +3,20 @@
 //! highscore list per benchmark.
 
 use std::{
-    collections::{BTreeMap, HashMap},
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    collections::BTreeMap,
+    path::PathBuf,
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::{
     api::Api,
     paths,
     profile::{valid_name, valid_room_name, Auth, Kind, Profile, Profiles},
-    scenario::{cli_json, cli_run, js, paused, Ctx, PlayerSpec},
+    scenario::{cli_json, cli_run, js, paused, Ctx},
     secrets::SecretStore,
-    server::{self, ServerCli},
+    server,
     servers,
     Error, Result,
 };
@@ -28,7 +26,6 @@ pub const BENCH_PROFILE: &str = "bench";
 /// The benchmark server's preferred port (as before #48).
 pub const BENCH_PORT: u16 = 21035;
 pub const CONFIG_TEMPLATE: &str = include_str!("../../../templates/bench-config.yml");
-pub const SHIPPED: &[&str] = &[include_str!("../../../benchmarks/rcl4.toml"), include_str!("../../../benchmarks/rcl2.toml")];
 
 fn default_sample() -> u64 {
     5
@@ -72,26 +69,39 @@ impl BenchmarkSpec {
     }
 }
 
-/// Shipped benchmarks plus `<config>/benchmarks/*.toml` (same name replaces).
-pub fn list() -> Vec<BenchmarkSpec> {
-    let mut all: BTreeMap<String, BenchmarkSpec> = BTreeMap::new();
-    for t in SHIPPED {
-        if let Ok(s) = BenchmarkSpec::parse(t, "shipped") {
-            all.insert(s.name.clone(), s);
-        }
-    }
-    if let Ok(dir) = std::fs::read_dir(paths::config_dir().join("benchmarks")) {
-        for p in dir.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "toml")) {
-            if let Ok(s) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| BenchmarkSpec::parse(&t, &p.display().to_string()).map_err(|e| e.to_string())) {
-                all.insert(s.name.clone(), s);
-            }
-        }
-    }
-    all.into_values().collect()
+/// Benchmark files of before (`<config>/benchmarks/*.toml`): benchmarks are scenarios now (`place = "bench"`), and
+/// these are turned into such (see [`crate::scenario::adopt_legacy`]).
+pub fn legacy_specs() -> Vec<BenchmarkSpec> {
+    let Ok(dir) = std::fs::read_dir(paths::config_dir().join("benchmarks")) else { return vec![] };
+    dir.filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .filter_map(|p| std::fs::read_to_string(&p).ok().and_then(|t| BenchmarkSpec::parse(&t, &p.display().to_string()).ok()))
+        .collect()
 }
 
-pub fn find(name: &str) -> Result<BenchmarkSpec> {
-    list().into_iter().find(|b| b.name == name).ok_or_else(|| Error::Profile(format!("no benchmark {name:?}")))
+impl BenchmarkSpec {
+    /// The same benchmark as a scenario file.
+    pub fn to_scenario(&self) -> String {
+        let room = if self.room == "auto" { "@room1".to_string() } else { self.room.clone() };
+        let rooms = if self.room == "auto" { "rooms = { count = 1 }\n" } else { "" };
+        format!(
+            "# Made from the benchmark file {name}.toml of before (benchmarks are scenarios now).\nname = {n}\nabout = {about}\nplace = \"bench\"\n{rooms}runs = {runs}\nticks = {ticks}\n{td}sample_every = {every}\ndeploy = false\n\n[[player]]\nname = \"Bot\"\nroom = {room}\nbot = \"zeswarm\"\ncode = \"@profile\"\n\n[[check]]\nname = \"RCL\"\nroom = {room}\nrcl = true\nexpect = \">= {rcl}\"\nstop = true\n",
+            name = self.name,
+            n = toml_str(&self.name),
+            about = toml_str(&self.about),
+            runs = self.runs,
+            ticks = self.max_ticks,
+            td = self.tick_duration.map(|d| format!("tick_duration = {d}\n")).unwrap_or_default(),
+            every = self.sample_every,
+            room = toml_str(&room),
+            rcl = self.target_rcl,
+        )
+    }
+}
+
+/// A TOML string.
+pub(crate) fn toml_str(s: &str) -> String {
+    toml::Value::String(s.to_string()).to_string()
 }
 
 /// Who is measured.
@@ -126,31 +136,6 @@ impl Contender {
             Contender::Mine(n) => format!("mine:{n}"),
             Contender::Profile(p) => format!("@profile:{p}"),
         }
-    }
-
-    /// What plays: a profile of before stands for the bot it suggests.
-    pub(crate) fn bot(&self) -> Result<crate::mybots::BotRef> {
-        use crate::mybots::BotRef;
-        Ok(match self {
-            Contender::Bot(id) => BotRef::Catalogue(id.clone()),
-            Contender::Mine(n) => BotRef::Mine(n.clone()),
-            Contender::Profile(p) => {
-                crate::mybots::adopt_from_profiles();
-                let profiles = Profiles::load()?;
-                let (_, prof) = profiles.resolve(Some(p))?;
-                BotRef::Mine(prof.bot.clone().ok_or_else(|| Error::Profile(format!("profile {p} has no bot; pick one of yours")))?)
-            }
-        })
-    }
-
-    /// Player name on the server: letters and digits only.
-    fn player_name(&self) -> String {
-        let raw = match self {
-            Contender::Bot(id) => id.clone(),
-            Contender::Mine(p) | Contender::Profile(p) => format!("own{p}"),
-        };
-        let clean: String = raw.chars().filter(|c| c.is_ascii_alphanumeric()).take(14).collect();
-        format!("Bench{clean}")
     }
 }
 
@@ -201,16 +186,6 @@ pub fn highscores(benchmark: &str) -> Vec<Score> {
     let mut v: Vec<Score> = std::fs::read_to_string(highscores_path(benchmark)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     v.sort_by_key(|s| (s.median.is_none(), s.median.unwrap_or(u64::MAX), std::cmp::Reverse(s.date)));
     v
-}
-
-fn save_score(s: &Score) -> Result<()> {
-    let p = highscores_path(&s.benchmark);
-    let mut all = highscores(&s.benchmark);
-    all.push(s.clone());
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
-    }
-    std::fs::write(&p, serde_json::to_string_pretty(&all).expect("json")).map_err(|e| Error::io(p, e))
 }
 
 // ---- the benchmark server ----
@@ -291,31 +266,6 @@ pub(crate) fn rooms_path() -> PathBuf {
     server_dir().join("rooms.json")
 }
 
-/// The start room of a benchmark. With `auto` it is chosen once and then kept, so every contender plays in the same
-/// room (the room is reset before each run anyway; leftovers would otherwise make it look taken).
-async fn start_room(api: &Api, spec: &BenchmarkSpec) -> Result<String> {
-    if spec.room != "auto" {
-        return Ok(spec.room.clone());
-    }
-    let mut known: BTreeMap<String, String> = std::fs::read_to_string(rooms_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    if let Some(r) = known.get(&spec.name) {
-        return Ok(r.clone());
-    }
-    let r = pick_room(api, "auto").await?;
-    known.insert(spec.name.clone(), r.clone());
-    let p = rooms_path();
-    std::fs::write(&p, serde_json::to_string_pretty(&known).expect("json")).map_err(|e| Error::io(p, e))?;
-    Ok(r)
-}
-
-/// `auto`: the first free room (by name) with a controller and two sources and no keeper lair.
-async fn pick_room(api: &Api, spec_room: &str) -> Result<String> {
-    if spec_room != "auto" {
-        return Ok(spec_room.into());
-    }
-    free_rooms(api).await?.into_iter().next().ok_or_else(|| Error::Command("no free room with a controller and two sources".into()))
-}
-
 /// The free rooms (by name) with a controller and two sources, no keeper lair and nothing of a player's.
 pub(crate) async fn free_rooms(api: &Api) -> Result<Vec<String>> {
     let size = api.get_world_size().await.unwrap_or(12);
@@ -360,109 +310,6 @@ pub(crate) async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
     .await
 }
 
-fn now_unix() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-/// Runs a benchmark for one contender on the benchmark server. `log` gets progress lines.
-pub async fn run(spec: &BenchmarkSpec, contender: &Contender, secrets: Arc<dyn SecretStore>, mut log: impl FnMut(&str) + Send) -> Result<Score> {
-    // What runs: a catalogue bot's fetched modules, or one of your bots (built first when it has a build command).
-    let code = {
-        let mut l = |m: &str| log(m);
-        crate::mybots::code(&contender.bot()?, &mut l).await?
-    };
-    let label = if code.mine { format!("own code ({})", code.label) } else { code.label.clone() };
-    let version = code.version.clone();
-    let bench = ensure_running(secrets.as_ref(), &mut log).await?;
-    let ctx = Ctx {
-        api: Api::new(&bench.url),
-        session: None,
-        cli: Arc::new(ServerCli::for_profile(BENCH_PROFILE, &bench)?),
-        me_id: String::new(),
-        user_ids: Mutex::new(HashMap::new()),
-    };
-    let room = start_room(&ctx.api, spec).await?;
-    log(&format!("start room {room}"));
-    let old_duration = cli_run(&ctx.cli, "system.getTickDuration()".into()).await.ok().and_then(|s| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().ok());
-    if let Some(d) = spec.tick_duration {
-        cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await?;
-    }
-    let player = PlayerSpec {
-        name: contender.player_name(),
-        room: room.clone(),
-        bot: "zeswarm".into(),
-        code: Some("@profile".into()),
-        rcl: None,
-        towers: None,
-        keep: false,
-    };
-
-    let mut runs = Vec::new();
-    for n in 1..=spec.runs {
-        log(&format!("run {n}/{}: resetting {room}", spec.runs));
-        let result = one_run(&ctx, spec, &player, &code.modules, &room, &mut log).await;
-        let _ = ctx.remove_player(&player).await;
-        let r = result.unwrap_or_else(|e| RunResult { ticks_to: BTreeMap::new(), reached: false, ticks_run: 0, seconds: 0, error: Some(e.to_string()) });
-        log(&format!(
-            "run {n}: {} after {} ticks ({})",
-            if r.reached { "reached" } else { "not reached" },
-            r.ticks_run,
-            r.ticks_to.iter().map(|(l, t)| format!("RCL {l} at {t}")).collect::<Vec<_>>().join(", ")
-        ));
-        runs.push(r);
-    }
-    if let (Some(_), Some(d)) = (spec.tick_duration, old_duration) {
-        let _ = cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await;
-    }
-    let score = Score {
-        benchmark: spec.name.clone(),
-        contender: contender.clone(),
-        label,
-        version,
-        room,
-        target_rcl: spec.target_rcl,
-        median: median_ticks(&runs, spec.target_rcl),
-        runs,
-        date: now_unix(),
-        tick_duration: spec.tick_duration,
-    };
-    save_score(&score)?;
-    Ok(score)
-}
-
-async fn one_run(
-    ctx: &Ctx<'_>,
-    spec: &BenchmarkSpec,
-    player: &PlayerSpec,
-    modules: &serde_json::Map<String, Value>,
-    room: &str,
-    log: &mut (impl FnMut(&str) + Send),
-) -> Result<RunResult> {
-    reset_room(ctx, room).await?;
-    let id = ctx.create_player(player, Path::new("."), Some(modules), log).await?;
-    let clock = Instant::now();
-    let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
-    let t0 = game_time().await?;
-    let mut ticks_to = BTreeMap::new();
-    let deadline = clock + Duration::from_secs(spec.max_ticks.saturating_mul(2).max(600) + 300);
-    loop {
-        let tick = game_time().await?.saturating_sub(t0);
-        let objects = ctx.api.room_objects(room).await?;
-        let level = objects["objects"]
-            .as_array()
-            .and_then(|a| a.iter().find(|o| o["type"] == "controller" && o["user"] == Value::String(id.clone())))
-            .and_then(|c| c["level"].as_u64())
-            .unwrap_or(0) as u8;
-        for l in 2..=level.min(8) {
-            ticks_to.entry(l).or_insert(tick);
-        }
-        let reached = level >= spec.target_rcl;
-        if reached || tick >= spec.max_ticks || Instant::now() > deadline {
-            return Ok(RunResult { ticks_to, reached, ticks_run: tick, seconds: clock.elapsed().as_secs(), error: None });
-        }
-        tokio::time::sleep(Duration::from_secs(spec.sample_every)).await;
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -473,9 +320,12 @@ mod tests {
     }
 
     #[test]
-    fn shipped_specs_parse() {
-        let all: Vec<_> = SHIPPED.iter().map(|t| BenchmarkSpec::parse(t, "s").unwrap()).collect();
-        assert!(all.iter().any(|s| s.name == "rcl4" && s.target_rcl == 4 && s.room == "auto"));
+    fn old_specs_become_scenarios() {
+        let spec = BenchmarkSpec::parse("name='rcl5'\nabout='To RCL 5'\nroom='auto'\ntarget_rcl=5\nmax_ticks=60000\nruns=3\ntick_duration=50", "t").unwrap();
+        let sc = crate::scenario::Scenario::parse(&spec.to_scenario(), std::path::Path::new("t")).unwrap();
+        assert_eq!((sc.name.as_str(), sc.place, sc.runs, sc.ticks, sc.tick_duration), ("rcl5", crate::scenario::Place::Bench, 3, 60000, Some(50)));
+        assert_eq!(sc.checks[0].expect, ">= 5");
+        assert_eq!(sc.players[0].code.as_deref(), Some("@profile"));
     }
 
     #[test]
@@ -498,8 +348,6 @@ mod tests {
         assert_eq!(Contender::parse("zeswarm").unwrap(), Contender::Bot("zeswarm".into()));
         assert_eq!(Contender::parse("@profile:local").unwrap(), Contender::Profile("local".into()));
         assert!(Contender::parse("Bad Bot").is_err());
-        assert_eq!(Contender::Bot("tooangel".into()).player_name(), "Benchtooangel");
-        assert_eq!(Contender::Profile("my-bot".into()).player_name(), "Benchownmybot");
         assert_eq!(Contender::parse("mine:screeps-ts").unwrap(), Contender::Mine("screeps-ts".into()));
         assert_eq!(Contender::parse("bot:zeswarm").unwrap(), Contender::Bot("zeswarm".into()));
     }
