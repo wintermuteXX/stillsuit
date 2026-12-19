@@ -372,7 +372,8 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   A clicked creep is followed while it moves. `Esc` closes the panel.
 - **Creep personalities:** every creep has a character on its card, made up from its id and body (the same creep
   always the same one): "A curious worker who writes poems about the controller", and what it would say. A
-  tombstone gets a short eulogy. Just for fun.
+  tombstone gets a short eulogy. **Bios** (or `P`) turns them off and on. Your bot can bring its own texts in a file
+  `stillsuit.personalities.json`, for a theme of its own: see [PERSONALITIES.md](PERSONALITIES.md).
 - **Acting by hand** (with a login): below what is on a clicked tile, the panel offers what you can do there, as the
   game's client does: place a flag (and change its colours or remove it), place a construction site, remove one, kill
   one of your creeps, destroy one of your structures, activate safe mode, unclaim the room, and, when you have no
@@ -384,7 +385,7 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   it elsewhere, set the paths in Settings → Rooms → Memory paths (e.g. `c.{name}`, or `structures.{id}` for towers and
   other structures), or let your bot say it ([VOICE.md](VOICE.md#messages-from-your-bot)).
 - **The window:** `F` fullscreen; the STILLSUIT button (or `S`) leaves fullscreen and brings the main window back.
-- `V` switches your RoomVisuals, `D` shows the frame rate.
+- `V` switches your RoomVisuals, `P` the creep personalities, `D` shows the frame rate.
 
 In the Control tab, click into the room view first so it gets the keys. Every key also has a button in the view's
 menu: in the Control tab in the sidebar on the right ("Room view"), in the room view window at the top left.

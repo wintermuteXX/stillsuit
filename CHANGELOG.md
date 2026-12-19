@@ -33,7 +33,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   about 20 s each, drawn close up and live, with a gentle drift; it goes at once to a room where voice reports a
   fight, nuke, new level or room. Esc ends it.
 - **Room view, creep personalities:** a creep's card tells its made-up character ("A curious worker who writes
-  poems about the controller") and what it would say; a tombstone's card has a short eulogy.
+  poems about the controller") and what it would say; a tombstone's card has a short eulogy. **Bios** in the room
+  view's View group (or `P`) turns them off and on. A bot can bring its own texts in `stillsuit.personalities.json`
+  in its repository, added to the built-in ones or replacing them, with its own role words and sentences
+  ([PERSONALITIES.md](docs/PERSONALITIES.md)).
 
 ## 0.4.3 — 2026-12-18
 

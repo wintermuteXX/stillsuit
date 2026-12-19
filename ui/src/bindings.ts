@@ -193,6 +193,8 @@ export const commands = {
 	rivalsGet: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Rival[]>("rivals_get", { name }, options),
 	/**  The diary of the last `days` days: its entries and the recorded values to tell each day by. */
 	diaryGet: (name: string, days: number, options?: InvokeOptions) => __TAURI_INVOKE<DiaryView_Serialize>("diary_get", { name, days }, options),
+	/**  The creep personality texts the profile's bot brings along (`stillsuit.personalities.json`), if it has any. */
+	personalitiesGet: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<BotTexts | null>("personalities_get", { name }, options),
 	/**
 	 *  A room action by hand (flag, construction site, safe mode, unclaim, destroy, suicide, first spawn, respawn).
 	 *  Intents act in the next tick.
@@ -386,6 +388,14 @@ image?: string; prepare?: string; build?: string } |
 { kind: "archive"; url: string; sha256: string; modules: string } | 
 /**  A folder on this computer with the bot's (built) modules. */
 { kind: "local"; path: string; modules: string };
+
+export type BotTexts = {
+	/**  The bot they come from, and the file. */
+	bot: string,
+	path: string,
+	/**  The file's content (see docs/PERSONALITIES.md). */
+	texts: Value,
+};
 
 export type BotView = BotView_Serialize | BotView_Deserialize;
 

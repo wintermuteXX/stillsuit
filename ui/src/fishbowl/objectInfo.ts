@@ -2,7 +2,10 @@
 // owner, hits, store, timers and, for creeps, the body. Values come from the room state the server sends; times
 // are counted in ticks from the room's game time.
 
-import { bio, eulogy } from './personality';
+import { bio, eulogy, type Texts } from './personality';
+
+/** Creep personalities: off (null), or on with the bot's own texts if it has any. */
+export type Persona = { texts: Texts | null } | null;
 
 export type Obj = { _id: string; type: string; x: number; y: number; [k: string]: any };
 export type Users = Record<string, { username?: string; [k: string]: unknown }>;
@@ -116,7 +119,7 @@ export const FLAG_COLORS: [string, string][] = [
   ['yellow', '#ffeb3b'], ['orange', '#ff9800'], ['brown', '#795548'], ['grey', '#9e9e9e'], ['white', '#ffffff'],
 ];
 
-export function describe(o: Obj, users: Users, gameTime: number | null): Card {
+export function describe(o: Obj, users: Users, gameTime: number | null, persona: Persona = { texts: null }): Card {
   if (o.type === 'flag') {
     const c = (i: unknown) => FLAG_COLORS[Number(i) - 1]?.[0] ?? String(i);
     return { title: String(o.name ?? 'Flag'), kind: 'Flag', rows: [['Colours', `${c(o.color)} / ${c(o.secondaryColor)}`]], more: [] };
@@ -152,7 +155,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       if (counts.size) body = [...counts.values()];
       const list = (o.body ?? []) as { type: string; hits: number; boost?: string | null }[];
       if (list.length) parts = list.map((p) => ({ part: p.type, boost: p.boost || null, hits: p.hits ?? 100 }));
-      if (o.type === 'creep' && list.length) character = bio(o._id, list);
+      if (o.type === 'creep' && list.length && persona) character = bio(o._id, list, persona.texts);
       break;
     }
     case 'controller':
@@ -252,11 +255,11 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const decay = o.decayTime ?? o.nextDecayTime;
   if (decay && gameTime) rows.push([o.type === 'tombstone' || o.type === 'ruin' ? 'Disappears in' : 'Decays in', ticks(decay - t)]);
   if (o.off) rows.push(['Disabled', 'yes (not enough room level)']);
-  if (o.type === 'tombstone' && o.creepName) {
-    rows.push(['Creep', String(o.creepName)]);
+  if (o.type === 'tombstone' && o.creepName) rows.push(['Creep', String(o.creepName)]);
+  if (o.type === 'tombstone' && o.creepName && persona) {
     // The body comes as part types (the server) or as parts; what it still carried is its store.
     const parts = ((o.creepBody ?? []) as (string | { type: string })[]).map((p) => (typeof p === 'string' ? { type: p } : p));
-    character = { line: eulogy(String(o.creepName), o._id, parts, held.held.reduce((a, h) => a + h.amount, 0)) };
+    character = { line: eulogy(String(o.creepName), o._id, parts, held.held.reduce((a, h) => a + h.amount, 0), persona.texts) };
   }
 
   const dropped = o.type === 'energy' || o.type === 'resource';
@@ -276,7 +279,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
 }
 
 /** Topmost first, as the client lists them: creeps, then structures, then the rest. */
-export function cardsAt(objects: Obj[], users: Users, gameTime: number | null, x: number, y: number): Card[] {
+export function cardsAt(objects: Obj[], users: Users, gameTime: number | null, x: number, y: number, persona: Persona = { texts: null }): Card[] {
   const rank = (o: Obj) => (o.type === 'creep' || o.type === 'powerCreep' ? 0 : o.type === 'rampart' ? 1 : o.type === 'resource' || o.type === 'energy' || o.type === 'tombstone' ? 2 : o.type === 'road' ? 4 : 3);
-  return objects.filter((o) => o.x === x && o.y === y).sort((a, b) => rank(a) - rank(b)).map((o) => describe(o, users, gameTime));
+  return objects.filter((o) => o.x === x && o.y === y).sort((a, b) => rank(a) - rank(b)).map((o) => describe(o, users, gameTime, persona));
 }

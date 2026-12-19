@@ -594,6 +594,8 @@ export function installMock() {
           setTimeout(() => emit('console', { profile: name, event: { kind: 'result', shard, lines: [`[STILLSUIT market] ${what}: OK`] } }), 900);
           return null;
         }
+        case 'personalities_get':
+          return null;
         case 'rivals_get': {
           const now = Date.now() / 1000;
           return [

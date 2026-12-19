@@ -30,6 +30,7 @@ pub mod power;
 pub mod empire;
 pub mod error;
 pub mod paths;
+pub mod personalities;
 pub mod piper;
 pub mod results;
 pub mod rooms;

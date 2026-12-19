@@ -60,6 +60,25 @@ pub fn diary_get(app: AppHandle, name: String, days: u32) -> CmdResult<DiaryView
     })
 }
 
+#[derive(Serialize, specta::Type)]
+pub struct BotTexts {
+    /// The bot they come from, and the file.
+    bot: String,
+    path: String,
+    /// The file's content (see docs/PERSONALITIES.md).
+    texts: serde_json::Value,
+}
+
+/// The creep personality texts the profile's bot brings along (`stillsuit.personalities.json`), if it has any.
+#[tauri::command]
+#[specta::specta]
+pub fn personalities_get(name: String) -> CmdResult<Option<BotTexts>> {
+    let (name, p) = profile(Some(&name))?;
+    Ok(stillsuit_core::personalities::for_profile(&name, &p)
+        .map_err(err)?
+        .map(|(bot, path, texts)| BotTexts { bot, path: path.display().to_string(), texts }))
+}
+
 // ---- world map ----
 
 #[derive(Serialize, specta::Type)]

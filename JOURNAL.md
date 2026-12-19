@@ -2865,3 +2865,28 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - The user found the world map's CPU layer too special for now. Removed: the layer button, legend, drawing, the
   `bot-event` listener for `cpu`, the mock's cpu bot-events, and the `cpu` bot message in VOICE.md, GUIDE.md and
   the CHANGELOG. A saved layer choice "cpu" falls back to Owners. Traffic stays.
+
+## 2026-12-19: Creep personalities: switchable, more texts, a bot's own texts
+
+- **Bios** button in the room view's View group, key `P`; kept in localStorage (`stillsuit.personalities`) and
+  followed across windows by the `storage` event. `cardsAt`/`describe` take a `Persona` (null = off, else the bot's
+  texts).
+- About twice the built-in texts (temperaments, passions, sayings, eulogies). Sentences are templates now (`bio`,
+  `epitaph`, `carried`) with `{A}`/`{a}` choosing "A"/"An" by the next word; role words (`jobs`) are configurable;
+  the eulogy says "fighter"/"scout" now like the bio instead of "warrior"/"explorer".
+- A bot's own texts: `stillsuit.personalities.json` in the bot's code folder or above, up to its git repository
+  root (`core/personalities.rs`), so it lives in the repository and is not uploaded from `dist`. Its texts are added
+  to the built-in ones, or with `"replace": true` used instead (an `any` list missing keeps the built-in general
+  ones, so every role has something). Checked in Rust (object, lists of strings, at most 256 KB) and again tolerantly
+  in TS. Format in the new docs/PERSONALITIES.md.
+- Which bot plays on a profile: the profile's deploy bot, else the bot STILLSUIT last uploaded there, else the only
+  bot. Found with the real config: the first try gave profile `local` the user's bot because the last upload there
+  was TooAngel, a catalogue bot, and the lookup fell through to "the only bot". Now a catalogue bot as the last
+  upload means built-in texts.
+- Tauri `personalities_get`, read by the room view whenever its profile changes; a broken file shows an error and
+  the built-in texts stay.
+- For the user's bot screeps-ts: `stillsuit.personalities.json` with a Dune theme (spice harvesters, water
+  carriers, Fedaykin, sietch builders; own wording, no quotes from the books), `replace: true`.
+- Checked: core tests (file found above `dist`, not above the repo root, content checks), personality tests
+  (templates, adding and replacing, switch off), vitest 65, clippy, svelte-check; the real config resolves
+  screeps-ts for MMO, season and the test server and nothing for `local`; the toggle and bio in the mock.

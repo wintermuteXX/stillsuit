@@ -12,6 +12,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
 import { drawVisuals, parseVisuals } from './visuals';
 import { cardsAt, groupStore, n, resourceName, FLAG_COLORS, type Card, type Held } from './objectInfo';
+import type { Texts } from './personality';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
@@ -92,6 +93,7 @@ const MARKUP = `
           <button data-rv="zoomin" title="Zoom in (+, or the mouse wheel; drag to move)" aria-label="Zoom in">+</button>
         </span>
         <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
+        <button data-rv="biobtn" title="Creep personalities on the creep and tombstone cards (P)" aria-pressed="true">Bios</button>
         <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
       </div>
     </div>
@@ -541,6 +543,46 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     drawRoomVisuals();
   }
 
+  // ---- creep personalities (personality.ts): on or off, kept; the texts of the profile's bot if it brings any ----
+  let showBios = (() => {
+    try {
+      return localStorage.getItem('stillsuit.personalities') !== 'off';
+    } catch {
+      return true;
+    }
+  })();
+  let botTexts: Texts | null = null;
+  let textsFor: string | null = null;
+  function toggleBios() {
+    showBios = !showBios;
+    try {
+      localStorage.setItem('stillsuit.personalities', showBios ? 'on' : 'off');
+    } catch {}
+    applyBios();
+  }
+  function applyBios() {
+    $('biobtn').setAttribute('aria-pressed', String(showBios));
+    lastInfoHtml = '';
+    showInfo();
+  }
+  /** Reads the bot's texts again when the profile changes (a broken file is shown as an error, the defaults stay). */
+  async function loadBotTexts(profile: string | null) {
+    if (profile === textsFor) return;
+    textsFor = profile;
+    botTexts = null;
+    if (!profile) return;
+    try {
+      const got = await ipc.personalitiesGet(profile);
+      if (textsFor === profile) botTexts = (got?.texts as Texts) ?? null;
+    } catch (e) {
+      showError(`Creep personalities: ${e}`);
+    }
+    if (textsFor === profile) {
+      lastInfoHtml = '';
+      showInfo();
+    }
+  }
+
   // ---- clicked tile: what is there (like the client's side panel) ----
   let lastState: RoomUpdate | null = null;
   let roomTerrain = '';
@@ -621,7 +663,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const { x, y } = selected;
     const v = roomTerrain ? roomTerrain.charCodeAt(y * 50 + x) - 48 : 0;
     const ground = v & 1 ? 'wall' : v & 2 ? 'swamp' : 'plain';
-    const cards = lastState ? cardsAt(lastState.objects as any, lastState.users as any, lastState.game_time, x, y) : [];
+    const cards = lastState ? cardsAt(lastState.objects as any, lastState.users as any, lastState.game_time, x, y, showBios ? { texts: botTexts } : null) : [];
     const html = `<header><b>${esc(shown)} · ${x}, ${y}</b><span class="muted">${ground}</span><button class="close" title="Close (Esc)" aria-label="Close">×</button></header>
       ${cards.length ? cards.map(cardHtml).join('') : '<p class="muted">Nothing here.</p>'}`;
     if (html !== lastInfoHtml) {
@@ -1082,6 +1124,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   async function refreshPicker() {
     st = await ipc.fishbowlStatus();
     if (!alive) return st;
+    loadBotTexts(st.profile ?? null);
     if ((st.player ?? null) !== gameData.player) {
       gameData.player = st.player ?? null;
       // Colours are worked out when objects appear: draw the room again with the new owner.
@@ -1196,6 +1239,15 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   $('mapbtn').addEventListener('click', toggleMap);
   $('visbtn').addEventListener('click', toggleVisuals);
   $('visbtn').setAttribute('aria-pressed', String(showVisuals));
+  $('biobtn').addEventListener('click', toggleBios);
+  $('biobtn').setAttribute('aria-pressed', String(showBios));
+  // The room view window and the Control tab share the choice.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== 'stillsuit.personalities') return;
+    showBios = e.newValue !== 'off';
+    applyBios();
+  };
+  on(window, 'storage', onStorage);
   $('bookmark').addEventListener('click', toggleBookmark);
   $('full').addEventListener('click', () => toggleFull().catch(showError));
   // The room view window may fill the screen with the main window hidden in the tray: bring STILLSUIT back.
@@ -1233,6 +1285,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     else if (k === 'l') toggleLock();
     else if (k === 'm') toggleMap();
     else if (k === 'v') toggleVisuals();
+    else if (k === 'p') toggleBios();
     else if (k === 'b') toggleBookmark();
     else if (k === 'f') toggleFull().catch(showError);
     else if (k === 'd') toggleDebug();
