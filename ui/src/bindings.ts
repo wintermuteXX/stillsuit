@@ -184,6 +184,8 @@ export const commands = {
 	worldRoom: (name: string, shard: string | null, room: string, options?: InvokeOptions) => __TAURI_INVOKE<RoomFacts>("world_room", { name, shard, room }, options),
 	/**  A player's World and Power rank this season (kept 5 minutes). */
 	worldRanks: (name: string, username: string, options?: InvokeOptions) => __TAURI_INVOKE<Ranks_Serialize>("world_ranks", { name, username }, options),
+	/**  Follows these rooms live (`roomMap2`, at most 64); their maps come as `world-live` events. No rooms: closes. */
+	worldLive: (name: string, shard: string | null, rooms: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("world_live", { name, shard, rooms }, options),
 	/**
 	 *  A room action by hand (flag, construction site, safe mode, unclaim, destroy, suicide, first spawn, respawn).
 	 *  Intents act in the next tick.
@@ -2404,6 +2406,8 @@ export type WorldInfo_Deserialize = {
 	width: number,
 	height: number,
 	username: string,
+	/**  The player's id: the live map names players by id. */
+	user_id: string,
 	/**  The player's rooms on the shard, to start the map at. */
 	own: string[],
 };
@@ -2414,6 +2418,8 @@ export type WorldInfo_Serialize = {
 	width: number,
 	height: number,
 	username: string,
+	/**  The player's id: the live map names players by id. */
+	user_id: string,
 	/**  The player's rooms on the shard, to start the map at. */
 	own: string[],
 };

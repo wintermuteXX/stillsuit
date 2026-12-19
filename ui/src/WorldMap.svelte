@@ -1,5 +1,6 @@
 <script lang="ts">
   import { commands as ipc } from './bindings';
+  import { listen } from '@tauri-apps/api/event';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { scope, current, target, colorOf } from './scope.svelte';
 
@@ -8,6 +9,9 @@
   // respawn zones. The MMO allows few map requests (60 an hour, 400 rooms each), so owners are read once per block of
   // 20 × 20 rooms when you zoom in far enough, kept 15 minutes, and asked again only with Refresh. Details show for
   // the room under the mouse; a click keeps them and offers the room view.
+  // Zoomed in further, the map goes live: the rooms in view follow the server's `roomMap2` channel (the official
+  // client's map uses it too), which tells per tick which tiles hold walls, roads, sources … and each player's creeps
+  // and structures. At most LIVE_ROOMS rooms at once; the server is asked for no more than that.
   type MapRoom = {
     room: string; exists: boolean; owner: string | null; level: number | null; novice: boolean; respawn: boolean;
     zone_until: number | null; sign: string | null; sign_by: string | null; power_enabled: boolean;
@@ -15,7 +19,8 @@
   };
   type Facts = { sources: number; controller: boolean; keeper_lairs: number; portals: number };
   type Ranks = { season: string; world: number | null; power: number | null };
-  type Info = { shard: string | null; width: number; height: number; username: string; own: string[] };
+  type Info = { shard: string | null; width: number; height: number; username: string; user_id: string; own: string[] };
+  type LiveRoom = { profile: string; room: string | null; map: { layers: Record<string, [number, number][]> } | null; error: string | null };
 
   let { onshow }: { onshow?: (profile: string, room: string, shard: string | null) => void } = $props();
 
@@ -25,7 +30,14 @@
   /** Terrain pictures only when at most this many rooms are in view. */
   const MAX_TERRAIN = 1600;
   const MIN_SIZE = 4;
-  const MAX_SIZE = 160;
+  const MAX_SIZE = 1200;
+  /** Pixels per room from which the rooms in view are shown live, and how many at most. */
+  const LIVE_SIZE = 110;
+  const LIVE_ROOMS = 64;
+  /** The live map's fixed keys (every other key is a user id) and their colours. */
+  const LIVE_COLOR: Record<string, string> = { w: '#16181c', r: '#9aa0a8', s: '#ffe56d', m: '#e8e8e8', c: '#ffffff', k: '#9b1c1c', p: '#7be0ff', pb: '#f41f33' };
+  /** NPC user ids: Invader and Source Keeper. */
+  const NPC: Record<string, string> = { '2': '#e53935', '3': '#9b1c1c' };
   const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/' : 'srv://localhost/';
   const PIC = `${SRV}map/`;
   /** No srv scheme in the browser mock. */
@@ -107,6 +119,10 @@
     facts = {};
     ranks = {};
     picked = null;
+    live.clear();
+    liveIds.clear();
+    liveSent = '';
+    liveError = '';
     if (!profile) return;
     const name = profile;
     try {
@@ -153,7 +169,115 @@
   let wantTimer: ReturnType<typeof setTimeout> | undefined;
   function want() {
     clearTimeout(wantTimer);
-    wantTimer = setTimeout(fetchBlocks, 400);
+    wantTimer = setTimeout(() => {
+      fetchBlocks();
+      liveSync();
+    }, 400);
+  }
+
+  // ---- live ----
+  /** The newest map of each room followed live. */
+  const live = new Map<string, Record<string, [number, number][]>>();
+  /** User ids of the live map → player names, learnt from the rooms they own. */
+  const liveIds = new Map<string, string>();
+  let liveSent = '';
+  let liveCount = $state(0);
+  let liveError = $state('');
+  /** The rooms that should be live now: those in view, when close enough and few enough. */
+  function liveWanted(): string[] {
+    if (!info || size < LIVE_SIZE) return [];
+    const v = view();
+    const out: string[] = [];
+    for (let y = v.y0; y < v.y1; y++)
+      for (let x = v.x0; x < v.x1; x++) {
+        if (!inWorld(x, y)) continue;
+        const room = nameOf(x, y);
+        if (rooms.get(room)?.exists === false) continue;
+        out.push(room);
+      }
+    return out.length <= LIVE_ROOMS ? out : [];
+  }
+  async function liveSync() {
+    if (!profile) return;
+    const list = liveWanted();
+    const key = list.join(',');
+    if (key === liveSent) return;
+    liveSent = key;
+    for (const r of [...live.keys()]) if (!list.includes(r)) live.delete(r);
+    liveCount = list.length;
+    try {
+      await ipc.worldLive(profile, shard, list);
+      liveError = '';
+    } catch (e) {
+      liveError = String(e);
+      liveSent = '';
+    }
+  }
+  let liveFrame = 0;
+  const unlisten = listen<LiveRoom>('world-live', (e) => {
+    const ev = e.payload;
+    if (ev.profile !== profile) return;
+    if (ev.error != null) {
+      liveError = `Live map closed (${ev.error})`;
+      liveSent = '';
+      return;
+    }
+    if (!ev.room || !ev.map || !liveSent.split(',').includes(ev.room)) return;
+    live.set(ev.room, ev.map.layers);
+    // Who is who: in a room owned by someone else, the id with the most tiles is the owner.
+    const owner = rooms.get(ev.room)?.owner;
+    if (owner && owner !== info?.username) {
+      let best = '';
+      let n = 0;
+      for (const [k, cells] of Object.entries(ev.map.layers))
+        if (!(k in LIVE_COLOR) && !(k in NPC) && k !== info?.user_id && cells.length > n) [best, n] = [k, cells.length];
+      if (best) liveIds.set(best, owner);
+    }
+    if (!liveFrame) liveFrame = requestAnimationFrame(() => { liveFrame = 0; draw(); });
+  });
+  function liveUserColor(id: string): string {
+    if (id === info?.user_id) return ownerColor(info.username);
+    return NPC[id] ?? ownerColor(liveIds.get(id) ?? id);
+  }
+  /** A room's live map over its square at X, Y. */
+  function drawLive(ctx: CanvasRenderingContext2D, X: number, Y: number, layers: Record<string, [number, number][]>) {
+    const t = size / 50;
+    const cell = (key: string, inset: number) => {
+      const cells = layers[key];
+      if (!cells) return;
+      ctx.fillStyle = LIVE_COLOR[key];
+      for (const [x, y] of cells) ctx.fillRect(X + x * t + inset, Y + y * t + inset, t - 2 * inset, t - 2 * inset);
+    };
+    const dot = (cells: [number, number][], color: string, r: number) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const [x, y] of cells) {
+        ctx.moveTo(X + (x + 0.5) * t + r, Y + (y + 0.5) * t);
+        ctx.arc(X + (x + 0.5) * t, Y + (y + 0.5) * t, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    };
+    cell('w', 0);
+    ctx.globalAlpha = 0.6;
+    cell('r', t * 0.3);
+    ctx.globalAlpha = 1;
+    for (const k of ['k', 'pb', 'p']) cell(k, t * 0.1);
+    for (const k of ['s', 'm']) if (layers[k]) dot(layers[k], LIVE_COLOR[k], Math.max(1.5, t * 0.45));
+    if (layers.c) {
+      ctx.strokeStyle = LIVE_COLOR.c;
+      ctx.lineWidth = Math.max(1, t * 0.15);
+      for (const [x, y] of layers.c) {
+        ctx.beginPath();
+        ctx.arc(X + (x + 0.5) * t, Y + (y + 0.5) * t, t * 0.6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    // Players last: a dot per tile of their creeps and structures, a dark rim to stand out on any ground.
+    for (const [k, cells] of Object.entries(layers)) {
+      if (k in LIVE_COLOR) continue;
+      dot(cells, 'rgba(0,0,0,0.55)', Math.max(1.6, t * 0.5));
+      dot(cells, liveUserColor(k), Math.max(1.1, t * 0.38));
+    }
   }
   const blocksInView = () => {
     const v = view();
@@ -306,7 +430,8 @@
         if (owner) {
           const col = ownerColor(owner);
           const reserved = (r?.level ?? 1) === 0;
-          ctx.globalAlpha = reserved ? 0.22 : 0.5;
+          // Faint when the room is live: its contents tell more than the colour.
+          ctx.globalAlpha = (reserved ? 0.22 : 0.5) * (live.has(room) ? 0.35 : 1);
           ctx.fillStyle = col;
           ctx.fillRect(X, Y, size, size);
           ctx.globalAlpha = 1;
@@ -318,7 +443,7 @@
             ctx.strokeRect(X + 1, Y + 1, size - 2, size - 2);
             ctx.setLineDash([]);
           }
-          if (!reserved && r?.level && size >= 22) {
+          if (!reserved && r?.level && size >= 22 && !live.has(room)) {
             ctx.fillStyle = '#fff';
             ctx.font = `600 ${Math.min(16, size / 3)}px system-ui, sans-serif`;
             ctx.textAlign = 'center';
@@ -337,7 +462,9 @@
           ctx.fillRect(X, Y, size, size);
           ctx.globalAlpha = 1;
         }
-        if (r?.mineral && size >= 48) {
+        const lm = live.get(room);
+        if (lm) drawLive(ctx, X, Y, lm);
+        if (r?.mineral && size >= 48 && !lm) {
           ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
           ctx.font = `700 ${Math.round(size / 6)}px system-ui, sans-serif`;
           ctx.textAlign = 'right';
@@ -475,6 +602,9 @@
   onDestroy(() => {
     ro?.disconnect();
     clearTimeout(wantTimer);
+    cancelAnimationFrame(liveFrame);
+    unlisten.then((f) => f());
+    if (liveSent && profile) ipc.worldLive(profile, shard, []).catch(() => {});
   });
 
   // A clicked room stays in the card (with its buttons) until closed; without one the card follows the mouse.
@@ -557,7 +687,10 @@
     <canvas bind:this={canvas} style:width="{w}px" style:height="{h}px"
       onmousedown={down} onmousemove={move} onmouseup={up} ondblclick={dbl} onmouseleave={() => { hover = null; drag = null; }}
       class:dragging={!!drag?.moved}></canvas>
-    {#if info && tooFar}<div class="note">Zoom in to see who owns the rooms (the server allows few map requests).</div>{/if}
+    {#if info && tooFar}<div class="note">Zoom in to see who owns the rooms (the server allows few map requests).</div>
+    {:else if liveError}<div class="note">{liveError}</div>
+    {:else if info && size >= LIVE_SIZE && liveCount === 0}<div class="note">Zoom in further to see the rooms live (at most {LIVE_ROOMS} at once).</div>{/if}
+    {#if liveCount > 0 && !liveError}<div class="live"><i></i>Live · {liveCount} room{liveCount === 1 ? '' : 's'}</div>{/if}
     {#if shown && info}
       <div class="card" class:pinned={!!picked}>
         <div class="top"><b class="mono">{shown}</b>{#if kind}<span class="muted small kind">{kind}</span>{/if}{#if picked}<button class="x" onclick={() => (picked = null)} aria-label="Close">×</button>{/if}</div>
@@ -610,6 +743,7 @@
     <span><i style:background="#4cc38a" style:opacity="0.4"></i>novice zone</span>
     <span><i style:background="#64b5f6" style:opacity="0.4"></i>respawn zone</span>
     {/if}
+    <span>Zoom in close to see the rooms live: creeps and structures as dots in their player's colour.</span>
     <span>Drag to move, wheel to zoom, click a room to keep its details, double-click to open it in the room view. Owners are read once and kept 15 minutes.</span>
   </div>
 </div>
@@ -629,6 +763,8 @@
   .stage { position: relative; flex: 1; min-height: 300px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   canvas { display: block; cursor: crosshair; }
   canvas.dragging { cursor: grabbing; }
+  .live { position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(13, 14, 16, 0.85); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 12px; color: #e8e8ea; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: #4cc38a; box-shadow: 0 0 0 3px rgb(76 195 138 / 0.18); }
   .note { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(13, 14, 16, 0.85); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; color: var(--muted); pointer-events: none; }
   .card { position: absolute; right: 10px; top: 10px; width: 250px; background: rgba(23, 25, 29, 0.95); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; pointer-events: none; }
   .card.pinned { pointer-events: auto; border-color: var(--accent); }

@@ -6,6 +6,15 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Added
+
+- **World map, live (first version):** zoom in close and the rooms in view come alive: walls, roads, sources,
+  minerals, controllers and every player's creeps and structures as dots in that player's colour, updated every
+  tick. Up to 64 rooms at once; a "Live" badge says how many. It uses the same small map feed as the game's own
+  map, so it costs no map requests.
+
 ## 0.4.3 — 2026-12-18
 
 ### Changed

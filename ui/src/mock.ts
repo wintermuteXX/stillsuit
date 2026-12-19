@@ -46,6 +46,30 @@ function startDemoRoom() {
   setTimeout(send, 300);
   setInterval(send, 3000);
 }
+// The world map's live rooms in the mock.
+const liveMock: { rooms: string[]; profile: string; tick: number; timer?: ReturnType<typeof setInterval> } = { rooms: [], profile: '', tick: 0 };
+function demoLiveMap(room: string, tick: number): Record<string, [number, number][]> {
+  let seed = [...room].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) >>> 0;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  const pos = (): [number, number] => [2 + Math.floor(rnd() * 46), 2 + Math.floor(rnd() * 46)];
+  const own = room === 'W1N4' || room === 'W7N7';
+  const out: Record<string, [number, number][]> = { s: [pos(), pos()], m: [pos()], c: [pos()], w: [], r: [] };
+  const [hx, hy] = out.c[0];
+  for (let i = -6; i <= 6; i++) out.r.push([Math.max(1, Math.min(48, hx + i)), hy], [hx, Math.max(1, Math.min(48, hy + i))]);
+  for (let i = 0; i < 12; i++) out.w.push([10 + i, 40]);
+  const user = own ? 'abc' : rnd() < 0.4 ? 'u' + Math.floor(rnd() * 5) : null;
+  if (user) {
+    const cells: [number, number][] = [];
+    for (let i = 0; i < 14; i++) cells.push([Math.max(1, Math.min(48, hx - 3 + (i % 5) * 2)), Math.max(1, Math.min(48, hy + 2 + Math.floor(i / 5) * 2))]);
+    for (let i = 0; i < 8; i++) {
+      const a = (tick / 6 + i) * 0.9;
+      cells.push([Math.round(25 + Math.cos(a + i) * (8 + i * 2)) % 50, Math.round(25 + Math.sin(a * 1.3 + i) * (8 + i)) % 50].map((v) => Math.max(0, v)) as [number, number]);
+    }
+    out[user] = cells;
+  }
+  if (rnd() < 0.15) out['2'] = [pos(), pos()];
+  return out;
+}
 const voiceMock: { profile: string | null; muted: boolean } = { profile: 'local', muted: false };
 // Own console commands, kept while the page is open.
 const ownCmdsMock: { name: string; code: string; about?: string }[] = [{ name: 'Bucket', code: 'Game.cpu.bucket' }];
@@ -546,10 +570,27 @@ export function installMock() {
           setTimeout(() => emit('console', { profile: name, event: { kind: 'result', shard, lines: [`[STILLSUIT market] ${what}: OK`] } }), 900);
           return null;
         }
+        case 'world_live': {
+          // Made-up room maps, a tick every 1.5 s: walls, roads, sources, a controller and wandering creeps.
+          const { name: prof, rooms: list } = args as { name: string; rooms: string[] };
+          liveMock.rooms = list;
+          liveMock.profile = prof;
+          if (!liveMock.timer && list.length) {
+            liveMock.timer = setInterval(() => {
+              liveMock.tick++;
+              for (const room of liveMock.rooms) emit('world-live', { profile: liveMock.profile, room, map: { layers: demoLiveMap(room, liveMock.tick) }, error: null });
+            }, 1500);
+          }
+          if (!list.length && liveMock.timer) {
+            clearInterval(liveMock.timer);
+            liveMock.timer = undefined;
+          }
+          return null;
+        }
         case 'world_info':
           // A local server: one sector, W0–W10 and N0–N10 (its world-size says 12 × 12).
-          if ((args as { name: string }).name !== 'mmo') return { shard: null, width: 12, height: 12, username: 'me', own: ['W1N4'] };
-          return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', own: ['W1N4', 'W7N7'] };
+          if ((args as { name: string }).name !== 'mmo') return { shard: null, width: 12, height: 12, username: 'me', user_id: 'abc', own: ['W1N4'] };
+          return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', user_id: 'abc', own: ['W1N4', 'W7N7'] };
         case 'world_block': {
           // Made-up owners: a few players in clusters, some reservations, a novice zone, signs.
           const { bx, by, name: prof } = args as { bx: number; by: number; name: string };

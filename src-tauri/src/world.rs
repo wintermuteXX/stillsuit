@@ -3,7 +3,7 @@
 use serde::Serialize;
 use stillsuit_core::profile::Profiles;
 use stillsuit_core::profile::Auth;
-use tauri::{State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use crate::{err, CmdResult, profile, AppState, session_on, session};
 
 // ---- empire ----
@@ -35,6 +35,8 @@ pub struct WorldInfo {
     width: i64,
     height: i64,
     username: String,
+    /// The player's id: the live map names players by id.
+    user_id: String,
     /// The player's rooms on the shard, to start the map at.
     own: Vec<String>,
 }
@@ -56,6 +58,7 @@ pub async fn world_info(state: State<'_, AppState>, name: String, shard: Option<
         width: size["width"].as_i64().unwrap_or(0),
         height: size["height"].as_i64().unwrap_or(0),
         username: me.username,
+        user_id: me.id,
     })
 }
 
@@ -86,6 +89,61 @@ pub async fn world_ranks(state: State<'_, AppState>, name: String, username: Str
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
     stillsuit_core::worldmap::ranks(&s, &username).await.map_err(err)
+}
+
+// ---- the live map ----
+
+/// The world map's live connection: which profile and shard it serves, and its control.
+#[derive(Default)]
+pub struct LiveMap(tokio::sync::Mutex<Option<(String, Option<String>, stillsuit_core::livemap::MapControl)>>);
+
+/// One room's map at one tick, for the world map (`world-live`); or, with `error`, the connection closed.
+#[derive(Clone, Serialize, specta::Type)]
+pub struct LiveRoom {
+    profile: String,
+    room: Option<String>,
+    map: Option<stillsuit_core::livemap::RoomMap>,
+    error: Option<String>,
+}
+
+/// Follows these rooms live (`roomMap2`, at most 64); their maps come as `world-live` events. No rooms: closes.
+#[tauri::command]
+#[specta::specta]
+pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<'_, LiveMap>, name: String, shard: Option<String>, rooms: Vec<String>) -> CmdResult<()> {
+    let mut cur = live.0.lock().await;
+    if rooms.is_empty() {
+        *cur = None;
+        return Ok(());
+    }
+    let (name, p) = profile(Some(&name))?;
+    let s = session_on(&state, &name, &p, shard).await?;
+    let same = matches!(&*cur, Some((n, sh, _)) if *n == name && *sh == s.shard);
+    if !same {
+        *cur = None;
+        let (ctl, mut rx) = stillsuit_core::livemap::connect(&p.url, &s.token, s.shard.as_deref()).await.map_err(err)?;
+        let (app2, who, shard2) = (app.clone(), name.clone(), s.shard.clone());
+        tauri::async_runtime::spawn(async move {
+            use stillsuit_core::livemap::MapFrame;
+            while let Some(f) = rx.recv().await {
+                let ev = match f {
+                    MapFrame::Data { room, map } => LiveRoom { profile: who.clone(), room: Some(room), map: Some(map), error: None },
+                    MapFrame::Disconnected { reason } => {
+                        // Closed: forget it, so the next call connects anew.
+                        let live = app2.state::<LiveMap>();
+                        let mut cur = live.0.lock().await;
+                        if matches!(&*cur, Some((n, sh, _)) if *n == who && *sh == shard2) {
+                            *cur = None;
+                        }
+                        LiveRoom { profile: who.clone(), room: None, map: None, error: Some(reason) }
+                    }
+                };
+                let _ = app2.emit("world-live", ev);
+            }
+        });
+        *cur = Some((name, s.shard.clone(), ctl));
+    }
+    let (_, _, ctl) = cur.as_mut().expect("connected above");
+    ctl.follow(&rooms).await.map_err(err)
 }
 
 // ---- acting in a room ----

@@ -180,7 +180,7 @@ pub async fn connect(base: &str, token: &str, user_id: &str) -> Result<ConsoleSt
     Ok(ConsoleStream { events: rx, task })
 }
 
-type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+pub(crate) type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 /// Connects and signs in.
 /// How long a server may take to accept the websocket. Without a limit a server that takes the connection but never
@@ -188,7 +188,7 @@ type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<t
 /// room view on the last room of the profile before, for good.
 pub const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
-async fn open(base: &str, token: &str) -> Result<Ws> {
+pub(crate) async fn open(base: &str, token: &str) -> Result<Ws> {
     open_within(base, token, CONNECT_TIMEOUT).await
 }
 

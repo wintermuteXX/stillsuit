@@ -880,6 +880,7 @@ fn main() {
             badge_scheme(ctx.app_handle(), request, responder)
         })
         .manage(AppState::default())
+        .manage(world::LiveMap::default())
         .setup(|app| {
             stillsuit_core::diag::log(
                 "info",
@@ -1043,6 +1044,7 @@ macro_rules! handlers {
             world::world_block,
             world::world_room,
             world::world_ranks,
+            world::world_live,
             world::room_action,
             world::world_status,
             world::flag_name,

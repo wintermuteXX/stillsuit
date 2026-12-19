@@ -1,0 +1,177 @@
+//! The world map, live: what stands and moves in the rooms in view, from the websocket channel `roomMap2`.
+//!
+//! The official client's own map uses this channel when zoomed in. It is small: no objects, only which tiles hold
+//! what, per room and tick. A frame is `["roomMap2:<shard>/<room>", {key: [[x, y], …], …}]`, and it holds the whole
+//! room each time (not changes), so a room's picture is simply replaced. The keys:
+//! `w` walls (constructed), `r` roads, `pb` power banks, `p` portals, `s` sources, `c` controllers, `m` minerals,
+//! `k` keeper lairs; every other key is a user id with the tiles of that user's creeps and structures (`2` is the
+//! Invader, `3` the Source Keeper on private servers).
+//!
+//! How many of these channels the MMO serves at once on one connection is not documented, so [`MAX_ROOMS`] caps
+//! what the map asks for.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use futures_util::{SinkExt, StreamExt};
+use serde::Serialize;
+use serde_json::Value;
+use tokio::{sync::mpsc, task::JoinHandle};
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::{socket, Error, Result};
+
+/// The most rooms followed at once.
+pub const MAX_ROOMS: usize = 64;
+
+/// Channel name of a room's map: `roomMap2:W1N1` on private servers, `roomMap2:shard3/W1N1` on the MMO.
+pub fn map_channel(shard: Option<&str>, room: &str) -> String {
+    match shard {
+        Some(s) => format!("roomMap2:{s}/{room}"),
+        None => format!("roomMap2:{room}"),
+    }
+}
+
+/// One room's map at one tick: the tiles under each key (see the module's notes).
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RoomMap {
+    pub layers: BTreeMap<String, Vec<(u8, u8)>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MapFrame {
+    Data { room: String, map: RoomMap },
+    Disconnected { reason: String },
+}
+
+/// Parses a `roomMap2` frame (packed or not); other frames give none.
+pub fn parse_map_frame(text: &str) -> Option<(String, RoomMap)> {
+    let text = socket::unpack(text)?;
+    let Ok(Value::Array(frame)) = serde_json::from_str::<Value>(&text) else { return None };
+    let channel = frame.first()?.as_str()?.strip_prefix("roomMap2:")?;
+    let room = channel.rsplit('/').next().unwrap_or(channel).to_string();
+    let mut map = RoomMap::default();
+    for (key, cells) in frame.get(1)?.as_object()? {
+        let cells: Vec<(u8, u8)> = cells
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| {
+                        let x = c.get(0)?.as_u64()?;
+                        let y = c.get(1)?.as_u64()?;
+                        (x < 50 && y < 50).then_some((x as u8, y as u8))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !cells.is_empty() {
+            map.layers.insert(key.clone(), cells);
+        }
+    }
+    Some((room, map))
+}
+
+/// The commands that move a connection from following `from` to following `to` (at most [`MAX_ROOMS`] of them).
+pub fn diff(shard: Option<&str>, from: &BTreeSet<String>, to: &[String]) -> (BTreeSet<String>, Vec<String>) {
+    let to: BTreeSet<String> = to.iter().take(MAX_ROOMS).cloned().collect();
+    let mut cmds: Vec<String> = from.difference(&to).map(|r| format!("unsubscribe {}", map_channel(shard, r))).collect();
+    cmds.extend(to.difference(from).map(|r| format!("subscribe {}", map_channel(shard, r))));
+    (to, cmds)
+}
+
+/// Steers a live map connection; dropping it closes the connection.
+pub struct MapControl {
+    commands: mpsc::Sender<String>,
+    shard: Option<String>,
+    rooms: BTreeSet<String>,
+    task: JoinHandle<()>,
+}
+
+impl Drop for MapControl {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl MapControl {
+    /// Follows exactly these rooms (the first [`MAX_ROOMS`]): subscribes the new ones, unsubscribes the rest.
+    pub async fn follow(&mut self, rooms: &[String]) -> Result<()> {
+        let (next, cmds) = diff(self.shard.as_deref(), &self.rooms, rooms);
+        for c in cmds {
+            self.commands.send(c).await.map_err(|_| Error::Api("map websocket closed".into()))?;
+        }
+        self.rooms = next;
+        Ok(())
+    }
+}
+
+/// Connects and signs in; follows no room until [`MapControl::follow`].
+pub async fn connect(base: &str, token: &str, shard: Option<&str>) -> Result<(MapControl, mpsc::Receiver<MapFrame>)> {
+    let mut ws = socket::open(base, token).await?;
+    let (tx, rx) = mpsc::channel(256);
+    let (ctx, mut crx) = mpsc::channel::<String>(256);
+    let task = tokio::spawn(async move {
+        let reason = loop {
+            tokio::select! {
+                cmd = crx.recv() => match cmd {
+                    Some(c) => if let Err(e) = ws.send(Message::text(c)).await { break e.to_string() },
+                    None => return,
+                },
+                msg = ws.next() => match msg {
+                    Some(Ok(Message::Text(t))) => {
+                        if let Some((room, map)) = parse_map_frame(&t) {
+                            if tx.send(MapFrame::Data { room, map }).await.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                    Some(Ok(Message::Ping(p))) => { let _ = ws.send(Message::Pong(p)).await; }
+                    Some(Ok(Message::Close(c))) => break c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into()),
+                    Some(Ok(_)) => {}
+                    Some(Err(e)) => break e.to_string(),
+                    None => break "closed".into(),
+                },
+            }
+        };
+        let _ = tx.send(MapFrame::Disconnected { reason }).await;
+    });
+    Ok((MapControl { commands: ctx, shard: shard.map(String::from), rooms: BTreeSet::new(), task }, rx))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn channels() {
+        assert_eq!(map_channel(Some("shard3"), "W1N1"), "roomMap2:shard3/W1N1");
+        assert_eq!(map_channel(None, "W1N1"), "roomMap2:W1N1");
+    }
+
+    #[test]
+    fn frame() {
+        let f = r#"["roomMap2:shard3/E2S7",{"w":[[1,2]],"r":[[3,4],[5,6]],"s":[],"5a1b":[[10,11]],"bad":[[60,1],["x",2]]}]"#;
+        let (room, map) = parse_map_frame(f).unwrap();
+        assert_eq!(room, "E2S7");
+        assert_eq!(map.layers["w"], vec![(1, 2)]);
+        assert_eq!(map.layers["r"], vec![(3, 4), (5, 6)]);
+        assert_eq!(map.layers["5a1b"], vec![(10, 11)]);
+        assert!(!map.layers.contains_key("s"), "empty layers are left out");
+        assert!(!map.layers.contains_key("bad"), "cells off the room are left out");
+        assert_eq!(parse_map_frame(r#"["roomMap2:W1N1",{}]"#).unwrap().0, "W1N1");
+        assert!(parse_map_frame(r#"["room:W1N1",{"objects":{}}]"#).is_none());
+        assert!(parse_map_frame("time 1795970354620").is_none());
+    }
+
+    #[test]
+    fn follows_by_difference() {
+        let from: BTreeSet<String> = ["A".into(), "B".into()].into();
+        let (now, cmds) = diff(None, &from, &["B".into(), "C".into()]);
+        assert_eq!(now, ["B".to_string(), "C".to_string()].into());
+        assert_eq!(cmds, vec!["unsubscribe roomMap2:A", "subscribe roomMap2:C"]);
+        let many: Vec<String> = (0..100).map(|i| format!("R{i}")).collect();
+        let (now, cmds) = diff(Some("s"), &BTreeSet::new(), &many);
+        assert_eq!(now.len(), MAX_ROOMS);
+        assert_eq!(cmds.len(), MAX_ROOMS);
+    }
+}

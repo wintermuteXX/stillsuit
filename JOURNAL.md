@@ -2717,3 +2717,25 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Doctor moved down in the same list, to the last place before "Plus …" (the user's wish).
 - Tests and Bots moved to places 3 and 4 of the list. The README did not name the seasonal server (the wizard and
   the profiles support it): the "It works with …" line now names all four, in bold.
+
+## 2026-12-19: The world map goes live (prototype)
+
+- Looked at screeps.defaul.to/s12 (a seasonal replay viewer) as a model: plain JavaScript, one camera over all
+  rooms, its own GPU renderer, fed from its own tick archive (~38 GB). STILLSUIT has no archive; it reads live from
+  the server, so the seamless map is built in zoom stages. This is the middle stage.
+- `crates/core/src/livemap.rs`: a websocket that follows many rooms on `roomMap2` (the channel of the official
+  client's map: per room and tick the tiles of walls, roads, sources, minerals, controllers, keeper lairs, portals,
+  power banks, and per user id the tiles of their creeps and structures; whole rooms each frame, not changes).
+  `MapControl::follow` subscribes and unsubscribes by difference, capped at 64 rooms. `socket::open` is shared.
+- `world_live` (Tauri): one connection per profile and shard, kept in `LiveMap`; frames go to the UI as
+  `world-live` events; a closed connection is forgotten so the next call connects anew. `world_info` now also gives
+  the player's user id (the live map names players by id).
+- World map: zoom goes to 1200 px per room (was 160). From 110 px per room and at most 64 rooms in view, the rooms
+  in view follow live; dots per tile, players in their owner colour (ids learnt from the rooms they own: the id
+  with the most tiles in an owned room), Invader and Source Keeper red; owner fill and RCL number fade where a room
+  is live. Drawing is batched per animation frame. The mock sends made-up room maps.
+- Checked: new unit tests (frame parsing, subscribe by difference, the cap); a live test against the local test
+  server (`STILLSUIT_LIVE_PROFILE=… cargo test -p stillsuit-core --test live_livemap -- --ignored`): 64 rooms
+  asked, 64 answered, keys as expected. svelte-check, vitest 44, core tests, clippy clean; the mock map shows the
+  live rooms. Not yet tried in the real app window nor on the MMO, where the number of channels per connection is
+  unknown (the live test prints it).
