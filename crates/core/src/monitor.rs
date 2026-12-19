@@ -1,5 +1,6 @@
 //! The monitor: one profile's live event stream. It signs in, follows the console websocket, polls the
-//! owned rooms, notices when the server goes away and comes back, and reconnects on its own.
+//! owned rooms, notices when the server goes away and comes back, and reconnects on its own. What the room polls
+//! find also goes into the rival radar ([`crate::rivals`]) and the diary ([`crate::diary`]).
 
 use std::{sync::Arc, time::Duration};
 
@@ -20,6 +21,25 @@ pub const ROOM_POLL: Duration = Duration::from_secs(30);
 /// Status events the monitor sends besides game and console events (kind `monitor`).
 fn status(text: impl Into<String>) -> Event {
     Event::new(Source::Server, "monitor", None, text)
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// Notes a room poll in the rival radar and the diary (on disk; a failed write only costs this poll).
+fn remember(profile: &str, watcher: &RoomWatcher, events: &[Event]) {
+    let now = unix_now();
+    if let Some(rooms) = watcher.last() {
+        let mut rivals = crate::rivals::Rivals::load(profile);
+        if rivals.observe(rooms, events, now) {
+            let _ = rivals.save(profile);
+        }
+    }
+    let mut diary = crate::diary::Diary::load(profile);
+    if diary.note(events, now) {
+        let _ = diary.save(profile);
+    }
 }
 
 /// Runs until the receiver is dropped.
@@ -94,11 +114,14 @@ async fn connect_and_follow(
             }
             _ = poll.tick() => {
                 match watcher.poll(&session).await {
-                    Ok(events) => for e in events {
-                        if tx.send(e).await.is_err() {
-                            return Ok(());
+                    Ok(events) => {
+                        remember(name, &watcher, &events);
+                        for e in events {
+                            if tx.send(e).await.is_err() {
+                                return Ok(());
+                            }
                         }
-                    },
+                    }
                     Err(e) => { let _ = tx.send(status(format!("room poll: {e}"))).await; }
                 }
             }

@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod announce;
+pub mod battle;
 pub mod bench_run;
 pub mod benchmark;
 pub mod api;
@@ -10,6 +11,7 @@ pub mod bots;
 pub mod console_cmds;
 pub mod deploy;
 pub mod diag;
+pub mod diary;
 pub mod docs;
 pub mod duel;
 pub mod doctor;
@@ -35,6 +37,7 @@ pub mod rules;
 pub mod scenario;
 pub mod profile;
 pub mod ratelimit;
+pub mod rivals;
 pub mod secrets;
 pub mod server;
 pub mod servers;

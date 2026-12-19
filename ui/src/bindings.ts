@@ -189,6 +189,10 @@ export const commands = {
 	 *  `world-live` events, the full ones as `world-room`. No rooms: closes.
 	 */
 	worldLive: (name: string, shard: string | null, rooms: string[], detail: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("world_live", { name, shard, rooms, detail }, options),
+	/**  Who kept turning up in the player's rooms (seen by the monitor while voice watches the profile), most first. */
+	rivalsGet: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Rival[]>("rivals_get", { name }, options),
+	/**  The diary of the last `days` days: its entries and the recorded values to tell each day by. */
+	diaryGet: (name: string, days: number, options?: InvokeOptions) => __TAURI_INVOKE<DiaryView_Serialize>("diary_get", { name, days }, options),
 	/**
 	 *  A room action by hand (flag, construction site, safe mode, unclaim, destroy, suicide, first spawn, respawn).
 	 *  Intents act in the next tick.
@@ -578,6 +582,56 @@ export type Diagnostics_Serialize = {
 	/**  What servers said about their limits, and requests per official host in the last minute. */
 	limits: EndpointLimit_Serialize[],
 	requests_last_minute: ([string, number])[],
+};
+
+export type DiaryEntry = DiaryEntry_Serialize | DiaryEntry_Deserialize;
+
+export type DiaryEntry_Deserialize = {
+	/**  Unix seconds. */
+	at: number,
+	kind: string,
+	room?: string | null,
+	text: string,
+	/**  For `attack`: who; for `battle-end`: who, and the losses on each side (`theirs`, `ours`); for `rcl`: `level`. */
+	owner?: string | null,
+	level?: number | null,
+	theirs?: number | null,
+	ours?: number | null,
+};
+
+export type DiaryEntry_Serialize = {
+	/**  Unix seconds. */
+	at: number,
+	kind: string,
+	room: string | null,
+	text: string,
+	/**  For `attack`: who; for `battle-end`: who, and the losses on each side (`theirs`, `ours`); for `rcl`: `level`. */
+	owner: string | null,
+	level: number | null,
+	theirs: number | null,
+	ours: number | null,
+};
+
+export type DiaryView = DiaryView_Serialize | DiaryView_Deserialize;
+
+export type DiaryView_Deserialize = {
+	/**  What happened, oldest first. */
+	entries: DiaryEntry_Deserialize[],
+	/**
+	 *  The History tab's values over the same days (`gcl`, `rooms`, `storage_energy`, `creeps`, `cpu`, on the MMO
+	 *  also `cpu@<shard>`): (unix seconds, value).
+	 */
+	values: { [key in string]: ([number, number])[] },
+};
+
+export type DiaryView_Serialize = {
+	/**  What happened, oldest first. */
+	entries: DiaryEntry_Serialize[],
+	/**
+	 *  The History tab's values over the same days (`gcl`, `rooms`, `storage_energy`, `creeps`, `cpu`, on the MMO
+	 *  also `cpu@<shard>`): (unix seconds, value).
+	 */
+	values: { [key in string]: ([number, number])[] },
 };
 
 export type DuelScore = {
@@ -1778,6 +1832,22 @@ export type ResultRow_Serialize = {
 	best: number | null,
 	/**  Its newest result. */
 	last: ResultEntry_Serialize,
+};
+
+export type Rival = {
+	name: string,
+	/**  Polls (about 30 s apart) in which their creeps stood in one of the player's rooms. */
+	sightings: number,
+	rooms: string[],
+	/**  The most of their creeps seen in one room at once. */
+	most: number,
+	/**  Fights the correspondent told, with their losses and ours. */
+	fights: number,
+	theirs_lost: number,
+	ours_lost: number,
+	/**  Unix seconds. */
+	first_seen: number,
+	last_seen: number,
 };
 
 export type RoomAction = RoomAction_Serialize | RoomAction_Deserialize;

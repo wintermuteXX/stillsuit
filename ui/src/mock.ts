@@ -596,6 +596,33 @@ export function installMock() {
           setTimeout(() => emit('console', { profile: name, event: { kind: 'result', shard, lines: [`[STILLSUIT market] ${what}: OK`] } }), 900);
           return null;
         }
+        case 'rivals_get': {
+          const now = Date.now() / 1000;
+          return [
+            { name: 'Vexoxra', sightings: 214, rooms: ['W1N4', 'W2N4'], most: 6, fights: 5, theirs_lost: 17, ours_lost: 6, first_seen: now - 9 * 86_400, last_seen: now - 2 * 3600 },
+            { name: 'Invader', sightings: 160, rooms: ['W1N4', 'W7N7'], most: 3, fights: 9, theirs_lost: 21, ours_lost: 2, first_seen: now - 12 * 86_400, last_seen: now - 40 * 60 },
+            { name: 'Lunzor', sightings: 38, rooms: ['W7N7'], most: 1, fights: 0, theirs_lost: 0, ours_lost: 0, first_seen: now - 5 * 86_400, last_seen: now - 3 * 86_400 },
+            { name: 'Quaqua', sightings: 12, rooms: ['W1N4'], most: 4, fights: 1, theirs_lost: 1, ours_lost: 3, first_seen: now - 2 * 86_400, last_seen: now - 30 * 3600 },
+          ];
+        }
+        case 'diary_get': {
+          const now = Math.floor(Date.now() / 1000);
+          const h = 3600;
+          const e = (ago: number, kind: string, room: string, more: Record<string, unknown> = {}) => ({ at: now - ago, kind, room, text: '', owner: null, level: null, theirs: null, ours: null, ...more });
+          const series = (base: number, step: number) => Array.from({ length: 14 * 24 }, (_, i) => [now - (14 * 24 - i) * h, base + i * step]);
+          return {
+            entries: [
+              e(2 * h, 'attack', 'W1N4', { owner: 'Vexoxra' }),
+              e(1.5 * h, 'battle-end', 'W1N4', { owner: 'Vexoxra', theirs: 4, ours: 1 }),
+              e(26 * h, 'rcl', 'W7N7', { level: 5 }),
+              e(28 * h, 'attack', 'W7N7', { owner: 'Invader' }),
+              e(29 * h, 'attack', 'W7N7', { owner: 'Invader' }),
+              e(75 * h, 'room-gained', 'W2N4'),
+              e(76 * h, 'server-down', null as unknown as string),
+            ],
+            values: { gcl: series(11.2, 0.003), storage_energy: series(180_000, 450), creeps: series(38, 0.02), cpu: series(31, 0.01) },
+          };
+        }
         case 'world_live': {
           // Made-up room maps, a tick every 1.5 s: walls, roads, sources, a controller and wandering creeps.
           // Rooms followed in full get the demo room's objects (the map channel then tells the same tiles).

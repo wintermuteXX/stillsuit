@@ -24,6 +24,13 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **World map, Traffic layer:** a heat map of where creeps walk, tile by tile, counted while the rooms are live.
 - **World map, CPU layer:** your rooms coloured by the CPU your bot reports for each
   (`@stillsuit {"type":"cpu","rooms":{…}}`), with the value on the room.
+- **War correspondent:** during a fight in one of your rooms, voice reports like a reporter on the scene: the
+  attackers' forces ("6 attack, 3 ranged attack and 2 heal parts"), who fell on each side, and the result when the
+  room is clear. Unarmed scouts get one wry line. New voice events `battle`, `battle-end` and `scout`.
+- **Empire tab, Diary:** the last 14 days in a few sentences each: rooms gained and lost, levels, attacks and how
+  the fights ended, with the day's GCL, storage, creeps and CPU.
+- **Empire tab, Rival radar:** who keeps turning up in your rooms, for how long and where, and the fights with the
+  losses on each side; the one seen most is your nemesis.
 
 ## 0.4.3 — 2026-12-18
 

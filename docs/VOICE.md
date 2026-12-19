@@ -6,6 +6,10 @@ events are spoken and how.
 ## What can be spoken
 
 - game events: `attack`, `nuke`, `rcl`, `room-lost`, `room-gained`;
+- the war correspondent: `battle` while a fight in one of your rooms goes on (from the second poll, about every 30 s:
+  the attackers' forces, then who fell), `battle-end` with the result when the room is clear, and `scout` for an
+  unarmed visitor (once per player and room). The sentence is in `{report}`; also `{owner}`, `{phase}`, `{ours}` and
+  `{theirs}` (creeps lost on each side so far, counted from tombstones);
 - the server going down and coming back up;
 - console errors, and regex matches on console lines;
 - events your bot sends itself (below).

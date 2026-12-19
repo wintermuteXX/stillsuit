@@ -2805,3 +2805,29 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   the legend shows the line to add to a bot.
 - GUIDE.md's world map section said the map is "not live"; it now tells the live stages and the two layers.
 - Checked: heat unit tests, vitest, svelte-check; both layers in the mock (screenshots).
+
+## 2026-12-19: War correspondent, rival radar and diary
+
+- All three hang off the monitor's room poll (every 30 s while voice watches a profile), so no new requests.
+- `watch.rs`: the room snapshot now also keeps the hostiles' live body parts, tombstones (whose creep: "" for ours,
+  else the owner's name) and our own creep count. `RoomWatcher::last()` exposes the last poll.
+- `battle.rs` (new): follows a fight per room from poll to poll. A fight is hostiles with attack, ranged attack,
+  heal, work or claim parts. The first poll stays the plain `attack` event; from the second on a `battle` event with
+  a reporter's sentence (forces, then who fell, from tombstones new since the poll before), and `battle-end` with
+  the result once the room is clear. Unarmed visitors give one `scout` line per player and room. Phrasings vary by a
+  counter. Separate event kinds for the end so its rule is never held back by the update rule's cooldown; three new
+  rules in `rules/default.toml` (`battle` cooldown 55 s, `battle-end`, `scout` cooldown 10 min, priority 3).
+- `rivals.rs` (new): per profile `<data>/rivals/<profile>.json`: per player sightings (polls with their creeps in one
+  of our rooms, about 30 s each), rooms, most at once, and from `battle-end` (field `owners`, newline-separated) the
+  fights and losses on each side. Ranked by sightings.
+- `diary.rs` (new): per profile `<data>/diary/<profile>.json`, the game events worth telling (rooms gained/lost,
+  rcl, nuke, attack, battle-end, server down/up), 60 days kept. Both files are written by `monitor.rs` after each
+  poll; a failed write only costs that poll.
+- Tauri: `rivals_get`, `diary_get` (entries plus the History tab's gcl, rooms, storage, creeps and cpu, on the MMO
+  also the start shard's cpu).
+- UI: `ui/src/diary.ts` tells each day in sentences (newest first, empty days left out, days with only numbers
+  "quiet"), days split at local midnight so clock changes do not shift them. `Chronicle.svelte` under the rooms in
+  the Empire tab: the diary beside the rival radar with a nemesis card (badge, stay, fights, a verdict line) and a
+  table. Dates in English (en-GB) like the rest of the app; the first try took the system's German weekday names.
+- Checked: battle, rivals, diary unit tests (core 171), vitest 54, clippy, svelte-check, the mock Empire tab
+  (screenshot). A real fight has not been seen yet: the war correspondent is tested only with snapshots.

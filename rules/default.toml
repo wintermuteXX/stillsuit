@@ -26,6 +26,30 @@ priority = 9
 merge = 10
 cooldown = 120
 
+# The war correspondent: reports while a fight in your rooms goes on, its result, and unarmed visitors.
+[[rule]]
+name = "battle"
+event = "battle"
+say = "{report}"
+priority = 8
+merge = 0
+cooldown = 55
+
+[[rule]]
+name = "battle-end"
+event = "battle-end"
+say = "{report}"
+priority = 8
+merge = 0
+
+[[rule]]
+name = "scout"
+event = "scout"
+say = "{report}"
+priority = 3
+merge = 0
+cooldown = 600
+
 [[rule]]
 name = "room-lost"
 event = "room-lost"

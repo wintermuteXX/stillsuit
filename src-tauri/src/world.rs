@@ -26,6 +26,40 @@ pub async fn power_get(state: State<'_, AppState>, name: String) -> CmdResult<st
     stillsuit_core::power::load(&s).await.map_err(err)
 }
 
+/// Who kept turning up in the player's rooms (seen by the monitor while voice watches the profile), most first.
+#[tauri::command]
+#[specta::specta]
+pub fn rivals_get(name: String) -> CmdResult<Vec<stillsuit_core::rivals::Rival>> {
+    let (name, _) = profile(Some(&name))?;
+    Ok(stillsuit_core::rivals::Rivals::load(&name).ranked())
+}
+
+#[derive(Serialize, specta::Type)]
+pub struct DiaryView {
+    /// What happened, oldest first.
+    entries: Vec<stillsuit_core::diary::DiaryEntry>,
+    /// The History tab's values over the same days (`gcl`, `rooms`, `storage_energy`, `creeps`, `cpu`, on the MMO
+    /// also `cpu@<shard>`): (unix seconds, value).
+    values: std::collections::BTreeMap<String, Vec<(i64, f64)>>,
+}
+
+/// The diary of the last `days` days: its entries and the recorded values to tell each day by.
+#[tauri::command]
+#[specta::specta]
+pub fn diary_get(app: AppHandle, name: String, days: u32) -> CmdResult<DiaryView> {
+    let (name, p) = profile(Some(&name))?;
+    let since = crate::history::now() - days.min(60) as i64 * 86_400;
+    let mut metrics: Vec<String> = ["gcl", "rooms", "storage_energy", "creeps", "cpu"].iter().map(|s| s.to_string()).collect();
+    // On the MMO the CPU is recorded per shard: the profile's start shard's.
+    if let Some(sh) = &p.shard {
+        metrics.push(crate::history::metric("cpu", Some(sh)));
+    }
+    Ok(DiaryView {
+        entries: stillsuit_core::diary::Diary::load(&name).since(since),
+        values: app.state::<crate::history::Recorder>().since(&name, &metrics, since),
+    })
+}
+
 // ---- world map ----
 
 #[derive(Serialize, specta::Type)]

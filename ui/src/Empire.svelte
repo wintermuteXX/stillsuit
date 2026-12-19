@@ -2,6 +2,7 @@
   import { commands as ipc } from './bindings';
   import { onDestroy, untrack } from 'svelte';
   import { scope, current, multi, colorOf } from './scope.svelte';
+  import Chronicle from './Chronicle.svelte';
 
   // All own rooms at a glance. Rooms with warnings come first. Refreshed every minute while the tab is open (one
   // request per room plus two); a click on a room shows it in the room view of the Control tab.
@@ -155,6 +156,7 @@
     {/each}
     {#if !totals.rooms}<p class="muted">No rooms with a controller of yours on this server{scope.shard ? ` and shard ${scope.shard}` : ''}.</p>{/if}
   {/if}
+  {#if profile}<Chronicle {profile} />{/if}
 </div>
 
 <style>

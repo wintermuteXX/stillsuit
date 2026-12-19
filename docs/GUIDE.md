@@ -144,6 +144,16 @@ All your rooms at a glance, per shard: a small sketch, level, energy, storage, c
 the controller downgrades. Rooms with warnings (hostile creeps, a near downgrade, no CPU on a shard) come first. A
 click on a room shows it in the room view.
 
+Below the rooms:
+
+- **Diary:** the last 14 days told in a few sentences each: rooms gained and lost, new levels, nukes, who attacked
+  and how the fights ended, the server going away, and the day's GCL, storage, creeps and CPU from the History tab.
+- **Rival radar:** everyone whose creeps turned up in your rooms: for how long, in how many rooms, the most at once,
+  and the fights with their losses and yours. The one seen most is your *nemesis*.
+
+Both are filled by the monitor that runs while voice watches the profile (Control → Voice), from its room checks
+every 30 s; they are kept per profile in the data folder (`diary/`, `rivals/`; the diary keeps 60 days).
+
 ### Power creeps
 
 ![Power creeps](images/power-creeps.png)
@@ -378,7 +388,8 @@ Your bot can steer the fishbowl and speak through STILLSUIT with console lines l
 ## Voice
 
 STILLSUIT can speak important events: attacks, nukes, a new room level, a lost room, console errors, the server
-going down, and what your bot asks it to say. Switch it on or off, test or mute it in the Control tab's Voice
+going down, and what your bot asks it to say. During a fight in one of your rooms a *war correspondent* reports
+every half minute or so: the attackers' forces, who fell, and the result when it is over. Switch it on or off, test or mute it in the Control tab's Voice
 section: **Off** ends watching (no more notices), the speaker button (🔊/🔇, also *Mute voice* in the tray menu) only silences it, so the
 notices still come and are listed, marked *muted*. Which events are spoken is set in voice rules, edited in **Settings → Voice**: the voice and its speed, quiet hours (only urgent rules
 speak then), and the rules themselves. Each rule says on which event (and/or which console line, as a pattern) it

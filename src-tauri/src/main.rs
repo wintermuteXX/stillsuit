@@ -1045,6 +1045,8 @@ macro_rules! handlers {
             world::world_room,
             world::world_ranks,
             world::world_live,
+            world::rivals_get,
+            world::diary_get,
             world::room_action,
             world::world_status,
             world::flag_name,
