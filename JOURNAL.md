@@ -2784,3 +2784,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   and at most 36 rooms in view; the owner fill fades further there. The mock follows its demo room in full.
 - Checked: new unit test for `slim`; vitest 48, core tests, clippy, svelte-check; the mock map up close
   (screenshot). Not yet seen in the real app window.
+
+## 2026-12-19: Badge on the world map no larger than 40 px
+
+- The user: the player's badge in a room's corner grew with the zoom (a third of the room) and covered much of the
+  room close up. It stays a third of the room from afar but never grows beyond 40 px now (reached at 128 px per
+  room). The mock has no badges, so this was checked by svelte-check only.

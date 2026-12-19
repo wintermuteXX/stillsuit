@@ -554,7 +554,8 @@
           // The player's badge in the corner when the rooms are big enough.
           if (size >= 48) {
             const b = owner === INVADER ? null : badge(owner);
-            const bs = Math.round(size / 3.2);
+            // A third of the room from afar, never more than 40 px close up, where it would hide the room.
+            const bs = Math.round(Math.min(size / 3.2, 40));
             if (b) ctx.drawImage(b, X + 4, Y + 4, bs, bs);
           }
         } else if (r && (r.novice || r.respawn)) {
