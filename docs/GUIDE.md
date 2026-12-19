@@ -194,10 +194,9 @@ Zoomed in, the map goes live, step by step (a "Live" badge says how many rooms):
   On the MMO the server sends full rooms only now and then when many are followed; creeps still move every tick,
   their body ring may lag behind.
 
-Two more layers at the top: **Traffic** colours the tiles creeps walked on, from rarely (blue) to often (red),
+One more layer at the top: **Traffic** colours the tiles creeps walked on, from rarely (blue) to often (red),
 counted while the rooms are live since the map was opened: leave the map on your rooms for a while to see the
-paths. **CPU** colours your rooms by the CPU your bot reports for each (`{ type: 'cpu', rooms: {...} }`, see
-[VOICE.md](VOICE.md#messages-from-your-bot)), with the value on the room. The terrain pictures
+paths. The terrain pictures
 come from screeps.com and are kept on disk; on other servers STILLSUIT draws them from the server's own terrain
 (kept until you quit).
 

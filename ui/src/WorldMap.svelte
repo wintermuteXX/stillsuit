@@ -83,35 +83,14 @@
   /** Fetched on demand for the room in the card: its sources (once per session), its owner's rank. */
   let facts = $state<Record<string, Facts | 'failed'>>({});
   let ranks = $state<Record<string, Ranks | 'failed'>>({});
-  /** What the map shows besides terrain: owners or minerals. */
+  /** What the map shows besides terrain: owners, minerals or traffic. */
   const LKEY = 'stillsuit.worldmap.layer';
-  type Layer = 'owners' | 'minerals' | 'traffic' | 'cpu';
-  const LAYERS: Layer[] = ['owners', 'minerals', 'traffic', 'cpu'];
+  type Layer = 'owners' | 'minerals' | 'traffic';
+  const LAYERS: Layer[] = ['owners', 'minerals', 'traffic'];
   let layer = $state<Layer>(LAYERS.find((l) => l === localStorage.getItem(LKEY)) ?? 'owners');
 
   // Traffic: where creeps went while the rooms were live (heat.ts), kept for the session.
   const heat = new Heat();
-  // CPU per room: what the player's bot reports, `@stillsuit {"type":"cpu","rooms":{"W1N1":3.2,…}}` every few ticks;
-  // smoothed, so a single busy tick does not paint the room red.
-  const cpu = new Map<string, number>();
-  let cpuAt = $state(0);
-  const unlistenCpu = listen<{ profile: string; event: { kind: string; fields: Record<string, string> } }>('bot-event', (e) => {
-    if (e.payload.profile !== profile || e.payload.event.kind !== 'cpu') return;
-    let rooms: Record<string, unknown>;
-    try {
-      rooms = JSON.parse(e.payload.event.fields.rooms ?? '{}');
-    } catch {
-      return;
-    }
-    for (const [room, v] of Object.entries(rooms)) {
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) continue;
-      const old = cpu.get(room);
-      cpu.set(room, old == null ? v : old * 0.8 + v * 0.2);
-    }
-    cpuAt = Date.now();
-    if (layer === 'cpu' && !liveFrame) liveFrame = requestAnimationFrame(() => { liveFrame = 0; draw(); });
-  });
-
   // The view: the room coordinate at the centre and pixels per room.
   let cx = $state(0);
   let cy = $state(0);
@@ -165,8 +144,6 @@
     live.clear();
     details.clear();
     heat.clear();
-    cpu.clear();
-    cpuAt = 0;
     liveIds.clear();
     liveSent = '';
     liveError = '';
@@ -331,28 +308,7 @@
     }
     ctx.globalAlpha = 1;
   }
-  /** A room's CPU as its bot reported it: green to red by share of the costliest room, the value on it. */
-  function drawCpu(ctx: CanvasRenderingContext2D, room: string, X: number, Y: number, max: number) {
-    const v = cpu.get(room);
-    if (v == null) return;
-    const f = max > 0 ? v / max : 0;
-    ctx.globalAlpha = 0.25 + 0.35 * f;
-    ctx.fillStyle = `hsl(${(130 - 130 * f).toFixed(0)} 75% 50%)`;
-    ctx.fillRect(X, Y, size, size);
-    ctx.globalAlpha = 1;
-    if (size >= 22) {
-      const fs = Math.min(22, size / 3.2);
-      ctx.font = `700 ${fs}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-      const text = v >= 10 ? v.toFixed(0) : v.toFixed(1);
-      ctx.strokeText(text, X + size / 2, Y + size / 2);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(text, X + size / 2, Y + size / 2);
-    }
-  }
+
   /** A room's live map over its square at X, Y. */
   function drawLive(ctx: CanvasRenderingContext2D, X: number, Y: number, layers: Record<string, [number, number][]>) {
     const t = size / 50;
@@ -566,8 +522,6 @@
     const scale = [8, 12, 16, 24, 32].find((t) => t * 50 >= size * dpr) ?? 32;
     paintBudget = 8;
     const heatMax = heat.maxTotal();
-    let cpuMax = 0;
-    for (const v of cpu.values()) cpuMax = Math.max(cpuMax, v);
     const own = new Set(info.own);
     const px = (x: number) => (x - cx) * size + w / 2;
     const py = (y: number) => (y - cy) * size + h / 2;
@@ -663,7 +617,6 @@
           ctx.fillText(r.mineral, X + size - 4, Y + size - 3);
         }
         if (layer === 'traffic') drawHeat(ctx, room, X, Y, heatMax);
-        else if (layer === 'cpu') drawCpu(ctx, room, X, Y, cpuMax);
       }
     }
     // Room lines when big enough (the highways are tinted above).
@@ -701,7 +654,6 @@
     hover;
     picked;
     layer;
-    cpuAt;
     untrack(draw);
   });
 
@@ -937,7 +889,6 @@
     cancelAnimationFrame(paintMore);
     unlisten.then((f) => f());
     unlistenRoom.then((f) => f());
-    unlistenCpu.then((f) => f());
     if (liveSent && profile) ipc.worldLive(profile, shard, [], []).catch(() => {});
   });
 
@@ -1011,7 +962,6 @@
       <button role="radio" aria-checked={layer === 'owners'} class:on={layer === 'owners'} onclick={() => (layer = 'owners')}>Owners</button>
       <button role="radio" aria-checked={layer === 'minerals'} class:on={layer === 'minerals'} onclick={() => (layer = 'minerals')}>Minerals</button>
       <button role="radio" aria-checked={layer === 'traffic'} class:on={layer === 'traffic'} onclick={() => (layer = 'traffic')} title="Where creeps went while the rooms were live">Traffic</button>
-      <button role="radio" aria-checked={layer === 'cpu'} class:on={layer === 'cpu'} onclick={() => (layer = 'cpu')} title="CPU per room, as your bot reports it">CPU</button>
     </div>
     <button onclick={refresh} disabled={!info || tooFar || loading > 0}>{loading ? 'Loading…' : 'Refresh'}</button>
   </div>
@@ -1089,10 +1039,6 @@
     {:else if layer === 'traffic'}
       <span><i style:background="linear-gradient(90deg, {heatColor(0)}, {heatColor(0.5)}, {heatColor(1)})"></i>rarely → often walked</span>
       <span>Counted while the rooms are live (zoomed in), since the map was opened: leave it open over the rooms to see the paths.</span>
-    {:else if layer === 'cpu'}
-      <span><i style:background="linear-gradient(90deg, hsl(130 75% 50%), hsl(65 75% 50%), hsl(0 75% 50%))"></i>cheap → costly (of your rooms)</span>
-      {#if cpuAt}<span>CPU per tick, as your bot reports it, smoothed.</span>
-      {:else}<span>No CPU per room yet. Your bot reports it with <code>console.log('@stillsuit ' + JSON.stringify({'{'} type: 'cpu', rooms: {'{'} W1N1: 3.2 {'}'} {'}'}))</code> every few ticks (see the guide).</span>{/if}
     {:else}
     <span><i class="mine" style:background={shard ? colorOf(shard) : '#4cc38a'}></i>yours (white frame)</span>
     <span><i style:background="linear-gradient(90deg, hsl(40 65% 58%), hsl(140 65% 58%), hsl(220 65% 58%), hsl(320 65% 58%))"></i>other players (one colour each)</span>

@@ -22,8 +22,6 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   ramparts, construction sites and creeps with their body parts are drawn as in the game, each player in their
   colour. Creeps keep moving every tick; on the official server their body ring may lag a few ticks behind.
 - **World map, Traffic layer:** a heat map of where creeps walk, tile by tile, counted while the rooms are live.
-- **World map, CPU layer:** your rooms coloured by the CPU your bot reports for each
-  (`@stillsuit {"type":"cpu","rooms":{…}}`), with the value on the room.
 - **War correspondent:** during a fight in one of your rooms, voice reports like a reporter on the scene: the
   attackers' forces ("6 attack, 3 ranged attack and 2 heal parts"), who fell on each side, and the result when the
   room is clear. Unarmed scouts get one wry line. New voice events `battle`, `battle-end` and `scout`.

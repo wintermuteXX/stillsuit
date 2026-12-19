@@ -2859,3 +2859,9 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - `heat.ts` got `totals()` for the busiest rooms.
 - Checked: ambient tests, vitest, svelte-check; in the mock a tour from W1N4 to the busiest room W3N5, drift, Esc.
   Real fullscreen in the app window not tried yet.
+
+## 2026-12-19: CPU layer removed again
+
+- The user found the world map's CPU layer too special for now. Removed: the layer button, legend, drawing, the
+  `bot-event` listener for `cpu`, the mock's cpu bot-events, and the `cpu` bot message in VOICE.md, GUIDE.md and
+  the CHANGELOG. A saved layer choice "cpu" falls back to Owners. Traffic stays.
