@@ -2,8 +2,9 @@
 //!
 //! `STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live_livemap -- --ignored --nocapture`
 //!
-//! Follows up to 64 rooms around the player's first room for 15 s and prints which keys came and how many rooms
-//! answered: on the MMO that tells how many of these channels one connection is served. Prints no names.
+//! Follows the rooms around the player's first room (`STILLSUIT_LIVE_ROOMS` of them, 64 by default, at most 441) for
+//! 15 s and prints which keys came and how many rooms answered: on the MMO that tells how many of these channels one
+//! connection is served. Prints no names.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -30,15 +31,22 @@ async fn follows_rooms() {
     };
     let c = rooms::parse(&home).unwrap();
     let mut list = Vec::new();
-    for dy in -4..=4 {
-        for dx in -4..=4 {
-            list.push(rooms::name(rooms::RoomXY { x: c.x + dx, y: c.y + dy }));
+    let want: usize = std::env::var("STILLSUIT_LIVE_ROOMS").ok().and_then(|n| n.parse().ok()).unwrap_or(livemap::MAX_ROOMS);
+    // Nearest first, so a small count stays around the home room.
+    for r in 0..=10i32 {
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx.abs().max(dy.abs()) != r {
+                    continue;
+                }
+                list.push(rooms::name(rooms::RoomXY { x: c.x + dx, y: c.y + dy }));
+            }
         }
     }
-    list.truncate(livemap::MAX_ROOMS);
+    list.truncate(want);
 
     let (mut ctl, mut rx) = livemap::connect(&p.url, &s.token, shard.as_deref()).await.unwrap();
-    ctl.follow(&list).await.unwrap();
+    ctl.follow_up_to(&list, want).await.unwrap();
     let mut answered = BTreeSet::new();
     let mut frames = 0;
     let mut keys: BTreeMap<String, usize> = BTreeMap::new();

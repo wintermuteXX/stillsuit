@@ -12,8 +12,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 - **World map, live (first version):** zoom in close and the rooms in view come alive: walls, roads, sources,
   minerals, controllers and every player's creeps and structures as dots in that player's colour, updated every
-  tick. Up to 64 rooms at once; a "Live" badge says how many. It uses the same small map feed as the game's own
+  tick. Up to 256 rooms at once; a "Live" badge says how many. It uses the same small map feed as the game's own
   map, so it costs no map requests.
+- **World map, sharp up close:** zoomed in further than the map pictures go, the terrain is drawn tile by tile,
+  with rounded walls and swamps as in the game, instead of a blurred picture. It is read from the pictures the map
+  already has, so this costs no requests either.
 
 ## 0.4.3 — 2026-12-18
 

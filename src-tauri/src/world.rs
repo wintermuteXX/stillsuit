@@ -106,7 +106,7 @@ pub struct LiveRoom {
     error: Option<String>,
 }
 
-/// Follows these rooms live (`roomMap2`, at most 64); their maps come as `world-live` events. No rooms: closes.
+/// Follows these rooms live (`roomMap2`, at most 256); their maps come as `world-live` events. No rooms: closes.
 #[tauri::command]
 #[specta::specta]
 pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<'_, LiveMap>, name: String, shard: Option<String>, rooms: Vec<String>) -> CmdResult<()> {

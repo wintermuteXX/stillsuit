@@ -1,6 +1,7 @@
 <script lang="ts">
   import { commands as ipc } from './bindings';
   import { listen } from '@tauri-apps/api/event';
+  import * as terrain from './terrain';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { scope, current, target, colorOf } from './scope.svelte';
 
@@ -12,6 +13,8 @@
   // Zoomed in further, the map goes live: the rooms in view follow the server's `roomMap2` channel (the official
   // client's map uses it too), which tells per tick which tiles hold walls, roads, sources … and each player's creeps
   // and structures. At most LIVE_ROOMS rooms at once; the server is asked for no more than that.
+  // Closer than the pictures' own size (DETAIL_SIZE), the terrain is read back from the picture and drawn tile by tile
+  // (terrain.ts), so it stays sharp.
   type MapRoom = {
     room: string; exists: boolean; owner: string | null; level: number | null; novice: boolean; respawn: boolean;
     zone_until: number | null; sign: string | null; sign_by: string | null; power_enabled: boolean;
@@ -32,10 +35,14 @@
   const MIN_SIZE = 4;
   const MAX_SIZE = 1200;
   /** Pixels per room from which the rooms in view are shown live, and how many at most. */
-  const LIVE_SIZE = 110;
-  const LIVE_ROOMS = 64;
+  const LIVE_SIZE = 80;
+  const LIVE_ROOMS = 256;
+  /** Pixels per room from which the terrain is drawn tile by tile (the pictures are 150 × 150). */
+  const DETAIL_SIZE = 150;
+  /** The most pixels kept in drawn rooms (about 4 bytes each). */
+  const DETAIL_BUDGET = 24_000_000;
   /** The live map's fixed keys (every other key is a user id) and their colours. */
-  const LIVE_COLOR: Record<string, string> = { w: '#16181c', r: '#9aa0a8', s: '#ffe56d', m: '#e8e8e8', c: '#ffffff', k: '#9b1c1c', p: '#7be0ff', pb: '#f41f33' };
+  const LIVE_COLOR: Record<string, string> = { w: '#5a606a', r: '#9aa0a8', s: '#ffe56d', m: '#e8e8e8', c: '#ffffff', k: '#9b1c1c', p: '#7be0ff', pb: '#f41f33' };
   /** NPC user ids: Invader and Source Keeper. */
   const NPC: Record<string, string> = { '2': '#e53935', '3': '#9b1c1c' };
   const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/' : 'srv://localhost/';
@@ -345,6 +352,69 @@
     return null;
   }
 
+  // Terrain per tile, read back from the picture once (a picture loaded for reading: crossOrigin, so the canvas may
+  // read it; the picture on the map is left as it is). The mock has no pictures: made-up terrain there.
+  const grids = new Map<string, Uint8Array | 'loading' | 'failed'>();
+  function grid(room: string): Uint8Array | null {
+    if (!profile) return null;
+    const key = `${profile}|${shard ?? ''}|${room}`;
+    const g = grids.get(key);
+    if (g instanceof Uint8Array) return g;
+    if (g) return null;
+    if (!BADGES) {
+      const d = terrain.demo(room);
+      grids.set(key, d);
+      return d;
+    }
+    grids.set(key, 'loading');
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 150;
+        const x = c.getContext('2d', { willReadFrequently: true })!;
+        x.drawImage(img, 0, 0, 150, 150);
+        grids.set(key, terrain.decode(x.getImageData(0, 0, 150, 150).data));
+        draw();
+      } catch {
+        grids.set(key, 'failed');
+      }
+    };
+    img.onerror = () => grids.set(key, 'failed');
+    img.src = shard ? `${PIC}${profile}/${shard}/${room}.png` : `${SRV}lmap/${profile}/${room}.png`;
+    return null;
+  }
+  /** Rooms drawn at a scale, newest last; the oldest go when they hold more than DETAIL_BUDGET pixels. */
+  const painted = new Map<string, HTMLCanvasElement>();
+  let paintedPx = 0;
+  /** Rooms still to be drawn in this frame; the rest wait for the next ones (the picture stands in meanwhile). */
+  let paintBudget = 0;
+  let paintMore = 0;
+  function paintedRoom(room: string, tiles: Uint8Array, t: number): HTMLCanvasElement | null {
+    const key = `${profile}|${shard ?? ''}|${room}|${t}`;
+    let c = painted.get(key);
+    if (c) {
+      painted.delete(key);
+      painted.set(key, c);
+      return c;
+    }
+    if (paintBudget <= 0) {
+      if (!paintMore) paintMore = requestAnimationFrame(() => { paintMore = 0; draw(); });
+      return null;
+    }
+    paintBudget--;
+    c = terrain.paint(tiles, t);
+    painted.set(key, c);
+    paintedPx += c.width * c.height;
+    for (const [k, old] of painted) {
+      if (paintedPx <= DETAIL_BUDGET || k === key) break;
+      painted.delete(k);
+      paintedPx -= old.width * old.height;
+    }
+    return c;
+  }
+
   // Player badges from the server (through the srv scheme), loaded when first needed and kept.
   const badgePics = new Map<string, HTMLImageElement | 'failed'>();
   const badgeUrl = (user: string) => `${SRV}badge/${profile}/${encodeURIComponent(user)}.svg`;
@@ -384,7 +454,10 @@
     ctx.fillStyle = '#0d0e10';
     ctx.fillRect(0, 0, w, h);
     const v = view();
-    const terrain = (v.x1 - v.x0) * (v.y1 - v.y0) <= MAX_TERRAIN;
+    const showPics = (v.x1 - v.x0) * (v.y1 - v.y0) <= MAX_TERRAIN;
+    // Pixels per tile of the drawn rooms: a few fixed steps, so zooming does not draw them again at every step.
+    const scale = [8, 12, 16, 24, 32].find((t) => t * 50 >= size * dpr) ?? 32;
+    paintBudget = 8;
     const own = new Set(info.own);
     const px = (x: number) => (x - cx) * size + w / 2;
     const py = (y: number) => (y - cy) * size + h / 2;
@@ -396,8 +469,11 @@
         const X = px(x);
         const Y = py(y);
         if (r && !r.exists) continue;
-        const img = terrain ? pic(room) : null;
-        if (img) ctx.drawImage(img, X, Y, size, size);
+        const tiles = size >= DETAIL_SIZE ? grid(room) : null;
+        const drawn = tiles ? paintedRoom(room, tiles, scale) : null;
+        const img = showPics && !drawn ? pic(room) : null;
+        if (drawn) ctx.drawImage(drawn, X, Y, size, size);
+        else if (img) ctx.drawImage(img, X, Y, size, size);
         else {
           // Without terrain, highways (every tenth room: W0, W10, … E0, E10, …) are lighter.
           ctx.fillStyle = (x < 0 ? -x - 1 : x) % 10 === 0 || (y < 0 ? -y - 1 : y) % 10 === 0 ? '#383c44' : '#2a2d33';
@@ -603,6 +679,7 @@
     ro?.disconnect();
     clearTimeout(wantTimer);
     cancelAnimationFrame(liveFrame);
+    cancelAnimationFrame(paintMore);
     unlisten.then((f) => f());
     if (liveSent && profile) ipc.worldLive(profile, shard, []).catch(() => {});
   });

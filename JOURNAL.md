@@ -2739,3 +2739,25 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   asked, 64 answered, keys as expected. svelte-check, vitest 44, core tests, clippy clean; the mock map shows the
   live rooms. Not yet tried in the real app window nor on the MMO, where the number of channels per connection is
   unknown (the live test prints it).
+
+## 2026-12-19: Live map limit measured; sharp terrain up close
+
+- Measured how many `roomMap2` channels a server serves on one connection, with the live test (now
+  `STILLSUIT_LIVE_ROOMS=<n>`, rooms nearest the home room first; `MapControl::follow_up_to` for it): shard3 answered
+  all of 64, 150 and 441 rooms (about one frame per room and tick), the seasonal server all of 150, the local test
+  server all of 64. No limit was hit. The cap went from 64 to 256 rooms (still polite), and the map goes live from
+  80 px per room (was 110).
+- Sharp terrain: the map pictures are exact, 3 × 3 pixels per tile in fixed colours (official: plain 43, wall 0,
+  swamp (35, 37, 19), exits 50; the drawn ones for private servers: plain 0x2b, wall 0x11, swamp (0x2a, 0x3b,
+  0x1d)); checked on 1697 cached shard3 pictures. So `ui/src/terrain.ts` reads the terrain back from the picture
+  (loaded a second time with crossOrigin for that, so the map's own picture is untouched if it fails) and draws it
+  tile by tile, as the game's client does: corners rounded where both sides are open, fillets in open corners
+  between walls, a thin lighter rim. From 150 px per room (the pictures' own size). Drawn rooms are kept per scale
+  step (8, 12, 16, 24, 32 px per tile) up to about 24 million pixels, oldest out first, and at most 8 are drawn
+  per frame (the picture stands in meanwhile). Constructed walls of the live map are lighter now, to stand apart
+  from terrain walls. The mock draws made-up terrain.
+- Bug on the way: the corner test expected a wall in the room's corner to stay square; its inner corner has two
+  open sides and rounds, as it should. The test was wrong. The cap test still asked for 100 rooms after the cap
+  went to 256; now 300.
+- Checked: vitest 48, core tests, clippy, svelte-check; the mock map up close (screenshot). Not yet seen in the
+  real app window: whether the webview lets the canvas read the srv pictures (if not, the map keeps the pictures).

@@ -7,8 +7,9 @@
 //! `k` keeper lairs; every other key is a user id with the tiles of that user's creeps and structures (`2` is the
 //! Invader, `3` the Source Keeper on private servers).
 //!
-//! How many of these channels the MMO serves at once on one connection is not documented, so [`MAX_ROOMS`] caps
-//! what the map asks for.
+//! How many of these channels a server serves on one connection is not documented. Measured 2026-12-19 with the live
+//! test (`tests/live_livemap.rs`): shard3 answered all of 441 rooms, the seasonal server all of 150, a local server
+//! all of 64; no limit was hit. [`MAX_ROOMS`] still caps what the map asks for, to stay a polite client.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,7 +22,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::{socket, Error, Result};
 
 /// The most rooms followed at once.
-pub const MAX_ROOMS: usize = 64;
+pub const MAX_ROOMS: usize = 256;
 
 /// Channel name of a room's map: `roomMap2:W1N1` on private servers, `roomMap2:shard3/W1N1` on the MMO.
 pub fn map_channel(shard: Option<&str>, room: &str) -> String {
@@ -71,9 +72,9 @@ pub fn parse_map_frame(text: &str) -> Option<(String, RoomMap)> {
     Some((room, map))
 }
 
-/// The commands that move a connection from following `from` to following `to` (at most [`MAX_ROOMS`] of them).
-pub fn diff(shard: Option<&str>, from: &BTreeSet<String>, to: &[String]) -> (BTreeSet<String>, Vec<String>) {
-    let to: BTreeSet<String> = to.iter().take(MAX_ROOMS).cloned().collect();
+/// The commands that move a connection from following `from` to following `to` (at most `max` of them).
+pub fn diff(shard: Option<&str>, from: &BTreeSet<String>, to: &[String], max: usize) -> (BTreeSet<String>, Vec<String>) {
+    let to: BTreeSet<String> = to.iter().take(max).cloned().collect();
     let mut cmds: Vec<String> = from.difference(&to).map(|r| format!("unsubscribe {}", map_channel(shard, r))).collect();
     cmds.extend(to.difference(from).map(|r| format!("subscribe {}", map_channel(shard, r))));
     (to, cmds)
@@ -96,7 +97,12 @@ impl Drop for MapControl {
 impl MapControl {
     /// Follows exactly these rooms (the first [`MAX_ROOMS`]): subscribes the new ones, unsubscribes the rest.
     pub async fn follow(&mut self, rooms: &[String]) -> Result<()> {
-        let (next, cmds) = diff(self.shard.as_deref(), &self.rooms, rooms);
+        self.follow_up_to(rooms, MAX_ROOMS).await
+    }
+
+    /// Follows the first `max` of these rooms (the live test measures the server's limit with it).
+    pub async fn follow_up_to(&mut self, rooms: &[String], max: usize) -> Result<()> {
+        let (next, cmds) = diff(self.shard.as_deref(), &self.rooms, rooms, max);
         for c in cmds {
             self.commands.send(c).await.map_err(|_| Error::Api("map websocket closed".into()))?;
         }
@@ -166,11 +172,11 @@ mod tests {
     #[test]
     fn follows_by_difference() {
         let from: BTreeSet<String> = ["A".into(), "B".into()].into();
-        let (now, cmds) = diff(None, &from, &["B".into(), "C".into()]);
+        let (now, cmds) = diff(None, &from, &["B".into(), "C".into()], MAX_ROOMS);
         assert_eq!(now, ["B".to_string(), "C".to_string()].into());
         assert_eq!(cmds, vec!["unsubscribe roomMap2:A", "subscribe roomMap2:C"]);
-        let many: Vec<String> = (0..100).map(|i| format!("R{i}")).collect();
-        let (now, cmds) = diff(Some("s"), &BTreeSet::new(), &many);
+        let many: Vec<String> = (0..300).map(|i| format!("R{i}")).collect();
+        let (now, cmds) = diff(Some("s"), &BTreeSet::new(), &many, MAX_ROOMS);
         assert_eq!(now.len(), MAX_ROOMS);
         assert_eq!(cmds.len(), MAX_ROOMS);
     }
