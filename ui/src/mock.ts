@@ -312,6 +312,8 @@ export function installMock() {
             ] } });
             emit('console', { profile, event: { kind: 'cpu', cpu: 12.4, memory: 20480 } });
             emit('bot-event', { profile, event: { source: 'bot', kind: 'stats', room: null, text: '', fields: { type: 'stats', bucket: String(9200 + (t % 7) * 100) } } });
+            // CPU per room, as a bot would report it.
+            if (t % 3 === 0) emit('bot-event', { profile, event: { source: 'bot', kind: 'cpu', room: null, text: '', fields: { type: 'cpu', rooms: JSON.stringify({ W1N4: 4.2 + (t % 5) * 0.3, W7N7: 9.8 + (t % 4) * 0.5, W2N4: 1.1 }) } } });
             if (t % 20 === 0) emit('console', { profile, event: { kind: 'error', shard: null, message: 'TypeError: Cannot read properties of undefined (reading "pos")\n    at main:12:7' } });
           }, 1000);
           return 'stillsuit-test';

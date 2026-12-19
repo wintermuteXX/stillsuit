@@ -171,8 +171,23 @@ boards. Sources and ranks are asked for the room in the card only, once. Zoomed 
 badge and the mineral letter. With **Minerals** at the top the map is coloured by mineral instead (a stronger colour
 is a denser mineral) and owners are only frames.
 
-The map is read once, not live: the MMO allows only 60 map requests an hour, so owners are read for the part you look
-at when you are zoomed in, in blocks of 20 × 20 rooms, and kept 15 minutes. Refresh asks again. The terrain pictures
+Owners are read once, not live: the MMO allows only 60 map requests an hour, so they are read for the part you look
+at when you are zoomed in, in blocks of 20 × 20 rooms, and kept 15 minutes. Refresh asks again.
+
+Zoomed in, the map goes live, step by step (a "Live" badge says how many rooms):
+- **Closer:** up to 256 rooms in view show what stands and moves in them, every tick: walls, roads, sources,
+  minerals, controllers, and every player's creeps and structures as dots in their colour. This uses the map feed
+  of the game's own map, not the map requests.
+- **Closer still:** the terrain is drawn tile by tile, sharp, with rounded walls and swamps.
+- **A room about a third of the screen:** every object in its own shape, as in the game: spawns, extensions,
+  towers, storage, labs, controllers with their level, ramparts, construction sites, creeps with their body parts.
+  On the MMO the server sends full rooms only now and then when many are followed; creeps still move every tick,
+  their body ring may lag behind.
+
+Two more layers at the top: **Traffic** colours the tiles creeps walked on, from rarely (blue) to often (red),
+counted while the rooms are live since the map was opened: leave the map on your rooms for a while to see the
+paths. **CPU** colours your rooms by the CPU your bot reports for each (`{ type: 'cpu', rooms: {...} }`, see
+[VOICE.md](VOICE.md#messages-from-your-bot)), with the value on the room. The terrain pictures
 come from screeps.com and are kept on disk; on other servers STILLSUIT draws them from the server's own terrain
 (kept until you quit).
 

@@ -2790,3 +2790,18 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - The user: the player's badge in a room's corner grew with the zoom (a third of the room) and covered much of the
   room close up. It stays a third of the room from afar but never grows beyond 40 px now (reached at 128 px per
   room). The mock has no badges, so this was checked by svelte-check only.
+
+## 2026-12-19: Traffic and CPU layers on the world map
+
+- The user picked seven ideas from a brainstorm (heat maps, CPU per room, a war correspondent, a diary, an ambient
+  mode, creep personalities, a rival radar). First the two map layers.
+- Traffic (`ui/src/heat.ts`): from the map channel's per-user tiles, a tile counts when a player's object arrives
+  on it, so standing structures count once and moving creeps every step. Per room for the session; close up per
+  tile on a log scale (blue → red), from afar the room as a whole against the busiest room. A room let go of starts
+  afresh, so no arrivals come from a stale picture.
+- CPU per room: a new bot message `@stillsuit {"type":"cpu","rooms":{"W1N1":3.2}}` (documented in VOICE.md), which
+  reaches the map as `bot-event` while the console runs (the Control tab stays mounted, so always). Smoothed
+  (0.8 old + 0.2 new); rooms coloured green → red by share of the costliest, the value on the room. Without data
+  the legend shows the line to add to a bot.
+- GUIDE.md's world map section said the map is "not live"; it now tells the live stages and the two layers.
+- Checked: heat unit tests, vitest, svelte-check; both layers in the mock (screenshots).

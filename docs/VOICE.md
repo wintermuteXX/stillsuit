@@ -55,6 +55,7 @@ Your bot talks to STILLSUIT with console lines that start with `@stillsuit`, fol
 console.log('@stillsuit ' + JSON.stringify({ type: 'say', text: 'Claimed a new room' }));
 console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 })); // pulls the fishbowl there
 console.log('@stillsuit ' + JSON.stringify({ type: 'rooms', remote: ['W1N2'], operations: ['W5N5'] })); // rooms it works in
+console.log('@stillsuit ' + JSON.stringify({ type: 'cpu', rooms: { W1N1: 3.2, W2N2: 7.9 } })); // CPU per room, for the world map
 ```
 
 | Type | What it does |
@@ -62,6 +63,7 @@ console.log('@stillsuit ' + JSON.stringify({ type: 'rooms', remote: ['W1N2'], op
 | `say` | speaks `text` (if the voice rules let bot events through) |
 | `focus` | makes `room` more interesting for the fishbowl (the room view's automatic room choice), by `weight` |
 | `rooms` | names the rooms the bot works in besides its own (`remote`, `operations`), so the fishbowl looks there too |
+| `cpu` | CPU per room (`rooms`: room name → CPU this tick); the world map's **CPU** layer shows it, smoothed. Every few ticks is enough. |
 | `memory` | says where the bot keeps objects' memory, for the room view's **Show memory**: per kind (`creep`, `powerCreep`, `spawn`, `flag`, `room`, `structure`) a path with `{name}`, `{id}`, `{room}`, `{type}`, e.g. `{ type: 'memory', creep: 'c.{name}', structure: 'structures.{id}' }`. Paths set in Settings → Rooms win. |
 
 How the room view and the fishbowl work is in the [user guide](GUIDE.md#the-room-view).
