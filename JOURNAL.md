@@ -2842,3 +2842,20 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - `objectInfo.ts`: cards carry an optional `bio`; `roomView.ts` shows it in italics under the card's title.
 - The demo room has a tombstone now, for the card. Checked: personality tests (role, stable and varied, eulogy,
   cards), vitest 58, svelte-check; builder and tombstone cards in the mock.
+
+## 2026-12-19: Ambient mode on the world map
+
+- `ui/src/ambient.ts`: the camera path between two stops (centre eased, zoom in log space with a dip to an overview
+  size halfway, so far flights show the way), the overview size by distance, the flight time (2.5 to 7 s by
+  distance), and a round's stops (own rooms in order, then the four busiest by traffic, the room just shown last).
+- `WorldMap.svelte`: an **Ambient** button. The window goes fullscreen (Tauri `setFullscreen`, already allowed in
+  the capabilities; back afterwards unless it was fullscreen before), the map covers the window (`position: fixed`),
+  head, legend, card and notes are hidden, the cursor too. Each stop rests 22 s with a slow 12 % zoom drift, the
+  room's name and owner in large type bottom left (fades in after the flight, hidden while flying), a clock top
+  right, a vignette so the centre room stands out. The voice monitor's `voice` events (attack, battle, battle-end,
+  nuke, rcl, room gained/lost) for the shown profile queue their room next and cut a rest short. Mouse and wheel
+  only show the "Esc to leave" hint; Esc ends it.
+- First try: the caption sat bottom left over a neighbouring room and read as its label; the vignette fixed that.
+- `heat.ts` got `totals()` for the busiest rooms.
+- Checked: ambient tests, vitest, svelte-check; in the mock a tour from W1N4 to the busiest room W3N5, drift, Esc.
+  Real fullscreen in the app window not tried yet.

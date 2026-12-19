@@ -4,6 +4,8 @@
   import * as terrain from './terrain';
   import { drawRoom, type Obj } from './roomDraw';
   import { Heat, heatColor, level as heatLevel } from './heat';
+  import * as amb from './ambient';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { scope, current, target, colorOf } from './scope.svelte';
 
@@ -715,9 +717,11 @@
     return inWorld(x, y) ? nameOf(x, y) : null;
   };
   function down(e: MouseEvent) {
+    if (ambient) return showHint();
     drag = { x: e.clientX, y: e.clientY, cx, cy, moved: false };
   }
   function move(e: MouseEvent) {
+    if (ambient) return showHint();
     const { mx, my } = at(e);
     if (drag) {
       const dx = e.clientX - drag.x;
@@ -742,12 +746,14 @@
     drag = null;
   }
   function dbl(e: MouseEvent) {
+    if (ambient) return;
     const { mx, my } = at(e);
     const room = roomAt(mx, my);
     if (room && onshow && rooms.get(room)?.exists !== false) onshow(profile, room, info?.shard ?? null);
   }
   function wheel(e: WheelEvent) {
     e.preventDefault();
+    if (ambient) return showHint();
     const { mx, my } = at(e);
     const before = { x: cx + (mx - w / 2) / size, y: cy + (my - h / 2) / size };
     size = Math.max(MIN_SIZE, Math.min(MAX_SIZE, size * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
@@ -781,8 +787,137 @@
     want();
   }
 
+  // Ambient mode (ambient.ts): fullscreen, no controls, the camera tours your rooms and the busiest ones on its own
+  // and goes at once to a room where the voice monitor reports a fight, a nuke, a new level or a new room. Esc ends it.
+  const DWELL_MS = 22_000;
+  const URGENT = new Set(['attack', 'battle', 'battle-end', 'nuke', 'rcl', 'room-gained', 'room-lost']);
+  let ambient = $state(false);
+  let caption = $state<{ room: string; owner: string | null; line: string } | null>(null);
+  let clock = $state('');
+  let hint = $state(false);
+  let urgent: { room: string; line: string }[] = [];
+  let round: string[] = [];
+  let tourFrame = 0;
+  let tourTimer: ReturnType<typeof setTimeout> | undefined;
+  let clockTimer: ReturnType<typeof setInterval> | undefined;
+  let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  let wasFull = false;
+  const unlistenVoice = listen<{ profile: string; notice: { notice: string; event?: { kind: string; room?: string | null; text: string } } }>('voice', (e) => {
+    const ev = e.payload.notice.event;
+    if (!ambient || e.payload.profile !== profile || e.payload.notice.notice !== 'event' || !ev?.room || !URGENT.has(ev.kind)) return;
+    const room = ev.room;
+    urgent = [...urgent.filter((u) => u.room !== room), { room, line: ev.text }];
+  });
+  /** Pixels per room at a stop: the room about half the screen, close enough for every object's shape. */
+  const closeSize = () => Math.min(MAX_SIZE, Math.max(DETAIL_ROOM_SIZE, Math.min(w, h) * 0.55));
+  function fly(to: amb.View, ms: number, mid: number): Promise<void> {
+    const from = { cx, cy, size };
+    const t0 = performance.now();
+    return new Promise((done) => {
+      const step = (now: number) => {
+        if (!ambient) return done();
+        const t = Math.min(1, (now - t0) / ms);
+        const v = amb.between(from, to, t, mid);
+        cx = v.cx;
+        cy = v.cy;
+        size = v.size;
+        if (t < 1) tourFrame = requestAnimationFrame(step);
+        else done();
+      };
+      tourFrame = requestAnimationFrame(step);
+    });
+  }
+  /** Rests at a stop, drifting slowly closer; cut short when something urgent comes in. */
+  function rest(ms: number): Promise<void> {
+    const from = { cx, cy, size };
+    const t0 = performance.now();
+    return new Promise((done) => {
+      const step = (now: number) => {
+        if (!ambient) return done();
+        const t = Math.min(1, (now - t0) / ms);
+        size = from.size * (1 + 0.12 * t);
+        if (t < 1 && !(urgent.length && t > 0.25)) tourFrame = requestAnimationFrame(step);
+        else done();
+      };
+      tourFrame = requestAnimationFrame(step);
+    });
+  }
+  async function tour() {
+    while (ambient) {
+      const next = urgent.shift();
+      let room = next?.room;
+      if (!room) {
+        if (!round.length) round = amb.stops(info?.own ?? [], heat.totals(), 12, caption?.room);
+        room = round.shift();
+      }
+      const p = room ? parse(room) : null;
+      if (!room || !p) {
+        // Nothing to tour (no rooms of yours, nothing seen yet): look at the whole map and wait.
+        caption = null;
+        await new Promise((r) => (tourTimer = setTimeout(r, 5000)));
+        continue;
+      }
+      caption = null;
+      const dist = Math.hypot(p.x + 0.5 - cx, p.y + 0.5 - cy);
+      const to = { cx: p.x + 0.5, cy: p.y + 0.5, size: closeSize() };
+      await fly(to, amb.flightMs(dist), amb.midSize(dist, Math.max(w, h), to.size, MIN_SIZE));
+      if (!ambient) break;
+      want();
+      const owner = rooms.get(room)?.owner ?? (info?.own.includes(room) ? info.username : null);
+      caption = { room, owner, line: next?.line ?? '' };
+      await rest(DWELL_MS);
+    }
+  }
+  async function startAmbient() {
+    if (ambient || !info) return;
+    ambient = true;
+    picked = null;
+    hover = null;
+    urgent = [];
+    round = [];
+    // The whole window fills the screen (the map takes it all, see the style); back as it was afterwards.
+    try {
+      const win = getCurrentWindow();
+      wasFull = await win.isFullscreen();
+      if (!wasFull) await win.setFullscreen(true);
+    } catch {
+      // The browser preview has no window to make fullscreen; the map still fills the page.
+    }
+    const tick = () => (clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    tick();
+    clockTimer = setInterval(tick, 10_000);
+    showHint();
+    tour();
+  }
+  async function stopAmbient() {
+    if (!ambient) return;
+    ambient = false;
+    caption = null;
+    cancelAnimationFrame(tourFrame);
+    clearTimeout(tourTimer);
+    clearInterval(clockTimer);
+    try {
+      if (!wasFull) await getCurrentWindow().setFullscreen(false);
+    } catch {
+      // as above
+    }
+    want();
+  }
+  function showHint() {
+    hint = true;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => (hint = false), 3000);
+  }
+  function ambientKey(e: KeyboardEvent) {
+    if (ambient && e.key === 'Escape') {
+      e.preventDefault();
+      stopAmbient();
+    }
+  }
+
   let ro: ResizeObserver | undefined;
   onMount(() => {
+    window.addEventListener('keydown', ambientKey);
     ro = new ResizeObserver(() => {
       w = box.clientWidth;
       h = box.clientHeight;
@@ -792,6 +927,10 @@
     canvas.addEventListener('wheel', wheel, { passive: false });
   });
   onDestroy(() => {
+    stopAmbient();
+    window.removeEventListener('keydown', ambientKey);
+    unlistenVoice.then((f) => f());
+    clearTimeout(hintTimer);
     ro?.disconnect();
     clearTimeout(wantTimer);
     cancelAnimationFrame(liveFrame);
@@ -854,7 +993,7 @@
   };
 </script>
 
-<div class="world">
+<div class="world" class:ambient>
   <div class="head">
     <h2>World map</h2>
     {#if info?.shard}<span class="shard"><i class="sdot" style:background={colorOf(info.shard)}></i>{info.shard}</span>{/if}
@@ -867,6 +1006,7 @@
       <button onclick={() => zoom(1.5)} aria-label="Zoom in">+</button>
     </div>
     <button onclick={home} disabled={!info?.own.length}>Your rooms</button>
+    <button onclick={startAmbient} disabled={!info} title="Fullscreen camera tour over your rooms and where things happen; Esc ends it">Ambient</button>
     <div class="layers" role="radiogroup" aria-label="Show">
       <button role="radio" aria-checked={layer === 'owners'} class:on={layer === 'owners'} onclick={() => (layer = 'owners')}>Owners</button>
       <button role="radio" aria-checked={layer === 'minerals'} class:on={layer === 'minerals'} onclick={() => (layer = 'minerals')}>Minerals</button>
@@ -887,8 +1027,22 @@
     {#if info && tooFar}<div class="note">Zoom in to see who owns the rooms (the server allows few map requests).</div>
     {:else if liveError}<div class="note">{liveError}</div>
     {:else if info && size >= LIVE_SIZE && liveCount === 0}<div class="note">Zoom in further to see the rooms live (at most {LIVE_ROOMS} at once).</div>{/if}
-    {#if liveCount > 0 && !liveError}<div class="live"><i></i>Live · {liveCount} room{liveCount === 1 ? '' : 's'}</div>{/if}
-    {#if shown && info}
+    {#if liveCount > 0 && !liveError && !ambient}<div class="live"><i></i>Live · {liveCount} room{liveCount === 1 ? '' : 's'}</div>{/if}
+    {#if ambient}
+      <div class="vignette"></div>
+      {#if caption}
+        {#key caption.room}
+          <div class="caption">
+            <b class="mono">{caption.room}</b>
+            {#if caption.owner}<span>{caption.owner}</span>{/if}
+            {#if caption.line}<p>{caption.line}</p>{/if}
+          </div>
+        {/key}
+      {/if}
+      <div class="clock">{clock}</div>
+      <div class="hint" class:on={hint}>Ambient mode · Esc to leave</div>
+    {/if}
+    {#if shown && info && !ambient}
       <div class="card" class:pinned={!!picked}>
         <div class="top"><b class="mono">{shown}</b>{#if kind}<span class="muted small kind">{kind}</span>{/if}{#if picked}<button class="x" onclick={() => (picked = null)} aria-label="Close">×</button>{/if}</div>
         {#if detail}
@@ -992,4 +1146,19 @@
   .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   .legend i.dashed { border: 1px dashed var(--muted); }
   .legend i.mine { box-shadow: inset 0 0 0 1.5px #fff; }
+  /* Ambient mode: the map over the whole window (the window itself goes fullscreen), nothing else. */
+  .world.ambient { position: fixed; inset: 0; z-index: 1000; background: #0d0e10; gap: 0; }
+  .world.ambient .head, .world.ambient .legend, .world.ambient > p { display: none; }
+  .world.ambient .stage { border: none; border-radius: 0; }
+  .world.ambient canvas { cursor: none; }
+  .world.ambient .note { display: none; }
+  .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 34% 48% at 50% 50%, transparent 70%, rgb(8 9 11 / 0.62) 100%); }
+  .caption { position: absolute; left: 48px; bottom: 44px; color: #e8e8ea; text-shadow: 0 2px 12px rgb(0 0 0 / 0.9); pointer-events: none; display: flex; flex-direction: column; gap: 2px; max-width: 60%; animation: rise 1.2s ease-out; }
+  .caption b { font-size: 44px; font-weight: 600; letter-spacing: 0.02em; }
+  .caption span { font-size: 18px; opacity: 0.8; }
+  .caption p { font-size: 17px; margin-top: 6px; opacity: 0.9; }
+  .clock { position: absolute; right: 40px; top: 28px; font-size: 22px; color: #e8e8ea; opacity: 0.55; font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgb(0 0 0 / 0.9); pointer-events: none; }
+  .hint { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); background: rgba(13, 14, 16, 0.8); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; font-size: 13px; color: #e8e8ea; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+  .hint.on { opacity: 1; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 </style>

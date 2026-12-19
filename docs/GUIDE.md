@@ -201,6 +201,12 @@ paths. **CPU** colours your rooms by the CPU your bot reports for each (`{ type:
 come from screeps.com and are kept on disk; on other servers STILLSUIT draws them from the server's own terrain
 (kept until you quit).
 
+**Ambient** turns the map into something to leave running on a second screen: the window goes fullscreen, the
+controls disappear, and the camera tours on its own: your rooms, then the busiest rooms of the session, about 20
+seconds each, close enough to see every creep, flying out and back in between far rooms. When voice watches the
+profile and reports a fight, a nuke, a new level or a gained or lost room, the camera goes there next. A clock sits
+in the corner. Esc ends it.
+
 ### Stats
 
 ![Stats](images/stats.png)

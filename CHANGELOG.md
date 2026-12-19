@@ -31,6 +31,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   the fights ended, with the day's GCL, storage, creeps and CPU.
 - **Empire tab, Rival radar:** who keeps turning up in your rooms, for how long and where, and the fights with the
   losses on each side; the one seen most is your nemesis.
+- **World map, Ambient mode:** a fullscreen camera tour for a second screen: your rooms and the busiest rooms,
+  about 20 s each, drawn close up and live, with a gentle drift; it goes at once to a room where voice reports a
+  fight, nuke, new level or room. Esc ends it.
 - **Room view, creep personalities:** a creep's card tells its made-up character ("A curious worker who writes
   poems about the controller") and what it would say; a tombstone's card has a short eulogy.
 

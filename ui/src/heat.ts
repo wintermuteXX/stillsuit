@@ -33,6 +33,11 @@ export class Heat {
     return this.rooms.get(room);
   }
 
+  /** Every room with its total. */
+  totals(): [string, number][] {
+    return [...this.rooms].map(([room, r]) => [room, r.total]);
+  }
+
   /** The busiest room's total, to compare rooms by. */
   maxTotal(): number {
     let m = 0;
