@@ -47,7 +47,31 @@ function startDemoRoom() {
   setInterval(send, 3000);
 }
 // The world map's live rooms in the mock.
-const liveMock: { rooms: string[]; profile: string; tick: number; timer?: ReturnType<typeof setInterval> } = { rooms: [], profile: '', tick: 0 };
+const liveMock: { rooms: string[]; detail: string[]; profile: string; tick: number; timer?: ReturnType<typeof setInterval> } = { rooms: [], detail: [], profile: '', tick: 0 };
+/** A demo object as the app's livemap::slim gives it. */
+function demoSlim(o: Record<string, unknown>): Record<string, unknown> | null {
+  if (typeof o.x !== 'number' || typeof o.y !== 'number') return null;
+  const out: Record<string, unknown> = {};
+  for (const k of ['type', 'x', 'y', 'user', 'hits', 'hitsMax', 'level', 'energy', 'energyCapacity', 'mineralType', 'structureType', 'progress', 'progressTotal', 'name'])
+    if (o[k] != null) out[k] = o[k];
+  if (Array.isArray(o.body)) out.body = (o.body as { type: string; hits: number }[]).map((p) => (p.hits === 0 ? '-' : '') + p.type);
+  if (o.store && typeof o.store === 'object') {
+    out.stored = Object.values(o.store as Record<string, number>).reduce((a, b) => a + (b || 0), 0);
+    const cap = o.storeCapacity ?? (o.storeCapacityResource ? Object.values(o.storeCapacityResource as Record<string, number>).reduce((a, b) => a + b, 0) : undefined);
+    if (cap != null) out.capacity = cap;
+  }
+  return out;
+}
+/** The map channel's tiles for those objects. */
+function demoLayers(objects: Record<string, unknown>[]): Record<string, [number, number][]> {
+  const key: Record<string, string> = { road: 'r', constructedWall: 'w', source: 's', mineral: 'm', controller: 'c', keeperLair: 'k', portal: 'p', powerBank: 'pb' };
+  const out: Record<string, [number, number][]> = {};
+  for (const o of objects) {
+    const k = key[o.type as string] ?? (o.user as string | undefined);
+    if (k) (out[k] ??= []).push([o.x as number, o.y as number]);
+  }
+  return out;
+}
 function demoLiveMap(room: string, tick: number): Record<string, [number, number][]> {
   let seed = [...room].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) >>> 0;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
@@ -57,7 +81,7 @@ function demoLiveMap(room: string, tick: number): Record<string, [number, number
   const [hx, hy] = out.c[0];
   for (let i = -6; i <= 6; i++) out.r.push([Math.max(1, Math.min(48, hx + i)), hy], [hx, Math.max(1, Math.min(48, hy + i))]);
   for (let i = 0; i < 12; i++) out.w.push([10 + i, 40]);
-  const user = own ? 'abc' : rnd() < 0.4 ? 'u' + Math.floor(rnd() * 5) : null;
+  const user = own ? 'u1' : rnd() < 0.4 ? 'u' + Math.floor(rnd() * 5) : null;
   if (user) {
     const cells: [number, number][] = [];
     for (let i = 0; i < 14; i++) cells.push([Math.max(1, Math.min(48, hx - 3 + (i % 5) * 2)), Math.max(1, Math.min(48, hy + 2 + Math.floor(i / 5) * 2))]);
@@ -572,13 +596,20 @@ export function installMock() {
         }
         case 'world_live': {
           // Made-up room maps, a tick every 1.5 s: walls, roads, sources, a controller and wandering creeps.
-          const { name: prof, rooms: list } = args as { name: string; rooms: string[] };
+          // Rooms followed in full get the demo room's objects (the map channel then tells the same tiles).
+          const { name: prof, rooms: list, detail } = args as { name: string; rooms: string[]; detail: string[] };
           liveMock.rooms = list;
+          liveMock.detail = detail;
           liveMock.profile = prof;
           if (!liveMock.timer && list.length) {
             liveMock.timer = setInterval(() => {
               liveMock.tick++;
-              for (const room of liveMock.rooms) emit('world-live', { profile: liveMock.profile, room, map: { layers: demoLiveMap(room, liveMock.tick) }, error: null });
+              const objects = (demoState(58_312_100 + liveMock.tick) as Record<string, unknown>[]).map(demoSlim).filter((o) => !!o);
+              for (const room of liveMock.rooms) {
+                const full = liveMock.detail.includes(room);
+                emit('world-live', { profile: liveMock.profile, room, map: { layers: full ? demoLayers(objects) : demoLiveMap(room, liveMock.tick) }, error: null });
+                if (full) emit('world-room', { profile: liveMock.profile, room, objects, users: { u1: 'stillsuit-test', u2: 'Neighbour' } });
+              }
             }, 1500);
           }
           if (!list.length && liveMock.timer) {
@@ -589,8 +620,8 @@ export function installMock() {
         }
         case 'world_info':
           // A local server: one sector, W0–W10 and N0–N10 (its world-size says 12 × 12).
-          if ((args as { name: string }).name !== 'mmo') return { shard: null, width: 12, height: 12, username: 'me', user_id: 'abc', own: ['W1N4'] };
-          return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', user_id: 'abc', own: ['W1N4', 'W7N7'] };
+          if ((args as { name: string }).name !== 'mmo') return { shard: null, width: 12, height: 12, username: 'me', user_id: 'u1', own: ['W1N4'] };
+          return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', user_id: 'u1', own: ['W1N4', 'W7N7'] };
         case 'world_block': {
           // Made-up owners: a few players in clusters, some reservations, a novice zone, signs.
           const { bx, by, name: prof } = args as { bx: number; by: number; name: string };

@@ -4,7 +4,8 @@
 //!
 //! Follows the rooms around the player's first room (`STILLSUIT_LIVE_ROOMS` of them, 64 by default, at most 441) for
 //! 15 s and prints which keys came and how many rooms answered: on the MMO that tells how many of these channels one
-//! connection is served. Prints no names.
+//! connection is served. Prints no names. With `STILLSUIT_LIVE_DETAIL=1` it follows the rooms' full channels
+//! (`room:`) instead and prints the bytes they bring.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -46,11 +47,19 @@ async fn follows_rooms() {
     list.truncate(want);
 
     let (mut ctl, mut rx) = livemap::connect(&p.url, &s.token, shard.as_deref()).await.unwrap();
-    ctl.follow_up_to(&list, want).await.unwrap();
+    let detail = std::env::var("STILLSUIT_LIVE_DETAIL").is_ok();
+    if detail {
+        ctl.detail(&list, want).await.unwrap();
+    } else {
+        ctl.follow_up_to(&list, want).await.unwrap();
+    }
+    let mut bytes = 0usize;
+    let mut per_room: BTreeMap<String, usize> = BTreeMap::new();
+    let secs: u64 = std::env::var("STILLSUIT_LIVE_SECS").ok().and_then(|n| n.parse().ok()).unwrap_or(15);
     let mut answered = BTreeSet::new();
     let mut frames = 0;
     let mut keys: BTreeMap<String, usize> = BTreeMap::new();
-    let end = tokio::time::Instant::now() + Duration::from_secs(15);
+    let end = tokio::time::Instant::now() + Duration::from_secs(secs);
     while let Ok(Some(f)) = tokio::time::timeout_at(end, rx.recv()).await {
         match f {
             livemap::MapFrame::Data { room, map } => {
@@ -61,10 +70,26 @@ async fn follows_rooms() {
                     *keys.entry(k).or_default() += cells.len();
                 }
             }
+            livemap::MapFrame::Room { room, data } => {
+                frames += 1;
+                bytes += data.to_string().len();
+                *per_room.entry(room.clone()).or_default() += 1;
+                answered.insert(room);
+                for (_, o) in data["objects"].as_object().into_iter().flatten() {
+                    if let Some(t) = o["type"].as_str() {
+                        *keys.entry(t.to_string()).or_default() += 1;
+                    }
+                }
+            }
             livemap::MapFrame::Disconnected { reason } => panic!("closed: {reason}"),
         }
     }
-    println!("asked {} rooms, {} answered, {frames} frames in 15 s", list.len(), answered.len());
-    println!("tiles per key: {keys:?}");
+    println!("asked {} rooms, {} answered, {frames} frames in {secs} s", list.len(), answered.len());
+    let mut counts: Vec<usize> = per_room.values().copied().collect();
+    counts.sort();
+    if !counts.is_empty() {
+        println!("frames per room: min {} median {} max {}", counts[0], counts[counts.len() / 2], counts[counts.len() - 1]);
+    }
+    println!("tiles per key (or objects per type): {keys:?}; {} KB of room frames", bytes / 1024);
     assert!(!answered.is_empty(), "no room answered");
 }

@@ -2,6 +2,7 @@
   import { commands as ipc } from './bindings';
   import { listen } from '@tauri-apps/api/event';
   import * as terrain from './terrain';
+  import { drawRoom, type Obj } from './roomDraw';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { scope, current, target, colorOf } from './scope.svelte';
 
@@ -14,7 +15,10 @@
   // client's map uses it too), which tells per tick which tiles hold walls, roads, sources … and each player's creeps
   // and structures. At most LIVE_ROOMS rooms at once; the server is asked for no more than that.
   // Closer than the pictures' own size (DETAIL_SIZE), the terrain is read back from the picture and drawn tile by tile
-  // (terrain.ts), so it stays sharp.
+  // (terrain.ts), so it stays sharp. Closer still (DETAIL_ROOM_SIZE), the rooms in view also follow their full channel
+  // and every object gets its own shape (roomDraw.ts). The MMO sends that channel at full speed for about two rooms
+  // and shares it out beyond (measured: nine rooms, each about every fourth tick), so creeps keep moving by the map
+  // channel, which comes every tick, and only their bodies come from the full one.
   type MapRoom = {
     room: string; exists: boolean; owner: string | null; level: number | null; novice: boolean; respawn: boolean;
     zone_until: number | null; sign: string | null; sign_by: string | null; power_enabled: boolean;
@@ -23,6 +27,7 @@
   type Facts = { sources: number; controller: boolean; keeper_lairs: number; portals: number };
   type Ranks = { season: string; world: number | null; power: number | null };
   type Info = { shard: string | null; width: number; height: number; username: string; user_id: string; own: string[] };
+  type LiveObjects = { profile: string; room: string; objects: Obj[]; users: Record<string, string> };
   type LiveRoom = { profile: string; room: string | null; map: { layers: Record<string, [number, number][]> } | null; error: string | null };
 
   let { onshow }: { onshow?: (profile: string, room: string, shard: string | null) => void } = $props();
@@ -37,6 +42,9 @@
   /** Pixels per room from which the rooms in view are shown live, and how many at most. */
   const LIVE_SIZE = 80;
   const LIVE_ROOMS = 256;
+  /** Pixels per room from which every object is drawn in its own shape, and how many rooms at most. */
+  const DETAIL_ROOM_SIZE = 300;
+  const DETAIL_ROOMS = 36;
   /** Pixels per room from which the terrain is drawn tile by tile (the pictures are 150 × 150). */
   const DETAIL_SIZE = 150;
   /** The most pixels kept in drawn rooms (about 4 bytes each). */
@@ -127,6 +135,7 @@
     ranks = {};
     picked = null;
     live.clear();
+    details.clear();
     liveIds.clear();
     liveSent = '';
     liveError = '';
@@ -185,7 +194,10 @@
   // ---- live ----
   /** The newest map of each room followed live. */
   const live = new Map<string, Record<string, [number, number][]>>();
-  /** User ids of the live map → player names, learnt from the rooms they own. */
+  /** The newest objects of each room followed in full. */
+  const details = new Map<string, Obj[]>();
+  let detailSent: string[] = [];
+  /** User ids of the live map → player names, from the full rooms, else learnt from the rooms they own. */
   const liveIds = new Map<string, string>();
   let liveSent = '';
   let liveCount = $state(0);
@@ -204,16 +216,21 @@
       }
     return out.length <= LIVE_ROOMS ? out : [];
   }
+  /** Of those, the rooms to follow in full. */
+  const detailWanted = (list: string[]) => (size >= DETAIL_ROOM_SIZE && list.length <= DETAIL_ROOMS ? list : []);
   async function liveSync() {
     if (!profile) return;
     const list = liveWanted();
-    const key = list.join(',');
+    const detail = detailWanted(list);
+    const key = list.join(',') + '|' + detail.join(',');
     if (key === liveSent) return;
     liveSent = key;
+    detailSent = detail;
     for (const r of [...live.keys()]) if (!list.includes(r)) live.delete(r);
+    for (const r of [...details.keys()]) if (!detail.includes(r)) details.delete(r);
     liveCount = list.length;
     try {
-      await ipc.worldLive(profile, shard, list);
+      await ipc.worldLive(profile, shard, list, detail);
       liveError = '';
     } catch (e) {
       liveError = String(e);
@@ -229,7 +246,7 @@
       liveSent = '';
       return;
     }
-    if (!ev.room || !ev.map || !liveSent.split(',').includes(ev.room)) return;
+    if (!ev.room || !ev.map || !liveSent.split('|')[0].split(',').includes(ev.room)) return;
     live.set(ev.room, ev.map.layers);
     // Who is who: in a room owned by someone else, the id with the most tiles is the owner.
     const owner = rooms.get(ev.room)?.owner;
@@ -242,7 +259,15 @@
     }
     if (!liveFrame) liveFrame = requestAnimationFrame(() => { liveFrame = 0; draw(); });
   });
-  function liveUserColor(id: string): string {
+  const unlistenRoom = listen<LiveObjects>('world-room', (e) => {
+    const ev = e.payload;
+    if (ev.profile !== profile || !detailSent.includes(ev.room)) return;
+    details.set(ev.room, ev.objects);
+    for (const [id, name] of Object.entries(ev.users)) liveIds.set(id, name);
+    if (!liveFrame) liveFrame = requestAnimationFrame(() => { liveFrame = 0; draw(); });
+  });
+  function liveUserColor(id: string | undefined): string {
+    if (!id) return '#c9ccd1';
     if (id === info?.user_id) return ownerColor(info.username);
     return NPC[id] ?? ownerColor(liveIds.get(id) ?? id);
   }
@@ -507,7 +532,7 @@
           const col = ownerColor(owner);
           const reserved = (r?.level ?? 1) === 0;
           // Faint when the room is live: its contents tell more than the colour.
-          ctx.globalAlpha = (reserved ? 0.22 : 0.5) * (live.has(room) ? 0.35 : 1);
+          ctx.globalAlpha = (reserved ? 0.22 : 0.5) * (details.has(room) && size >= DETAIL_ROOM_SIZE ? 0.12 : live.has(room) ? 0.35 : 1);
           ctx.fillStyle = col;
           ctx.fillRect(X, Y, size, size);
           ctx.globalAlpha = 1;
@@ -539,7 +564,11 @@
           ctx.globalAlpha = 1;
         }
         const lm = live.get(room);
-        if (lm) drawLive(ctx, X, Y, lm);
+        const objs = size >= DETAIL_ROOM_SIZE ? details.get(room) : undefined;
+        if (objs) {
+          const creepsAt = lm ? Object.fromEntries(Object.entries(lm).filter(([k]) => !(k in LIVE_COLOR))) : undefined;
+          drawRoom({ ctx, X, Y, t: size / 50, color: liveUserColor }, objs, creepsAt);
+        } else if (lm) drawLive(ctx, X, Y, lm);
         if (r?.mineral && size >= 48 && !lm) {
           ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
           ctx.font = `700 ${Math.round(size / 6)}px system-ui, sans-serif`;
@@ -681,7 +710,8 @@
     cancelAnimationFrame(liveFrame);
     cancelAnimationFrame(paintMore);
     unlisten.then((f) => f());
-    if (liveSent && profile) ipc.worldLive(profile, shard, []).catch(() => {});
+    unlistenRoom.then((f) => f());
+    if (liveSent && profile) ipc.worldLive(profile, shard, [], []).catch(() => {});
   });
 
   // A clicked room stays in the card (with its buttons) until closed; without one the card follows the mouse.

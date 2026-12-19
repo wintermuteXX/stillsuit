@@ -17,6 +17,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **World map, sharp up close:** zoomed in further than the map pictures go, the terrain is drawn tile by tile,
   with rounded walls and swamps as in the game, instead of a blurred picture. It is read from the pictures the map
   already has, so this costs no requests either.
+- **World map, every object in its own shape:** closer still (a room about a third of the screen), spawns,
+  extensions, towers, storage, terminals, labs, links, controllers with their level, sources, minerals, roads,
+  ramparts, construction sites and creeps with their body parts are drawn as in the game, each player in their
+  colour. Creeps keep moving every tick; on the official server their body ring may lag a few ticks behind.
 
 ## 0.4.3 — 2026-12-18
 

@@ -2761,3 +2761,26 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   went to 256; now 300.
 - Checked: vitest 48, core tests, clippy, svelte-check; the mock map up close (screenshot). Not yet seen in the
   real app window: whether the webview lets the canvas read the srv pictures (if not, the map keeps the pictures).
+
+## 2026-12-19: Every object in its own shape on the world map
+
+- The user saw the live map as mostly yellow dots and asked for real shapes. `roomMap2` tells only which user stands
+  on which tile, not what stands there, so a third stage follows the rooms' full channel `room:` (the room view's)
+  on the same connection: `MapControl::detail`, at most 36 rooms (`livemap::MAX_DETAIL`); frames come as
+  `MapFrame::Room`. The Tauri side keeps a `RoomState` per room (the fishbowl's, applying changes) and sends
+  `world-room` with the objects slimmed by `livemap::slim` (type, place, owner, hits, body part types with dead ones
+  marked, store fill and capacity, level, energy, mineral …) and the owners' names by id. The names also give the
+  dots of the middle stage their players' colours.
+- Measured on shard3 first (live test, `STILLSUIT_LIVE_DETAIL=1`, `STILLSUIT_LIVE_SECS`): 1 and 2 rooms got every
+  tick (11 frames in 40 s), 4 rooms about every second tick, 9 rooms about every fourth, 36 and 100 rooms answered
+  their first frame but little after. The server shares a budget of roughly two rooms a tick. So creeps keep moving
+  by the map channel (every tick): a user's tiles there minus where their structures stand are their creeps, drawn
+  with the body of the creep the full channel last saw on that tile.
+- `ui/src/roomDraw.ts`: a recipe per kind in plain canvas 2D, after the client: spawn ring and energy, extension
+  dot, tower with barrel and energy bar, storage fill, terminal and link diamonds, lab, container, factory, power
+  spawn, nuker, observer, extractor ring, controller with eight level slices, source fill by energy, mineral with
+  its letter, roads as joined bands, constructed walls, ramparts translucent in the owner's colour, construction
+  sites dashed with progress, creeps with a ring of body parts in the client's part colours. From 300 px per room
+  and at most 36 rooms in view; the owner fill fades further there. The mock follows its demo room in full.
+- Checked: new unit test for `slim`; vitest 48, core tests, clippy, svelte-check; the mock map up close
+  (screenshot). Not yet seen in the real app window.

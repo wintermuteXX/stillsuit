@@ -93,9 +93,18 @@ pub async fn world_ranks(state: State<'_, AppState>, name: String, username: Str
 
 // ---- the live map ----
 
-/// The world map's live connection: which profile and shard it serves, and its control.
+type RoomStates = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, stillsuit_core::fishbowl::RoomState>>>;
+
+/// The world map's live connection: which profile and shard it serves, its control, and the rooms followed in full.
+struct LiveConn {
+    profile: String,
+    shard: Option<String>,
+    ctl: stillsuit_core::livemap::MapControl,
+    states: RoomStates,
+}
+
 #[derive(Default)]
-pub struct LiveMap(tokio::sync::Mutex<Option<(String, Option<String>, stillsuit_core::livemap::MapControl)>>);
+pub struct LiveMap(tokio::sync::Mutex<Option<LiveConn>>);
 
 /// One room's map at one tick, for the world map (`world-live`); or, with `error`, the connection closed.
 #[derive(Clone, Serialize, specta::Type)]
@@ -106,10 +115,22 @@ pub struct LiveRoom {
     error: Option<String>,
 }
 
-/// Follows these rooms live (`roomMap2`, at most 256); their maps come as `world-live` events. No rooms: closes.
+/// A room followed in full, for the world map (`world-room`): its objects as the map draws them (see
+/// `livemap::slim`) and the names of their owners by id.
+#[derive(Clone, Serialize, specta::Type)]
+pub struct LiveRoomObjects {
+    profile: String,
+    room: String,
+    objects: Vec<serde_json::Value>,
+    users: std::collections::BTreeMap<String, String>,
+}
+
+/// Follows these rooms live (`roomMap2`, at most 256) and `detail` of them in full (at most 36); their maps come as
+/// `world-live` events, the full ones as `world-room`. No rooms: closes.
 #[tauri::command]
 #[specta::specta]
-pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<'_, LiveMap>, name: String, shard: Option<String>, rooms: Vec<String>) -> CmdResult<()> {
+pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<'_, LiveMap>, name: String, shard: Option<String>, rooms: Vec<String>, detail: Vec<String>) -> CmdResult<()> {
+    use stillsuit_core::{fishbowl::RoomState, livemap::{self, MapFrame}};
     let mut cur = live.0.lock().await;
     if rooms.is_empty() {
         *cur = None;
@@ -117,33 +138,59 @@ pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<
     }
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
-    let same = matches!(&*cur, Some((n, sh, _)) if *n == name && *sh == s.shard);
+    let same = matches!(&*cur, Some(c) if c.profile == name && c.shard == s.shard);
     if !same {
         *cur = None;
-        let (ctl, mut rx) = stillsuit_core::livemap::connect(&p.url, &s.token, s.shard.as_deref()).await.map_err(err)?;
-        let (app2, who, shard2) = (app.clone(), name.clone(), s.shard.clone());
+        let (ctl, mut rx) = livemap::connect(&p.url, &s.token, s.shard.as_deref()).await.map_err(err)?;
+        let states = RoomStates::default();
+        let (app2, who, shard2, states2) = (app.clone(), name.clone(), s.shard.clone(), states.clone());
         tauri::async_runtime::spawn(async move {
-            use stillsuit_core::livemap::MapFrame;
             while let Some(f) = rx.recv().await {
-                let ev = match f {
-                    MapFrame::Data { room, map } => LiveRoom { profile: who.clone(), room: Some(room), map: Some(map), error: None },
+                match f {
+                    MapFrame::Data { room, map } => {
+                        let _ = app2.emit("world-live", LiveRoom { profile: who.clone(), room: Some(room), map: Some(map), error: None });
+                    }
+                    MapFrame::Room { room, data } => {
+                        let ev = {
+                            let mut st = states2.lock().unwrap();
+                            // Only rooms still followed in full (a frame may come after the room was let go).
+                            let Some(rs) = st.get_mut(&room) else { continue };
+                            rs.apply(&data);
+                            LiveRoomObjects {
+                                profile: who.clone(),
+                                room: room.clone(),
+                                objects: rs.objects.values().filter_map(livemap::slim).collect(),
+                                users: rs.users.iter().filter_map(|(id, u)| Some((id.clone(), u["username"].as_str()?.to_string()))).collect(),
+                            }
+                        };
+                        let _ = app2.emit("world-room", ev);
+                    }
                     MapFrame::Disconnected { reason } => {
                         // Closed: forget it, so the next call connects anew.
                         let live = app2.state::<LiveMap>();
                         let mut cur = live.0.lock().await;
-                        if matches!(&*cur, Some((n, sh, _)) if *n == who && *sh == shard2) {
+                        if matches!(&*cur, Some(c) if c.profile == who && c.shard == shard2) {
                             *cur = None;
                         }
-                        LiveRoom { profile: who.clone(), room: None, map: None, error: Some(reason) }
+                        let _ = app2.emit("world-live", LiveRoom { profile: who.clone(), room: None, map: None, error: Some(reason) });
                     }
-                };
-                let _ = app2.emit("world-live", ev);
+                }
             }
         });
-        *cur = Some((name, s.shard.clone(), ctl));
+        *cur = Some(LiveConn { profile: name, shard: s.shard.clone(), ctl, states });
     }
-    let (_, _, ctl) = cur.as_mut().expect("connected above");
-    ctl.follow(&rooms).await.map_err(err)
+    let c = cur.as_mut().expect("connected above");
+    let detail: Vec<String> = detail.into_iter().take(livemap::MAX_DETAIL).collect();
+    {
+        // A room taken up starts empty (its first frame has everything); one let go is forgotten.
+        let mut st = c.states.lock().unwrap();
+        st.retain(|r, _| detail.contains(r));
+        for r in &detail {
+            st.entry(r.clone()).or_insert_with(|| RoomState::new(r));
+        }
+    }
+    c.ctl.follow(&rooms).await.map_err(err)?;
+    c.ctl.detail(&detail, livemap::MAX_DETAIL).await.map_err(err)
 }
 
 // ---- acting in a room ----

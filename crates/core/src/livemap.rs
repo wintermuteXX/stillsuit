@@ -10,6 +10,10 @@
 //! How many of these channels a server serves on one connection is not documented. Measured 2026-12-19 with the live
 //! test (`tests/live_livemap.rs`): shard3 answered all of 441 rooms, the seasonal server all of 150, a local server
 //! all of 64; no limit was hit. [`MAX_ROOMS`] still caps what the map asks for, to stay a polite client.
+//!
+//! Closer still, a few rooms also follow their full channel `room:<shard>/<room>` on the same connection (the one the
+//! room view uses): all objects with their type, owner, hits, body parts and store, the first frame whole and later
+//! ones as changes. [`slim`] keeps of each object what the map draws, so the UI gets a fraction of it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,6 +27,8 @@ use crate::{socket, Error, Result};
 
 /// The most rooms followed at once.
 pub const MAX_ROOMS: usize = 256;
+/// The most rooms followed in full at once.
+pub const MAX_DETAIL: usize = 36;
 
 /// Channel name of a room's map: `roomMap2:W1N1` on private servers, `roomMap2:shard3/W1N1` on the MMO.
 pub fn map_channel(shard: Option<&str>, room: &str) -> String {
@@ -42,6 +48,8 @@ pub struct RoomMap {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MapFrame {
     Data { room: String, map: RoomMap },
+    /// A frame of a room's full channel: all objects at first, then changes (`null`: gone).
+    Room { room: String, data: Value },
     Disconnected { reason: String },
 }
 
@@ -74,10 +82,50 @@ pub fn parse_map_frame(text: &str) -> Option<(String, RoomMap)> {
 
 /// The commands that move a connection from following `from` to following `to` (at most `max` of them).
 pub fn diff(shard: Option<&str>, from: &BTreeSet<String>, to: &[String], max: usize) -> (BTreeSet<String>, Vec<String>) {
+    diff_by(map_channel, shard, from, to, max)
+}
+
+fn diff_by(channel: fn(Option<&str>, &str) -> String, shard: Option<&str>, from: &BTreeSet<String>, to: &[String], max: usize) -> (BTreeSet<String>, Vec<String>) {
     let to: BTreeSet<String> = to.iter().take(max).cloned().collect();
-    let mut cmds: Vec<String> = from.difference(&to).map(|r| format!("unsubscribe {}", map_channel(shard, r))).collect();
-    cmds.extend(to.difference(from).map(|r| format!("subscribe {}", map_channel(shard, r))));
+    let mut cmds: Vec<String> = from.difference(&to).map(|r| format!("unsubscribe {}", channel(shard, r))).collect();
+    cmds.extend(to.difference(from).map(|r| format!("subscribe {}", channel(shard, r))));
     (to, cmds)
+}
+
+/// What the map draws of a room object: its type and place, owner, hits, and per type what tells it apart (a creep's
+/// body, a store's fill, a controller's level, a source's energy). None for objects without a place.
+pub fn slim(o: &Value) -> Option<Value> {
+    let mut out = serde_json::Map::new();
+    let x = o["x"].as_u64().filter(|&x| x < 50)?;
+    let y = o["y"].as_u64().filter(|&y| y < 50)?;
+    out.insert("type".into(), o["type"].clone());
+    out.insert("x".into(), x.into());
+    out.insert("y".into(), y.into());
+    for k in ["user", "hits", "hitsMax", "level", "energy", "energyCapacity", "mineralType", "structureType", "depositType", "progress", "progressTotal", "spawning", "name"] {
+        if let Some(v) = o.get(k).filter(|v| !v.is_null()) {
+            out.insert(k.into(), v.clone());
+        }
+    }
+    if let Some(body) = o["body"].as_array() {
+        // Part types only, the dead ones (hits 0) marked by a leading "-".
+        let parts: Vec<Value> = body
+            .iter()
+            .filter_map(|p| {
+                let t = p["type"].as_str()?;
+                Some(Value::from(if p["hits"].as_u64() == Some(0) { format!("-{t}") } else { t.to_string() }))
+            })
+            .collect();
+        out.insert("body".into(), parts.into());
+    }
+    if let Some(store) = o["store"].as_object() {
+        let used: f64 = store.values().filter_map(Value::as_f64).sum();
+        out.insert("stored".into(), used.into());
+        let cap = o["storeCapacity"].as_f64().or_else(|| o["storeCapacityResource"].as_object().map(|c| c.values().filter_map(Value::as_f64).sum()));
+        if let Some(cap) = cap {
+            out.insert("capacity".into(), cap.into());
+        }
+    }
+    Some(Value::Object(out))
 }
 
 /// Steers a live map connection; dropping it closes the connection.
@@ -85,6 +133,7 @@ pub struct MapControl {
     commands: mpsc::Sender<String>,
     shard: Option<String>,
     rooms: BTreeSet<String>,
+    detail: BTreeSet<String>,
     task: JoinHandle<()>,
 }
 
@@ -109,6 +158,16 @@ impl MapControl {
         self.rooms = next;
         Ok(())
     }
+
+    /// Follows these rooms in full too (the first `max`; [`MAX_DETAIL`] for the map); the others not.
+    pub async fn detail(&mut self, rooms: &[String], max: usize) -> Result<()> {
+        let (next, cmds) = diff_by(socket::room_channel, self.shard.as_deref(), &self.detail, rooms, max);
+        for c in cmds {
+            self.commands.send(c).await.map_err(|_| Error::Api("map websocket closed".into()))?;
+        }
+        self.detail = next;
+        Ok(())
+    }
 }
 
 /// Connects and signs in; follows no room until [`MapControl::follow`].
@@ -125,8 +184,12 @@ pub async fn connect(base: &str, token: &str, shard: Option<&str>) -> Result<(Ma
                 },
                 msg = ws.next() => match msg {
                     Some(Ok(Message::Text(t))) => {
-                        if let Some((room, map)) = parse_map_frame(&t) {
-                            if tx.send(MapFrame::Data { room, map }).await.is_err() {
+                        let frame = match parse_map_frame(&t) {
+                            Some((room, map)) => Some(MapFrame::Data { room, map }),
+                            None => socket::parse_room_frame(&t).map(|(room, data)| MapFrame::Room { room, data }),
+                        };
+                        if let Some(f) = frame {
+                            if tx.send(f).await.is_err() {
                                 return;
                             }
                         }
@@ -141,7 +204,7 @@ pub async fn connect(base: &str, token: &str, shard: Option<&str>) -> Result<(Ma
         };
         let _ = tx.send(MapFrame::Disconnected { reason }).await;
     });
-    Ok((MapControl { commands: ctx, shard: shard.map(String::from), rooms: BTreeSet::new(), task }, rx))
+    Ok((MapControl { commands: ctx, shard: shard.map(String::from), rooms: BTreeSet::new(), detail: BTreeSet::new(), task }, rx))
 }
 
 #[cfg(test)]
@@ -167,6 +230,22 @@ mod tests {
         assert_eq!(parse_map_frame(r#"["roomMap2:W1N1",{}]"#).unwrap().0, "W1N1");
         assert!(parse_map_frame(r#"["room:W1N1",{"objects":{}}]"#).is_none());
         assert!(parse_map_frame("time 1795970354620").is_none());
+    }
+
+    #[test]
+    fn slims_objects() {
+        let creep = serde_json::json!({"_id":"a","type":"creep","x":3,"y":4,"user":"u1","hits":900,"hitsMax":1000,
+            "body":[{"type":"move","hits":100},{"type":"attack","hits":0,"boost":"UH"}],"store":{"energy":20,"H":5},"storeCapacity":50,
+            "memory":{"big":"thing"},"actionLog":{"attack":null}});
+        let s = slim(&creep).unwrap();
+        assert_eq!(s["body"], serde_json::json!(["move", "-attack"]));
+        assert_eq!(s["stored"], 25.0);
+        assert_eq!(s["capacity"], 50.0);
+        assert_eq!(s["user"], "u1");
+        assert!(s.get("memory").is_none() && s.get("_id").is_none() && s.get("actionLog").is_none());
+        let ext = serde_json::json!({"type":"extension","x":1,"y":1,"store":{"energy":30},"storeCapacityResource":{"energy":50}});
+        assert_eq!(slim(&ext).unwrap()["capacity"], 50.0);
+        assert!(slim(&serde_json::json!({"type":"creep"})).is_none(), "no place, nothing to draw");
     }
 
     #[test]
