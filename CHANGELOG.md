@@ -31,6 +31,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   the fights ended, with the day's GCL, storage, creeps and CPU.
 - **Empire tab, Rival radar:** who keeps turning up in your rooms, for how long and where, and the fights with the
   losses on each side; the one seen most is your nemesis.
+- **Room view, creep personalities:** a creep's card tells its made-up character ("A curious worker who writes
+  poems about the controller") and what it would say; a tombstone's card has a short eulogy.
 
 ## 0.4.3 — 2026-12-18
 

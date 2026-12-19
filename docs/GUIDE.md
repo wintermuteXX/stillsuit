@@ -365,6 +365,9 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   it, as the official client draws it: a circle per part in its order, a boosted part with a thick ring, a
   destroyed one hollow.
   A clicked creep is followed while it moves. `Esc` closes the panel.
+- **Creep personalities:** every creep has a character on its card, made up from its id and body (the same creep
+  always the same one): "A curious worker who writes poems about the controller", and what it would say. A
+  tombstone gets a short eulogy. Just for fun.
 - **Acting by hand** (with a login): below what is on a clicked tile, the panel offers what you can do there, as the
   game's client does: place a flag (and change its colours or remove it), place a construction site, remove one, kill
   one of your creeps, destroy one of your structures, activate safe mode, unclaim the room, and, when you have no

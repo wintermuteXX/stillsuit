@@ -2831,3 +2831,14 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   table. Dates in English (en-GB) like the rest of the app; the first try took the system's German weekday names.
 - Checked: battle, rivals, diary unit tests (core 171), vitest 54, clippy, svelte-check, the mock Empire tab
   (screenshot). A real fight has not been seen yet: the war correspondent is tested only with snapshots.
+
+## 2026-12-19: Creep personalities
+
+- `ui/src/fishbowl/personality.ts`: the role from the body (claimer, healer, fighter, miner = work with at most one
+  carry, worker, hauler, scout), then a temperament, a passion and a saying, each picked from role-specific and
+  general lists by an FNV-1a hash of the creep id with a salt per choice, so a creep keeps its character for life and
+  creeps differ. Tombstones get a eulogy from `creepName`, `creepBody` (part names on the server; parts also
+  accepted) and what is left in their store.
+- `objectInfo.ts`: cards carry an optional `bio`; `roomView.ts` shows it in italics under the card's title.
+- The demo room has a tombstone now, for the card. Checked: personality tests (role, stable and varied, eulogy,
+  cards), vitest 58, svelte-check; builder and tombstone cards in the mock.

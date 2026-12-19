@@ -605,7 +605,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         )
         .join('');
     }
-    return `<section class="card"><h4>${esc(c.title)}${c.kind ? ` <small>${esc(c.kind)}</small>` : ''}</h4>
+    const character = c.bio ? `<p class="bio">${esc(c.bio.line)}${c.bio.says ? ` <q>${esc(c.bio.says.replace(/^"|"$/g, ''))}</q>` : ''}</p>` : '';
+    return `<section class="card"><h4>${esc(c.title)}${c.kind ? ` <small>${esc(c.kind)}</small>` : ''}</h4>${character}
       <dl>${rows(c.rows)}</dl>${store}${body}
       ${c.more.length ? `<details><summary>More</summary><dl>${rows(c.more)}</dl></details>` : ''}</section>`;
   }

@@ -2,6 +2,8 @@
 // owner, hits, store, timers and, for creeps, the body. Values come from the room state the server sends; times
 // are counted in ticks from the room's game time.
 
+import { bio, eulogy } from './personality';
+
 export type Obj = { _id: string; type: string; x: number; y: number; [k: string]: any };
 export type Users = Record<string, { username?: string; [k: string]: unknown }>;
 export type Row = [label: string, value: string];
@@ -13,6 +15,8 @@ export type Card = {
   parts?: { part: string; boost: string | null; hits: number }[];
   /** Resources held (store, mineral, dropped resource), biggest first; shown with the game's icons. */
   store?: Held[];
+  /** A made-up character (creeps) or last words (tombstones): see personality.ts. */
+  bio?: { line: string; says?: string };
 };
 
 // Full names for the icons' tooltips. Compounds follow the game's naming; commodities are their id in words.
@@ -128,6 +132,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   let body: Card['body'];
   let parts: Card['parts'];
   let store: Held[] | undefined;
+  let character: Card['bio'];
   switch (o.type) {
     case 'creep':
     case 'powerCreep': {
@@ -147,6 +152,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
       if (counts.size) body = [...counts.values()];
       const list = (o.body ?? []) as { type: string; hits: number; boost?: string | null }[];
       if (list.length) parts = list.map((p) => ({ part: p.type, boost: p.boost || null, hits: p.hits ?? 100 }));
+      if (o.type === 'creep' && list.length) character = bio(o._id, list);
       break;
     }
     case 'controller':
@@ -246,7 +252,12 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const decay = o.decayTime ?? o.nextDecayTime;
   if (decay && gameTime) rows.push([o.type === 'tombstone' || o.type === 'ruin' ? 'Disappears in' : 'Decays in', ticks(decay - t)]);
   if (o.off) rows.push(['Disabled', 'yes (not enough room level)']);
-  if (o.type === 'tombstone' && o.creepName) rows.push(['Creep', String(o.creepName)]);
+  if (o.type === 'tombstone' && o.creepName) {
+    rows.push(['Creep', String(o.creepName)]);
+    // The body comes as part types (the server) or as parts; what it still carried is its store.
+    const parts = ((o.creepBody ?? []) as (string | { type: string })[]).map((p) => (typeof p === 'string' ? { type: p } : p));
+    character = { line: eulogy(String(o.creepName), o._id, parts, held.held.reduce((a, h) => a + h.amount, 0)) };
+  }
 
   const dropped = o.type === 'energy' || o.type === 'resource';
   const more: Row[] = Object.entries(o)
@@ -261,7 +272,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null): Card {
   const label = dropped
     ? `Dropped ${resourceName(String(o.resourceType ?? 'energy')).toLowerCase()}`
     : o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
-  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, parts, store, more };
+  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, parts, store, more, bio: character };
 }
 
 /** Topmost first, as the client lists them: creeps, then structures, then the rest. */

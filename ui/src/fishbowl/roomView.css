@@ -127,6 +127,8 @@
 .rv-info header b { color: var(--rv-accent); }
 .rv-info .close { margin-left: auto; padding: 0 6px; line-height: 1.2; }
 .rv-info .card { border-top: 1px solid var(--rv-line); padding: 6px 0; }
+.rv-info .card .bio { margin: 2px 0 6px; font-style: italic; opacity: 0.8; font-size: 0.95em; line-height: 1.35; }
+.rv-info .card .bio q { display: block; font-style: normal; opacity: 0.85; }
 /* Docked, the sidebar draws a frame around each card: keep the text off it. */
 .rv-info.docked .card { padding: 6px 10px 8px; }
 .rv-info.docked .card + .card { margin-top: 8px; }

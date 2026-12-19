@@ -152,6 +152,9 @@ export function demoState(t: number) {
       { type: 'ranged_attack', hits: 100 }, { type: 'heal', hits: 100, boost: 'LO' }, { type: 'move', hits: 100 }, { type: 'move', hits: 100 }, { type: 'move', hits: 100 }],
     hits: 660,
   });
+  // A fallen hauler, for the tombstone card and its eulogy.
+  objects.push({ _id: 'demo-t1', type: 'tombstone', x: 29, y: 23, room: DEMO_ROOM, user: ME, creepId: 'demo-old', creepName: 'hauler-0',
+    creepBody: HAULER, creepTicksToLive: 0, deathTime: t - 40, decayTime: t + 210, store: { energy: 150 } });
   return objects;
 }
 
