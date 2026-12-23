@@ -58,6 +58,9 @@ describe('tile cards', () => {
     const c = more({ type: 'controller', level: 5, progress: 100, progressTotal: 1000, hits: 0, hitsMax: 0, safeModeCooldown: 1500, isPowerEnabled: true });
     expect(c.rows.find((r) => r[0] === 'Hits')).toBeUndefined();
     expect(c.rows).toContainEqual(['Progress', '100 / 1000']);
+    // As servers send it: without the goal.
+    const plain = more({ type: 'controller', level: 2, progress: 3588 });
+    expect(plain.rows).toContainEqual(['Progress', '3588 / 45k']);
     expect(c.rows).toContainEqual(['Safe mode cooldown', '500 ticks']);
     expect(c.rows).toContainEqual(['Power', 'enabled']);
   });

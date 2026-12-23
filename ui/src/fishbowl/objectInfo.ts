@@ -4,6 +4,9 @@
 
 import { bio, eulogy, type Texts } from './personality';
 
+/** Energy a controller needs at each level to reach the next one (servers do not send it with the controller). */
+const LEVEL_POINTS = [0, 200, 45_000, 135_000, 405_000, 1_215_000, 3_645_000, 10_935_000];
+
 /** Creep personalities: off (null), or on with the bot's own texts if it has any. */
 export type Persona = { texts: Texts | null } | null;
 
@@ -160,7 +163,10 @@ export function describe(o: Obj, users: Users, gameTime: number | null, persona:
     }
     case 'controller':
       if (o.level) rows.push(['Level', String(o.level)]);
-      if (o.progress != null && o.level && o.level < 8) rows.push(['Progress', o.progressTotal ? `${n(o.progress)} / ${n(o.progressTotal)}` : n(o.progress)]);
+      if (o.progress != null && o.level && o.level < 8) {
+        const goal = o.progressTotal ?? LEVEL_POINTS[o.level];
+        rows.push(['Progress', goal ? `${n(o.progress)} / ${n(goal)}` : n(o.progress)]);
+      }
       if (o.downgradeTime && gameTime) rows.push(['Downgrade in', ticks(o.downgradeTime - t)]);
       if (o.safeMode && gameTime && o.safeMode > t) rows.push(['Safe mode', `${ticks(o.safeMode - t)} left`]);
       if (o.safeModeAvailable != null) rows.push(['Safe modes available', String(o.safeModeAvailable)]);

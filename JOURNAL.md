@@ -2947,3 +2947,5 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked: core 180, vitest 65, clippy, svelte-check; on a separate server two runs in a row with the login working in
   both (status, console). Not yet seen in the running app: it was busy with a speedrun, and changing the source would
   have restarted it. For the same reason this was made in a git worktree.
+- **Bug:** the room view showed a controller's progress without its goal: servers send no `progressTotal` for controllers
+  (the demo room and the test had one, so it was not noticed). The goal now comes from the level.

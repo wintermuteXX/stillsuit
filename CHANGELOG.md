@@ -54,6 +54,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
   plays, so the Control tab, Empire, World map and console show it. A click on the room in Tests → Scenarios goes
   there. Its base stays after the run until the next one starts.
