@@ -49,8 +49,8 @@
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   h3 { font-size: 13.5px; margin: 0 0 6px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  li { display: grid; grid-template-columns: 200px 1fr; gap: 10px; align-items: baseline; }
-  .link { background: none; border: none; padding: 0; color: var(--accent); text-align: left; cursor: pointer; text-decoration: underline; }
+  li { display: grid; grid-template-columns: 240px 1fr; gap: 10px; align-items: baseline; }
+  .link { background: none; border: none; padding: 0; color: var(--accent); text-align: left; cursor: pointer; text-decoration: underline; overflow-wrap: anywhere; }
   .small { font-size: 12.5px; }
   .tag { display: inline-block; font: 500 10.5px/1 var(--mono); padding: 3px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
   .tag.tip { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }

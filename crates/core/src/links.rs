@@ -81,8 +81,8 @@ mod tests {
     fn shipped_list_is_valid() {
         let f = parse(SHIPPED, "shipped").unwrap();
         assert!(f.groups.len() >= 3);
-        assert!(f.groups.len() >= 7);
-        assert!(f.groups.iter().flat_map(|g| &g.links).count() >= 60);
+        assert!(f.groups.len() >= 8);
+        assert!(f.groups.iter().flat_map(|g| &g.links).count() >= 100);
         let mut urls: Vec<&str> = f.groups.iter().flat_map(|g| &g.links).map(|l| l.url.as_str()).collect();
         let all = urls.len();
         urls.sort();

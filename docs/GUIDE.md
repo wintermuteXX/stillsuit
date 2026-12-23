@@ -304,7 +304,8 @@ only ever run inside the local server.
 
 ### Links and API
 
-*Links* has checked links around Screeps: official pages, wikis, bots, tools and servers. *API* is the game's API
+*Links* has checked links around Screeps: official pages, wikis, bots, tools, servers and over 40 mods for private
+servers. *API* is the game's API
 reference, offline, with search (`/`) and the official examples.
 
 ### Settings

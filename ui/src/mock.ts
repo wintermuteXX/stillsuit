@@ -821,6 +821,7 @@ export function installMock() {
           return { user_file: '/home/me/.config/stillsuit/links.toml', problem: null, groups: [
             { name: 'Official', links: [{ title: 'Screeps', url: 'https://screeps.com/', about: 'Start page for World and Arena.', tags: ['tip'] }, { title: 'API reference', url: 'https://docs.screeps.com/api/', about: 'Every game object, method and constant.' }] },
             { name: 'Community', links: [{ title: 'Screeps Discord', url: 'https://discord.gg/screeps', about: 'The community chat.', tags: ['tip', 'active'] }, { title: 'Overmind', url: 'https://github.com/bencbartlett/Overmind', about: 'A well-documented bot.', tags: ['TS'] }, { title: 'Forum', url: 'https://screeps.com/forum/', about: 'Read-only archive.', tags: ['archive'] }, { title: 'Screeps Wiki', url: 'https://wiki.screepspl.us/', about: 'Community wiki.' }] },
+            { name: 'Server mods', links: [{ title: 'screepsmod-market', url: 'https://www.npmjs.com/package/screepsmod-market', about: 'Alternative NPC market with fixed or random prices from market.yml.', tags: ['tip'] }, { title: '@randomencounter/screepsmod-fast-build', url: 'https://www.npmjs.com/package/@randomencounter/screepsmod-fast-build', about: 'Cheaper construction and faster controller progress for testing.', tags: ['active'] }, { title: 'screepsmod-konami', url: 'https://www.npmjs.com/package/screepsmod-konami', about: 'Lowers energy costs of creeps, buildings and upgrades.', tags: ['archive'] }] },
           ] };
         case 'bots_list':
           return [

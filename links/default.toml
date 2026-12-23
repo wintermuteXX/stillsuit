@@ -1,6 +1,6 @@
 # The default link list of the Links tab. Add your own in <config>/stillsuit/links.toml (same format); a group
 # with the same name gets your links added. Optional tags: tip, active, archive, or a language (TS, JS, Rust,
-# Python, C#). Every link was checked on 2026-11-30.
+# Python, C#). Every link was checked on 2026-11-30, the group "Server mods" (npm packages) on 2026-12-23.
 
 [[group]]
 name = "Official"
@@ -365,3 +365,242 @@ about = "How community servers get into the official server list."
 title = "screeps-server-mockup"
 url = "https://github.com/Hiryus/screeps-server-mockup"
 about = "A private server as a package for unit tests."
+
+[[group]]
+name = "Server mods"
+
+[[group.link]]
+title = "screepsmod-history"
+url = "https://www.npmjs.com/package/screepsmod-history"
+about = "Records room history so you can replay past ticks; needs plenty of disk space."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-market"
+url = "https://www.npmjs.com/package/screepsmod-market"
+about = "Alternative NPC market with fixed or random prices from market.yml."
+tags = ["tip"]
+
+[[group.link]]
+title = "screepsmod-dynamicmarket"
+url = "https://www.npmjs.com/package/screepsmod-dynamicmarket"
+about = "NPC market with prices that move."
+
+[[group.link]]
+title = "screepsmod-market-deals-seeder"
+url = "https://www.npmjs.com/package/screepsmod-market-deals-seeder"
+about = "Seeds synthetic market deals so a new server has a price history."
+tags = ["tip", "active"]
+
+[[group.link]]
+title = "screepsmod-pure-automation"
+url = "https://www.npmjs.com/package/screepsmod-pure-automation"
+about = "Blocks every manual action in the client, so the bot must do everything itself (Bot Arena rules). Load it before screepsmod-mongo; placeSpawn = true under [pureAutomation] in .screepsrc allows the first spawn."
+tags = ["tip"]
+
+[[group.link]]
+title = "screepsmod-cli"
+url = "https://www.npmjs.com/package/screepsmod-cli"
+about = "Runs server CLI commands over HTTP, handy for scripted tests."
+tags = ["tip", "active"]
+
+[[group.link]]
+title = "screepsmod-exec-cli-in-console"
+url = "https://www.npmjs.com/package/screepsmod-exec-cli-in-console"
+about = "Lets players run some server CLI commands from the in-game console."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-bots"
+url = "https://www.npmjs.com/package/screepsmod-bots"
+about = "Makes managing bots on a private server easier."
+tags = ["active"]
+
+[[group.link]]
+title = "@brisberg/screepsmod-lockstep"
+url = "https://www.npmjs.com/package/@brisberg/screepsmod-lockstep"
+about = "The server only ticks when a tick is requested; for unit and integration tests."
+
+[[group.link]]
+title = "screepsmod-features"
+url = "https://www.npmjs.com/package/screepsmod-features"
+about = "Feature flags on the server, visible to clients and the sandbox."
+
+[[group.link]]
+title = "screepsmod-inspector"
+url = "https://www.npmjs.com/package/screepsmod-inspector"
+about = "Debug player code with the Chrome DevTools (v8 inspector)."
+
+[[group.link]]
+title = "eluded-screepsmod-inspector"
+url = "https://www.npmjs.com/package/eluded-screepsmod-inspector"
+about = "Newer fork of screepsmod-inspector."
+
+[[group.link]]
+title = "@randomencounter/screepsmod-fast-build"
+url = "https://www.npmjs.com/package/@randomencounter/screepsmod-fast-build"
+about = "Cheaper construction and faster controller progress for testing."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-advanced-fast-build"
+url = "https://www.npmjs.com/package/screepsmod-advanced-fast-build"
+about = "Extended variant of @randomencounter/screepsmod-fast-build."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-fastbuild"
+url = "https://www.npmjs.com/package/screepsmod-fastbuild"
+about = "Changes game constants to shorten construction time."
+
+[[group.link]]
+title = "@open-screeps/screepsmod-speedrun"
+url = "https://www.npmjs.com/package/@open-screeps/screepsmod-speedrun"
+about = "Sets up a server for speedruns."
+tags = ["active"]
+
+[[group.link]]
+title = "@admon-dev/screepsmod-speedrun"
+url = "https://www.npmjs.com/package/@admon-dev/screepsmod-speedrun"
+about = "Speedrun setup from the maker of the admin-utils fork."
+
+[[group.link]]
+title = "screepsmod-server-speedrun"
+url = "https://www.npmjs.com/package/screepsmod-server-speedrun"
+about = "Older speedrun setup."
+
+[[group.link]]
+title = "screepsmod-prometheus"
+url = "https://www.npmjs.com/package/screepsmod-prometheus"
+about = "A Prometheus /metrics endpoint for Grafana dashboards."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-monitor"
+url = "https://www.npmjs.com/package/screepsmod-monitor"
+about = "Reports main-loop resets and whose code was still running."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-timeout"
+url = "https://www.npmjs.com/package/screepsmod-timeout"
+about = "Fixes ticks that hang for good because of an undefined timeout."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-statsd"
+url = "https://www.npmjs.com/package/screepsmod-statsd"
+about = "Sends every player's stats to a StatsD server."
+
+[[group.link]]
+title = "screepsmod-server-stats"
+url = "https://www.npmjs.com/package/screepsmod-server-stats"
+about = "Runs CLI commands and exports the results through an API."
+
+[[group.link]]
+title = "screepsmod-telegram"
+url = "https://www.npmjs.com/package/screepsmod-telegram"
+about = "Notifications from the server through Telegram."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-client-new"
+url = "https://www.npmjs.com/package/screepsmod-client-new"
+about = "Serves a browser client at /client, no Steam needed."
+tags = ["active"]
+
+[[group.link]]
+title = "screepsmod-map-tool"
+url = "https://www.npmjs.com/package/screepsmod-map-tool"
+about = "Terrain editor in the browser at /maptool/."
+tags = ["tip"]
+
+[[group.link]]
+title = "screepsmod-portals"
+url = "https://www.npmjs.com/package/screepsmod-portals"
+about = "Adds magic portals to a private server."
+tags = ["active"]
+
+[[group.link]]
+title = "@admon-dev/screepsmod-decorate"
+url = "https://www.npmjs.com/package/@admon-dev/screepsmod-decorate"
+about = "Custom room decorations."
+
+[[group.link]]
+title = "screepsmod-room-tool"
+url = "https://www.npmjs.com/package/screepsmod-room-tool"
+about = "Room settings that the CLI hides, such as novice areas."
+
+[[group.link]]
+title = "screepsmod-scoring"
+url = "https://www.npmjs.com/package/screepsmod-scoring"
+about = "Custom scoring for leaderboards on private servers."
+
+[[group.link]]
+title = "screepsmod-simple-leaderboard"
+url = "https://www.npmjs.com/package/screepsmod-simple-leaderboard"
+about = "Leaderboard by GCL points."
+
+[[group.link]]
+title = "@admon-dev/screepsmod-admin-utils"
+url = "https://www.npmjs.com/package/@admon-dev/screepsmod-admin-utils"
+about = "Experimental fork of screepsmod-admin-utils; the author recommends the official one."
+
+[[group.link]]
+title = "@screeps/mod-season5"
+url = "https://www.npmjs.com/package/@screeps/mod-season5"
+about = "Official rules of Season 5 (season 1 and 2 exist as well)."
+
+[[group.link]]
+title = "screepsmod-gcltocpu"
+url = "https://www.npmjs.com/package/screepsmod-gcltocpu"
+about = "CPU grows with GCL; now part of screepsmod-admin-utils."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-tickrate"
+url = "https://www.npmjs.com/package/screepsmod-tickrate"
+about = "Set the tick rate from the CLI; now part of screepsmod-admin-utils."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-cors"
+url = "https://www.npmjs.com/package/screepsmod-cors"
+about = "CORS headers; now part of screepsmod-admin-utils."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-pvp-api"
+url = "https://www.npmjs.com/package/screepsmod-pvp-api"
+about = "PvP endpoints; now part of screepsmod-admin-utils."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-visualize"
+url = "https://www.npmjs.com/package/screepsmod-visualize"
+about = "Simple room view through a browser."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-remote-console"
+url = "https://www.npmjs.com/package/screepsmod-remote-console"
+about = "Players read their console remotely."
+tags = ["archive"]
+
+[[group.link]]
+title = "screeps-console-thief"
+url = "https://www.npmjs.com/package/screeps-console-thief"
+about = "Saves every player's console log to a folder."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-apitoken"
+url = "https://www.npmjs.com/package/screepsmod-apitoken"
+about = "API tokens for private servers."
+tags = ["archive"]
+
+[[group.link]]
+title = "screepsmod-konami"
+url = "https://www.npmjs.com/package/screepsmod-konami"
+about = "Lowers energy costs of creeps, buildings and upgrades."
+tags = ["archive"]

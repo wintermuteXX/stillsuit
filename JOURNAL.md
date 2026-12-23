@@ -2890,3 +2890,16 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - Checked: core tests (file found above `dist`, not above the repo root, content checks), personality tests
   (templates, adding and replacing, switch off), vitest 65, clippy, svelte-check; the real config resolves
   screeps-ts for MMO, season and the test server and nothing for `local`; the toggle and bio in the mock.
+
+## 2026-12-23: Server mods in the Links tab
+
+- New group "Server mods" in `links/default.toml` with 42 mods, from the user's own prepared page "STILLSUIT –
+  Server-Mods für die Linkliste". auth, admin-utils and mongo stay under "Private servers and mods"; mods for
+  xxscreeps are left out, as they do not run on the normal server.
+- Every package was looked up in the npm registry first. Fixed against the page: `screepsmod-fast-build` does not
+  exist there (404), the package is `@randomencounter/screepsmod-fast-build`; `screepsmod-timeout` was published in
+  2025, so it is tagged active; `screepsmod-tickrate` is deprecated in favour of screepsmod-admin-utils (the page
+  said "built into the server").
+- The mods are only links: STILLSUIT does not install them. None was tried on a server.
+- Checked: links tests (valid, https only, no link twice, at least 100 links in 8 groups), the tab in the mock.
+- Long package names ran into the description: the name column is 240 px now (was 200) and names wrap.

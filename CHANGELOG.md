@@ -37,6 +37,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   view's View group (or `P`) turns them off and on. A bot can bring its own texts in `stillsuit.personalities.json`
   in its repository, added to the built-in ones or replacing them, with its own role words and sentences
   ([PERSONALITIES.md](docs/PERSONALITIES.md)).
+- **Links tab, Server mods:** a new group with 42 mods for private servers (markets, testing, speedruns, monitoring,
+  tools, leaderboards), each with a short description and a link to npm.
 
 ## 0.4.3 — 2026-12-18
 
