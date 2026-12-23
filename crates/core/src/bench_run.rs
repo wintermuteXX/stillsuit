@@ -90,13 +90,10 @@ async fn respawn(
     player: &PlayerSpec,
     base: &Path,
     code: Option<&serde_json::Map<String, serde_json::Value>>,
-    created: &mut Vec<PlayerSpec>,
     log: &mut (impl FnMut(&str) + Send),
 ) -> Result<u64> {
     paused(&ctx.cli, || async {
         speedrun::reset_world(&ctx.cli).await?;
-        // Known before it is made: a player half made is removed as well.
-        created.push(player.clone());
         ctx.create_player(player, base, code, None, log).await?;
         speedrun::start_clock(&ctx.cli, &player.room).await
     })
@@ -146,7 +143,10 @@ pub(crate) async fn run(
         me_id: String::new(),
         user_ids: Mutex::new(HashMap::new()),
         held: sc.speedrun,
+        follow: Some(secrets.clone()),
     };
+    // The last run's players are still there to look at: they go now, before free rooms are looked for.
+    benchmark::remove_players(&ctx).await?;
     let rooms = start_rooms(&ctx.api, &sc).await?;
     if !rooms.is_empty() {
         log(&format!("start rooms: {}", rooms.join(", ")));
@@ -180,7 +180,6 @@ pub(crate) async fn run(
         let run_clock = Instant::now();
         let events = Arc::new(Mutex::new(Vec::new()));
         let tick_now = AtomicU64::new(0);
-        let mut created = Vec::new();
         let result = async {
             let mut reset: Vec<&String> = this.players.iter().map(|p| &p.room).collect();
             reset.sort();
@@ -189,13 +188,12 @@ pub(crate) async fn run(
                 benchmark::reset_room(&ctx, r).await?;
             }
             if sc.speedrun {
-                let start = respawn(&ctx, &this.players[0], &base, code_a.as_ref().map(|c| &c.modules), &mut created, &mut log).await?;
+                let start = respawn(&ctx, &this.players[0], &base, code_a.as_ref().map(|c| &c.modules), &mut log).await?;
                 return watch(&ctx, &this, None, &events, &tick_now, None, Some(start), &mut log).await;
             }
             let mut ids = HashMap::new();
             for p in &this.players {
                 let id = ctx.create_player(p, &base, code_a.as_ref().map(|c| &c.modules), code_b.as_ref().map(|c| &c.modules), &mut log).await?;
-                created.push(p.clone());
                 if let Some(code) = &p.code {
                     ids.insert(code.clone(), id);
                 }
@@ -205,11 +203,6 @@ pub(crate) async fn run(
         }
         .await;
         let splits = if sc.speedrun && result.is_ok() { speedrun::splits(&ctx.cli).await.unwrap_or_default() } else { vec![] };
-        for p in &created {
-            if let Err(e) = ctx.remove_player(p).await {
-                log(&format!("removing {}: {e}", p.name));
-            }
-        }
         let outcome = match result {
             Ok(w) => {
                 let checks = check_results(&this, &w.samples, w.last, &w.specs);

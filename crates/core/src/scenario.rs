@@ -925,6 +925,9 @@ pub(crate) struct Ctx<'a> {
     pub(crate) user_ids: Mutex<HashMap<String, Option<String>>>,
     /// The caller holds the simulation paused while players are made (speedruns: no tick before the bot's own code).
     pub(crate) held: bool,
+    /// Bench: where the login of the profile "bench" is kept. The player of the bot under test gets it, so the app can
+    /// show the run as that player (room view, Empire, World map, console).
+    pub(crate) follow: Option<Arc<dyn SecretStore>>,
 }
 
 pub(crate) async fn cli_run(cli: &Arc<ServerCli>, js: String) -> Result<String> {
@@ -1084,11 +1087,18 @@ impl Ctx<'_> {
                         .ok_or_else(|| Error::Command(format!("no good place for a spawn in {}; give one: spawn = [x, y]", p.room)))?
                 }
             };
-            let password = random_password();
+            let follow = self.follow.as_ref().filter(|_| code == "@profile");
+            let password = follow.map(|s| crate::benchmark::password(s.as_ref())).unwrap_or_else(random_password);
             self.api.post_public("/api/register/submit", &json!({ "username": p.name, "password": password })).await?;
             let token = self.api.signin(&p.name, &password).await?;
             self.api.post_authed("/api/user/code", &token, &json!({ "branch": "default", "modules": modules })).await?;
             self.api.post_authed("/api/game/place-spawn", &token, &json!({ "room": p.room, "x": x, "y": y, "name": "Spawn1" })).await?;
+            if let Some(s) = follow {
+                // Only for watching: the run goes on without it.
+                if let Err(e) = crate::benchmark::sign_in(&p.name, &password, s.as_ref()) {
+                    log(&format!("profile bench could not be logged in as {}: {e}", p.name));
+                }
+            }
             log(&format!("player {}: {code} in {}, spawn at {x},{y}", p.name, p.room));
             id_of().await?
         } else {
@@ -1359,6 +1369,7 @@ pub async fn run(
         me_id: me.id.clone(),
         user_ids: Mutex::new(HashMap::new()),
         held: false,
+        follow: None,
     };
     let started = now_unix();
     let clock = Instant::now();

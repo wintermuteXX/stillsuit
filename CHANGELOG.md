@@ -54,7 +54,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
-- After the first benchmark run its server shows up at once, so its rooms can be opened in the room view.
+- **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
+  plays, so the Control tab, Empire, World map and console show it. A click on the room in Tests → Scenarios goes
+  there. Its base stays after the run until the next one starts.
 
 ## 0.4.3 — 2026-12-18
 

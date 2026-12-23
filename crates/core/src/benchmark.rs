@@ -293,13 +293,38 @@ pub(crate) async fn free_rooms(api: &Api) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// Clears the start room: players named `Bench…` removed, leftovers deleted, controller and sources reset.
-pub(crate) async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
+/// The password of the players the profile "bench" logs in as: the kept one, so the login stays good from run to run.
+pub(crate) fn password(secrets: &dyn SecretStore) -> String {
+    let kept = secrets.get(&crate::secrets::profile_key(BENCH_PROFILE, "password")).ok().flatten();
+    kept.filter(|p| p.len() >= 8).unwrap_or_else(crate::scenario::random_password)
+}
+
+/// Makes the profile "bench" log in as `player`: the bot under test, whose run the app then shows as its own.
+pub(crate) fn sign_in(player: &str, password: &str, secrets: &dyn SecretStore) -> Result<()> {
+    secrets.set(&crate::secrets::profile_key(BENCH_PROFILE, "password"), password)?;
+    let mut all = Profiles::load()?;
+    let Some(p) = all.profiles.get(BENCH_PROFILE) else { return Ok(()) };
+    if p.auth == Auth::Password && p.username.as_deref() == Some(player) {
+        return Ok(());
+    }
+    let p = Profile { auth: Auth::Password, username: Some(player.into()), ..p.clone() };
+    all.insert(BENCH_PROFILE, p)?;
+    all.save()
+}
+
+/// Removes the players of earlier runs (named `Bench…`) with all they have.
+pub(crate) async fn remove_players(ctx: &Ctx<'_>) -> Result<()> {
     let names = cli_json(&ctx.cli, "storage.db.users.find({ username: { $regex: '^Bench' } }).then((u) => u.map((x) => x.username))".into()).await?;
     for n in names.as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str()) {
         cli_run(&ctx.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: 'test' }} }})", js(n))).await?;
         cli_run(&ctx.cli, format!("bots.removeUser({})", js(n))).await?;
     }
+    Ok(())
+}
+
+/// Clears the start room: players named `Bench…` removed, leftovers deleted, controller and sources reset.
+pub(crate) async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
+    remove_players(ctx).await?;
     paused(&ctx.cli, || async {
         cli_run(&ctx.cli, format!(
             "storage.db['rooms.objects'].removeWhere({{ room: {}, type: {{ $nin: ['source', 'mineral', 'controller', 'keeperLair', 'extractor', 'portal', 'wall'] }} }})",
@@ -322,6 +347,25 @@ pub(crate) async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bench_logs_in_as_the_player() {
+        let (cfg, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("STILLSUIT_CONFIG_DIR", cfg.path());
+        std::env::set_var("STILLSUIT_DATA_DIR", data.path());
+        let s = crate::secrets::MemoryStore::default();
+        assert_eq!(ensure_files().unwrap().auth, Auth::None);
+        let pw = password(&s);
+        sign_in("BenchBot", &pw, &s).unwrap();
+        let p = ensure_files().unwrap();
+        assert_eq!((p.auth, p.username.as_deref(), p.server.as_deref()), (Auth::Password, Some("BenchBot"), Some("bench")));
+        assert_eq!(password(&s), pw, "the same for the next run");
+        sign_in("BenchA", &pw, &s).unwrap();
+        assert_eq!(ensure_files().unwrap().username.as_deref(), Some("BenchA"));
+        std::env::remove_var("STILLSUIT_CONFIG_DIR");
+        std::env::remove_var("STILLSUIT_DATA_DIR");
+    }
 
     fn r(reached: bool, t: u64) -> RunResult {
         RunResult { ticks_to: [(4u8, t)].into(), reached, ticks_run: t, seconds: 1, error: None }

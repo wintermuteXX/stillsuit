@@ -102,18 +102,21 @@
   setup.firstRun().then((first) => (wizard = first)).catch(() => {});
   loadProfiles();
 
-  // The first benchmark run makes the server and profile "bench": show it at once, so the run can be watched.
-  let looking = false;
-  listen<{ scenario: string }>('scenario-log', async () => {
-    if (looking || profiles.some((p) => p.name === 'bench')) return;
-    looking = true;
-    try {
-      const now = await api.profiles().catch(() => []);
-      if (now.some((p) => p.name === 'bench')) await changed();
-    } finally {
-      looking = false;
-    }
+  // A benchmark run made its bot's player: the profile "bench" (new with the first run) is logged in as it now. What
+  // shows that profile starts over with the new login, so the run can be watched.
+  listen<string>('bench-player', async (e) => {
+    await changed();
+    const st = await fishbowl.status().catch(() => null);
+    if (st?.profile !== 'bench') return;
+    await fishbowl.start('bench').catch(() => {});
+    await fishbowl.pick(e.payload).catch(() => {});
   }).catch(() => {});
+
+  /** A scenario's room: the whole app looks at its profile, not only the room view. */
+  async function showScenarioRoom(profile: string, room: string) {
+    if (scope.profile !== profile && scope.profiles.some((p) => p.name === profile)) await pickProfile(profile);
+    await showRoom(profile, room);
+  }
 
   /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to Control. */
   async function showRoom(profile: string, room: string, shard: string | null = null) {
@@ -218,7 +221,7 @@
             Benchmarks and duels run on the benchmark server without one.</p>
         {/if}
         <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} worlds={locals.map((p) => ({ name: p.name, url: p.url }))}
-          onworld={(n) => (scenarioProfile = n)} onroom={(p, r) => showRoom(p, r)} onprofile={showProfile} onbots={() => (tab = 'bots')} />
+          onworld={(n) => (scenarioProfile = n)} onroom={showScenarioRoom} onprofile={showProfile} onbots={() => (tab = 'bots')} />
       </div>
       {/if}
       </div>

@@ -148,6 +148,10 @@ stillsuit scenario run rcl4 --bot mine:mybot
 stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
 ```
 
+- **Watching:** the profile "bench" is logged in as the bot under test (A in a duel) as soon as its player is made; pick
+  it in the sidebar, or click the room in the scenario's row. The players of the last run stay, and keep playing, until
+  the next bench run or until the server stops.
+
 ### The speedrun
 
 **speedrun-rcl5** is the community's speedrun: ticks from a fresh respawn to RCL 5 in room W7N3, with invaders and

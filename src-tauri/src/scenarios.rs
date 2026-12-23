@@ -8,7 +8,7 @@ use stillsuit_core::{
     scenario::{self, Report},
     secrets::Keyring,
 };
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
 
 #[derive(Default)]
@@ -185,7 +185,17 @@ pub async fn scenario_run(
         };
         let emitter = app.clone();
         let scenario_name = item.name.clone();
+        let on_bench = item.kind != stillsuit_core::results::TestKind::Scenario;
         scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, Arc::new(Keyring), move |line| {
+            // The bot's player was just made (again): the old session is void, and the app shows the run as this player.
+            if on_bench && line.starts_with("player ") && line.contains(": @profile ") {
+                let app = emitter.clone();
+                let room = line.split(" in ").nth(1).and_then(|r| r.split(',').next()).unwrap_or_default().to_string();
+                tauri::async_runtime::spawn(async move {
+                    app.state::<crate::AppState>().sessions.lock().await.remove("bench");
+                    let _ = app.emit("bench-player", room);
+                });
+            }
             let _ = emitter.emit("scenario-log", LogLine { scenario: scenario_name.clone(), line: line.to_string() });
         })
         .await

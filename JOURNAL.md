@@ -2933,3 +2933,17 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   benchmark server made for it: the mods are installed, no bot players and no invader cores are left, and the user's bot
   screeps-ts ran the speedrun rules to RCL 2 (400 ticks by the server's note, seen by the samples at 409). A full run to
   RCL 5 and a duel were not played; the server made about 4 ticks a second, so RCL 5 takes well over half an hour.
+
+## 2026-12-23: Watching a benchmark run
+
+- **Bug:** during the first speedrun in the app, Control, Empire and World map stayed empty. The profile "bench" had no
+  login and all three ask for one; the fix of the same day (reloading the profiles) did not cover that, and was only
+  tried as far as the type check.
+- Now a bench run logs "bench" in as the player of the bot under test: the password is made once, kept in the keychain
+  and given to that player every run. The app drops its old session when the player is made again (`bench-player`) and
+  starts the room view anew on the run's room. A click on a scenario's room also picks its profile in the sidebar.
+- The players of the last run are no longer removed at its end, but before the next one (and before free start rooms are
+  looked for), so there is something to look at.
+- Checked: core 180, vitest 65, clippy, svelte-check; on a separate server two runs in a row with the login working in
+  both (status, console). Not yet seen in the running app: it was busy with a speedrun, and changing the source would
+  have restarted it. For the same reason this was made in a git worktree.
