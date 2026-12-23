@@ -54,6 +54,13 @@ describe('tile cards', () => {
     const rampart = more({ type: 'rampart', user: '2', hits: 1, hitsMax: 2, isPublic: false, strongholdId: 'W1N1_123' });
     expect(rampart.more).toEqual([]);
   });
+  it('always shows the fatigue of a creep', () => {
+    expect(more({ type: 'creep', fatigue: 4 }).rows).toContainEqual(['Fatigue', '4']);
+    expect(more({ type: 'creep', fatigue: 0 }).rows).toContainEqual(['Fatigue', '0']);
+    expect(more({ type: 'creep' }).rows).toContainEqual(['Fatigue', '0']);
+    expect(more({ type: 'powerCreep' }).rows.some((r) => r[0] === 'Fatigue')).toBe(false);
+  });
+
   it('describes the controller without empty hits', () => {
     const c = more({ type: 'controller', level: 5, progress: 100, progressTotal: 1000, hits: 0, hitsMax: 0, safeModeCooldown: 1500, isPowerEnabled: true });
     expect(c.rows.find((r) => r[0] === 'Hits')).toBeUndefined();

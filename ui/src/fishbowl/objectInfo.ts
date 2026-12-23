@@ -143,7 +143,8 @@ export function describe(o: Obj, users: Users, gameTime: number | null, persona:
     case 'creep':
     case 'powerCreep': {
       if (o.ageTime && gameTime) rows.push(['Time to live', ticks(o.ageTime - t)]);
-      if (o.fatigue) rows.push(['Fatigue', String(o.fatigue)]);
+      // Always there, also at 0: a row that comes and goes makes the panel jump. Power creeps have none.
+      if (o.type === 'creep') rows.push(['Fatigue', String(o.fatigue ?? 0)]);
       if (o.spawning) rows.push(['State', 'spawning']);
       if (o.saying ?? o.actionLog?.say?.message) rows.push(['Says', String(o.saying ?? o.actionLog.say.message)]);
       if (o.level) rows.push(['Level', String(o.level)]);

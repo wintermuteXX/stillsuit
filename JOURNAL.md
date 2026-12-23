@@ -2949,3 +2949,4 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
   have restarted it. For the same reason this was made in a git worktree.
 - **Bug:** the room view showed a controller's progress without its goal: servers send no `progressTotal` for controllers
   (the demo room and the test had one, so it was not noticed). The goal now comes from the level.
+- Room view: the "Fatigue" row of a creep is always there (0 as well); it came and went with every step.
