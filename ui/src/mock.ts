@@ -150,7 +150,7 @@ function demoRankings(mode: string, season: string | null) {
 let mockBots: { name: string; dir: string; build?: string | null; found: boolean; git: { commit: string; subject: string; dirty: boolean } | null; profiles: string[] }[] = [
   { name: 'mybot', dir: '/home/me/bot/dist', build: 'npm run build', found: true, git: { commit: 'c09a182', subject: 'v3', dirty: true }, profiles: ['local'] },
 ];
-let mockServers: { name: string; port: number; imported_from: string | null; state: string | null; profiles: string[] }[] = [
+let mockServers: { mods?: string[]; name: string; port: number; imported_from: string | null; state: string | null; profiles: string[] }[] = [
   { name: 'default', port: 21025, imported_from: null, state: 'running', profiles: ['local'] },
   { name: 'bench', port: 21035, imported_from: null, state: null, profiles: ['bench'] },
 ];
@@ -161,19 +161,23 @@ const mockSnapshots = new Map<string, { name: string; created: number; bytes: nu
 
 function mockScenarioList() {
   return [
-            { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
-            { name: 'rcl4', kind: 'benchmark', runs: 3, rooms: ['W5N3'], rooms_chosen: true, about: 'From a fresh spawn to RCL 4', path: '/x/rcl4.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
+            { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, mods: null, speedrun: false, ranked: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
+            { name: 'rcl4', kind: 'benchmark', runs: 3, rooms: ['W5N3'], rooms_chosen: true, about: 'From a fresh spawn to RCL 4', path: '/x/rcl4.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: false, ranked: false, error: null,
               last: { scenario: 'rcl4', profile: 'bench', started: now - 3000, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 9050, seconds: 1900, ended_by: '3 of 3 runs passed', ok: true,
                 checks: [{ name: 'RCL', expect: '>= 4', value: 4, ok: true }], events: [], error: null, place: 'bench', better: 'lower', value: 9120, duel: null, opponent: null,
                 runs: [9120, 9400, 8900].map((t) => ({ rooms: ['W1N3'], ok: true, ticks: t, ended_by: 'stop: RCL', value: t, winner: null, seconds: 600, error: null })) } },
-            { name: 'duel-near', kind: 'duel', runs: 2, rooms: ['@room1', '@room2'], rooms_chosen: false, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, error: null,
+            { name: 'speedrun-rcl5', kind: 'benchmark', runs: 1, rooms: ['W7N3'], rooms_chosen: true, about: 'Fresh respawn to RCL 5 in W7N3, as ranked worldwide on speedrun.com', path: '/x/speedrun-rcl5.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: true, ranked: true, error: null,
+              last: { scenario: 'speedrun-rcl5', profile: 'bench', started: now - 1500, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 11740, seconds: 900, ended_by: 'stop: RCL', ok: true,
+                checks: [{ name: 'RCL', expect: '>= 5', value: 5, ok: true }], events: [], error: null, place: 'bench', better: 'lower', value: 11740, duel: null, opponent: null, mods: ['screepsmod-auth', 'screepsmod-admin-utils', '@admon-dev/screepsmod-speedrun'],
+                runs: [{ rooms: ['W7N3'], ok: true, ticks: 11740, ended_by: 'stop: RCL', value: 11740, winner: null, seconds: 900, error: null, splits: [{ rcl: 2, tick: 612 }, { rcl: 3, tick: 2790 }, { rcl: 4, tick: 5900 }, { rcl: 5, tick: 11740 }] }] } },
+            { name: 'duel-near', kind: 'duel', runs: 2, rooms: ['@room1', '@room2'], rooms_chosen: false, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: false, ranked: false, error: null,
               last: { scenario: 'duel-near', profile: 'bench', started: now - 3600, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 20000, seconds: 2000, ended_by: 'A 1, B 1', ok: false,
                 checks: [], events: [], error: null, place: 'bench', better: 'lower', value: null, duel: { a: 1, b: 1, draws: 0 }, opponent: { key: 'bot:tooangel', label: 'TooAngel', version: '1.4.0' },
                 runs: [
                   { rooms: ['W1N1', 'W3N1'], ok: false, ticks: 8420, ended_by: 'duel: no spawn left', value: null, winner: 'b', seconds: 600, error: null },
                   { rooms: ['W3N1', 'W1N1'], ok: true, ticks: 20000, ended_by: 'duel: GCL', value: null, winner: 'a', seconds: 1400, error: null },
                 ] } },
-            { name: 'tower-target', kind: 'scenario', runs: 1, rooms: ['W1N3'], rooms_chosen: true, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, error: null, last: null },
+            { name: 'tower-target', kind: 'scenario', runs: 1, rooms: ['W1N3'], rooms_chosen: true, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, mods: null, speedrun: false, ranked: false, error: null, last: null },
             { name: 'broken', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: false, about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
   ];
 }
@@ -211,7 +215,7 @@ export function installMock() {
         case 'pick_file':
           return '/home/me/mybot/docker-compose.yml';
         case 'servers_taken_over':
-          return [{ profile: 'mybot', compose_file: '/home/me/projects/mybot/docker-compose.yml', url: 'http://127.0.0.1:21025', state: null, activity: null, exists: true }];
+          return [{ profile: 'mybot', compose_file: '/home/me/projects/mybot/docker-compose.yml', url: 'http://127.0.0.1:21025', state: null, activity: null, exists: true, mods: ['screepsmod-auth', 'screepsmod-mongo'] }];
         case 'server_snapshots': {
           const list = mockSnapshots.get((args as { name: string }).name) ?? [];
           return { list, bytes: list.reduce((a, s) => a + s.bytes, 0), folder: `~/.local/share/stillsuit/servers/${(args as { name: string }).name}/snapshots` };
@@ -231,11 +235,22 @@ export function installMock() {
           return null;
         }
         case 'servers_list':
-          return mockServers.map((s) => ({ ...s, activity: s.state === 'starting' ? '[4/4] Building fresh packages...' : null, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, volume: `${s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`}_screeps-data`, url: `http://127.0.0.1:${s.port}` }));
+          return mockServers.map((s) => ({ mods: ['screepsmod-auth', 'screepsmod-admin-utils'], ...s, activity: s.state === 'starting' ? '[4/4] Building fresh packages...' : null, dir: `~/.local/share/stillsuit/servers/${s.name}`, project: s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`, volume: `${s.name === 'default' ? 'stillsuit' : `stillsuit-${s.name}`}_screeps-data`, url: `http://127.0.0.1:${s.port}` }));
+        case 'server_mod_choices':
+          return [
+            { name: 'screepsmod-auth', about: 'Password login, needed for code upload.', url: 'https://www.npmjs.com/package/screepsmod-auth', active: true, base: true, needs: null },
+            { name: 'screepsmod-admin-utils', about: 'Tick rate, world management, server console.', url: 'https://www.npmjs.com/package/screepsmod-admin-utils', active: true, base: true, needs: null },
+            { name: 'screepsmod-history', about: 'Records room history so you can replay past ticks; needs plenty of disk space.', url: 'https://www.npmjs.com/package/screepsmod-history', active: true, base: false, needs: 'needs plenty of disk space' },
+            { name: '@admon-dev/screepsmod-speedrun', about: "No invaders, strongholds or NPC bots: the usual setup for speedruns, used by STILLSUIT's benchmarks.", url: 'https://www.npmjs.com/package/@admon-dev/screepsmod-speedrun', active: true, base: false, needs: null },
+            { name: 'screepsmod-market', about: 'Alternative NPC market with fixed or random prices from market.yml.', url: 'https://www.npmjs.com/package/screepsmod-market', active: false, base: false, needs: null },
+          ];
+        case 'speedrun_board':
+          return [['_TXR', 8918, '2026-12-23'], ['FlagScreeps', 8952, '2026-04-29'], ['caffeineaddiction', 10324, '2026-11-09'], ['QuickStrike', 11897, '2024-08-24'], ['Tigga', 12944, '2025-03-28']]
+            .map(([player, ticks, date], i) => ({ place: i + 1, player, ticks, date, url: 'https://www.speedrun.com/Screeps_World' }));
         case 'server_create': {
           const name = (args as { name: string }).name;
           if (mockServers.some((s) => s.name === name)) throw `a server ${name} exists already`;
-          const s = { name, port: 21045 + 10 * (mockServers.length - 1), imported_from: null, state: null, profiles: [name] };
+          const s = { name, port: 21045 + 10 * (mockServers.length - 1), imported_from: null, state: null, profiles: [name], mods: ['screepsmod-auth', 'screepsmod-admin-utils', ...(args as { mods: string[] }).mods] };
           mockServers.push(s);
           return { server: { ...s, dir: '', project: `stillsuit-${name}`, url: `http://127.0.0.1:${s.port}` }, profile: name };
         }
@@ -267,7 +282,7 @@ export function installMock() {
             const lines = [`Creating server ${name}…`, `Creating its volume stillsuit-${name}_screeps-data…`, 'Copying the world from mybot_screeps-data (read only)…', 'Copied: 19.4M\t/to', `Done: server ${name} on port 21055.`];
             lines.forEach((line, i) => setTimeout(() => emit('server-import', line), 250 * i));
             setTimeout(() => {
-              const s = { name, port: 21055, imported_from: 'mybot_screeps-data', state: null, profiles: [name] };
+              const s = { name, port: 21055, imported_from: 'mybot_screeps-data', state: null, profiles: [name], mods: ['screepsmod-auth', 'screepsmod-admin-utils', ...(args as { mods: string[] }).mods] };
               mockServers.push(s);
               resolve({ server: { ...s, dir: '', project: `stillsuit-${name}`, url: 'http://127.0.0.1:21055' }, profile: name });
             }, 250 * lines.length);
@@ -449,7 +464,7 @@ export function installMock() {
           if (file.endsWith('.js')) return { path, file, text: 'module.exports.loop = function () {\n  // towers shoot at anything hostile\n};\n', editable: !path.startsWith('/x/'), code: [] };
           const tower = file.startsWith('tower');
           return { path, file, editable: !path.startsWith('/x/tower'),
-            text: tower ? '# A target with towers next door\nname = "tower-target"\nabout = "A target with RCL 5 and two towers"\nticks = 200\n\n[[player]]\nname = "Target"\nroom = "W1N3"\nbot = "zeswarm"\ncode = "towers.js"\nrcl = 5\ntowers = 2\n'
+            text: tower ? '# A target with towers next door\nname = "tower-target"\nabout = "A target with RCL 5 and two towers"\nticks = 200\n\n[[player]]\nname = "Target"\nroom = "W1N3"\ncode = "towers.js"\nrcl = 5\ntowers = 2\n'
               : `name = "${file.replace('.toml', '')}"\nabout = "Deploy and run 60 ticks without code errors"\nticks = 60\nsample_every = 5\n\n[[check]]\nname = "code errors"\nerrors = true\nexpect = "== 0"\n`,
             code: tower ? [['towers.js', true]] : [] };
         }

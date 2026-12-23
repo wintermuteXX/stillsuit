@@ -19,8 +19,9 @@
 //! [[player]]
 //! name = "Target"
 //! room = "W1N3"
-//! bot = "zeswarm"            # a bot AI the server has (places the spawn)
-//! code = "towers.js"         # optional: replace the AI (path relative to this file, "@profile": the bot picked for the run, "@bot:<id>")
+//! code = "towers.js"         # what plays it: a path relative to this file, "@profile" (the bot picked for the run) or
+//!                            #   "@bot:<id>" (a fetched bot). Or `bot = "…"` instead: a bot AI installed on the server
+//! spawn = [25, 25]           # optional: where its first spawn goes (else a good place, always the same)
 //! rcl = 5                    # optional
 //! towers = 2                 # optional: towers with energy next to the spawn
 //! keep = false               # remove the player afterwards (default)
@@ -152,6 +153,14 @@ pub struct Scenario {
     /// who has no spawn left, and when the ticks run out the higher GCL wins.
     #[serde(default)]
     pub duel: bool,
+    /// Bench: the server mods it plays with, besides the base ones. The benchmark server gets exactly these before
+    /// the run (and restarts when that changes them); none: it stays as it is.
+    #[serde(default)]
+    pub mods: Option<Vec<String>>,
+    /// Bench: by the rules of the community's speedruns (see [`crate::speedrun`]): the whole world reset, ticks counted
+    /// exactly from the respawn, and the tick of every room level kept.
+    #[serde(default)]
+    pub speedrun: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -160,13 +169,19 @@ pub struct Scenario {
 pub struct PlayerSpec {
     pub name: String,
     pub room: String,
-    pub bot: String,
+    /// A bot AI installed on the server that plays it; not needed (and not used) with `code`.
+    #[serde(default)]
+    pub bot: Option<String>,
+    /// What plays it instead: a file next to the scenario, "@profile", "@opponent" or "@bot:<id>".
     #[serde(default)]
     pub code: Option<String>,
     #[serde(default)]
     pub rcl: Option<u8>,
     #[serde(default)]
     pub towers: Option<u8>,
+    /// Where its first spawn goes, `[x, y]`; none: with `code` a good place, always the same; with `bot` anywhere.
+    #[serde(default)]
+    pub spawn: Option<(u8, u8)>,
     #[serde(default)]
     pub keep: bool,
 }
@@ -326,8 +341,14 @@ impl Scenario {
             }
         }
         for p in &self.players {
-            if !valid_name(&p.name) || !self.valid_room(&p.room) || !valid_name(&p.bot) {
+            if !valid_name(&p.name) || !self.valid_room(&p.room) || p.bot.as_deref().is_some_and(|b| !valid_name(b)) {
                 return bad(format!("player {:?}: check name, room and bot", p.name));
+            }
+            if p.bot.is_none() && p.code.is_none() {
+                return bad(format!("player {:?}: say what plays it: code (\"@profile\", \"@bot:<id>\", a file) or bot (one installed on the server)", p.name));
+            }
+            if p.spawn.is_some_and(|(x, y)| !(1..=48).contains(&x) || !(1..=48).contains(&y)) {
+                return bad(format!("player {:?}: spawn = [x, y], each 1 to 48", p.name));
             }
             if p.code.as_deref() == Some("@opponent") && !self.duel {
                 return bad(format!("player {:?}: code = \"@opponent\" is for duels (duel = true)", p.name));
@@ -348,6 +369,24 @@ impl Scenario {
             }
             if self.players.is_empty() {
                 return bad("place = \"bench\": give at least one player".into());
+            }
+        }
+        if let Some(m) = &self.mods {
+            if self.place != Place::Bench {
+                return bad("mods: only with place = \"bench\"; in the world the mods are those of the profile's server".into());
+            }
+            crate::mods::with_base(m)?;
+        }
+        if self.speedrun {
+            let one = match self.players.as_slice() {
+                [p] if self.place == Place::Bench && !self.duel && valid_room_name(&p.room) && p.code.as_deref() == Some("@profile") => Some(p),
+                _ => None,
+            };
+            let Some(p) = one.filter(|p| p.rcl.is_none() && p.towers.is_none()) else {
+                return bad("speedrun = true: place = \"bench\" and one player with code = \"@profile\" in a named room, without rcl or towers".into());
+            };
+            if !self.checks.iter().any(|c| c.rcl && c.stop && c.room.as_deref() == Some(p.room.as_str())) {
+                return bad("speedrun = true: needs a check with rcl = true and stop = true in the player's room".into());
             }
         }
         if self.duel {
@@ -423,6 +462,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("keeper-gap.toml", include_str!("../../../scenarios/keeper-gap.toml")),
     ("rcl4.toml", include_str!("../../../scenarios/rcl4.toml")),
     ("rcl2.toml", include_str!("../../../scenarios/rcl2.toml")),
+    ("speedrun-rcl5.toml", include_str!("../../../scenarios/speedrun-rcl5.toml")),
     ("duel-near.toml", include_str!("../../../scenarios/duel-near.toml")),
 ];
 
@@ -542,15 +582,18 @@ restore = false              # true: put the world back after the run
 # score = "RCL"              # a check's value instead of the ticks
 # better = "lower"           # or "higher"
 # duel = true                # code "@profile" (A) against code "@opponent" (B)
+# mods = ["@admon-dev/screepsmod-speedrun"]  # the server mods it plays with
+# speedrun = true            # exact ticks from the respawn, a time for every room level
 
 [[player]]                 # another player, any number
 name = "Target"
 room = "W1N3"
-bot = "zeswarm"              # a bot AI the server has
-code = "towers.js"           # optional: test code instead (file next
-                             #   to this one, "@profile": the bot picked for the run, or "@bot:<id>")
+code = "towers.js"           # what plays it: a file next to this one, "@profile"
+                             #   (the bot picked for the run) or "@bot:<id>" (a fetched bot)
+# bot = "simplebot"          # or, instead of code, a bot AI installed on the server
 rcl = 5                      # optional
 towers = 2                   # optional: towers with energy
+spawn = [25, 25]             # optional: where its first spawn goes
 keep = false                 # keep the player afterwards
 
 [[step]]                     # at a tick: one of console or cli
@@ -594,7 +637,7 @@ deploy = true            # upload the bot picked for the run first
 # [[player]]
 # name = "Target"
 # room = "W1N3"
-# bot = "zeswarm"
+# code = "@bot:tooangel"
 # rcl = 3
 
 # Console or server CLI commands at a tick (optional):
@@ -790,6 +833,9 @@ pub struct Report {
     /// A duel's score: runs won by A and by B, and drawn.
     #[serde(default)]
     pub duel: Option<DuelScore>,
+    /// The mods of the server it ran on (none known: a server of your own, or a report from before they were kept).
+    #[serde(default)]
+    pub mods: Vec<String>,
 }
 
 /// One run of a scenario.
@@ -806,6 +852,9 @@ pub struct RunOutcome {
     pub winner: Option<String>,
     pub seconds: u64,
     pub error: Option<String>,
+    /// Speedruns: the tick every room level was reached.
+    #[serde(default)]
+    pub splits: Vec<crate::speedrun::Split>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -874,6 +923,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) cli: Arc<ServerCli>,
     pub(crate) me_id: String,
     pub(crate) user_ids: Mutex<HashMap<String, Option<String>>>,
+    /// The caller holds the simulation paused while players are made (speedruns: no tick before the bot's own code).
+    pub(crate) held: bool,
 }
 
 pub(crate) async fn cli_run(cli: &Arc<ServerCli>, js: String) -> Result<String> {
@@ -911,6 +962,15 @@ pub fn random_password() -> String {
 }
 
 impl Ctx<'_> {
+    /// [`paused`], unless the caller holds the simulation already (resuming would end that).
+    async fn paused<F, Fut, T>(&self, body: F) -> Result<T>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        if self.held { body().await } else { paused(&self.cli, body).await }
+    }
+
     async fn user_id(&self, name: &str) -> Result<Option<String>> {
         match name {
             "me" => return Ok(Some(self.me_id.clone())),
@@ -992,16 +1052,16 @@ impl Ctx<'_> {
         if self.user_id(&p.name).await?.is_some() {
             return Err(Error::Command(format!("a player {} exists already", p.name)));
         }
-        log(&format!("player {}: {} in {}", p.name, p.bot, p.room));
-        cli_run(&self.cli, format!("bots.spawn({}, {}, {{ username: {} }})", js(&p.bot), js(&p.room), js(&p.name))).await?;
-        self.user_ids.lock().unwrap().remove(&p.name);
-        let id = cli_json(&self.cli, format!("storage.db.users.findOne({{ username: {} }}).then((u) => u && u._id)", js(&p.name)))
-            .await?
-            .as_str()
-            .map(String::from)
-            .ok_or_else(|| Error::Command(format!("player {} was not created", p.name)))?;
-
-        if let Some(code) = &p.code {
+        let id_of = || async {
+            cli_json(&self.cli, format!("storage.db.users.findOne({{ username: {} }}).then((u) => u && u._id)", js(&p.name)))
+                .await?
+                .as_str()
+                .map(String::from)
+                .ok_or_else(|| Error::Command(format!("player {} was not created", p.name)))
+        };
+        let id = if let Some(code) = &p.code {
+            // As a person would start: an account (screepsmod-auth), the code uploaded, then the first spawn placed. So
+            // nothing but this code ever plays for it.
             let modules = if code == "@profile" {
                 under_test.cloned().ok_or_else(|| Error::Profile("code = \"@profile\": pick a bot for the run".into()))?
             } else if code == "@opponent" {
@@ -1013,21 +1073,32 @@ impl Ctx<'_> {
                 let text = std::fs::read_to_string(&path).map_err(|e| Error::io(&path, e))?;
                 serde_json::Map::from_iter([("main".to_string(), Value::String(text))])
             };
+            let (x, y) = match p.spawn {
+                Some((x, y)) => (x as i32, y as i32),
+                None => {
+                    let at = |o: &Value| Some((o["x"].as_i64()? as i32, o["y"].as_i64()? as i32));
+                    let sources: Vec<(i32, i32)> = objects.iter().filter(|o| o["type"] == "source").filter_map(at).collect();
+                    let terrain = self.api.room_terrain(&p.room, None).await?;
+                    at(ctl)
+                        .and_then(|c| crate::speedrun::spawn_spot(&terrain, &sources, c))
+                        .ok_or_else(|| Error::Command(format!("no good place for a spawn in {}; give one: spawn = [x, y]", p.room)))?
+                }
+            };
             let password = random_password();
-            cli_run(&self.cli, format!("auth.setPassword({}, {})", js(&p.name), js(&password))).await?;
+            self.api.post_public("/api/register/submit", &json!({ "username": p.name, "password": password })).await?;
             let token = self.api.signin(&p.name, &password).await?;
             self.api.post_authed("/api/user/code", &token, &json!({ "branch": "default", "modules": modules })).await?;
-            paused(&self.cli, || async {
-                cli_run(&self.cli, format!("storage.db.users.update({{ _id: {} }}, {{ $unset: {{ bot: true }} }})", js(&id))).await?;
-                cli_run(&self.cli, format!("storage.db[\"rooms.objects\"].removeWhere({{ type: \"creep\", user: {} }})", js(&id))).await?;
-                cli_run(&self.cli, format!("storage.env.set({}, \"{{}}\")", js(format!("memory:{id}")))).await?;
-                // The bot AI may already have spent the spawn's energy on creeps that are gone now: a fair start.
-                cli_run(&self.cli, format!("storage.db[\"rooms.objects\"].update({{ type: \"spawn\", user: {} }}, {{ $set: {{ store: {{ energy: 300 }} }} }})", js(&id))).await?;
-                Ok(())
-            })
-            .await?;
-            log(&format!("player {}: own code ({code})", p.name));
-        }
+            self.api.post_authed("/api/game/place-spawn", &token, &json!({ "room": p.room, "x": x, "y": y, "name": "Spawn1" })).await?;
+            log(&format!("player {}: {code} in {}, spawn at {x},{y}", p.name, p.room));
+            id_of().await?
+        } else {
+            let bot = p.bot.as_deref().expect("validated");
+            let at = p.spawn.map(|(x, y)| format!(", x: {x}, y: {y}")).unwrap_or_default();
+            cli_run(&self.cli, format!("bots.spawn({}, {}, {{ username: {}{at} }})", js(bot), js(&p.room), js(&p.name))).await?;
+            log(&format!("player {}: the server's bot {bot} in {}", p.name, p.room));
+            id_of().await?
+        };
+        self.user_ids.lock().unwrap().remove(&p.name);
 
         if p.rcl.is_some() || p.towers.is_some() {
             let spawn = cli_json(&self.cli, format!("storage.db[\"rooms.objects\"].findOne({{ type: \"spawn\", user: {} }})", js(&id))).await?;
@@ -1056,7 +1127,7 @@ impl Ctx<'_> {
                 }
             }
             let level = p.rcl.map(|l| l.max(if want > 0 { 3 } else { 1 }));
-            paused(&self.cli, || async {
+            self.paused(|| async {
                 if let Some(l) = level {
                     cli_run(&self.cli, format!(
                         "storage.db[\"rooms.objects\"].update({{ room: {}, type: \"controller\" }}, {{ $set: {{ level: {l}, progress: 0, safeMode: null, safeModeAvailable: 0, safeModeCooldown: null }} }})",
@@ -1081,8 +1152,8 @@ impl Ctx<'_> {
     }
 
     pub(crate) async fn remove_player(&self, p: &PlayerSpec) -> Result<()> {
-        // bots.removeUser only takes bots: the mark comes back first.
-        cli_run(&self.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: {} }} }})", js(&p.name), js(&p.bot))).await?;
+        // bots.removeUser only takes players marked as bots; the name in the mark does not matter.
+        cli_run(&self.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: 'test' }} }})", js(&p.name))).await?;
         cli_run(&self.cli, format!("bots.removeUser({})", js(&p.name))).await?;
         Ok(())
     }
@@ -1109,7 +1180,9 @@ fn duel_look(a: &str, b: &str) -> String {
 }
 
 /// Watches a run from tick 0: steps at their ticks, a sample of every check every `sample_every` seconds, until a
-/// stop check holds, the ticks are up, or (`duel`: the two players' ids) one side has no spawn left.
+/// stop check holds, the ticks are up, or (`duel`: the two players' ids) one side has no spawn left. `start`: the
+/// game tick to count from (none: now).
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn watch(
     ctx: &Ctx<'_>,
     sc: &Scenario,
@@ -1117,10 +1190,14 @@ pub(crate) async fn watch(
     events: &Arc<Mutex<Vec<(u64, Event)>>>,
     tick_now: &AtomicU64,
     duel: Option<(&str, &str)>,
+    start: Option<u64>,
     log: &mut (impl FnMut(&str) + Send),
 ) -> Result<Watched> {
     let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
-    let t0 = game_time().await?;
+    let t0 = match start {
+        Some(t) => t,
+        None => game_time().await?,
+    };
     let clock = Instant::now();
     let deadline = clock + Duration::from_secs(sc.ticks * 5 + 300);
     let specs: Vec<Expect> = sc.checks.iter().map(|c| parse_expect(&c.expect)).collect::<Result<_>>()?;
@@ -1281,6 +1358,7 @@ pub async fn run(
         cli: Arc::new(ServerCli::for_profile(name, profile)?),
         me_id: me.id.clone(),
         user_ids: Mutex::new(HashMap::new()),
+        held: false,
     };
     let started = now_unix();
     let clock = Instant::now();
@@ -1335,7 +1413,7 @@ pub async fn run(
         }
         // Give the monitor a moment to connect before tick 0.
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let w = watch(&ctx, &sc, Some(&session), &events, &tick_now, None, &mut log).await?;
+        let w = watch(&ctx, &sc, Some(&session), &events, &tick_now, None, None, &mut log).await?;
         Ok::<_, Error>((w.samples, w.last, w.specs, w.ended_by))
     };
     let outcome = body.await;
@@ -1416,10 +1494,11 @@ pub async fn run(
         restored,
         place: Place::World,
         opponent: None,
-        runs: vec![RunOutcome { rooms: vec![], ok, ticks: ticks_run, ended_by: ended_by_copy, value, winner: None, seconds: clock.elapsed().as_secs(), error }],
+        runs: vec![RunOutcome { rooms: vec![], ok, ticks: ticks_run, ended_by: ended_by_copy, value, winner: None, seconds: clock.elapsed().as_secs(), error, splits: vec![] }],
         value,
         better: sc.better,
         duel: None,
+        mods: crate::snapshots::server_of(profile).map(|i| i.mods()).unwrap_or_default(),
     };
     save_report(&report)?;
     Ok(report)
@@ -1486,7 +1565,7 @@ mod editing_tests {
         std::env::set_var("STILLSUIT_DATA_DIR", data.path());
         let names = |l: &[Listed]| l.iter().map(|x| (x.scenario.as_ref().unwrap().name.clone(), x.shipped)).collect::<Vec<_>>();
         let all = list(&[]);
-        let shipped = ["duel-near", "fresh-start", "keeper-gap", "raid-drain", "rcl2", "rcl4", "smoke", "tower-target"];
+        let shipped = ["duel-near", "fresh-start", "keeper-gap", "raid-drain", "rcl2", "rcl4", "smoke", "speedrun-rcl5", "tower-target"];
         assert_eq!(names(&all), shipped.map(|n| (n.to_string(), true)));
         create("smoke", template("smoke").unwrap(), None).unwrap();
         create("mine", EMPTY, None).unwrap();
@@ -1502,6 +1581,7 @@ mod editing_tests {
                 ("raid-drain".into(), true),
                 ("rcl2".into(), true),
                 ("rcl4".into(), true),
+                ("speedrun-rcl5".into(), true),
                 ("tower-target".into(), true)
             ]
         );
@@ -1616,16 +1696,17 @@ expect = "== 0"
             played: Some(Played { key: "mine:a".into(), label: "a".into(), version: "abc1234".into() }),
             place: Place::Bench,
             opponent: None,
-            runs: vec![RunOutcome { rooms: vec!["W1N1".into()], ok: true, ticks: 10, ended_by: "ticks".into(), value: None, winner: None, seconds: 3, error: None }],
+            runs: vec![RunOutcome { rooms: vec!["W1N1".into()], ok: true, ticks: 10, ended_by: "ticks".into(), value: None, winner: None, seconds: 3, error: None, splits: vec![crate::speedrun::Split { rcl: 2, tick: 9 }] }],
             value: Some(10.0),
             better: Better::Higher,
             duel: Some(DuelScore { a: 1, b: 0, draws: 1 }),
+            mods: vec!["screepsmod-auth".into()],
         };
         let text = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Report>(&text).unwrap(), r);
         // Reports from before `played` and `restored` still read.
         let mut old: Value = serde_json::from_str(&text).unwrap();
-        old.as_object_mut().unwrap().retain(|k, _| !["played", "restored", "place", "opponent", "runs", "value", "better", "duel"].contains(&k.as_str()));
+        old.as_object_mut().unwrap().retain(|k, _| !["played", "restored", "place", "opponent", "runs", "value", "better", "duel", "mods"].contains(&k.as_str()));
         let old: Report = serde_json::from_value(old).unwrap();
         assert_eq!((old.played, old.place, old.runs.len(), old.better), (None, Place::World, 0, Better::Lower));
     }
@@ -1633,6 +1714,24 @@ expect = "== 0"
     fn bench(extra: &str) -> std::result::Result<Scenario, String> {
         let text = format!("name = \"b\"\nplace = \"bench\"\nticks = 100\ndeploy = false\nrooms = {{ count = 2, distance = 2 }}\n{extra}");
         Scenario::parse(&text, Path::new("t")).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn mods_and_speedruns() {
+        let sr = |extra: &str, player: &str| {
+            let text = format!("name = \"s\"\nplace = \"bench\"\nticks = 100\ndeploy = false\nspeedrun = true\n{extra}\n[[player]]\nname = \"Bot\"\nroom = \"W7N3\"\nbot = \"zeswarm\"\ncode = \"@profile\"\n{player}\n[[check]]\nname = \"RCL\"\nroom = \"W7N3\"\nrcl = true\nexpect = \">= 5\"\nstop = true\n");
+            Scenario::parse(&text, Path::new("t")).map_err(|e| e.to_string())
+        };
+        assert_eq!(sr("", "spawn = [20, 30]").unwrap().players[0].spawn, Some((20, 30)));
+        assert!(sr("", "spawn = [0, 30]").unwrap_err().contains("1 to 48"));
+        assert!(sr("", "rcl = 3").unwrap_err().contains("without rcl"));
+        assert!(sr("mods = [\"a b\"]", "").unwrap_err().contains("npm package"));
+        assert!(sr("mods = []", "").is_ok());
+        let world = Scenario::parse("name = \"w\"\nticks = 1\nmods = [\"screepsmod-history\"]\n", Path::new("t")).unwrap_err().to_string();
+        assert!(world.contains("only with place"), "{world}");
+        let shipped = Scenario::parse(template("speedrun-rcl5").unwrap(), Path::new("t")).unwrap();
+        assert!(shipped.speedrun && rooms_of(&shipped) == [crate::speedrun::ROOM]);
+        assert_eq!(shipped.mods.unwrap(), [crate::mods::SPEEDRUN]);
     }
 
     #[test]
@@ -1667,7 +1766,7 @@ expect = "== 0"
         by_check.score = Some("energy".into());
         let c = CheckResult { name: "energy".into(), expect: ">= 0".into(), value: json!(4500), ok: true };
         assert_eq!(run_value(&by_check, "ticks", 9, &[c]), Some(4500.0));
-        let o = |ok: bool, v: Option<f64>| RunOutcome { rooms: vec![], ok, ticks: 0, ended_by: String::new(), value: v, winner: None, seconds: 0, error: None };
+        let o = |ok: bool, v: Option<f64>| RunOutcome { rooms: vec![], ok, ticks: 0, ended_by: String::new(), value: v, winner: None, seconds: 0, error: None, splits: vec![] };
         assert_eq!(median_value(&[o(true, Some(300.0)), o(true, Some(100.0)), o(true, Some(200.0))]), Some(200.0));
         assert_eq!(median_value(&[o(true, Some(300.0)), o(false, None), o(true, Some(100.0))]), Some(200.0), "2 of 3 passed: median of those");
         assert_eq!(median_value(&[o(true, Some(300.0)), o(false, None)]), None, "half is not enough");

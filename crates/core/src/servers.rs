@@ -46,6 +46,21 @@ impl ServerInfo {
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
     }
+    /// The mods its launcher config names.
+    pub fn mods(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.join("config.yml")).map(|t| crate::mods::of_config(&t)).unwrap_or_default()
+    }
+    /// Sets its mods (the base ones always); the launcher installs them at the next start. True when that changed them.
+    pub fn set_mods(&self, mods: &[String]) -> Result<bool> {
+        let want = crate::mods::with_base(mods)?;
+        if crate::mods::same(&self.mods(), &want) {
+            return Ok(false);
+        }
+        let path = self.dir.join("config.yml");
+        let text = std::fs::read_to_string(&path).map_err(|e| Error::io(&path, e))?;
+        std::fs::write(&path, crate::mods::set_in_config(&text, &want)).map_err(|e| Error::io(&path, e))?;
+        Ok(true)
+    }
     /// The Docker volume with its world.
     pub fn volume(&self) -> String {
         self.volume.clone()
@@ -195,6 +210,12 @@ fn check_new_name(name: &str) -> Result<()> {
 /// Makes a new server's folder: compose file, launcher config (`config`, or the template) and its port.
 pub fn create(name: &str, config: Option<&str>, imported_from: Option<String>) -> Result<ServerInfo> {
     create_on(name, config, imported_from, None)
+}
+
+/// [`create`] with these mods besides the base ones.
+pub fn create_with_mods(name: &str, mods: &[String]) -> Result<ServerInfo> {
+    let config = crate::mods::set_in_config(server::CONFIG_TEMPLATE, &crate::mods::with_base(mods)?);
+    create(name, Some(&config), None)
 }
 
 /// [`create`], on port `wanted` when it is free (else the next one).

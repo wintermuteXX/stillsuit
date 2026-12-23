@@ -13,10 +13,10 @@ use crate::{
     api::Api,
     benchmark::{self, BENCH_PROFILE},
     mybots::BotRef,
-    scenario::{check_results, cli_run, median_value, run_value, save_report, watch, Ctx, DuelScore, Played, Report, RunOutcome, Scenario},
+    scenario::{check_results, cli_run, median_value, paused, run_value, save_report, watch, Ctx, DuelScore, Played, PlayerSpec, Report, RunOutcome, Scenario},
     secrets::SecretStore,
     server::ServerCli,
-    Error, Result,
+    speedrun, Error, Result,
 };
 
 fn now_unix() -> u64 {
@@ -83,6 +83,26 @@ async fn start_rooms(api: &Api, sc: &Scenario) -> Result<Vec<String>> {
     Ok(rooms)
 }
 
+/// A speedrun's start: the world reset, the player placed and its own code in, all while the simulation stands, so
+/// the bot plays from the first tick on. Returns that tick.
+async fn respawn(
+    ctx: &Ctx<'_>,
+    player: &PlayerSpec,
+    base: &Path,
+    code: Option<&serde_json::Map<String, serde_json::Value>>,
+    created: &mut Vec<PlayerSpec>,
+    log: &mut (impl FnMut(&str) + Send),
+) -> Result<u64> {
+    paused(&ctx.cli, || async {
+        speedrun::reset_world(&ctx.cli).await?;
+        // Known before it is made: a player half made is removed as well.
+        created.push(player.clone());
+        ctx.create_player(player, base, code, None, log).await?;
+        speedrun::start_clock(&ctx.cli, &player.room).await
+    })
+    .await
+}
+
 pub(crate) async fn run(
     path: &Path,
     sc: Scenario,
@@ -116,13 +136,16 @@ pub(crate) async fn run(
         _ => None,
     };
 
-    let bench = benchmark::ensure_running(secrets.as_ref(), &mut log).await?;
+    let bench = benchmark::ensure_running(secrets.as_ref(), sc.mods.as_deref(), &mut log).await?;
+    let mods = crate::servers::get(crate::servers::BENCH).map(|i| i.mods()).unwrap_or_default();
+    log(&format!("server mods: {}", mods.join(", ")));
     let ctx = Ctx {
         api: Api::new(&bench.url),
         session: None,
         cli: Arc::new(ServerCli::for_profile(BENCH_PROFILE, &bench)?),
         me_id: String::new(),
         user_ids: Mutex::new(HashMap::new()),
+        held: sc.speedrun,
     };
     let rooms = start_rooms(&ctx.api, &sc).await?;
     if !rooms.is_empty() {
@@ -165,6 +188,10 @@ pub(crate) async fn run(
             for r in reset {
                 benchmark::reset_room(&ctx, r).await?;
             }
+            if sc.speedrun {
+                let start = respawn(&ctx, &this.players[0], &base, code_a.as_ref().map(|c| &c.modules), &mut created, &mut log).await?;
+                return watch(&ctx, &this, None, &events, &tick_now, None, Some(start), &mut log).await;
+            }
             let mut ids = HashMap::new();
             for p in &this.players {
                 let id = ctx.create_player(p, &base, code_a.as_ref().map(|c| &c.modules), code_b.as_ref().map(|c| &c.modules), &mut log).await?;
@@ -174,9 +201,10 @@ pub(crate) async fn run(
                 }
             }
             let duel = sc.duel.then(|| (ids["@profile"].clone(), ids["@opponent"].clone()));
-            watch(&ctx, &this, None, &events, &tick_now, duel.as_ref().map(|(a, b)| (a.as_str(), b.as_str())), &mut log).await
+            watch(&ctx, &this, None, &events, &tick_now, duel.as_ref().map(|(a, b)| (a.as_str(), b.as_str())), None, &mut log).await
         }
         .await;
+        let splits = if sc.speedrun && result.is_ok() { speedrun::splits(&ctx.cli).await.unwrap_or_default() } else { vec![] };
         for p in &created {
             if let Err(e) = ctx.remove_player(p).await {
                 log(&format!("removing {}: {e}", p.name));
@@ -185,7 +213,14 @@ pub(crate) async fn run(
         let outcome = match result {
             Ok(w) => {
                 let checks = check_results(&this, &w.samples, w.last, &w.specs);
-                let ticks = w.samples.last().map_or(0, |s| s.tick);
+                let mut ticks = w.samples.last().map_or(0, |s| s.tick);
+                // A speedrun ends at the tick its level was reached, not at the sample that saw it.
+                if let Some(s) = splits.last().filter(|_| w.ended_by.starts_with("stop")) {
+                    ticks = s.tick;
+                }
+                if !splits.is_empty() {
+                    log(&splits.iter().map(|s| format!("RCL {} at {}", s.rcl, s.tick)).collect::<Vec<_>>().join(", "));
+                }
                 let ok = if sc.duel { w.winner == Some('a') } else { checks.iter().all(|c| c.ok) };
                 let value = if ok && !sc.duel { run_value(&sc, &w.ended_by, ticks, &checks) } else { None };
                 let winner = w.winner.map(|c| c.to_string());
@@ -201,13 +236,13 @@ pub(crate) async fn run(
                     w.ended_by,
                     if sc.duel { format!(", GCL {}:{}", w.gcl.0, w.gcl.1) } else { value.map(|v| format!(", value {v}")).unwrap_or_default() }
                 ));
-                let o = RunOutcome { rooms: run_rooms, ok, ticks, ended_by: w.ended_by.clone(), value, winner, seconds: run_clock.elapsed().as_secs(), error: None };
+                let o = RunOutcome { rooms: run_rooms, ok, ticks, ended_by: w.ended_by.clone(), value, winner, seconds: run_clock.elapsed().as_secs(), error: None, splits };
                 last = Some((checks, w.samples, w.ended_by));
                 o
             }
             Err(e) => {
                 log(&format!("run {}: error: {e}", n + 1));
-                RunOutcome { rooms: run_rooms, ok: false, ticks: 0, ended_by: "error".into(), value: None, winner: None, seconds: run_clock.elapsed().as_secs(), error: Some(e.to_string()) }
+                RunOutcome { rooms: run_rooms, ok: false, ticks: 0, ended_by: "error".into(), value: None, winner: None, seconds: run_clock.elapsed().as_secs(), error: Some(e.to_string()), splits: vec![] }
             }
         };
         runs.push(outcome);
@@ -254,6 +289,7 @@ pub(crate) async fn run(
         value,
         better: sc.better,
         duel,
+        mods,
     };
     save_report(&report)?;
     Ok(report)

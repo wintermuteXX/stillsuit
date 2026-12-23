@@ -4,6 +4,7 @@ name = "duel-near"
 about = "One room between them: the last with a spawn wins, else the higher GCL"
 place = "bench"
 rooms = { count = 2, distance = 2 }   # two start rooms, 2 rooms apart
+mods = ["@admon-dev/screepsmod-speedrun"]  # no invaders, no strongholds, no NPC bots
 duel = true
 runs = 2                              # sides swap each run: two runs are a fair pair
 ticks = 20000
@@ -14,11 +15,9 @@ deploy = false
 [[player]]
 name = "A"
 room = "@room1"
-bot = "zeswarm"
 code = "@profile"
 
 [[player]]
 name = "B"
 room = "@room2"
-bot = "zeswarm"
 code = "@opponent"

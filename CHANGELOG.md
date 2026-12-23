@@ -37,8 +37,24 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   view's View group (or `P`) turns them off and on. A bot can bring its own texts in `stillsuit.personalities.json`
   in its repository, added to the built-in ones or replacing them, with its own role words and sentences
   ([PERSONALITIES.md](docs/PERSONALITIES.md)).
+- **Speedrun:** the new test `speedrun-rcl5` plays the community's speedrun (fresh respawn to RCL 5 in W7N3) with
+  your bot, counts the ticks exactly, shows when each room level was reached and which place that would be in the
+  worldwide ranking on speedrun.com.
+- **Server mods:** Settings → Servers shows the mods of each server, and a new server can be made with mods of your
+  choice: the active ones from the Links tab, older ones, or any by its npm name. Benchmarks and duels name the mods
+  they play with (`mods = […]`), and each result keeps them.
 - **Links tab, Server mods:** a new group with 42 mods for private servers (markets, testing, speedruns, monitoring,
   tools, leaderboards), each with a short description and a link to npm.
+
+### Changed
+
+- **Benchmarks and duels start cleaner:** your bot plays from the first tick (no helper bot places its spawn), the
+  first spawn always goes to the same good place, and invaders are off. New values are therefore not comparable with
+  older ones. In scenario files `bot` is no longer needed when `code` is given; `spawn = [x, y]` sets the place.
+
+### Fixed
+
+- After the first benchmark run its server shows up at once, so its rooms can be opened in the room view.
 
 ## 0.4.3 — 2026-12-18
 

@@ -37,8 +37,10 @@ export const commands = {
 	localAutoLogin: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("local_auto_login", { name }, options),
 	/**  The servers taken over (local profiles with their own compose file). */
 	serversTakenOver: (options?: InvokeOptions) => __TAURI_INVOKE<TakenOver_Serialize[]>("servers_taken_over", undefined, options),
-	/**  A new, empty server with a profile of the same name. */
-	serverCreate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Created_Serialize>("server_create", { name }, options),
+	/**  The mods to choose from for a new server. */
+	serverModChoices: (options?: InvokeOptions) => __TAURI_INVOKE<ModChoice_Serialize[]>("server_mod_choices", undefined, options),
+	/**  A new, empty server with a profile of the same name. `mods`: npm packages to install besides the base ones. */
+	serverCreate: (name: string, mods: string[], options?: InvokeOptions) => __TAURI_INVOKE<Created_Serialize>("server_create", { name, mods }, options),
 	serverStart: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_start", { name }, options),
 	serverStop: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_stop", { name }, options),
 	/**  Updates one of our servers; the output comes as `server-update` events (as for a profile's server). */
@@ -126,6 +128,8 @@ export const commands = {
 	scenarioDelete: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("scenario_delete", { file }, options),
 	/**  Opens your scenario folder in the file manager. */
 	scenarioOpenFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("scenario_open_folder", undefined, options),
+	/**  The worldwide speedrun ranking (RCL 5 in W7N3) from speedrun.com, asked for only when a speedrun is opened. */
+	speedrunBoard: (options?: InvokeOptions) => __TAURI_INVOKE<BoardRun_Serialize[]>("speedrun_board", undefined, options),
 	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize | null>("update_check", undefined, options),
 	botsList: (options?: InvokeOptions) => __TAURI_INVOKE<BotView_Serialize[]>("bots_list", undefined, options),
 	botGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Installed>("bot_get", { id }, options),
@@ -314,6 +318,31 @@ export type BenchServerView = {
 
 /**  Which way a scenario's value is better. */
 export type Better = "lower" | "higher";
+
+/**  A player's best run on speedrun.com. */
+export type BoardRun = BoardRun_Serialize | BoardRun_Deserialize;
+
+/**  A player's best run on speedrun.com. */
+export type BoardRun_Deserialize = {
+	place: number,
+	player: string,
+	ticks: number,
+	/**  YYYY-MM-DD, when it was played. */
+	date?: string | null,
+	/**  Its page on speedrun.com. */
+	url?: string | null,
+};
+
+/**  A player's best run on speedrun.com. */
+export type BoardRun_Serialize = {
+	place: number,
+	player: string,
+	ticks: number,
+	/**  YYYY-MM-DD, when it was played. */
+	date: string | null,
+	/**  Its page on speedrun.com. */
+	url: string | null,
+};
 
 /**  A console rule: a line matching `pattern` boosts the room in its named group `room`. */
 export type BoostRule = BoostRule_Serialize | BoostRule_Deserialize;
@@ -1164,6 +1193,37 @@ export type MemoryEntry = {
 	value: Value,
 };
 
+/**  A mod to choose for a new server. */
+export type ModChoice = ModChoice_Serialize | ModChoice_Deserialize;
+
+/**  A mod to choose for a new server. */
+export type ModChoice_Deserialize = {
+	/**  Its npm package. */
+	name: string,
+	about: string,
+	url: string,
+	/**  Still maintained or in use; the others are older. */
+	active: boolean,
+	/**  Always installed. */
+	base: boolean,
+	/**  What to know before choosing it. */
+	needs?: string | null,
+};
+
+/**  A mod to choose for a new server. */
+export type ModChoice_Serialize = {
+	/**  Its npm package. */
+	name: string,
+	about: string,
+	url: string,
+	/**  Still maintained or in use; the others are older. */
+	active: boolean,
+	/**  Always installed. */
+	base: boolean,
+	/**  What to know before choosing it. */
+	needs: string | null,
+};
+
 export type MoneyPage = {
 	list: Value,
 	more: boolean,
@@ -1659,6 +1719,8 @@ export type Report_Deserialize = {
 	better?: Better,
 	/**  A duel's score: runs won by A and by B, and drawn. */
 	duel?: DuelScore | null,
+	/**  The mods of the server it ran on (none known: a server of your own, or a report from before they were kept). */
+	mods?: string[],
 };
 
 export type Report_Serialize = {
@@ -1692,6 +1754,8 @@ export type Report_Serialize = {
 	better: Better,
 	/**  A duel's score: runs won by A and by B, and drawn. */
 	duel: DuelScore | null,
+	/**  The mods of the server it ran on (none known: a server of your own, or a report from before they were kept). */
+	mods: string[],
 };
 
 /**
@@ -1991,6 +2055,8 @@ export type RunOutcome_Deserialize = {
 	winner?: string | null,
 	seconds: number,
 	error?: string | null,
+	/**  Speedruns: the tick every room level was reached. */
+	splits?: Split[],
 };
 
 /**  One run of a scenario. */
@@ -2005,6 +2071,8 @@ export type RunOutcome_Serialize = {
 	winner: string | null,
 	seconds: number,
 	error: string | null,
+	/**  Speedruns: the tick every room level was reached. */
+	splits: Split[],
 };
 
 export type Sample = {
@@ -2049,6 +2117,11 @@ export type ScenarioItem_Deserialize = {
 	editable: boolean,
 	/**  One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it). */
 	shipped: boolean,
+	/**  The server mods it asks for on the benchmark server (none: whatever the server has). */
+	mods?: string[] | null,
+	/**  By the rules of the community's speedruns, and comparable with the ranking on speedrun.com (room W7N3). */
+	speedrun: boolean,
+	ranked: boolean,
 	error?: string | null,
 	last?: Report_Deserialize | null,
 };
@@ -2078,6 +2151,11 @@ export type ScenarioItem_Serialize = {
 	editable: boolean,
 	/**  One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it). */
 	shipped: boolean,
+	/**  The server mods it asks for on the benchmark server (none: whatever the server has). */
+	mods: string[] | null,
+	/**  By the rules of the community's speedruns, and comparable with the ranking on speedrun.com (room W7N3). */
+	speedrun: boolean,
+	ranked: boolean,
 	error: string | null,
 	last: Report_Serialize | null,
 };
@@ -2133,6 +2211,8 @@ export type ServerView_Deserialize = {
 	activity?: string | null,
 	/**  Profiles that use this server. */
 	profiles: string[],
+	/**  The mods its launcher config names. */
+	mods: string[],
 } & ServerInfo_Deserialize;
 
 export type ServerView_Serialize = {
@@ -2143,6 +2223,8 @@ export type ServerView_Serialize = {
 	activity: string | null,
 	/**  Profiles that use this server. */
 	profiles: string[],
+	/**  The mods its launcher config names. */
+	mods: string[],
 } & ServerInfo_Serialize;
 
 export type SettingsFile = {
@@ -2215,6 +2297,12 @@ export type Snapshots = {
 
 export type Source = "console" | "bot" | "game" | "server";
 
+/**  The tick a room level was reached, counted from the respawn. */
+export type Split = {
+	rcl: number,
+	tick: number,
+};
+
 /**  One season's result of one player. */
 export type Standing = {
 	season: string,
@@ -2263,6 +2351,8 @@ export type TakenOver_Deserialize = {
 	activity?: string | null,
 	/**  Whether its compose file is still there. */
 	exists: boolean,
+	/**  The mods in the launcher config beside its compose file (empty: none found there). */
+	mods: string[],
 };
 
 /**  A server taken over: a local profile with its own compose file. */
@@ -2274,6 +2364,8 @@ export type TakenOver_Serialize = {
 	activity: string | null,
 	/**  Whether its compose file is still there. */
 	exists: boolean,
+	/**  The mods in the launcher config beside its compose file (empty: none found there). */
+	mods: string[],
 };
 
 export type Templates = {

@@ -102,6 +102,19 @@
   setup.firstRun().then((first) => (wizard = first)).catch(() => {});
   loadProfiles();
 
+  // The first benchmark run makes the server and profile "bench": show it at once, so the run can be watched.
+  let looking = false;
+  listen<{ scenario: string }>('scenario-log', async () => {
+    if (looking || profiles.some((p) => p.name === 'bench')) return;
+    looking = true;
+    try {
+      const now = await api.profiles().catch(() => []);
+      if (now.some((p) => p.name === 'bench')) await changed();
+    } finally {
+      looking = false;
+    }
+  }).catch(() => {});
+
   /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to Control. */
   async function showRoom(profile: string, room: string, shard: string | null = null) {
     await fishbowl.follow(profile, shard).catch(() => {});

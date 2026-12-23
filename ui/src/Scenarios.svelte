@@ -2,7 +2,7 @@
   import { ask } from './ask';
   import { onDestroy } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { api, ago, bench, mybots, setup, type ProfileDetail, type ScenarioItem, type ScenarioReport } from './api';
+  import { api, ago, bench, mybots, openExternal, setup, type BoardRun, type ProfileDetail, type ScenarioItem, type ScenarioReport } from './api';
   import ScenarioEditor from './ScenarioEditor.svelte';
 
   let { profile, local, worlds = [], onworld, onroom, onprofile, onbots }: {
@@ -193,6 +193,28 @@
     }
   }
 
+  // The worldwide speedrun ranking, asked for when a ranked speedrun is opened.
+  const BOARD_PAGE = 'https://www.speedrun.com/Screeps_World';
+  let board = $state<BoardRun[] | null>(null);
+  let boardError = $state('');
+  $effect(() => {
+    if (board || !items.some((i) => i.name === open && i.ranked)) return;
+    boardError = '';
+    api.speedrunBoard().then((b) => (board = b)).catch((e) => (boardError = String(e)));
+  });
+  const placeOf = (ticks: number) => (board ?? []).filter((r) => r.ticks < ticks).length + 1;
+  /** The best ten, with a run of yours where it would stand. */
+  function withMine(ticks: number | null): (BoardRun & { mine: boolean })[] {
+    const rows = (board ?? []).map((r) => ({ ...r, mine: false }));
+    if (ticks == null) return rows.slice(0, 10);
+    const place = placeOf(ticks);
+    const top = rows.filter((r) => r.ticks < ticks).slice(0, 10);
+    const rest = rows.filter((r) => r.ticks >= ticks).slice(0, Math.max(1, 10 - top.length)).map((r) => ({ ...r, place: r.place + 1 }));
+    return [...top, { place, player: botName, ticks, date: null, url: null, mine: true }, ...rest];
+  }
+  const splitsOf = (r: ScenarioReport) => r.runs.find((x) => x.value === r.value)?.splits ?? r.runs.at(-1)?.splits ?? [];
+  const shortMod = (m: string) => m.replace(/^screepsmod-/, '');
+
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
   const commit = (r: ScenarioReport) => (r.played ? r.played.version : r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—'));
   const playedBy = (r: ScenarioReport) => (r.played ? `${r.played.label} ${r.played.version}` : r.bot ?? null);
@@ -281,7 +303,7 @@
       <li>
         <div class="row">
           <button class="link" onclick={() => toggle(s.name)} aria-expanded={open === s.name}>{s.name}</button>
-          {#if s.kind !== 'scenario'}<span class="tag tag-{s.kind}" title={s.kind === 'duel' ? 'Two bots against each other on the benchmark server' : 'A measured value on the benchmark server'}>{s.kind}</span>{/if}
+          {#if s.kind !== 'scenario'}<span class="tag tag-{s.kind}" title={s.speedrun ? 'By the rules of the speedruns on speedrun.com: ticks from a fresh respawn' : s.kind === 'duel' ? 'Two bots against each other on the benchmark server' : 'A measured value on the benchmark server'}>{s.speedrun ? 'speedrun' : s.kind}</span>{/if}
           {#if s.shipped}<span class="tag tag-shipped" title="Shipped with STILLSUIT, read only. Copy to edit makes one of yours; one of yours with the same name replaces it.">shipped</span>{/if}
           {#if s.last}<span class={s.last.ok ? 'ok' : 'fail'}>{verdict(s.last)}</span><span class="muted small">{s.last.value != null ? `${num(s.last.value)} · ` : ''}{playedBy(s.last) ? `${playedBy(s.last)}${s.last.opponent ? ` against ${s.last.opponent.label} ${s.last.opponent.version}` : ''} · ` : ''}{ago(s.last.started)}</span>
           {:else if s.needs_bot && bot && !s.error}<span class="muted small" title="Results belong to the bot that played; pick another bot above to see its runs">not run with {botName} yet</span>{/if}
@@ -301,6 +323,7 @@
                 </select>
               </label>
             {/if}
+            {#if s.mods}<span class="muted">mods</span>{#each s.mods as m (m)}<span class="room" title="Server mod: the benchmark server gets it for this run">{shortMod(m)}</span>{/each}{/if}
             {#if s.rooms.length}
               <span class="muted">in</span>
               {#if s.rooms_chosen}
@@ -346,6 +369,14 @@
                   <td class="small">{last.runs.map((x) => (x.error ? '✘' : x.winner ? x.winner.toUpperCase() : x.value != null ? num(x.value) : x.ok ? '✔' : '–')).join(' · ')}</td>
                 </tr>
               {/if}
+              {#each splitsOf(last) as sp (sp.rcl)}
+                {@const p = prev && splitsOf(prev).find((x) => x.rcl === sp.rcl)}
+                <tr>
+                  <td title="Tick this room level was reached, counted from the respawn">RCL {sp.rcl} at</td>
+                  {#if prev}<td>{p ? num(p.tick) : '—'}</td>{/if}
+                  <td>{num(sp.tick)}{#if p && p.tick !== sp.tick}<span class="small {sp.tick < p.tick ? 'ok' : 'fail'}"> {sp.tick < p.tick ? '−' : '+'}{num(Math.abs(sp.tick - p.tick))}</span>{/if}</td>
+                </tr>
+              {/each}
               {#each last.checks as c (c.name)}
                 {@const p = prev?.checks.find((x) => x.name === c.name)}
                 <tr>
@@ -361,7 +392,27 @@
               </tr>
             </tbody>
           </table>
-          <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)}${last.opponent ? ` against ${last.opponent.label} ${last.opponent.version}` : ''} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}</p>
+          <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)}${last.opponent ? ` against ${last.opponent.label} ${last.opponent.version}` : ''} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}{last.mods?.length ? ` · server mods: ${last.mods.map(shortMod).join(', ')}` : ''}</p>
+        {/if}
+        {#if open === s.name && s.ranked}
+          {@const mine = reports.at(-1)?.value ?? null}
+          <div class="world">
+            <div class="row"><b class="small">World ranking</b><span class="muted small">ticks to RCL 5 in W7N3, best run per player</span><span class="spacer"></span>
+              <button class="link small" onclick={() => openExternal(BOARD_PAGE)}>speedrun.com ↗</button></div>
+            {#if board}
+              {#if mine != null}<p class="small">{num(mine)} ticks would be place <b>{placeOf(mine)}</b> of {board.length + 1}. To be listed, submit the run there with a video.</p>{/if}
+              <table>
+                <tbody>
+                  {#each withMine(mine) as r (r.mine ? 'mine' : `${r.place} ${r.player}`)}
+                    <tr class:mine={r.mine}><td>{r.place}</td>
+                      <td>{#if r.url}<button class="plain" onclick={() => openExternal(r.url!)}>{r.player}</button>{:else}{r.player}{/if}</td>
+                      <td>{num(r.ticks)}</td><td class="muted">{r.mine ? 'your last run' : r.date ?? ''}</td></tr>
+                  {/each}
+                </tbody>
+              </table>
+            {:else if boardError}<p class="fail small">{boardError}</p>
+            {:else}<p class="muted small">Asking speedrun.com…</p>{/if}
+          </div>
         {/if}
       </li>
     {/each}
@@ -408,4 +459,8 @@
   th, td { text-align: left; padding: 2px 4px; border-top: 1px solid var(--line); }
   th { font-weight: 500; color: var(--muted); }
   .mono { font-family: var(--mono); }
+  .world { margin-top: 8px; padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+  .mine td { color: var(--accent); font-weight: 600; }
+  .plain { background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+  .plain:hover { color: var(--accent); }
 </style>

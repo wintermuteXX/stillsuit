@@ -2903,3 +2903,33 @@ neither of which comes with the app. Now only Docker is needed, and only for bot
 - The mods are only links: STILLSUIT does not install them. None was tried on a server.
 - Checked: links tests (valid, https only, no link twice, at least 100 links in 8 groups), the tab in the mock.
 - Long package names ran into the description: the name column is 240 px now (was 200) and names wrap.
+
+## 2026-12-23: Speedrun, server mods, players without a helper bot
+
+- **Read first:** screepsmod-scoring (score by room, no login check, history never trimmed: not used) and the three
+  speedrun mods. The community's ranking is on speedrun.com ("Screeps: World", category RCL 5, room W7N3, invaders and
+  market off, full automation); its times are ticks as milliseconds. Best at the time: 8918 ticks.
+- **`core/mods.rs`:** reads and sets `mods:` in a launcher config, checks npm names, and offers the choice from the
+  shipped links (one list to keep). Settings → Servers shows each server's mods (also of taken-over ones, from the
+  config beside their compose file) and lets you choose for a new server.
+- **`mods = […]` in bench scenarios:** the benchmark server gets exactly these besides auth and admin-utils and restarts
+  when that changes them; reports keep them. All shipped ones use `@admon-dev/screepsmod-speedrun`. Not the one of
+  open-screeps: it restarts the world on every code upload and removes players marked as bots.
+- **`speedrun = true` (`core/speedrun.rs`):** resets the whole bench world, prepares everything while the simulation
+  stands, and a listener in the server (`storage.pubsub`, ROOMS_DONE) notes the tick of each room level, because samples
+  are about 20 ticks apart. New scenario `speedrun-rcl5`; the ranking (kept an hour) and the place of the last run in
+  Tests → Scenarios and `stillsuit scenario world`.
+- **No zeswarm any more:** players with `code` were made with `bots.spawn`, which needs a bot AI on the server, and got
+  their own code afterwards; in rcl2/rcl4/duels zeswarm even played a few ticks. Now they start as a person would:
+  account through screepsmod-auth, code upload, `place-spawn`. `bot` is only needed without `code`; older files with
+  both still work. The bench server no longer installs zeswarm.
+- **First spawn:** was random in the room each run; now open ground with short ways to sources and controller, always
+  the same, or `spawn = [x, y]`.
+- **Fixed:** the first benchmark run makes the server and profile "bench", but the app did not reload its profiles, so
+  its rooms could not be opened in the room view until a restart. The Shell now looks for it when a run logs.
+- Values from before are not comparable with new ones (spawn place, no invaders).
+- Still open: duels run fully under safe mode (20,000 ticks each); only a speedrun cleans the rooms around it.
+- Checked: core tests 179, vitest 65, clippy and svelte-check clean, the new parts in the mock. For real, on a separate
+  benchmark server made for it: the mods are installed, no bot players and no invader cores are left, and the user's bot
+  screeps-ts ran the speedrun rules to RCL 2 (400 ticks by the server's note, seen by the samples at 409). A full run to
+  RCL 5 and a duel were not played; the server made about 4 ticks a second, so RCL 5 takes well over half an hour.

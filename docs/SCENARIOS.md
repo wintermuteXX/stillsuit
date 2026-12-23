@@ -104,8 +104,7 @@ ticks = 40000
 [[player]]
 name = "Bot"
 room = "@room1"
-bot = "zeswarm"        # places the spawn
-code = "@profile"      # then the bot picked for the run takes over
+code = "@profile"      # the bot picked for the run
 
 [[check]]
 name = "RCL"
@@ -126,16 +125,49 @@ stop = true
   `code = "@opponent"` (bot B: `--opponent` on the command line, **Against** in the app). A bot is out when it has no
   spawn left; when the ticks run out, the higher GCL wins. The sides swap rooms every other run, so a better room
   does not decide it; the result is the score, e.g. 1–1.
+- **Server mods:** `mods = ["@admon-dev/screepsmod-speedrun"]` names the mods a bench scenario plays with, besides
+  screepsmod-auth and screepsmod-admin-utils, which are always there. The benchmark server gets exactly these before the
+  run; when that changes them, it installs them and restarts (minutes). Without `mods` it stays as it is. The shipped
+  ones all use the speedrun mod: no invaders, no strongholds, no NPC bots. Each report keeps the mods it ran with.
+  Scenarios in the world play with the mods of your server; Settings → Servers shows them.
+- **Players:** a `[[player]]` with `code` starts as a person would: an account on the server (screepsmod-auth), the
+  code uploaded, the first spawn placed. Nothing else plays for it. `code` is the bot picked for the run
+  (`"@profile"`), a duel's second bot (`"@opponent"`), a fetched bot (`"@bot:<id>"`) or a file next to the scenario.
+  Instead of `code`, `bot = "<name>"` takes a bot AI that is installed on the server. (Older files have both; then
+  `code` plays and `bot` does nothing.)
+- **First spawn:** `spawn = [25, 25]` says where it goes. Without it: open ground with short ways to the sources and
+  the controller, always the same place, so every run starts alike.
 - **What the bench leaves out:** deploy and restore (every run starts on fresh rooms), console steps, and checks on
   your own player (errors, events, console, memory, `user = "me"`); players are named `Bench<name>` there.
 
-The shipped ones: **rcl2**, **rcl4** (from a fresh spawn to room level 2 or 4) and **duel-near** (one room between
-two bots).
+The shipped ones: **rcl2**, **rcl4** (from a fresh spawn to room level 2 or 4), **duel-near** (one room between
+two bots) and **speedrun-rcl5**.
 
 ```bash
 stillsuit scenario run rcl4 --bot mine:mybot
 stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
 ```
+
+### The speedrun
+
+**speedrun-rcl5** is the community's speedrun: ticks from a fresh respawn to RCL 5 in room W7N3, with invaders and
+market off and the bot fully automatic. The worldwide ranking is on
+[speedrun.com](https://www.speedrun.com/Screeps_World); times there are ticks as milliseconds (8.918 s = 8918 ticks).
+Opening it in Tests → Scenarios shows the ranking and the place your last run would take (`stillsuit scenario world`
+prints it). Only then speedrun.com is asked; nothing about you or your bot is sent. To be listed, submit a run there
+yourself; it needs a video.
+
+`speedrun = true` in a scenario does this:
+
+- the whole world of the benchmark server is reset before a run, not only the start room: fast bots mine next door;
+- the bot's own code is in place before the first tick, with 300 energy and 20,000 ticks of safe mode, as after a
+  respawn;
+- the server itself notes the tick of every room level, so the value is exact (to a tick or so) and not rounded to
+  the last sample; the report shows them as "RCL 2 at …";
+- if your bot wants its first spawn elsewhere, duplicate the scenario and set `spawn = [x, y]`.
+
+It needs one player with `code = "@profile"` in a named room and a check with `rcl = true` and `stop = true` there.
+Another room works too, but only W7N3 is compared with the ranking.
 
 Benchmark and duel files from before (`<config>/benchmarks/`, `<config>/duels/`) become scenarios of yours on the
 first start, and their results stay under the same test names in Tests → Results.

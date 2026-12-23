@@ -40,6 +40,11 @@ pub struct ScenarioItem {
     pub editable: bool,
     /// One of the examples shipped with STILLSUIT (read only; one of yours with its name replaces it).
     pub shipped: bool,
+    /// The server mods it asks for on the benchmark server (none: whatever the server has).
+    pub mods: Option<Vec<String>>,
+    /// By the rules of the community's speedruns, and comparable with the ranking on speedrun.com (room W7N3).
+    pub speedrun: bool,
+    pub ranked: bool,
     pub error: Option<String>,
     pub last: Option<Report>,
 }
@@ -80,6 +85,9 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                         Some(b) if scenario::needs_bot(&s) => scenario::reports_of(&s.name, b).pop(),
                         _ => scenario::load_reports(&s.name).pop(),
                     },
+                    ranked: s.speedrun && scenario::rooms_of(&s) == [stillsuit_core::speedrun::ROOM],
+                    speedrun: s.speedrun,
+                    mods: s.mods,
                     name: s.name,
                     about: s.about,
                     path: path_text,
@@ -102,6 +110,9 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     restore: false,
                     editable,
                     shipped: l.shipped,
+                    mods: None,
+                    speedrun: false,
+                    ranked: false,
                     error: Some(e.to_string()),
                     last: None,
                 }),
@@ -296,4 +307,11 @@ pub fn scenario_open_folder(app: AppHandle) -> R<()> {
     let dir = scenario::own_dir();
     std::fs::create_dir_all(&dir).map_err(err)?;
     app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(err)
+}
+
+/// The worldwide speedrun ranking (RCL 5 in W7N3) from speedrun.com, asked for only when a speedrun is opened.
+#[tauri::command]
+#[specta::specta]
+pub async fn speedrun_board() -> R<Vec<stillsuit_core::speedrun::BoardRun>> {
+    stillsuit_core::speedrun::board().await.map_err(|e| e.to_string())
 }

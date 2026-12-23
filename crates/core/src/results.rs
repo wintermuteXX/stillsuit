@@ -455,7 +455,7 @@ mod tests {
         // A benchmark as a scenario: its value is the median the report keeps.
         let mut bench = new.clone();
         bench.place = Place::Bench;
-        bench.runs = vec![scenario::RunOutcome { rooms: vec![], ok: true, ticks: 10, ended_by: "stop: RCL".into(), value: Some(10.0), winner: None, seconds: 1, error: None }];
+        bench.runs = vec![scenario::RunOutcome { rooms: vec![], ok: true, ticks: 10, ended_by: "stop: RCL".into(), value: Some(10.0), winner: None, seconds: 1, error: None, splits: vec![] }];
         bench.value = Some(4200.0);
         let b = from_report(&bench).remove(0);
         assert_eq!((b.kind, b.value), (TestKind::Benchmark, Some(4200.0)));

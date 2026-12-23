@@ -9,7 +9,6 @@ deploy = false
 [[player]]
 name = "TowerTarget"
 room = "W1N3"
-bot = "zeswarm"
 code = "towers.js"
 rcl = 5
 towers = 2

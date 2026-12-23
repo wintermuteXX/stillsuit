@@ -3,7 +3,7 @@
   import { ask } from './ask';
   import { onDestroy, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { api, servers, setup, type ExistingServer, type LocalServer, type TakenOverServer } from './api';
+  import { api, openExternal, servers, setup, type ExistingServer, type LocalServer, type ModChoice, type TakenOverServer } from './api';
 
   let { onprofiles, onopenprofile }: { onprofiles: () => void; onopenprofile: (name: string) => void } = $props();
 
@@ -52,10 +52,20 @@
 
   // ---- a new server ----
   let newName = $state('');
+  let choices = $state<ModChoice[]>([]);
+  let chosen = $state<string[]>([]);
+  let showOlder = $state(false);
+  let otherMods = $state('');
+  servers.modChoices().then((c) => (choices = c)).catch(() => {});
+  const shownMods = $derived(choices.filter((c) => c.base || c.active || showOlder || chosen.includes(c.name)));
+  const newMods = $derived([...chosen, ...otherMods.split(/[\s,]+/).filter(Boolean)]);
+  const short = (m: string) => m.replace(/^screepsmod-/, '');
   const create = () =>
     act('create', async () => {
-      const r = await servers.create(newName.trim());
+      const r = await servers.create(newName.trim(), newMods);
       newName = '';
+      chosen = [];
+      otherMods = '';
       return `Server ${r.server.name} made (port ${r.server.port}) with profile ${r.profile}. Start it, then create an account on it (Profiles → ${r.profile} → Login).`;
     }, true);
 
@@ -170,6 +180,10 @@
   }
 </script>
 
+{#snippet modList(mods: string[])}
+  {#if mods.length}<div class="mods" title="Server mods: {mods.join(', ')}">{#each mods as m (m)}<span class="mod">{short(m)}</span>{/each}</div>{/if}
+{/snippet}
+
 <div class="servers">
   {#if msg}
     <div class="message {msg.error ? 'fail' : 'ok'}" role="status"><span>{msg.text}</span>
@@ -189,7 +203,8 @@
         <tbody>
           {#each list as s (s.name)}
             <tr>
-              <td><b>{s.name}</b>{#if s.imported_from}<div class="small muted">moved in from {s.imported_from}</div>{/if}</td>
+              <td><b>{s.name}</b>{#if s.imported_from}<div class="small muted">moved in from {s.imported_from}</div>{/if}
+                {@render modList(s.mods)}</td>
               <td class="mono small">{s.url}</td>
               <td class={s.state === 'running' ? 'ok' : s.state === 'starting' ? 'warn' : 'muted'}>{s.state ?? 'stopped'}
                 {#if s.state === 'starting'}<div class="small muted activity" title={s.activity ?? ''}>{s.activity ?? 'loading…'}</div>
@@ -254,7 +269,7 @@
         <tbody>
           {#each taken as t (t.profile)}
             <tr>
-              <td><b>{t.profile}</b></td>
+              <td><b>{t.profile}</b>{@render modList(t.mods)}</td>
               <td class="mono small path" title={t.compose_file}>{t.compose_file}{#if !t.exists}<div class="fail">missing</div>{/if}</td>
               <td class="mono small">{t.url}</td>
               <td class={t.state === 'running' ? 'ok' : t.state === 'starting' ? 'warn' : 'muted'}>{t.state ?? 'stopped'}
@@ -282,6 +297,29 @@
       <input bind:value={newName} placeholder="Name, e.g. scratch" aria-label="Name of the new server" onkeydown={(e) => e.key === 'Enter' && newName.trim() && create()} />
       <button class="primary" onclick={create} disabled={!!busy || !newName.trim()}>{busy === 'create' ? 'Making…' : 'Make server'}</button>
     </div>
+    {#if choices.length}
+      <details class="choose">
+        <summary>Server mods: {['auth', 'admin-utils', ...newMods.map(short)].join(', ')}</summary>
+        <p class="small muted">Packages from npm by other authors that change how the server works; they are installed at its first start. STILLSUIT
+          has not checked them, and not every mod gets along with every other: add one at a time when in doubt.</p>
+        <ul>
+          {#each shownMods as m (m.name)}
+            <li>
+              <label><input type="checkbox" checked={m.base || chosen.includes(m.name)} disabled={m.base}
+                  onchange={(e) => (chosen = e.currentTarget.checked ? [...chosen, m.name] : chosen.filter((x) => x !== m.name))} />
+                <span class="mono">{m.name}</span></label>
+              <span class="small muted">{m.about}{#if m.base}{' '}Always installed.{/if}{#if !m.active}{' '}<i>Older.</i>{/if}
+                {#if m.needs}<span class="warn">Note: {m.needs}.</span>{/if}
+                <button class="page" onclick={() => openExternal(m.url)} title={m.url}>npm ↗</button></span>
+            </li>
+          {/each}
+        </ul>
+        <div class="row">
+          <label class="small"><input type="checkbox" bind:checked={showOlder} /> older mods too</label>
+          <input class="other" bind:value={otherMods} placeholder="others by npm name, e.g. screepsmod-xyz" aria-label="Other mods by npm name" />
+        </div>
+      </details>
+    {/if}
   </section>
 
   <section bind:this={importSection}>
@@ -339,6 +377,15 @@
   .row { display: flex; gap: 8px; align-items: center; }
   .small { font-size: 12.5px; }
   .mono { font-family: var(--mono); }
+  .mods { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; max-width: 260px; }
+  .mod { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; word-break: break-all; }
+  .choose { margin-top: 8px; font-size: 13px; }
+  .choose summary { cursor: pointer; }
+  .choose ul { list-style: none; margin: 0 0 8px; padding: 0; max-height: 320px; overflow: auto; }
+  .choose li { display: grid; grid-template-columns: 300px 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+  .choose li label { display: flex; gap: 6px; align-items: flex-start; word-break: break-all; font-size: 12px; }
+  .page { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; }
+  .other { flex: 1; }
   .ok { color: var(--ok); }
   .warn { color: var(--warn); }
   .fail { color: var(--fail); }

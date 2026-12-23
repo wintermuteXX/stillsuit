@@ -7,6 +7,7 @@ use serde::Serialize;
 use stillsuit_core::{
     profile::{Auth, Kind, Profile, Profiles},
     secrets::Keyring,
+    mods::{self, ModChoice},
     servers::{self, Existing, ServerInfo},
     snapshots,
 };
@@ -29,6 +30,8 @@ pub struct ServerView {
     activity: Option<String>,
     /// Profiles that use this server.
     profiles: Vec<String>,
+    /// The mods its launcher config names.
+    mods: Vec<String>,
 }
 
 fn users_of(all: &Profiles, name: &str) -> Vec<String> {
@@ -53,7 +56,7 @@ pub async fn servers_list() -> R<Vec<ServerView>> {
             .into_iter()
             .map(|info| {
                 let (state, activity) = live_state(&info.compose_file(), "screeps", Some(info.port));
-                ServerView { url: info.url(), state, activity, profiles: users_of(&all, &info.name), info }
+                ServerView { url: info.url(), state, activity, profiles: users_of(&all, &info.name), mods: info.mods(), info }
             })
             .collect()
     })
@@ -71,6 +74,8 @@ pub struct TakenOver {
     activity: Option<String>,
     /// Whether its compose file is still there.
     exists: bool,
+    /// The mods in the launcher config beside its compose file (empty: none found there).
+    mods: Vec<String>,
 }
 
 /// Port of a local URL (`http://127.0.0.1:21025`).
@@ -103,7 +108,8 @@ pub async fn servers_taken_over() -> R<Vec<TakenOver>> {
                 let exists = file.exists();
                 // The launcher's service is usually "screeps"; others show no state.
                 let (state, activity) = if exists { live_state(&file, "screeps", port_of(&url)) } else { (None, None) };
-                TakenOver { profile, compose_file: file.display().to_string(), url, state, activity, exists }
+                let mods = std::fs::read_to_string(file.with_file_name("config.yml")).map(|t| mods::of_config(&t)).unwrap_or_default();
+                TakenOver { mods, profile, compose_file: file.display().to_string(), url, state, activity, exists }
             })
             .collect()
     })
@@ -126,12 +132,19 @@ pub struct Created {
     profile: String,
 }
 
-/// A new, empty server with a profile of the same name.
+/// The mods to choose from for a new server.
 #[tauri::command]
 #[specta::specta]
-pub fn server_create(name: String) -> R<Created> {
+pub fn server_mod_choices() -> Vec<ModChoice> {
+    mods::choices()
+}
+
+/// A new, empty server with a profile of the same name. `mods`: npm packages to install besides the base ones.
+#[tauri::command]
+#[specta::specta]
+pub fn server_create(name: String, mods: Vec<String>) -> R<Created> {
     let name = name.trim().to_string();
-    let info = servers::create(&name, None, None).map_err(err)?;
+    let info = servers::create_with_mods(&name, &mods).map_err(err)?;
     let mut all = Profiles::load().map_err(err)?;
     let profile = add_profile(&mut all, &name, info.url(), Some(name.clone()), None)?;
     Ok(Created { server: info, profile })

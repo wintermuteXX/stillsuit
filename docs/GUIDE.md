@@ -288,6 +288,11 @@ one picked in its row under **against** (B) there: the last with a spawn wins, e
 every other run. Both start on fresh rooms each run, need no local profile, and one scenario runs at a time. Make
 your own like any scenario (`place = "bench"`, see [SCENARIOS.md](SCENARIOS.md#benchmarks-and-duels)).
 
+**speedrun-rcl5** (tag *speedrun*) is the community's speedrun: ticks from a fresh respawn to RCL 5 in W7N3. Opened, it
+shows when each room level was reached, the worldwide ranking from speedrun.com and the place your last run would take.
+The rules and how to be listed: [SCENARIOS.md](SCENARIOS.md#the-speedrun). The server mods a benchmark or duel plays
+with stand in its row; the benchmark server gets them before the run.
+
 ### Bots
 
 ![Bots](images/bots.png)
@@ -319,7 +324,9 @@ reference, offline, with search (`/`) and the official examples.
 - **Servers:** the local servers STILLSUIT runs. Each has its own world and port (the first on 21025, more on
   21045, 21055, …; "bench", the benchmark server, on 21035), so several can run at once, e.g. an empty one for scenarios beside a test world where your bot
   keeps living. Start, stop, **Update** and remove (profiles that use it go with it, after a question; the world is deleted only if you say so). **New server** makes an
-  empty one with a profile of the same name; a local profile picks its server in Profiles → Local server.
+  empty one with a profile of the same name; a local profile picks its server in Profiles → Local server. The mods of
+  each server stand under its name; for a new one, **Server mods** offers the active ones from the Links tab, older
+  ones, and any other by its npm name (they are other people's code, installed at the first start).
   **Snapshots** keeps copies of a server's world (rooms, players, their code and memory; a few hundred KB to some
   MB, the installed server is not in it) next to the server: **Snapshot now** works while it runs, **Put back**
   stops and starts it. Scenarios use them to put the world back after a run.

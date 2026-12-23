@@ -244,6 +244,8 @@ enum BenchCmd {
 enum ScenarioCmd {
     /// List scenario files (config folder and ./scenarios)
     List,
+    /// The worldwide speedrun ranking on speedrun.com (ticks to RCL 5 in W7N3)
+    World,
     /// Copy the example scenarios into the config folder
     Init,
     /// Run a scenario (file path or name) against a local profile
@@ -1016,7 +1018,7 @@ async fn bots_cmd(action: BotsCmd) -> Result<ExitCode> {
 async fn bench_cmd(action: BenchCmd) -> Result<ExitCode> {
     match action {
         BenchCmd::Up => {
-            benchmark::ensure_running(&Keyring, |l| println!("{l}")).await?;
+            benchmark::ensure_running(&Keyring, None, |l| println!("{l}")).await?;
             println!("benchmark server up at {}", benchmark::bench_url());
         }
         BenchCmd::Down => {
@@ -1179,6 +1181,12 @@ fn print_report(r: &scenario::Report) {
             println!("  run {}: {how} ({}, {} ticks{}) in {}", i + 1, run.ended_by, run.ticks, run.value.map(|v| format!(", value {}", num(v))).unwrap_or_default(), run.rooms.join(", "));
         }
     }
+    for run in r.runs.iter().filter(|x| !x.splits.is_empty()) {
+        println!("  levels: {}", run.splits.iter().map(|s| format!("RCL {} at {}", s.rcl, s.tick)).collect::<Vec<_>>().join(", "));
+    }
+    if !r.mods.is_empty() {
+        println!("  server mods: {}", r.mods.join(", "));
+    }
     if let Some(v) = r.value {
         println!("  value: {} ({} is better)", num(v), if r.better == scenario::Better::Lower { "lower" } else { "higher" });
     }
@@ -1210,6 +1218,12 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                     Err(e) => println!("{path:18} invalid: {e}"),
                 }
             }
+        }
+        ScenarioCmd::World => {
+            for r in stillsuit_core::speedrun::board().await? {
+                println!("{:>3}  {:24} {:>6} ticks  {}", r.place, r.player, r.ticks, r.date.unwrap_or_default());
+            }
+            println!("{}", stillsuit_core::speedrun::BOARD_PAGE);
         }
         ScenarioCmd::Init => {
             let written = scenario::init_examples()?;

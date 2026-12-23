@@ -11,7 +11,6 @@ restore = true            # it breaks a room: put the world back afterwards
 [[player]]
 name = "DrainTarget"
 room = "W1N3"
-bot = "zeswarm"
 code = "towers.js"   # the towers shoot the closest hostile creep; nothing refills them
 rcl = 5
 towers = 2

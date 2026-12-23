@@ -134,7 +134,7 @@ pub async fn bench_server_status() -> R<BenchServerView> {
 pub async fn bench_server(app: AppHandle, up: bool) -> R<()> {
     if up {
         let emitter = app.clone();
-        benchmark::ensure_running(&Keyring, |l| {
+        benchmark::ensure_running(&Keyring, None, |l| {
             let _ = emitter.emit("bench-log", Line { topic: "server".into(), line: l.to_string() });
         })
         .await

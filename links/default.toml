@@ -456,13 +456,14 @@ about = "Changes game constants to shorten construction time."
 [[group.link]]
 title = "@open-screeps/screepsmod-speedrun"
 url = "https://www.npmjs.com/package/@open-screeps/screepsmod-speedrun"
-about = "Sets up a server for speedruns."
+about = "Speedrun setup that also restarts the world on every code upload."
 tags = ["active"]
 
 [[group.link]]
 title = "@admon-dev/screepsmod-speedrun"
 url = "https://www.npmjs.com/package/@admon-dev/screepsmod-speedrun"
-about = "Speedrun setup from the maker of the admin-utils fork."
+about = "No invaders, strongholds or NPC bots: the usual setup for speedruns, used by STILLSUIT's benchmarks."
+tags = ["active"]
 
 [[group.link]]
 title = "screepsmod-server-speedrun"
@@ -604,3 +605,12 @@ title = "screepsmod-konami"
 url = "https://www.npmjs.com/package/screepsmod-konami"
 about = "Lowers energy costs of creeps, buildings and upgrades."
 tags = ["archive"]
+
+[[group]]
+name = "Speedrun"
+
+[[group.link]]
+title = "Screeps: World on speedrun.com"
+url = "https://www.speedrun.com/Screeps_World"
+about = "The worldwide ranking: ticks to RCL 5 from a fresh respawn, room W7N3."
+tags = ["active"]

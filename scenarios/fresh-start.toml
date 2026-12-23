@@ -8,7 +8,6 @@ deploy = false
 [[player]]
 name = "FreshStart"
 room = "W3N1"
-bot = "zeswarm"
 code = "@profile"
 
 [[check]]

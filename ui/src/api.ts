@@ -58,6 +58,7 @@ export type ScenarioReport = B.Report_Serialize;
 export type ScenarioFile = B.ScenarioFile;
 
 export type ScenarioItem = B.ScenarioItem_Serialize;
+export type BoardRun = B.BoardRun;
 
 export type UpdateInfo = B.UpdateInfo_Serialize;
 
@@ -187,6 +188,8 @@ export const api = {
   scenarioSave: (file: string, text: string) => ipc.scenarioSave(file, text),
   scenarioDelete: (file: string) => ipc.scenarioDelete(file),
   scenarioOpenFolder: () => ipc.scenarioOpenFolder(),
+  /** The worldwide ranking on speedrun.com. */
+  speedrunBoard: () => ipc.speedrunBoard(),
   fishbowlOpen: (name: string) => ipc.fishbowlOpen(name),
   voiceView: () => ipc.voiceView(),
   voiceWatch: (name: string) => ipc.voiceWatch(name),
@@ -252,12 +255,15 @@ export type LocalServer = B.ServerView_Serialize;
 export type ExistingServer = B.Existing_Serialize;
 
 /** A server taken over: a local profile that uses its own compose file. */
+export type ModChoice = B.ModChoice;
 export type TakenOverServer = B.TakenOver_Serialize;
 
 export const servers = {
   list: () => ipc.serversList(),
   takenOver: () => ipc.serversTakenOver(),
-  create: (name: string) => ipc.serverCreate(name),
+  /** The mods to choose from: base ones first, then active, then older ones. */
+  modChoices: () => ipc.serverModChoices(),
+  create: (name: string, mods: string[]) => ipc.serverCreate(name, mods),
   start: (name: string) => ipc.serverStart(name),
   stop: (name: string) => ipc.serverStop(name),
   /** Output as `server-update` events. */

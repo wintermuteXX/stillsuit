@@ -25,7 +25,7 @@ expect() { # step name, and whether it must succeed (ok) or must be refused (ref
 expect bots_list ok
 # Benchmarks and duels are scenarios since #55 step 4: listed with the scenarios, scored on the results board.
 expect "bench scenarios listed" ok
-for s in rcl2:benchmark rcl4:benchmark duel-near:duel; do
+for s in rcl2:benchmark rcl4:benchmark speedrun-rcl5:benchmark duel-near:duel; do
   grep -F '"step":"bench scenarios listed"' "$log" | grep -qF "\"$s:" || { echo "MISSING in the scenario list: $s"; fail=1; }
 done
 expect "results_board rcl2" ok

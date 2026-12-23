@@ -69,7 +69,7 @@ impl DuelSpec {
     pub fn to_scenario(&self) -> String {
         let s = crate::benchmark::toml_str;
         format!(
-            "# Made from the duel file {name}.toml of before (duels are scenarios now).\nname = {n}\nabout = {about}\nplace = \"bench\"\nrooms = {{ count = 2, distance = {d} }}\nduel = true\nruns = {runs}\nticks = {ticks}\n{td}sample_every = {every}\ndeploy = false\n\n[[player]]\nname = \"A\"\nroom = \"@room1\"\nbot = \"zeswarm\"\ncode = \"@profile\"\n\n[[player]]\nname = \"B\"\nroom = \"@room2\"\nbot = \"zeswarm\"\ncode = \"@opponent\"\n",
+            "# Made from the duel file {name}.toml of before (duels are scenarios now).\nname = {n}\nabout = {about}\nplace = \"bench\"\nrooms = {{ count = 2, distance = {d} }}\nduel = true\nruns = {runs}\nticks = {ticks}\n{td}sample_every = {every}\ndeploy = false\n\n[[player]]\nname = \"A\"\nroom = \"@room1\"\ncode = \"@profile\"\n\n[[player]]\nname = \"B\"\nroom = \"@room2\"\ncode = \"@opponent\"\n",
             name = self.name,
             n = s(&self.name),
             about = s(&self.about),

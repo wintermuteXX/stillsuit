@@ -85,7 +85,7 @@ impl BenchmarkSpec {
         let room = if self.room == "auto" { "@room1".to_string() } else { self.room.clone() };
         let rooms = if self.room == "auto" { "rooms = { count = 1 }\n" } else { "" };
         format!(
-            "# Made from the benchmark file {name}.toml of before (benchmarks are scenarios now).\nname = {n}\nabout = {about}\nplace = \"bench\"\n{rooms}runs = {runs}\nticks = {ticks}\n{td}sample_every = {every}\ndeploy = false\n\n[[player]]\nname = \"Bot\"\nroom = {room}\nbot = \"zeswarm\"\ncode = \"@profile\"\n\n[[check]]\nname = \"RCL\"\nroom = {room}\nrcl = true\nexpect = \">= {rcl}\"\nstop = true\n",
+            "# Made from the benchmark file {name}.toml of before (benchmarks are scenarios now).\nname = {n}\nabout = {about}\nplace = \"bench\"\n{rooms}runs = {runs}\nticks = {ticks}\n{td}sample_every = {every}\ndeploy = false\n\n[[player]]\nname = \"Bot\"\nroom = {room}\ncode = \"@profile\"\n\n[[check]]\nname = \"RCL\"\nroom = {room}\nrcl = true\nexpect = \">= {rcl}\"\nstop = true\n",
             name = self.name,
             n = toml_str(&self.name),
             about = toml_str(&self.about),
@@ -195,7 +195,7 @@ pub fn server_dir() -> PathBuf {
 }
 
 /// The benchmark server: one of the local servers (Settings → Servers), named "bench", made with the benchmark
-/// config (zeswarm places the spawns, fast ticks) when missing, and the `bench` profile that points at it.
+/// config (fast ticks) when missing, and the `bench` profile that points at it.
 pub fn ensure_files() -> Result<Profile> {
     servers::adopt_old_bench();
     let info = match servers::get(servers::BENCH) {
@@ -230,14 +230,22 @@ pub fn bench_url() -> String {
     servers::get(servers::BENCH).map(|i| i.url()).unwrap_or_else(|| format!("http://127.0.0.1:{BENCH_PORT}"))
 }
 
-/// Starts the benchmark server (Steam key from the keychain) and waits until it answers.
-pub async fn ensure_running(secrets: &dyn SecretStore, mut log: impl FnMut(&str)) -> Result<Profile> {
+/// Starts the benchmark server (Steam key from the keychain) and waits until it answers. `mods`: the mods it must
+/// have, besides the base ones; when it has others it gets these and is restarted (none: as it is).
+pub async fn ensure_running(secrets: &dyn SecretStore, mods: Option<&[String]>, mut log: impl FnMut(&str)) -> Result<Profile> {
     let p = ensure_files()?;
     let api = Api::new(&p.url);
+    let info = servers::get(servers::BENCH).ok_or_else(|| Error::Command("the benchmark server is missing".into()))?;
+    if let Some(m) = mods {
+        if info.set_mods(m)? {
+            log(&format!("benchmark server: mods set to {}", info.mods().join(", ")));
+            let i = info.clone();
+            tokio::task::spawn_blocking(move || servers::stop(&i)).await.map_err(|e| Error::Command(e.to_string()))??;
+        }
+    }
     if api.version().await.is_ok() {
         return Ok(p);
     }
-    let info = servers::get(servers::BENCH).ok_or_else(|| Error::Command("the benchmark server is missing".into()))?;
     let key = server::steam_key(secrets)?;
     log("starting the benchmark server (the first start installs the server, a few minutes)");
     tokio::task::spawn_blocking(move || server::Compose::new(info.compose_file()).up(Some(&key)))
@@ -289,7 +297,7 @@ pub(crate) async fn free_rooms(api: &Api) -> Result<Vec<String>> {
 pub(crate) async fn reset_room(ctx: &Ctx<'_>, room: &str) -> Result<()> {
     let names = cli_json(&ctx.cli, "storage.db.users.find({ username: { $regex: '^Bench' } }).then((u) => u.map((x) => x.username))".into()).await?;
     for n in names.as_array().cloned().unwrap_or_default().iter().filter_map(|v| v.as_str()) {
-        cli_run(&ctx.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: 'zeswarm' }} }})", js(n))).await?;
+        cli_run(&ctx.cli, format!("storage.db.users.update({{ username: {} }}, {{ $set: {{ bot: 'test' }} }})", js(n))).await?;
         cli_run(&ctx.cli, format!("bots.removeUser({})", js(n))).await?;
     }
     paused(&ctx.cli, || async {
