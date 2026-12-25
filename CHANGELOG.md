@@ -68,7 +68,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 - Console: every line could come twice, e.g. during a benchmark run; only one connection stays open now.
 - Room view: a selected creep always shows its fatigue, also at 0, so the panel no longer jumps.
-- Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it.
+- Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it or send 0.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
   plays, so the Control tab, Empire, World map and console show it. A click on its room goes
   there. Its base stays after the run until the next one starts.

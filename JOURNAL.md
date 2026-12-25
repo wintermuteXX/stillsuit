@@ -3045,3 +3045,10 @@ For every server, not only the benchmark one.
 - The room view's start had the same gap (nothing seen of it); its starts wait for each other now.
 - Checked: a test with two starts in both orders and a stop in between, clippy, bindings, vitest 66, svelte-check. Not yet
   seen in the app.
+
+## 2026-12-25: A controller's goal was missing again
+
+- **Bug:** a selected controller showed only its progress during a speedrun. The earlier fix takes the goal from the level
+  when the server leaves out `progressTotal`; the benchmark server sent it as 0 (seen in W7N3 at RCL 2), which counted
+  as a goal and was then left out. 0 now counts as not sent. Why the server has 0 there was not looked into.
+- Checked: a test with the values from the server (39k / 45k), vitest 66, svelte-check. Not yet seen in the app.

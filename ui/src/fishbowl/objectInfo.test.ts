@@ -68,6 +68,8 @@ describe('tile cards', () => {
     // As servers send it: without the goal.
     const plain = more({ type: 'controller', level: 2, progress: 3588 });
     expect(plain.rows).toContainEqual(['Progress', '3588 / 45k']);
+    // Or with 0, as seen on the benchmark server.
+    expect(more({ type: 'controller', level: 2, progress: 38959, progressTotal: 0 }).rows).toContainEqual(['Progress', '39k / 45k']);
     expect(c.rows).toContainEqual(['Safe mode cooldown', '500 ticks']);
     expect(c.rows).toContainEqual(['Power', 'enabled']);
   });

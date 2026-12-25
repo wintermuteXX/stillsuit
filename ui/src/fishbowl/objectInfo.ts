@@ -165,7 +165,7 @@ export function describe(o: Obj, users: Users, gameTime: number | null, persona:
     case 'controller':
       if (o.level) rows.push(['Level', String(o.level)]);
       if (o.progress != null && o.level && o.level < 8) {
-        const goal = o.progressTotal ?? LEVEL_POINTS[o.level];
+        const goal = o.progressTotal || LEVEL_POINTS[o.level];
         rows.push(['Progress', goal ? `${n(o.progress)} / ${n(goal)}` : n(o.progress)]);
       }
       if (o.downgradeTime && gameTime) rows.push(['Downgrade in', ticks(o.downgradeTime - t)]);
