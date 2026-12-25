@@ -397,19 +397,8 @@ pub fn tests(extra: &[std::path::PathBuf]) -> Vec<TestInfo> {
             out.push(info(&s));
         }
     }
-    // Benchmarks that shipped before the speedrun took their place: listed as long as there are results.
-    for name in RETIRED {
-        if !out.iter().any(|t| t.name == name) {
-            let results = result_count(name);
-            if results > 0 {
-                out.push(TestInfo { kind: TestKind::Benchmark, with_bot: true, name: name.into(), about: "Shipped before; now a speedrun with that goal".into(), results });
-            }
-        }
-    }
     out
 }
-
-const RETIRED: [&str; 2] = ["rcl2", "rcl4"];
 
 fn result_count(name: &str) -> u32 {
     (scenario::load_reports(name).len() + benchmark::highscores(name).len() + duel::results(name).len()) as u32

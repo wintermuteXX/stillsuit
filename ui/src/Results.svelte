@@ -5,14 +5,16 @@
   import { testRun } from './testRun.svelte';
   import { commands as ipc, type BotSeen, type ResultBoard_Serialize, type ResultMatrix_Serialize, type TestInfo, type TestKind } from './bindings';
 
-  let { kind }: { kind: TestKind } = $props();
+  /** `skip`: tests that have their own place (the speedruns). */
+  let { kind, skip = [] }: { kind: TestKind; skip?: string[] } = $props();
   const own = (() => kind)();
 
   let view = $state<'bot' | 'test'>((localStorage.getItem('stillsuit.scoresView') as 'bot' | 'test') ?? 'test');
   $effect(() => localStorage.setItem('stillsuit.scoresView', view));
 
   let bots = $state<BotSeen[]>([]);
-  let tests = $state<TestInfo[]>([]);
+  let all = $state<TestInfo[]>([]);
+  const tests = $derived(all.filter((t) => t.kind === kind && !skip.includes(t.name)));
   let bot = $state(localStorage.getItem('stillsuit.resultsBot') ?? '');
   let test = $state(localStorage.getItem(`stillsuit.scoresTest.${own}`) ?? '');
   let matrix = $state<ResultMatrix_Serialize | null>(null);
@@ -29,7 +31,7 @@
     try {
       const [b, t] = await Promise.all([ipc.resultsBots(kind), ipc.resultsTests()]);
       bots = b;
-      tests = t.filter((x) => x.kind === kind);
+      all = t;
       if (!bots.some((b) => b.bot === bot)) bot = bots[0]?.bot ?? '';
       if (!tests.some((t) => testKey(t) === test)) test = tests.find((t) => t.results > 0) ? testKey(tests.find((t) => t.results > 0)!) : tests[0] ? testKey(tests[0]) : '';
     } catch (e) {
@@ -58,6 +60,8 @@
     ipc.resultsBoard(name).then((b) => (board = b)).catch((e) => (error = String(e)));
   });
 
+  /** What the bot played; benchmarks: only those listed (not the speedruns, nor tests that are gone). */
+  const played = $derived((matrix?.rows ?? []).filter((r) => kind !== 'benchmark' || tests.some((t) => t.name === r.test)));
   const current = $derived(tests.find((t) => testKey(t) === test));
   const showTest = (kind: TestKind, name: string) => {
     test = `${kind}:${name}`;
@@ -76,7 +80,7 @@
 <div class="results">
   <div class="head">
     <div class="parts" role="tablist" aria-label="Results by">
-      <button role="tab" aria-selected={view === 'test'} class:active={view === 'test'} onclick={() => (view = 'test')}>By {kind === 'duel' ? 'duel' : 'scenario'}</button>
+      <button role="tab" aria-selected={view === 'test'} class:active={view === 'test'} onclick={() => (view = 'test')}>By {kind}</button>
       <button role="tab" aria-selected={view === 'bot'} class:active={view === 'bot'} onclick={() => (view = 'bot')}>By bot</button>
     </div>
     {#if view === 'bot'}
@@ -87,7 +91,7 @@
         </select>
       </label>
     {:else}
-      <label>{kind === 'duel' ? 'Duel' : 'Scenario'}
+      <label>{kind.charAt(0).toUpperCase() + kind.slice(1)}
         <select bind:value={test} disabled={!tests.length}>
           {#each tests as t (testKey(t))}<option value={testKey(t)}>{t.name} ({t.results || 'not run yet'})</option>{/each}
         </select>
@@ -98,13 +102,13 @@
   {#if error}<p class="fail small">{error}</p>{/if}
 
   {#if view === 'bot'}
-    <p class="muted small">Every {kind === 'duel' ? 'duel' : 'scenario'} this bot played, over its newest versions (the git commit of yours, the version of
+    <p class="muted small">Every {kind} this bot played, over its newest versions (the git commit of yours, the version of
       a catalogue bot). A cell: PASS/FAIL, or passed/runs when it ran more than once; and its value where one counts (by default the ticks until the scenario's goal held; lower is better unless the scenario says otherwise).</p>
-    {#if matrix && matrix.rows.length}
+    {#if matrix && played.length}
       <table>
         <thead><tr><th>Test</th>{#each matrix.versions as v, i (v)}<th class="mono">{v}{i === 0 ? ' (newest)' : ''}</th>{/each}</tr></thead>
         <tbody>
-          {#each matrix.rows as r (r.kind + r.test)}
+          {#each played as r (r.kind + r.test)}
             <tr>
               <td><button class="link" onclick={() => showTest(r.kind, r.test)} title="Its board and history">{r.test}</button></td>
               {#each r.cells as c, i (i)}

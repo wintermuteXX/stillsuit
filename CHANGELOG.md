@@ -42,7 +42,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   and a run can be stopped or skipped.
 - **Run tick in the room view:** while a test plays, the room view's menu shows the run's own tick beside the server's game
   tick, which goes on from run to run.
-- **Speedrun highscores:** the best tick of every bot and version for each room level, next to the worldwide ranking.
+- **Speedrun highscores:** the best tick of every bot and version for each room level (**Local ranking**), above the worldwide one.
   Every level counts the moment it is reached, also when the run does not get to its goal. A click on a bot shows its
   extensions, spawn use, CPU per tick and code errors on the way to each level.
 - **Server mods:** Settings → Servers shows the mods of each server, and a new server can be made with mods of your
@@ -57,8 +57,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   `package.json` with the git commit, "0.2.0 (abc1234)", instead of only the commit. Older results keep theirs.
 - **Speedrun, Scenario and Duel are tabs of their own** instead of one Tests tab, each with its Highscores. The log of a
   running test stays when you change the tab, and **Stop** ends it.
-- The benchmarks `rcl2` and `rcl4` are gone: a speedrun with the goal RCL 2 or 4 replaces them. Their old results stay
-  under Speedrun → Highscores.
+- The benchmarks `rcl2` and `rcl4` are gone: a speedrun with the goal RCL 2 or 4 replaces them. Their old results are no longer
+  shown.
 - **Settings → Appearance:** only the tag "shipped" is left to colour; the tags scenario, benchmark and duel are gone.
 - **Benchmarks and duels start cleaner:** your bot plays from the first tick (no helper bot places its spawn), the
   first spawn always goes to the same good place, and invaders are off. New values are therefore not comparable with

@@ -275,13 +275,13 @@ one, a **Test** field appears. The rules, and how to be listed: [SCENARIOS.md](S
 
 ![Speedrun highscores](images/speedrun-highscores.png)
 
-**Highscores:** a row for each bot in each version, with the tick it reached every room level at, the best of all its
+**Highscores:** the **Local ranking** has a row for each bot in each version, with the tick it reached every room level at, the best of all its
 runs. Every level counts the moment it is reached, also when the run is stopped or breaks off later. A click on a level
 ranks by it; the best time of each level is green. A click on a bot shows how it played, for each level: the
 **extensions** standing when it was reached, and since the level before the **spawn use** (share of the time a spawn was
 at work), the **CPU per tick** and the **code errors**. They belong to the run with the best tick. CPU depends on the
-computer, so compare it only between runs on the same one. Below, the worldwide ranking with the place your best run to RCL 5
-would take.
+computer, so compare it only between runs on the same one. Below, the **World ranking** with the place your best run to RCL 5
+would take, and, if you made benchmarks of your own that are no speedrun, their results.
 
 Speedruns and duels run on a separate benchmark server (the server "bench" in Settings → Servers, made when the first
 one needs it), on fresh rooms each run, and need no local profile. To watch one, click its room: the profile "bench" is

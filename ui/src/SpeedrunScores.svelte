@@ -1,7 +1,7 @@
 <script lang="ts">
   // Speedrun → Highscores: every bot's best tick for each room level, and the worldwide ranking.
   import { ago, api, type ScenarioItem } from './api';
-  import { commands as ipc, type LevelRow } from './bindings';
+  import { commands as ipc, type LevelRow, type TestInfo } from './bindings';
   import LevelTable from './LevelTable.svelte';
   import Results from './Results.svelte';
   import WorldRanking from './WorldRanking.svelte';
@@ -15,9 +15,11 @@
   const runs = $derived(items.filter((i) => i.speedrun));
   const item = $derived(runs.find((i) => i.name === chosen) ?? runs[0]);
   api.scenarioList().then((l) => (items = l.filter((i) => i.kind === 'benchmark' && !i.error).sort((a, b) => Number(b.ranked) - Number(a.ranked)))).catch((e) => (error = String(e)));
-  // Benchmarks that are no speedrun: your own, and those that shipped before (their results stay).
-  let others = $state(false);
-  ipc.resultsTests().then((l) => (others = l.some((t) => t.kind === 'benchmark' && t.results && !runs.some((r) => r.name === t.name)))).catch(() => {});
+  // Benchmarks of your own that are no speedrun: this is the only place for their results.
+  let tests = $state<TestInfo[]>([]);
+  const speedruns = $derived(items.filter((i) => i.speedrun).map((i) => i.name));
+  const others = $derived(items.length > 0 && tests.some((t) => t.kind === 'benchmark' && t.results && !speedruns.includes(t.name)));
+  ipc.resultsTests().then((l) => (tests = l)).catch(() => {});
   // Every level counts as soon as it is reached.
   $effect(() => {
     void testRun.levels;
@@ -43,20 +45,22 @@
     <select value={item?.name} onchange={(e) => (chosen = e.currentTarget.value)}>{#each runs as i (i.path)}<option value={i.name}>{i.name}</option>{/each}</select>
   </label>
 {/if}
+{#if loaded}<div class="row"><b class="small">Local ranking</b><span class="muted small">ticks to each room level, best run per bot and version on this computer</span></div>{/if}
 {#if rows.length}
-  <p class="muted small">Ticks from the respawn to each room level: the best of all runs of a bot in one version. Every level counts, also when the run did not get to its goal. Click a bot for its extensions, spawn use, CPU and errors.</p>
+  <p class="muted small">Every level counts, also when the run did not get to its goal. Click a bot for its extensions, spawn use, CPU and errors.</p>
   <div class="wide"><LevelTable rows={lines} noted="Last run" /></div>
 {:else if loaded}<p class="muted small">No speedrun yet. Every room level a bot reaches will stand here.</p>{/if}
 {#if error}<p class="fail small">{error}</p>{/if}
 {#if item?.ranked}<div class="narrow"><WorldRanking ticks={best?.ticks ?? null} player={best?.label ?? ''} /></div>{/if}
 {#if others}
-  <h3>Other benchmarks</h3>
-  <Results kind="benchmark" />
+  <h3>Your own benchmarks</h3>
+  <Results kind="benchmark" skip={speedruns} />
 {/if}
 
 <style>
   .small { font-size: 12.5px; }
   .pick { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
   .wide { overflow-x: auto; }
   .narrow { max-width: 760px; margin-top: 18px; }
   h3 { font-size: 14px; margin: 22px 0 8px; }

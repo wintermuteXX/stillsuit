@@ -3052,3 +3052,13 @@ For every server, not only the benchmark one.
   when the server leaves out `progressTotal`; the benchmark server sent it as 0 (seen in W7N3 at RCL 2), which counted
   as a goal and was then left out. 0 now counts as not sent. Why the server has 0 there was not looked into.
 - Checked: a test with the values from the server (39k / 45k), vitest 66, svelte-check. Not yet seen in the app.
+
+## 2026-12-25: Local ranking, and no old benchmarks in the highscores
+
+- Speedrun → Highscores: the bots' table is called "Local ranking" now, to go with "World ranking" below it.
+- "Other benchmarks" stood there only for results of `rcl2` and `rcl4`, which the speedrun replaced and which ran by
+  other rules. They are no longer listed (`RETIRED` is gone); their files stay on disk.
+- The section stays for benchmarks of your own that are no speedrun, since their results have no other place: "Your own
+  benchmarks", without the speedruns, and only when there are results.
+- Checked: core 186, app 2, vitest 66, clippy, svelte-check; in the mock the page without the section, and with it for a
+  made-up benchmark. The picture in the guide still lacks the new heading.
