@@ -1198,7 +1198,10 @@ fn print_report(r: &scenario::Report) {
         }
     }
     for run in r.runs.iter().filter(|x| !x.splits.is_empty()) {
-        println!("  levels: {}", run.splits.iter().map(|s| format!("RCL {} at {}", s.rcl, s.tick)).collect::<Vec<_>>().join(", "));
+        for s in &run.splits {
+            let stats = s.stats.map(|x| format!("  (extensions {}, spawn use {:.0} %, CPU/tick {:.1}, code errors {})", x.extensions, x.spawn_use * 100.0, x.cpu, x.errors)).unwrap_or_default();
+            println!("  RCL {} at {}{stats}", s.rcl, s.tick);
+        }
     }
     if !r.mods.is_empty() {
         println!("  server mods: {}", r.mods.join(", "));

@@ -867,7 +867,7 @@ pub struct DuelScore {
 /// A run's value: ticks until a stop check held (`score` unset or "ticks"), or a check's value at the end.
 pub fn run_value(sc: &Scenario, ended_by: &str, ticks: u64, checks: &[CheckResult]) -> Option<f64> {
     match sc.score.as_deref() {
-        None | Some("ticks") => ended_by.starts_with("stop").then_some(ticks as f64),
+        None | Some("ticks") => ended_by.starts_with("stop: ").then_some(ticks as f64),
         Some(name) => checks.iter().find(|c| c.name == name).and_then(|c| c.value.as_f64()),
     }
 }
@@ -1785,7 +1785,7 @@ expect = "== 0"
             played: Some(Played { key: "mine:a".into(), label: "a".into(), version: "abc1234".into() }),
             place: Place::Bench,
             opponent: None,
-            runs: vec![RunOutcome { rooms: vec!["W1N1".into()], ok: true, ticks: 10, ended_by: "ticks".into(), value: None, winner: None, seconds: 3, error: None, splits: vec![crate::speedrun::Split { rcl: 2, tick: 9 }] }],
+            runs: vec![RunOutcome { rooms: vec!["W1N1".into()], ok: true, ticks: 10, ended_by: "ticks".into(), value: None, winner: None, seconds: 3, error: None, splits: vec![crate::speedrun::Split { rcl: 2, tick: 9, stats: None }] }],
             value: Some(10.0),
             better: Better::Higher,
             duel: Some(DuelScore { a: 1, b: 0, draws: 1 }),

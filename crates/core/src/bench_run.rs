@@ -257,7 +257,7 @@ pub(crate) async fn run(
                 let checks = check_results(&this, &w.samples, w.last, &w.specs);
                 let mut ticks = w.samples.last().map_or(0, |s| s.tick);
                 // A speedrun ends at the tick its level was reached, not at the sample that saw it.
-                if let Some(s) = splits.last().filter(|_| w.ended_by.starts_with("stop")) {
+                if let Some(s) = splits.last().filter(|_| w.ended_by.starts_with("stop: ")) {
                     ticks = s.tick;
                 }
                 let ok = if sc.duel { w.winner == Some('a') } else { checks.iter().all(|c| c.ok) };

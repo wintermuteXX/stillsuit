@@ -180,6 +180,11 @@ Another room works too, but only W7N3 is compared with the ranking.
 500,000 and 1,200,000 (RCL 8). Runs to different goals share the highscores: a run to RCL 7 has times for RCL 2 to 6 as
 well. RCL 1 is not listed, it is always tick 0.
 
+**On the way to each level** the server also counts, in the run's room: the extensions standing when the level was
+reached, the share of its time a spawn was at work, the CPU per tick (the server's own measure) and code errors. Errors
+are the ones nobody caught plus logged lines with an error's name (`TypeError: …`) or a stack in them, since many bots
+catch and log their errors; a bot that logs only its own words shows none. Runs from before have no such values.
+
 **Saved as it goes:** the report is written anew at every level reached. Stopped (**Stop**, or Ctrl+C on the command
 line) or broken off, a run keeps the levels it reached.
 

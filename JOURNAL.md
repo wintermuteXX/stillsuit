@@ -2995,3 +2995,22 @@ For every server, not only the benchmark one.
   the level table and both other pages. For real, on a separate benchmark server: a run killed hard after RCL 2 kept the
   level (screeps-ts, tick 400), TooAngel ran to the goal RCL 2 (tick 347), and Ctrl+C ended a
   run within seconds, its report kept. Not yet run: a series or Stop in the real app, and a real run past RCL 2.
+
+## 2026-12-25: Speedrun highscores tell how a bot played
+
+- For every level four values, chosen by the user: extensions standing, spawn use, CPU per tick, code errors. A click on a
+  bot opens them under its ticks; they belong to the run with the best tick, not to a mix of runs.
+- The listener on the server that notes the levels counts them each tick (`CLOCK` in speedrun.rs): spawns with something
+  in `spawning`, `lastUsedCpu` of the user, the console channel. It has a new name in the server's storage, so a server
+  that still runs with the old listener is no problem. Each stretch between two levels starts at zero.
+- Code errors are those nobody caught and logged lines with an error's name or stack: screeps-ts and others catch their
+  errors, so counting only the uncaught ones would always say 0.
+- **Bug:** the comparison of two speedruns always said 0 errors, since a bench run hears no console; it adds up the
+  counted ones now, or says "—" for older runs.
+- **Bug:** a run stopped by hand told the tick of its last level as its length ("stopped by you" was taken for a "stop"
+  check that held).
+- Checked: core 183, vitest 66, bindings, clippy, svelte-check, the table in the mock. For real, on a separate server: a
+  copy of screeps-ts that counts for itself and fails on purpose; its counts and the server's were the same (77 of 400
+  ticks spawning, 40 logged and 8 thrown errors to RCL 2; 4 of 254, 26 and 5 to RCL 3, that level set by hand). No run
+  had extensions yet when it reached a level; only the count itself was tried with three put there. TooAngel's 6 % spawn
+  use to RCL 2 is real: its spawn stands idle with full energy.

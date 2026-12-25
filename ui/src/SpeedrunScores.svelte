@@ -44,7 +44,7 @@
   </label>
 {/if}
 {#if rows.length}
-  <p class="muted small">Ticks from the respawn to each room level: the best of all runs of a bot in one version. Every level counts, also when the run did not get to its goal.</p>
+  <p class="muted small">Ticks from the respawn to each room level: the best of all runs of a bot in one version. Every level counts, also when the run did not get to its goal. Click a bot for its extensions, spawn use, CPU and errors.</p>
   <div class="wide"><LevelTable rows={lines} noted="Last run" /></div>
 {:else if loaded}<p class="muted small">No speedrun yet. Every room level a bot reaches will stand here.</p>{/if}
 {#if error}<p class="fail small">{error}</p>{/if}

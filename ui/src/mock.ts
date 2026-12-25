@@ -446,12 +446,12 @@ export function installMock() {
                 { kind: 'duel', test: 'duel-near', cells: [{ runs: 2, passed: 1, best: null, last_ok: true }] },
               ] };
         case 'results_levels': {
-          const l = (...ticks: number[]) => ticks.map((tick, i) => ({ rcl: i + 2, tick }));
+          const l = (...ticks: number[]) => ticks.map((tick, i) => ({ rcl: i + 2, tick, stats: { extensions: [0, 5, 10, 20, 27][i], spawn_use: [0.94, 0.81, 0.66, 0.58, 0.41][i], cpu: 2.1 + i * 1.7, errors: i === 2 ? 3 : 0 } }));
           const m = '@admon-dev/screepsmod-speedrun';
           return [
             { bot: 'bot:tooangel', label: 'TooAngel', version: '1.4.0', levels: l(540, 3120, 6400, 14210, 39800), runs: 2, last: now - 86400, speedrun_mod: m },
             { bot: 'mine:mybot', label: 'mybot', version: 'c09a182', levels: l(612, 2790, 5900, 11740), runs: 3, last: now - 1500, speedrun_mod: m },
-            { bot: 'mine:mybot', label: 'mybot', version: 'b3bccba', levels: l(640, 3300), runs: 1, last: now - 90000, speedrun_mod: 'screepsmod-server-speedrun' },
+            { bot: 'mine:mybot', label: 'mybot', version: 'b3bccba', levels: l(640, 3300).map((x) => ({ ...x, stats: null })), runs: 1, last: now - 90000, speedrun_mod: 'screepsmod-server-speedrun' },
           ];
         }
         case 'scenario_stop':
@@ -924,11 +924,11 @@ export function installMock() {
           mockStop = false;
           const say = (line: string) => emit('scenario-log', { scenario: 'mock', line });
           say(`mock: ${a.bot ?? 'no bot'}, goal ${a.goal ?? 'as named'}, mod ${a.speedrunMod ?? 'as named'}, against ${a.opponent ?? 'nobody'}, restore ${a.restore ?? 'as the scenario says'}`);
-          const splits: { rcl: number; tick: number }[] = [];
+          const splits: { rcl: number; tick: number; stats: null }[] = [];
           for (let rcl = 2; rcl <= (a.goal ?? 2) && !mockStop; rcl++) {
             for (let i = 0; i < 8 && !mockStop; i++) await new Promise((r) => setTimeout(r, 100));
             if (mockStop) break;
-            splits.push({ rcl, tick: 300 * rcl ** 2 });
+            splits.push({ rcl, tick: 300 * rcl ** 2, stats: null });
             say(`RCL ${rcl} at tick ${300 * rcl ** 2}`);
           }
           const last = mockScenarioList().find((x) => x.path === a.path)?.last;

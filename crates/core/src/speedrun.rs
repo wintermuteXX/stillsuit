@@ -26,11 +26,28 @@ const BOARD_URL: &str = "https://www.speedrun.com/api/v1/leaderboards/m1zy3306/c
 pub const BOARD_PAGE: &str = "https://www.speedrun.com/Screeps_World";
 
 /// The tick a room level was reached, counted from the respawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Split {
     pub rcl: u8,
     pub tick: u64,
+    /// None: a run from before these were counted.
+    #[serde(default)]
+    pub stats: Option<LevelStats>,
+}
+
+/// How a bot played on its way from one room level to the next.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LevelStats {
+    /// Extensions standing in the room when the level was reached.
+    pub extensions: u32,
+    /// The share of its time a spawn of the room was at work, 0 to 1.
+    pub spawn_use: f64,
+    /// CPU a tick, as the server measured it (whole milliseconds a tick, so it depends on the computer).
+    pub cpu: f64,
+    /// Errors nobody caught, and those the bot caught and logged.
+    pub errors: u32,
 }
 
 // ---- the world ranking ----
@@ -199,23 +216,58 @@ pub(crate) async fn start_clock(cli: &Arc<ServerCli>, room: &str) -> Result<u64>
         .ok_or_else(|| Error::Command("the server did not say its game time".into()))?;
     let room = js(room);
     cli_run(cli, format!("storage.db['rooms.objects'].update({{ room: {room}, type: 'controller' }}, {{ $set: {{ safeMode: {} }} }})", now + 20000)).await?;
-    // One listener for good, one run at a time: it reads what the last start_clock set.
-    cli_run(
-        cli,
-        format!(
-            "(() => {{ const first = !storage.stillsuitRun; storage.stillsuitRun = {{ room: {room}, start: {now}, level: 1, splits: [] }}; \
-             if (first) storage.pubsub.subscribe(storage.pubsub.keys.ROOMS_DONE, (time) => {{ const run = storage.stillsuitRun; \
-             storage.db['rooms.objects'].findOne({{ room: run.room, type: 'controller' }}).then((c) => {{ \
-             if (c && c.level > run.level) {{ run.level = c.level; run.splits.push({{ rcl: c.level, tick: parseInt(time) - run.start }}); }} }}); }}); return 'OK'; }})()"
-        ),
-    )
-    .await?;
+    cli_run(cli, format!("({CLOCK})({room}, {now}, {})", js(LOGGED_ERROR))).await?;
     Ok(now)
 }
 
+/// A logged line that tells of an error the bot caught itself: an error's name or a stack ("at x (main:1:2)").
+const LOGGED_ERROR: &str = r"\b(Type|Reference|Range|Syntax|URI|Eval)?Error: |\n\s*at .*:\d+";
+
+/// Runs in the server's console process: one listener for good, one run at a time; it reads what the last call set.
+/// Per tick: the CPU the server measured and which spawns work. What is counted belongs to the stretch since the last
+/// level and starts anew with each.
+const CLOCK: &str = r#"(room, start, logged) => {
+    const before = storage.stillsuitSpeedrun, zero = { ticks: 0, cpu: 0, spawns: 0, busy: 0, errors: 0 };
+    const run = storage.stillsuitSpeedrun = { room, start, level: 1, splits: [], logged: new RegExp(logged), now: Object.assign({}, zero), heard: before ? before.heard : {} };
+    const objects = storage.db['rooms.objects'];
+    if (!before) storage.pubsub.subscribe(storage.pubsub.keys.ROOMS_DONE, (time) => {
+        const run = storage.stillsuitSpeedrun;
+        if (!run.user) return;
+        Promise.all([
+            objects.findOne({ room: run.room, type: 'controller' }),
+            objects.find({ room: run.room, type: 'spawn' }),
+            objects.count({ room: run.room, type: 'extension' }),
+            storage.db.users.findOne({ _id: run.user }),
+        ]).then(([c, spawns, extensions, user]) => {
+            const n = run.now;
+            n.ticks++;
+            n.cpu += user && user.lastUsedCpu || 0;
+            n.spawns += spawns.length;
+            n.busy += spawns.filter((s) => s.spawning).length;
+            if (!c || c.level <= run.level) return;
+            run.level = c.level;
+            run.splits.push({ rcl: c.level, tick: parseInt(time) - run.start, stats: { extensions, spawn_use: n.spawns ? n.busy / n.spawns : 0, cpu: n.cpu / n.ticks, errors: n.errors } });
+            run.now = Object.assign({}, zero);
+        }).catch(() => {});
+    });
+    return objects.findOne({ room, type: 'controller' }).then((c) => {
+        const id = run.user = c.user;
+        if (run.heard[id]) return 'OK';
+        run.heard[id] = true;
+        storage.pubsub.subscribe('user:' + id + '/console', (data) => {
+            const run = storage.stillsuitSpeedrun;
+            if (run.user !== id) return;
+            const said = JSON.parse(data);
+            if (said.error) run.now.errors++;
+            if (said.messages) run.now.errors += (said.messages.log || []).filter((l) => run.logged.test(l)).length;
+        });
+        return 'OK';
+    });
+}"#;
+
 /// The levels noted so far.
 pub(crate) async fn splits(cli: &Arc<ServerCli>) -> Result<Vec<Split>> {
-    let v = cli_json(cli, "storage.stillsuitRun ? storage.stillsuitRun.splits : []".into()).await?;
+    let v = cli_json(cli, "storage.stillsuitSpeedrun ? storage.stillsuitSpeedrun.splits : []".into()).await?;
     serde_json::from_value(v).map_err(|e| Error::Command(format!("the levels of the run: {e}")))
 }
 
@@ -241,6 +293,19 @@ mod tests {
         assert_eq!((b[1].player.as_str(), b[1].ticks, b[1].url.clone()), ("Tigga", 12944, None));
         assert_eq!((place_of(&b, 8000), place_of(&b, 8918), place_of(&b, 9000), place_of(&b, 20000)), (1, 1, 2, 3));
         assert!(parse_board(&json!({ "status": 404 })).is_empty());
+    }
+
+    #[test]
+    fn errors_a_bot_logs_itself() {
+        let re = regex::Regex::new(LOGGED_ERROR).unwrap();
+        for l in ["TypeError: x is undefined", "[kernel] Error: no path", "creep failed\n    at run (main:12:5)"] {
+            assert!(re.is_match(l), "{l}");
+        }
+        for l in ["W7N3: spawned harvester", "errors: 0", "no errors", "meet at 12:30"] {
+            assert!(!re.is_match(l), "{l}");
+        }
+        let old: Split = serde_json::from_value(json!({ "rcl": 2, "tick": 400 })).unwrap();
+        assert_eq!(old.stats, None);
     }
 
     #[test]

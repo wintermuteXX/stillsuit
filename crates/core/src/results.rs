@@ -343,7 +343,9 @@ pub fn levels(reports: &[Report]) -> Vec<LevelRow> {
             row.last = row.last.max(r.started);
             for s in &run.splits {
                 match row.levels.iter_mut().find(|l| l.rcl == s.rcl) {
-                    Some(l) => l.tick = l.tick.min(s.tick),
+                    // The whole split: what is told of a level belongs to the run that was fastest to it.
+                    Some(l) if s.tick < l.tick => *l = *s,
+                    Some(_) => {}
                     None => row.levels.push(*s),
                 }
             }

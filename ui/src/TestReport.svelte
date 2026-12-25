@@ -6,7 +6,11 @@
   let { reports }: { reports: ScenarioReport[] } = $props();
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
   const commit = (r: ScenarioReport) => (r.played ? r.played.version : r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—'));
-  const errorCount = (r: ScenarioReport) => r.events.filter((e) => e.kind === 'error').length;
+  /** A bench run hears no console of yours; a speedrun counts errors per level. */
+  const errorCount = (r: ScenarioReport) => {
+    const s = splitsOf(r);
+    return s.length ? (s.every((x) => x.stats) ? num(s.reduce((n, x) => n + x.stats!.errors, 0)) : '—') : r.events.filter((e) => e.kind === 'error').length;
+  };
 </script>
 
 {#if reports.length}

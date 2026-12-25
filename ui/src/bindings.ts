@@ -1069,7 +1069,7 @@ export type LevelRow_Deserialize = {
 	bot?: string | null,
 	label: string,
 	version: string,
-	levels: Split[],
+	levels: Split_Deserialize[],
 	runs: number,
 	/**  Unix seconds of its newest run. */
 	last: number,
@@ -1085,12 +1085,24 @@ export type LevelRow_Serialize = {
 	bot: string | null,
 	label: string,
 	version: string,
-	levels: Split[],
+	levels: Split_Serialize[],
 	runs: number,
 	/**  Unix seconds of its newest run. */
 	last: number,
 	/**  The speedrun mod it played with; runs with another one are a row of their own. */
 	speedrun_mod: string | null,
+};
+
+/**  How a bot played on its way from one room level to the next. */
+export type LevelStats = {
+	/**  Extensions standing in the room when the level was reached. */
+	extensions: number,
+	/**  The share of its time a spawn of the room was at work, 0 to 1. */
+	spawn_use: number,
+	/**  CPU a tick, as the server measured it (whole milliseconds a tick, so it depends on the computer). */
+	cpu: number,
+	/**  Errors nobody caught, and those the bot caught and logged. */
+	errors: number,
 };
 
 export type Link = Link_Serialize | Link_Deserialize;
@@ -2098,7 +2110,7 @@ export type RunOutcome_Deserialize = {
 	seconds: number,
 	error?: string | null,
 	/**  Speedruns: the tick every room level was reached. */
-	splits?: Split[],
+	splits?: Split_Deserialize[],
 };
 
 /**  One run of a scenario. */
@@ -2114,7 +2126,7 @@ export type RunOutcome_Serialize = {
 	seconds: number,
 	error: string | null,
 	/**  Speedruns: the tick every room level was reached. */
-	splits: Split[],
+	splits: Split_Serialize[],
 };
 
 export type Sample = {
@@ -2344,9 +2356,22 @@ export type Snapshots = {
 export type Source = "console" | "bot" | "game" | "server";
 
 /**  The tick a room level was reached, counted from the respawn. */
-export type Split = {
+export type Split = Split_Serialize | Split_Deserialize;
+
+/**  The tick a room level was reached, counted from the respawn. */
+export type Split_Deserialize = {
 	rcl: number,
 	tick: number,
+	/**  None: a run from before these were counted. */
+	stats?: LevelStats | null,
+};
+
+/**  The tick a room level was reached, counted from the respawn. */
+export type Split_Serialize = {
+	rcl: number,
+	tick: number,
+	/**  None: a run from before these were counted. */
+	stats: LevelStats | null,
 };
 
 /**  One season's result of one player. */

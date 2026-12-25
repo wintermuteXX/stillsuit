@@ -41,7 +41,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   to 8; RCL 5 is ranked worldwide on speedrun.com). It counts the ticks exactly. Several bots can play one after another,
   and a run can be stopped or skipped.
 - **Speedrun highscores:** the best tick of every bot and version for each room level, next to the worldwide ranking.
-  Every level counts the moment it is reached, also when the run does not get to its goal.
+  Every level counts the moment it is reached, also when the run does not get to its goal. A click on a bot shows its
+  extensions, spawn use, CPU per tick and code errors on the way to each level.
 - **Server mods:** Settings → Servers shows the mods of each server, and a new server can be made with mods of your
   choice: the active ones from the Links tab, older ones, or any by its npm name. Benchmarks and duels name the mods
   they play with (`mods = […]`), and each result keeps them.
