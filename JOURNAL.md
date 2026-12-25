@@ -3014,3 +3014,11 @@ For every server, not only the benchmark one.
   ticks spawning, 40 logged and 8 thrown errors to RCL 2; 4 of 254, 26 and 5 to RCL 3, that level set by hand). No run
   had extensions yet when it reached a level; only the count itself was tried with three put there. TooAngel's 6 % spawn
   use to RCL 2 is real: its spawn stands idle with full energy.
+
+## 2026-12-25: The version of your own bot in results
+
+- Own bots showed only the git commit. Now `mybots::code` puts the version of the nearest `package.json` at or above the
+  code folder in front, "0.2.0 (abc1234)": not above the git repository, without one at most one folder up. A
+  `package.json` without a version (`{"type": "commonjs"}` beside the built code) does not count. Boards, highscores and
+  reports take it from there; results from before keep their commit, so the same code shows as two rows once.
+- Checked: core 185, clippy. Not yet seen in the app.

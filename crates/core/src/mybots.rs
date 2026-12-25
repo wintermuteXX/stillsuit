@@ -199,11 +199,43 @@ pub struct Code {
     pub bytes: usize,
     /// How it is shown: the bot's name, or the catalogue entry's name.
     pub label: String,
-    /// What version: the git commit of your bot (`abc1234`, `+` when changed), or the catalogue bot's version.
+    /// What version: of your bot the one in its `package.json` and the git commit (see [`own_version`]), or the
+    /// catalogue bot's version.
     pub version: String,
     pub git: Option<GitInfo>,
     /// Your bot (its own code), not one from the catalogue.
     pub mine: bool,
+}
+
+/// The version of your bot as results show it: `0.2.0 (abc1234)`, `+` after the commit when files are changed; without
+/// a version in `package.json` only the commit, without git only the version.
+fn own_version(package: Option<&str>, git: Option<&GitInfo>) -> String {
+    let commit = git.map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" }));
+    match (package, commit) {
+        (Some(v), Some(c)) => format!("{v} ({c})"),
+        (Some(v), None) => v.to_string(),
+        (None, Some(c)) => c,
+        (None, None) => "no git".into(),
+    }
+}
+
+/// `version` of the nearest `package.json` at or above the code folder, not above its git repository (without one,
+/// only the folder and its parent: a `package.json` further up belongs to something else).
+fn package_version(dir: &Path) -> Option<String> {
+    let root = deploy::repo_root(dir);
+    for (i, d) in dir.ancestors().enumerate() {
+        if let Ok(text) = std::fs::read_to_string(d.join("package.json")) {
+            // One without a version (`{"type": "commonjs"}` beside the built code) does not count
+            let v: Value = serde_json::from_str(&text).unwrap_or_default();
+            if let Some(v) = v["version"].as_str().map(str::trim).filter(|v| !v.is_empty()) {
+                return Some(v.to_string());
+            }
+        }
+        if root.as_deref().map_or(i >= 1, |r| r == d) {
+            break;
+        }
+    }
+    None
 }
 
 /// Builds (your bot, when it has a build command) and collects a bot's code. `log` gets the build step.
@@ -218,7 +250,7 @@ pub async fn code(bot: &BotRef, log: &mut (dyn FnMut(&str) + Send)) -> Result<Co
             }
             let bundle = deploy::collect(&b.dir)?;
             let git = deploy::git_info(&b.dir);
-            let version = git.as_ref().map(|g| format!("{}{}", g.commit, if g.dirty { "+" } else { "" })).unwrap_or_else(|| "no git".into());
+            let version = own_version(package_version(&b.dir).as_deref(), git.as_ref());
             Ok(Code { modules: bundle.modules, bytes: bundle.bytes, label: name.clone(), version, git, mine: true })
         }
         BotRef::Catalogue(id) => {
@@ -242,6 +274,31 @@ mod tests {
         assert_eq!(BotRef::parse("overmind").unwrap(), BotRef::Catalogue("overmind".into()));
         assert!(BotRef::parse("mine:bad name").is_err());
         assert_eq!(BotRef::Mine("x".into()).key(), "mine:x");
+    }
+
+    #[test]
+    fn own_versions() {
+        let git = |dirty| GitInfo { commit: "abc1234".into(), subject: String::new(), dirty };
+        assert_eq!(own_version(Some("0.2.0"), Some(&git(false))), "0.2.0 (abc1234)");
+        assert_eq!(own_version(Some("0.2.0"), Some(&git(true))), "0.2.0 (abc1234+)");
+        assert_eq!(own_version(None, Some(&git(true))), "abc1234+");
+        assert_eq!(own_version(Some("0.2.0"), None), "0.2.0");
+        assert_eq!(own_version(None, None), "no git");
+    }
+
+    #[test]
+    fn package_versions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dist = tmp.path().join("bot").join("dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        assert_eq!(package_version(&dist), None);
+        // Two folders up without git: not this bot's
+        std::fs::write(tmp.path().join("package.json"), r#"{"version":"9.9.9"}"#).unwrap();
+        assert_eq!(package_version(&dist), None);
+        std::fs::write(tmp.path().join("bot").join("package.json"), r#"{"name":"b","version":"0.2.0"}"#).unwrap();
+        assert_eq!(package_version(&dist).as_deref(), Some("0.2.0"));
+        std::fs::write(dist.join("package.json"), r#"{"type":"commonjs"}"#).unwrap();
+        assert_eq!(package_version(&dist).as_deref(), Some("0.2.0"));
     }
 
     #[test]

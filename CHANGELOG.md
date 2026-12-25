@@ -51,6 +51,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Your bot's version number in results:** boards, highscores and reports show the version from your bot's
+  `package.json` with the git commit, "0.2.0 (abc1234)", instead of only the commit. Older results keep theirs.
 - **Speedrun, Scenario and Duel are tabs of their own** instead of one Tests tab, each with its Highscores. The log of a
   running test stays when you change the tab, and **Stop** ends it.
 - The benchmarks `rcl2` and `rcl4` are gone: a speedrun with the goal RCL 2 or 4 replaces them. Their old results stay

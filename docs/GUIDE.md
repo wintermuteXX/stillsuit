@@ -314,8 +314,8 @@ runs. Speedruns, scenarios and duels are the same kind of file; which tab shows 
 *By scenario* (*By duel*): pick one; its board ranks the bots and versions (pass rate first, then the value: by default
 the ticks until a `stop` check held, the median when a test runs several times; lower is better unless the scenario says
 otherwise; in a duel, "passed" is "won the duel"), and its history lists every result, newest first. *By bot*: pick a
-bot; each test it ran is a row, its newest versions are the columns (the git commit of yours, the version of a catalogue
-bot), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot shows at a
+bot; each test it ran is a row, its newest versions are the columns (of yours the one in its `package.json`
+and the git commit, `0.2.0 (abc1234)`; without one, the commit; of a catalogue bot its version), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot shows at a
 glance. A click on a test or a bot switches between the two. Runs from before results kept the bot show with the name
 they kept, but not under *By bot*.
 

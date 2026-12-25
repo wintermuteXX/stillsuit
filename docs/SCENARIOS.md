@@ -81,8 +81,8 @@ Change your code, run it again, then compare the last two runs:
 stillsuit scenario compare smoke
 ```
 
-A result belongs to the bot that played it: each report keeps the bot and its version (the git commit of yours,
-the version of a catalogue bot). `--bot mine:<name>` or `--bot bot:<id>` on `report` and `compare` takes only that
+A result belongs to the bot that played it: each report keeps the bot and its version (of yours the one in its
+`package.json` and the git commit, `0.2.0 (abc1234)`; without one, the commit; of a catalogue bot its version). `--bot mine:<name>` or `--bot bot:<id>` on `report` and `compare` takes only that
 bot's runs, so `compare --bot mine:mybot` puts two versions of your bot side by side. In the app the list shows the
 last result of the bot picked above it ("PASS · mybot c09a182"); scenarios where no bot plays show their last run.
 
