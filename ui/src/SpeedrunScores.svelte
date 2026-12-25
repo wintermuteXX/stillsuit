@@ -45,13 +45,19 @@
     <select value={item?.name} onchange={(e) => (chosen = e.currentTarget.value)}>{#each runs as i (i.path)}<option value={i.name}>{i.name}</option>{/each}</select>
   </label>
 {/if}
-{#if loaded}<div class="row"><b class="small">Local ranking</b><span class="muted small">ticks to each room level, best run per bot and version on this computer</span></div>{/if}
-{#if rows.length}
-  <p class="muted small">Every level counts, also when the run did not get to its goal. Click a bot for its extensions, spawn use, CPU and errors.</p>
-  <div class="wide"><LevelTable rows={lines} noted="Last run" /></div>
-{:else if loaded}<p class="muted small">No speedrun yet. Every room level a bot reaches will stand here.</p>{/if}
+<div class="rankings">
+{#if loaded}
+  <div class="card">
+    <div class="row"><b class="small">Local ranking</b><span class="muted small">ticks to each room level, best run per bot and version on this computer</span></div>
+    {#if rows.length}
+      <p class="muted small">Every level counts, also when the run did not get to its goal. Click a bot for its extensions, spawn use, CPU and errors.</p>
+      <div class="wide"><LevelTable rows={lines} noted="Last run" /></div>
+    {:else}<p class="muted small">No speedrun yet. Every room level a bot reaches will stand here.</p>{/if}
+  </div>
+{/if}
 {#if error}<p class="fail small">{error}</p>{/if}
-{#if item?.ranked}<div class="narrow"><WorldRanking ticks={best?.ticks ?? null} player={best?.label ?? ''} /></div>{/if}
+{#if item?.ranked}<WorldRanking ticks={best?.ticks ?? null} player={best?.label ?? ''} />{/if}
+</div>
 {#if others}
   <h3>Your own benchmarks</h3>
   <Results kind="benchmark" skip={speedruns} />
@@ -61,7 +67,11 @@
   .small { font-size: 12.5px; }
   .pick { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
   .row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  /* Both as wide as the local table needs. */
+  .rankings { width: fit-content; min-width: min(760px, 100%); max-width: 100%; }
+  /* As the world ranking below (WorldRanking.svelte). */
+  .card { margin-top: 12px; padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+  .card .small { font-size: 12px; margin: 2px 0 0; }
   .wide { overflow-x: auto; }
-  .narrow { max-width: 760px; margin-top: 18px; }
   h3 { font-size: 14px; margin: 22px 0 8px; }
 </style>

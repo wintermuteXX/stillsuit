@@ -3060,5 +3060,7 @@ For every server, not only the benchmark one.
   other rules. They are no longer listed (`RETIRED` is gone); their files stay on disk.
 - The section stays for benchmarks of your own that are no speedrun, since their results have no other place: "Your own
   benchmarks", without the speedruns, and only when there are results.
+- Local ranking stands in a box like World ranking; both are as wide as the local table needs, at least 760 px, and
+  shrink with the window.
 - Checked: core 186, app 2, vitest 66, clippy, svelte-check; in the mock the page without the section, and with it for a
   made-up benchmark. The picture in the guide still lacks the new heading.
