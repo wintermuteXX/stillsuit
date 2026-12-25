@@ -3033,3 +3033,15 @@ For every server, not only the benchmark one.
   on the server the run plays on. The server's clock is not set back: other stored data may hang on it.
 - Checked: core 186, vitest 66, bindings, clippy, svelte-check; in the mock the line comes with the run and goes with it.
   Not yet seen in the app with a real run.
+
+## 2026-12-25: Console lines came twice
+
+- **Bug:** during a speedrun the console showed every line twice. The app had two console connections to the server open
+  (same bytes received on both, three looks in a row). `console_start` ended the old one first and noted the new one only
+  after login and connecting: of two starts at once both connected, and the one not noted ran on until the app closed.
+  What asked twice was not traced; the new login at a run's start is likely. It also doubled bot events and CPU samples,
+  not the speedrun's own counts, which the server keeps.
+- Fix: `Newest` in main.rs numbers the starts; one overtaken by a newer start or a stop ends at once.
+- The room view's start had the same gap (nothing seen of it); its starts wait for each other now.
+- Checked: a test with two starts in both orders and a stop in between, clippy, bindings, vitest 66, svelte-check. Not yet
+  seen in the app.

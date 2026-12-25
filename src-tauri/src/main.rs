@@ -58,7 +58,34 @@ const WATCH_EVERY: Duration = Duration::from_secs(15);
 struct AppState {
     /// Signed-in sessions per profile, reused so the server does not see a login every poll.
     sessions: Mutex<HashMap<String, Arc<Session>>>,
-    console: Mutex<Option<JoinHandle<()>>>,
+    console: Newest,
+}
+
+/// One background task at a time, the one asked for last. Starting takes a while (login, connecting): a start that is
+/// overtaken by a newer one or by a stop meanwhile ends at once, instead of going on beside it.
+#[derive(Default)]
+struct Newest(std::sync::Mutex<(u64, Option<JoinHandle<()>>)>);
+
+impl Newest {
+    /// Ends the running task and makes every start still under way void. The number is for [`Newest::keep`].
+    fn begin(&self) -> u64 {
+        let mut now = self.0.lock().unwrap();
+        now.0 += 1;
+        if let Some(h) = now.1.take() {
+            h.abort();
+        }
+        now.0
+    }
+
+    /// Keeps the task of the start with this number; ends it if that start was overtaken.
+    fn keep(&self, start: u64, task: JoinHandle<()>) {
+        let mut now = self.0.lock().unwrap();
+        if now.0 == start {
+            now.1 = Some(task);
+        } else {
+            task.abort();
+        }
+    }
 }
 
 type CmdResult<T> = Result<T, String>;
@@ -367,9 +394,7 @@ struct ConsoleEvent {
 #[tauri::command]
 #[specta::specta]
 async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<String> {
-    if let Some(h) = state.console.lock().await.take() {
-        h.abort();
-    }
+    let start = state.console.begin();
     let (name, p) = profile(Some(&name))?;
     let sess = session(&state, &name, &p, true).await?;
     let me = sess.me().await.map_err(err)?;
@@ -399,7 +424,7 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
             }
         }
     });
-    *state.console.lock().await = Some(handle);
+    state.console.keep(start, handle);
     Ok(me.username)
 }
 
@@ -413,9 +438,7 @@ struct BotEvent {
 
 #[specta::specta]
 async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
-    if let Some(h) = state.console.lock().await.take() {
-        h.abort();
-    }
+    state.console.begin();
     Ok(())
 }
 
@@ -1165,5 +1188,47 @@ mod bindings {
             let old = std::fs::read_to_string(&path).unwrap_or_default();
             assert!(old == now, "ui/src/bindings.ts is out of date: STILLSUIT_WRITE_BINDINGS=1 cargo test -p stillsuit-app bindings");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether the task is gone: aborting drops what it holds.
+    fn task() -> (JoinHandle<()>, std::sync::Weak<()>) {
+        let held = Arc::new(());
+        let alive = Arc::downgrade(&held);
+        let h = async_runtime::spawn(async move {
+            let _held = held;
+            std::future::pending::<()>().await
+        });
+        (h, alive)
+    }
+
+    fn gone(alive: &std::sync::Weak<()>) -> bool {
+        (0..200).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            alive.strong_count() == 0
+        })
+    }
+
+    #[test]
+    fn two_starts_at_once_leave_one_console() {
+        let console = Newest::default();
+        let (first, second) = (console.begin(), console.begin());
+        let ((a, a_alive), (b, b_alive)) = (task(), task());
+        // The older one may be ready first or last.
+        console.keep(second, b);
+        console.keep(first, a);
+        assert!(gone(&a_alive));
+        assert_eq!(b_alive.strong_count(), 1);
+        // A stop while a start is under way.
+        let third = console.begin();
+        assert!(gone(&b_alive));
+        console.begin();
+        let (c, c_alive) = task();
+        console.keep(third, c);
+        assert!(gone(&c_alive));
     }
 }

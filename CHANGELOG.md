@@ -66,6 +66,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- Console: every line could come twice, e.g. during a benchmark run; only one connection stays open now.
 - Room view: a selected creep always shows its fatigue, also at 0, so the panel no longer jumps.
 - Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that

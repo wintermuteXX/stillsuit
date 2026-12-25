@@ -48,6 +48,8 @@ pub struct RoomOwner {
 
 pub struct Fishbowl {
     running: Mutex<Option<Running>>,
+    /// Held while starting, so that of two starts at once the later one replaces the earlier one.
+    starting: Mutex<()>,
     pub chooser: Arc<StdMutex<Chooser>>,
     /// Server URL of the running profile, for the badge scheme.
     pub host: Arc<StdMutex<Option<String>>>,
@@ -71,6 +73,7 @@ impl Default for Fishbowl {
         let cfg = FishbowlConfig::default();
         Fishbowl {
             running: Mutex::new(None),
+            starting: Mutex::new(()),
             chooser: Arc::new(StdMutex::new(Chooser::default())),
             host: Arc::new(StdMutex::new(None)),
             player: StdMutex::new(None),
@@ -338,6 +341,7 @@ impl Fishbowl {
 
     /// Starts on profile `name` (the default one without), on `shard` (MMO; without it the profile's start shard).
     pub async fn start(&self, app: &AppHandle, name: Option<&str>, shard: Option<&str>) -> Result<String, String> {
+        let _starting = self.starting.lock().await;
         self.stop().await;
         let profiles = Profiles::load().map_err(|e| e.to_string())?;
         let (name, profile) = profiles.resolve(name).map_err(|e| e.to_string())?;
