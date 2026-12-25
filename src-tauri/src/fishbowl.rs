@@ -99,6 +99,8 @@ pub struct RoomUpdate {
     pub objects: Vec<serde_json::Value>,
     pub users: serde_json::Map<String, serde_json::Value>,
     pub game_time: Option<u64>,
+    /// While a test plays on this server: the game tick it counts from.
+    pub run_start: Option<u64>,
     /// RoomVisuals of the last tick, one JSON object per line.
     pub visual: String,
 }
@@ -548,7 +550,7 @@ async fn feed_loop(
             Step::Frame(Some(RoomFrame::Data { room, data })) => {
                 if let Some(st) = state.as_mut().filter(|s| s.room == room) {
                     st.apply(&data);
-                    emit_state(&app, st);
+                    emit_state(&app, &name, st);
                 }
                 None
             }
@@ -589,7 +591,7 @@ async fn feed_loop(
                             .map(|a| a.iter().filter_map(|o| Some((o["_id"].as_str()?.to_string(), o.clone()))).collect())
                             .unwrap_or_default();
                         st.apply(&serde_json::json!({ "users": v["users"] }));
-                        emit_state(&app, st);
+                        emit_state(&app, &name, st);
                     }
                 }
                 None
@@ -610,11 +612,18 @@ async fn feed_loop(
     }
 }
 
-fn emit_state(app: &AppHandle, st: &RoomState) {
+fn emit_state(app: &AppHandle, profile: &str, st: &RoomState) {
     let _ = app.emit_to(
         "fishbowl",
         "fishbowl-state",
-        RoomUpdate { room: st.room.clone(), objects: st.objects_list(), users: st.users.clone(), game_time: st.game_time, visual: st.visual.clone() },
+        RoomUpdate {
+            room: st.room.clone(),
+            objects: st.objects_list(),
+            users: st.users.clone(),
+            game_time: st.game_time,
+            run_start: stillsuit_core::scenario::run_start(profile),
+            visual: st.visual.clone(),
+        },
     );
 }
 

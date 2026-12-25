@@ -62,6 +62,8 @@
 .roomview select:hover { border-color: #4a505a; }
 .roomview option, .roomview optgroup { background: #1d2026; color: #e3e5e8; }
 .roomview .reason:empty { display: none; }
+.roomview .ticks { color: var(--rv-muted); font-variant-numeric: tabular-nums; }
+.roomview .ticks b { color: var(--rv-accent); font-weight: 600; }
 /* Jump to, Map and Lock share a row; the list takes what the buttons leave. */
 .roomview select.picker { flex: 1; min-width: 0; max-width: none; }
 .roomview button[aria-pressed='true'] { border-color: var(--rv-accent); color: var(--rv-accent); }

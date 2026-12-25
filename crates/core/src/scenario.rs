@@ -921,6 +921,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) session: Option<&'a Session>,
     pub(crate) cli: Arc<ServerCli>,
     pub(crate) me_id: String,
+    /// The profile whose server the run plays on.
+    pub(crate) profile: String,
     pub(crate) user_ids: Mutex<HashMap<String, Option<String>>>,
     /// The caller holds the simulation paused while players are made (speedruns: no tick before the bot's own code).
     pub(crate) held: bool,
@@ -1203,6 +1205,28 @@ pub(crate) fn stopped() -> bool {
 /// What a run ended by [`stop`] says it ended by.
 pub const STOPPED: &str = "stopped by you";
 
+/// The run going on in this process: its profile and the game tick it counts from.
+static RUN_START: Mutex<Option<(String, u64)>> = Mutex::new(None);
+
+/// The game tick the run going on on this profile's server counts its ticks from, if one plays.
+pub fn run_start(profile: &str) -> Option<u64> {
+    RUN_START.lock().unwrap().as_ref().filter(|(p, _)| p == profile).map(|(_, t)| *t)
+}
+
+/// Tells [`run_start`] of a run until it is dropped, however the run ends.
+struct Counting;
+impl Counting {
+    fn from(profile: &str, tick: u64) -> Self {
+        *RUN_START.lock().unwrap() = Some((profile.to_string(), tick));
+        Self
+    }
+}
+impl Drop for Counting {
+    fn drop(&mut self) {
+        *RUN_START.lock().unwrap() = None;
+    }
+}
+
 /// Ticks a speedrun to each room level may take (from RCL 2 on): room for a slow bot, but not for one that is stuck.
 const GOAL_TICKS: [u64; 7] = [5_000, 20_000, 40_000, 80_000, 200_000, 500_000, 1_200_000];
 
@@ -1260,6 +1284,7 @@ pub(crate) async fn watch(
         Some(t) => t,
         None => game_time().await?,
     };
+    let _counting = Counting::from(&ctx.profile, t0);
     let clock = Instant::now();
     let deadline = clock + Duration::from_secs(sc.ticks * 5 + 300);
     let specs: Vec<Expect> = sc.checks.iter().map(|c| parse_expect(&c.expect)).collect::<Result<_>>()?;
@@ -1446,6 +1471,7 @@ pub async fn run(
         session: Some(&session),
         cli: Arc::new(ServerCli::for_profile(name, profile)?),
         me_id: me.id.clone(),
+        profile: name.to_string(),
         user_ids: Mutex::new(HashMap::new()),
         held: false,
         follow: None,
@@ -1721,6 +1747,15 @@ name = "errors"
 errors = true
 expect = "== 0"
 "#;
+
+    #[test]
+    fn a_run_tells_its_start_while_it_plays() {
+        let run = Counting::from("bench-x", 54073);
+        assert_eq!(run_start("bench-x"), Some(54073));
+        assert_eq!(run_start("local"), None);
+        drop(run);
+        assert_eq!(run_start("bench-x"), None);
+    }
 
     #[test]
     fn parse_example() {

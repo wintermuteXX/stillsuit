@@ -419,6 +419,8 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   other structures), or let your bot say it ([VOICE.md](VOICE.md#messages-from-your-bot)).
 - **The window:** `F` fullscreen; the STILLSUIT button (or `S`) leaves fullscreen and brings the main window back.
 - `V` switches your RoomVisuals, `P` the creep personalities, `D` shows the frame rate.
+- **Run tick:** while a speedrun, scenario or duel started in the app plays on the server shown, the menu shows the run's
+  own tick (as in its log and the highscores) beside the server's game tick, which goes on from run to run.
 
 In the Control tab, click into the room view first so it gets the keys. Every key also has a button in the view's
 menu: in the Control tab in the sidebar on the right ("Room view"), in the room view window at the top left.

@@ -40,6 +40,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **Speedrun:** plays the community's speedrun with your bot: a fresh respawn in W7N3 to a room level of your choice (RCL 2
   to 8; RCL 5 is ranked worldwide on speedrun.com). It counts the ticks exactly. Several bots can play one after another,
   and a run can be stopped or skipped.
+- **Run tick in the room view:** while a test plays, the room view's menu shows the run's own tick beside the server's game
+  tick, which goes on from run to run.
 - **Speedrun highscores:** the best tick of every bot and version for each room level, next to the worldwide ranking.
   Every level counts the moment it is reached, also when the run does not get to its goal. A click on a bot shows its
   extensions, spawn use, CPU per tick and code errors on the way to each level.

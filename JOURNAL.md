@@ -3022,3 +3022,14 @@ For every server, not only the benchmark one.
   `package.json` without a version (`{"type": "commonjs"}` beside the built code) does not count. Boards, highscores and
   reports take it from there; results from before keep their commit, so the same code shows as two rows once.
 - Checked: core 185, clippy. Not yet seen in the app.
+
+## 2026-12-25: The run's own tick in the room view
+
+- A speedrun seemed to start at tick 54073: that is the benchmark server's game time, which goes on from run to run. The
+  results always counted from the run's start; the room view's menu now shows both while a test plays, "Run tick 264 ·
+  game tick 54,337".
+- `scenario::run_start(profile)` holds the start while `watch` counts (a guard clears it however the run ends), and every
+  `fishbowl-state` carries it, so there is nothing to poll. Only for runs of this app, not for those of the CLI, and only
+  on the server the run plays on. The server's clock is not set back: other stored data may hang on it.
+- Checked: core 186, vitest 66, bindings, clippy, svelte-check; in the mock the line comes with the run and goes with it.
+  Not yet seen in the app with a real run.

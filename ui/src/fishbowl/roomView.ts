@@ -16,7 +16,7 @@ import type { Texts } from './personality';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
-type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: number | null; visual?: string };
+type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: number | null; run_start?: number | null; visual?: string };
 type RoomChange = { profile: string; room: string; reason: string };
 /** What the fishbowl shows (generated from the Rust side). */
 type Status = FishbowlStatus_Serialize;
@@ -66,6 +66,7 @@ const MARKUP = `
       <button data-rv="home" class="home" title="Back to the STILLSUIT window (S)">STILLSUIT</button>
     </div>
     <div data-rv="reason" class="muted reason"></div>
+    <div data-rv="ticks" class="ticks" title="A test plays on this server: its own ticks, as in its log and the highscores, and the server's game tick (Game.time), which goes on from run to run" hidden></div>
     <div class="grp">
       <div class="glabel">Fishbowl</div>
       <div class="controls">
@@ -461,12 +462,20 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     lastVisual = '';
     drawRoomVisuals();
     lastState = null;
+    showTicks(null);
     select(null);
     renderer.erase();
     clearRampartOverlays();
     renderer.setTerrain(terrainObjects(room, terrain));
     firstStateTimer = setTimeout(reveal, FIRST_STATE_TIMEOUT);
     refreshPicker();
+  }
+
+  /** While a test plays: its own tick beside the server's, which never starts anew. */
+  function showTicks(s: RoomUpdate | null) {
+    const run = s?.game_time != null && s.run_start != null && s.game_time >= s.run_start ? s.game_time - s.run_start : null;
+    $('ticks').hidden = run == null;
+    if (run != null) $('ticks').innerHTML = `<b>Run tick ${run.toLocaleString()}</b> · game tick ${s!.game_time!.toLocaleString()}`;
   }
 
   function onState(s: RoomUpdate) {
@@ -489,6 +498,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         selected.y = o.y;
       }
     }
+    showTicks(s);
     trySelectPending();
     if (selected) showInfo();
     reportContext();

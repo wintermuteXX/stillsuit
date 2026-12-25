@@ -144,6 +144,7 @@ pub(crate) async fn run(
         session: None,
         cli: Arc::new(ServerCli::for_profile(BENCH_PROFILE, &bench)?),
         me_id: String::new(),
+        profile: BENCH_PROFILE.into(),
         user_ids: Mutex::new(HashMap::new()),
         held: sc.speedrun,
         follow: Some(secrets.clone()),

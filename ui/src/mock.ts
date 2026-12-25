@@ -39,10 +39,12 @@ const fbMock = { autopilot: true, preset: 'combat', locked: false };
 // The demo room's state, sent like the app sends a room's ticks (every 3 s here), from the first time a room view asks.
 let demoTick = 58_312_100;
 let demoRunning = false;
+/** The tick the mock's test counts from, while one plays. */
+let mockRunStart: number | null = null;
 function startDemoRoom() {
   if (demoRunning) return;
   demoRunning = true;
-  const send = () => emit('fishbowl-state', { room: DEMO_ROOM, objects: demoState(demoTick++), users: { u1: { _id: 'u1', username: 'stillsuit-test' }, u2: { _id: 'u2', username: 'Neighbour' } }, game_time: demoTick, visual: '' });
+  const send = () => emit('fishbowl-state', { room: DEMO_ROOM, objects: demoState(demoTick++), users: { u1: { _id: 'u1', username: 'stillsuit-test' }, u2: { _id: 'u2', username: 'Neighbour' } }, game_time: demoTick, run_start: mockRunStart, visual: '' });
   setTimeout(send, 300);
   setInterval(send, 3000);
 }
@@ -922,6 +924,7 @@ export function installMock() {
         case 'scenario_run': {
           const a = args as { path: string; bot: string | null; opponent: string | null; restore: boolean | null; speedrunMod: string | null; goal: number | null };
           mockStop = false;
+          mockRunStart = demoTick;
           const say = (line: string) => emit('scenario-log', { scenario: 'mock', line });
           say(`mock: ${a.bot ?? 'no bot'}, goal ${a.goal ?? 'as named'}, mod ${a.speedrunMod ?? 'as named'}, against ${a.opponent ?? 'nobody'}, restore ${a.restore ?? 'as the scenario says'}`);
           const splits: { rcl: number; tick: number; stats: null }[] = [];
@@ -931,6 +934,7 @@ export function installMock() {
             splits.push({ rcl, tick: 300 * rcl ** 2, stats: null });
             say(`RCL ${rcl} at tick ${300 * rcl ** 2}`);
           }
+          mockRunStart = null;
           const last = mockScenarioList().find((x) => x.path === a.path)?.last;
           if (!last) throw 'mock: no report';
           return { ...last, ok: !mockStop, ended_by: mockStop ? 'stopped by you' : last.ended_by, runs: [{ rooms: [], ok: !mockStop, ticks: 0, ended_by: '', value: null, winner: null, seconds: 1, error: null, splits }] };
