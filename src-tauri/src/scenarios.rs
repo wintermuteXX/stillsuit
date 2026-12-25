@@ -161,6 +161,7 @@ pub async fn scenario_run(
     bot: Option<String>,
     opponent: Option<String>,
     restore: Option<bool>,
+    speedrun_mod: Option<String>,
 ) -> Result<Report, String> {
     let parse = |b: Option<String>| b.filter(|b| !b.is_empty()).map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose().map_err(|e| e.to_string());
     let (bot, opponent) = (parse(bot)?, parse(opponent)?);
@@ -186,7 +187,7 @@ pub async fn scenario_run(
         let emitter = app.clone();
         let scenario_name = item.name.clone();
         let on_bench = item.kind != stillsuit_core::results::TestKind::Scenario;
-        scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, Arc::new(Keyring), move |line| {
+        scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, speedrun_mod, Arc::new(Keyring), move |line| {
             // The bot's player was just made (again): the old session is void, and the app shows the run as this player.
             if on_bench && line.starts_with("player ") && line.contains(": @profile ") {
                 let app = emitter.clone();

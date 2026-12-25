@@ -17,6 +17,7 @@
   import Help from './Help.svelte';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
+  import BenchTest from './BenchTest.svelte';
   import Results from './Results.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
@@ -59,11 +60,17 @@
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
 
   let tab = $state('control');
-  // Tests: results of scenarios and benchmarks, then each to run.
-  type TestsPart = 'results' | 'scenarios';
-  // Benchmarks and duels were parts of their own; they are scenarios now.
+  // Tests: what the runs found out, then a part for each kind of test: they ask for different things.
+  type TestsPart = 'results' | 'speedrun' | 'scenario' | 'duel';
+  const TEST_PARTS: { id: TestsPart; label: string; tip: string }[] = [
+    { id: 'results', label: 'Results', tip: 'Results of all tests, by bot and by test' },
+    { id: 'speedrun', label: 'Speedrun', tip: 'How fast a bot reaches a room level, on the benchmark server' },
+    { id: 'scenario', label: 'Scenario', tip: "Situations you set up in a local server's world, with checks" },
+    { id: 'duel', label: 'Duel', tip: 'Two bots against each other, on the benchmark server' },
+  ];
+  // What was open last ('scenarios' while the three were one list).
   const savedPart = localStorage.getItem('stillsuit.testsPart');
-  let testsPart = $state<TestsPart>(savedPart === 'results' ? 'results' : savedPart ? 'scenarios' : 'results');
+  let testsPart = $state<TestsPart>(savedPart === 'scenarios' ? 'scenario' : TEST_PARTS.find((p) => p.id === savedPart)?.id ?? 'results');
   $effect(() => localStorage.setItem('stillsuit.testsPart', testsPart));
   let settingsSection = $state<'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
@@ -206,19 +213,24 @@
     {#if tab === 'tests'}
       <div class="pane">
         <div class="parts" role="tablist" aria-label="Tests">
-          <button role="tab" aria-selected={testsPart === 'results'} class:active={testsPart === 'results'} onclick={() => (testsPart = 'results')}
-            title="Results of all tests, by bot and by test">Results</button>
-          <button role="tab" aria-selected={testsPart === 'scenarios'} class:active={testsPart === 'scenarios'} onclick={() => (testsPart = 'scenarios')}
-            title="Run, make and edit scenarios: in the world, benchmarks and duels">Scenarios</button>
+          {#each TEST_PARTS as p (p.id)}
+            <button role="tab" aria-selected={testsPart === p.id} class:active={testsPart === p.id} onclick={() => (testsPart = p.id)} title={p.tip}>{p.label}</button>
+          {/each}
         </div>
       {#if testsPart === 'results'}
         <Results />
+      {:else if testsPart !== 'scenario'}
+        <div class="narrow">
+          {#key testsPart}
+            <BenchTest kind={testsPart === 'duel' ? 'duel' : 'benchmark'} profile={locals.length ? scenarioProfile : ''} onroom={showScenarioRoom} onbots={() => (tab = 'bots')} />
+          {/key}
+        </div>
       {:else}
       <div class="narrow">
         {#if !locals.length}
-          <p class="muted small">Scenarios in the world change it, so they run only on local test servers: add a local profile in
+          <p class="muted small">Scenarios change the world, so they run only on local test servers: add a local profile in
             <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.
-            Benchmarks and duels run on the benchmark server without one.</p>
+            Speedruns and duels run on the benchmark server without one.</p>
         {/if}
         <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} worlds={locals.map((p) => ({ name: p.name, url: p.url }))}
           onworld={(n) => (scenarioProfile = n)} onroom={showScenarioRoom} onprofile={showProfile} onbots={() => (tab = 'bots')} />

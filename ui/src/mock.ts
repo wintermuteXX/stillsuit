@@ -242,6 +242,8 @@ export function installMock() {
             { name: 'screepsmod-admin-utils', about: 'Tick rate, world management, server console.', url: 'https://www.npmjs.com/package/screepsmod-admin-utils', active: true, base: true, needs: null },
             { name: 'screepsmod-history', about: 'Records room history so you can replay past ticks; needs plenty of disk space.', url: 'https://www.npmjs.com/package/screepsmod-history', active: true, base: false, needs: 'needs plenty of disk space' },
             { name: '@admon-dev/screepsmod-speedrun', about: "No invaders, strongholds or NPC bots: the usual setup for speedruns, used by STILLSUIT's benchmarks.", url: 'https://www.npmjs.com/package/@admon-dev/screepsmod-speedrun', active: true, base: false, needs: null },
+            { name: 'screepsmod-server-speedrun', about: 'Older speedrun setup.', url: 'https://www.npmjs.com/package/screepsmod-server-speedrun', active: false, base: false, needs: null },
+            { name: '@open-screeps/screepsmod-speedrun', about: 'Speedrun setup that also restarts the world on every code upload.', url: 'https://www.npmjs.com/package/@open-screeps/screepsmod-speedrun', active: true, base: false, needs: 'a code upload restarts the world once you have a room; not tried with STILLSUIT yet' },
             { name: 'screepsmod-market', about: 'Alternative NPC market with fixed or random prices from market.yml.', url: 'https://www.npmjs.com/package/screepsmod-market', active: false, base: false, needs: null },
           ];
         case 'speedrun_board':
@@ -912,7 +914,7 @@ export function installMock() {
           return { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot c09a182' };
         case 'scenario_run':
           await new Promise((r) => setTimeout(r, 400));
-          throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}, restore ${(args as { restore: boolean | null }).restore ?? 'as the scenario says'}`;
+          throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}, restore ${(args as { restore: boolean | null }).restore ?? 'as the scenario says'}, mod ${(args as { speedrunMod: string | null }).speedrunMod ?? 'as named'}, against ${(args as { opponent: string | null }).opponent ?? 'nobody'}`;
         case 'scenario_reports': {
           if ((args as { bot: string | null }).bot && (args as { bot: string }).bot !== `mine:${mockBots[0]?.name ?? 'mybot'}`) return [];
           const name = (args as { name: string }).name;

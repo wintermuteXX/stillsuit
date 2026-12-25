@@ -48,6 +48,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- **Tests in four parts:** Results, Speedrun, Scenario and Duel instead of one list. A speedrun asks only for the bot (and,
+  if you like, another goal or speedrun mod), a duel for two bots. The log of a running test stays when you change the
+  part.
 - **Benchmarks and duels start cleaner:** your bot plays from the first tick (no helper bot places its spawn), the
   first spawn always goes to the same good place, and invaders are off. New values are therefore not comparable with
   older ones. In scenario files `bot` is no longer needed when `code` is given; `spawn = [x, y]` sets the place.
@@ -57,7 +60,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Room view: a selected creep always shows its fatigue, also at 0, so the panel no longer jumps.
 - Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
-  plays, so the Control tab, Empire, World map and console show it. A click on the room in Tests → Scenarios goes
+  plays, so the Control tab, Empire, World map and console show it. A click on its room in the Tests tab goes
   there. Its base stays after the run until the next one starts.
 
 ## 0.4.3 — 2026-12-18

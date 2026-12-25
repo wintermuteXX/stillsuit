@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Tests → Results: scenario runs and benchmark scores in one place, always tied to the bot (and version) that
+  // Tests → Results: scenarios, speedruns and duels in one place, always tied to the bot (and version) that
   // played. By bot: all tests over its recent versions. By test: bots and versions ranked, and the history.
   import { ago } from './api';
   import { commands as ipc, type BotSeen, type ResultBoard_Serialize, type ResultMatrix_Serialize, type TestInfo, type TestKind } from './bindings';
@@ -105,7 +105,7 @@
         </tbody>
       </table>
     {:else if bots.length}<p class="muted small">No results for this bot.</p>
-    {:else}<p class="muted small">No results yet: run a scenario with a bot (Scenarios).</p>{/if}
+    {:else}<p class="muted small">No results yet: run a speedrun, a scenario or a duel.</p>{/if}
   {:else}
     {#if current}<p class="muted small">{current.about || current.name} · {current.kind}{current.with_bot ? '' : ' · no bot plays: test code only'}</p>{/if}
     {#if board && board.rows.length}

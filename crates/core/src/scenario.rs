@@ -1093,6 +1093,9 @@ impl Ctx<'_> {
             let token = self.api.signin(&p.name, &password).await?;
             self.api.post_authed("/api/user/code", &token, &json!({ "branch": "default", "modules": modules })).await?;
             self.api.post_authed("/api/game/place-spawn", &token, &json!({ "room": p.room, "x": x, "y": y, "name": "Spawn1" })).await?;
+            // The speedrun mod of open-screeps restarts the world for an upload when the player has a room. The upload
+            // came first, but it looks a moment later: take back a restart it may have planned.
+            cli_run(&self.cli, "storage.env.set('speedrun:status', 'running')".into()).await?;
             if let Some(s) = follow {
                 // Only for watching: the run goes on without it.
                 if let Err(e) = crate::benchmark::sign_in(&p.name, &password, s.as_ref()) {
@@ -1336,11 +1339,16 @@ pub async fn run(
     bot: Option<crate::mybots::BotRef>,
     opponent: Option<crate::mybots::BotRef>,
     restore: Option<bool>,
+    // Bench: this speedrun mod in the place of the one the scenario names.
+    speedrun_mod: Option<String>,
     secrets: Arc<dyn SecretStore>,
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
-    let sc = Scenario::load(path)?;
+    let mut sc = Scenario::load(path)?;
     if sc.place == Place::Bench {
+        if let (Some(m), Some(mods)) = (speedrun_mod, &sc.mods) {
+            sc.mods = Some(crate::mods::swap_speedrun(mods, &m)?);
+        }
         return crate::bench_run::run(path, sc, bot, opponent, secrets, log).await;
     }
     let base = path.parent().map(Path::to_path_buf).unwrap_or_default();

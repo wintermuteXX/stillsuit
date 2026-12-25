@@ -2955,3 +2955,21 @@ For every server, not only the benchmark one.
 - **Bug:** the room view showed a controller's progress without its goal: servers send no `progressTotal` for controllers
   (the demo room and the test had one, so it was not noticed). The goal now comes from the level.
 - Room view: the "Fatigue" row of a creep is always there (0 as well); it came and went with every step.
+
+## 2026-12-25: Tests in four parts again
+
+- One list for scenarios, benchmarks and duels (#55 step 4) was a mistake in the app: they ask for different things, and
+  a speedrun needs only a bot. The Tests tab has Results, Speedrun, Scenario and Duel now. The files and the runner stay
+  one format; the part follows from the kind (benchmark, scenario, duel).
+- Speedrun and Duel are one component (BenchTest.svelte): picks, Run, log, last result; the ranked speedrun is the
+  first goal, rcl2, rcl4 and own ones are further goals. The comparison table, the ranking and the "new" form are
+  components of their own; what runs, its log and the picked bots live in testRun.svelte.ts, so changing the part keeps
+  them (before, the log was gone when the tab was left).
+- The speedrun mod can be picked (`speedrun_mod`, `--speedrun-mod`): it takes the place of the speedrun mod the file names.
+  There are three on npm: @admon-dev (usual), screepsmod-server-speedrun (an older fork, the same effect) and
+  @open-screeps. By its code the last one restarts the world for an upload only when the player has a room; ours uploads
+  first, and a restart planned in that gap is taken back (`speedrun:status`). Not tried: its package says "type":
+  "module" but holds CommonJS code, so it may not load at all. The app says "not tried" beside it.
+- Checked: core 181, vitest 66, bindings, clippy, svelte-check; all four parts in the mock (picks, mod change, run and
+  its error, a run while another part is open, swap of A and B, duplicate). Not yet run in the real app, which was busy
+  with a speedrun; so this waits on a branch.

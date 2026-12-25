@@ -27,7 +27,7 @@ target/release/stillsuit doctor
 | `stillsuit watch [-p NAME] [--silent]` | follows console, bot events and room events live and speaks what the rules select |
 | `stillsuit voice test [TEXT] [--wav FILE]` | speaks a test sentence with the profile's voice settings |
 | `stillsuit rules init\|check [-p NAME]` | copies the default voice rules for editing, or checks them ([VOICE.md](VOICE.md)) |
-| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios: run one (`--restore` / `--keep-world`: put the world back afterwards or not; `--opponent mine:<name>\|bot:<id>`: bot B of a duel), see its report, compare the last two runs. Benchmarks and duels are scenarios on the benchmark server, e.g. `scenario run rcl4 --bot bot:tooangel` ([SCENARIOS.md](SCENARIOS.md)) |
+| `stillsuit scenario list\|init\|run\|report\|compare` | test scenarios: run one (`--restore` / `--keep-world`: put the world back afterwards or not; `--opponent mine:<name>\|bot:<id>`: bot B of a duel; `--speedrun-mod <npm name>`: another speedrun mod), see its report, compare the last two runs. Benchmarks and duels are scenarios on the benchmark server, e.g. `scenario run rcl4 --bot bot:tooangel` ([SCENARIOS.md](SCENARIOS.md)) |
 | `stillsuit results [--bot mine:<name>\|bot:<id>] [--test NAME]` | results of scenarios, benchmarks and duels: the bots and tests with results; one bot over its newest versions; one test's board and history |
 | `stillsuit room ROOM [-p NAME] [--dump]` | follows one room over the websocket and prints the changes (`--dump`: every frame as JSON), for debugging |
 | `stillsuit bots list\|get\|remove` | open-source bots: the catalogue, fetch one (Git bots are built in a container) |

@@ -265,6 +265,9 @@ enum ScenarioCmd {
         /// Keep the run's changes to the world, even when the scenario says `restore = true`
         #[arg(long)]
         keep_world: bool,
+        /// Benchmarks: another speedrun mod than the one the scenario names, e.g. screepsmod-server-speedrun
+        #[arg(long)]
+        speedrun_mod: Option<String>,
     },
     /// Show the last report of a scenario
     Report {
@@ -1234,7 +1237,7 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("examples already there: {}", paths::config_dir().join("scenarios").display());
             }
         }
-        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world } => {
+        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world, speedrun_mod } => {
             let bot = bot.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let opponent = opponent.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let path = find_scenario(&arg)?;
@@ -1248,7 +1251,7 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 (n.to_string(), p.clone())
             };
             println!("scenario {} on {name}: {}", s.name, s.about);
-            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), speedrun_mod, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });

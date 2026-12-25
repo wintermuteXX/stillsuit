@@ -7,8 +7,8 @@ use crate::{links, Error, Result};
 
 /// Always there: password login (code upload) and the server console STILLSUIT works with.
 pub const BASE: [&str; 2] = ["screepsmod-auth", "screepsmod-admin-utils"];
-/// The setup of the community's speedruns: no invaders, no strongholds, no NPC bots. (The one of open-screeps also
-/// restarts the world on every code upload, which would throw out the players a bench run makes.)
+/// The usual setup of the community's speedruns: no invaders, no strongholds, no NPC bots. Others do the same
+/// ([`is_speedrun`]); a benchmark can be run with one of them instead.
 pub const SPEEDRUN: &str = "@admon-dev/screepsmod-speedrun";
 
 /// A mod to choose for a new server.
@@ -33,7 +33,7 @@ fn needs(name: &str) -> Option<&'static str> {
         "screepsmod-history" => "needs plenty of disk space",
         "screepsmod-telegram" => "needs a Telegram bot token in the server's settings",
         "screepsmod-prometheus" => "needs a Prometheus that reads it",
-        "@open-screeps/screepsmod-speedrun" => "every code upload restarts the world",
+        "@open-screeps/screepsmod-speedrun" => "a code upload restarts the world once you have a room; not tried with STILLSUIT yet",
         _ => return None,
     })
 }
@@ -146,6 +146,20 @@ pub fn set_in_config(config: &str, mods: &[String]) -> String {
     out.join("\n") + "\n"
 }
 
+/// One of the speedrun setups: `screepsmod-speedrun` of whoever, or a fork of it.
+pub fn is_speedrun(name: &str) -> bool {
+    valid(name) && name.contains("screepsmod-") && name.ends_with("-speedrun")
+}
+
+/// The mods with `choice` as the speedrun setup, in the place of the one that is there. A test without one keeps its
+/// mods: it does not want that setup.
+pub fn swap_speedrun(mods: &[String], choice: &str) -> Result<Vec<String>> {
+    if !is_speedrun(choice) {
+        return Err(Error::Profile(format!("{choice:?} is no speedrun mod (…/screepsmod-speedrun)")));
+    }
+    Ok(mods.iter().map(|m| if is_speedrun(m) { choice.to_string() } else { m.clone() }).collect())
+}
+
 /// The same mods, in any order.
 pub fn same(a: &[String], b: &[String]) -> bool {
     let sorted = |x: &[String]| {
@@ -196,5 +210,14 @@ mod tests {
         assert!(c.iter().filter(|m| m.active).count() >= 10);
         assert!(c.iter().any(|m| m.name == SPEEDRUN && m.active));
         assert!(!c.iter().any(|m| m.name == "screepsmod-tickrate"), "archived");
+    }
+
+    #[test]
+    fn another_speedrun_setup() {
+        let other = "screepsmod-server-speedrun";
+        assert_eq!(swap_speedrun(&s(&["screepsmod-market", SPEEDRUN]), other).unwrap(), s(&["screepsmod-market", other]));
+        assert_eq!(swap_speedrun(&s(&["screepsmod-market"]), other).unwrap(), s(&["screepsmod-market"]));
+        assert!(swap_speedrun(&[], "screepsmod-market").is_err());
+        assert_eq!(choices().iter().filter(|m| is_speedrun(&m.name)).count(), 3, "admon's, its fork, open-screeps'");
     }
 }

@@ -73,7 +73,7 @@
 
   <ColorChoices group={TAGS} title="Tags in Tests" look="tag" colourful="scenario teal, benchmark blue, duel red, shipped violet"
     labels={{ scenario: 'scenario', benchmark: 'benchmark', duel: 'duel', shipped: 'shipped' }}
-    intro="The marks beside a test in Tests → Scenarios and Results: what kind it is, and whether it ships with STILLSUIT." />
+    intro="The marks beside a test in Tests: what kind it is, and whether it ships with STILLSUIT." />
 
   <ColorChoices group={BOTS} title="Bots: my bots and open-source bots" look="card" colourful="my bots blue, open-source bots violet"
     labels={{ mine: 'My bots', open: 'Open-source bots' }}

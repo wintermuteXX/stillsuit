@@ -3,7 +3,8 @@
 A scenario sets up a situation on the local private server, uploads your bot, runs a number of ticks, watches
 checks and saves a report. Run one, change your code, run it again and compare: did it get better or worse?
 
-In the app this is Tests → Scenarios ([user guide](GUIDE.md#tests)); on the command line it is
+In the app this is Tests → Scenario, and Tests → Speedrun and Duel for those on the benchmark server
+([user guide](GUIDE.md#tests)); on the command line it is
 `stillsuit scenario` ([CLI.md](CLI.md)). Scenarios need a profile with a local server that is logged in (a run plays
 as its player), and a bot: pick one above the list, one of yours (Bots → My bots: its folder and build command) or a
 fetched open-source bot. On the command line `--bot mine:<name>` or `--bot bot:<id>`; without it the bot the profile
@@ -46,7 +47,7 @@ Copy one (New… → from an example) to change rooms or numbers.
 
 ### In the app
 
-Tests → Scenarios makes and edits them too:
+Tests → Scenario makes and edits them too (Speedrun and Duel: **View**, **Edit** and **Duplicate** beside the test):
 
 - **New…**: a name, and what to start from: an empty one with hints, one of the shipped examples, or a copy of
   any scenario in the list. Test code it names (`code = "towers.js"`) is copied along.
@@ -122,13 +123,15 @@ stop = true
   passes when more than half of them did); `better = "lower"` (default) or `"higher"` says which way is better, for
   the board in Tests → Results.
 - **Duels:** `duel = true` and two players, `code = "@profile"` (bot A, the one picked for the run) and
-  `code = "@opponent"` (bot B: `--opponent` on the command line, **Against** in the app). A bot is out when it has no
+  `code = "@opponent"` (bot B: `--opponent` on the command line). A bot is out when it has no
   spawn left; when the ticks run out, the higher GCL wins. The sides swap rooms every other run, so a better room
   does not decide it; the result is the score, e.g. 1–1.
 - **Server mods:** `mods = ["@admon-dev/screepsmod-speedrun"]` names the mods a bench scenario plays with, besides
   screepsmod-auth and screepsmod-admin-utils, which are always there. The benchmark server gets exactly these before the
   run; when that changes them, it installs them and restarts (minutes). Without `mods` it stays as it is. The shipped
   ones all use the speedrun mod: no invaders, no strongholds, no NPC bots. Each report keeps the mods it ran with.
+  Another speedrun mod can take the place of the named one for a run: **Mod** in Tests → Speedrun, `--speedrun-mod` on
+  the command line.
   Scenarios in the world play with the mods of your server; Settings → Servers shows them.
 - **Players:** a `[[player]]` with `code` starts as a person would: an account on the server (screepsmod-auth), the
   code uploaded, the first spawn placed. Nothing else plays for it. `code` is the bot picked for the run
@@ -149,7 +152,7 @@ stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
 ```
 
 - **Watching:** the profile "bench" is logged in as the bot under test (A in a duel) as soon as its player is made; pick
-  it in the sidebar, or click the room in the scenario's row. The players of the last run stay, and keep playing, until
+  it in the sidebar, or click the room below the picks. The players of the last run stay, and keep playing, until
   the next bench run or until the server stops.
 
 ### The speedrun
@@ -157,7 +160,7 @@ stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
 **speedrun-rcl5** is the community's speedrun: ticks from a fresh respawn to RCL 5 in room W7N3, with invaders and
 market off and the bot fully automatic. The worldwide ranking is on
 [speedrun.com](https://www.speedrun.com/Screeps_World); times there are ticks as milliseconds (8.918 s = 8918 ticks).
-Opening it in Tests → Scenarios shows the ranking and the place your last run would take (`stillsuit scenario world`
+Tests → Speedrun shows the ranking and the place your last run would take (`stillsuit scenario world`
 prints it). Only then speedrun.com is asked; nothing about you or your bot is sent. To be listed, submit a run there
 yourself; it needs a video.
 

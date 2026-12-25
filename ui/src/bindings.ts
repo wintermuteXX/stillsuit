@@ -114,7 +114,7 @@ export const commands = {
 	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
 	scenarioRunning: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("scenario_running", undefined, options),
 	/**  Runs a listed scenario (the UI can only pick files from the list, not any path). */
-	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore }, options),
+	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, speedrunMod: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore, speedrunMod }, options),
 	/**  Reads a scenario file or its test code. */
 	scenarioRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioFile>("scenario_read", { path }, options),
 	/**  Checks a scenario's text as the runner would: `None` when it is fine, else what is wrong. */

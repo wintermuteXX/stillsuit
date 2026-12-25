@@ -253,45 +253,54 @@ compare each player with the leader, on a log scale (default) or a linear one. S
 
 ### Tests
 
-Scenarios (benchmarks and duels among them), and what they found out, in two parts at the top of the tab.
+Tests of your bot, in four parts at the top of the tab: **Results**, **Speedrun**, **Scenario** and **Duel**. One test runs
+at a time; its log stays when you change the part.
 
-**Results:** every scenario run, benchmark score and duel, always with the bot and version that played. *By bot*: pick a
+**Results:** every speedrun, scenario run and duel, always with the bot and version that played. *By bot*: pick a
 bot; each test it ran is a row, its newest versions are the columns (the git commit of yours, the version of a
 catalogue bot), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot
-shows at a glance, across all tests. *By test*: pick a scenario or benchmark; its board ranks the bots and versions
-(pass rate first, then the value: by default the ticks until a `stop` check held, the median of a benchmark's runs;
+shows at a glance, across all tests. *By test*: pick a test; its board ranks the bots and versions
+(pass rate first, then the value: by default the ticks until a `stop` check held, the median when a test runs several times;
 lower is better unless the scenario says otherwise; in a duel, "passed" is "won the duel"), and its history lists every result, newest first. A click on a test or a bot switches between the two.
 Runs from before results kept the bot show with the name they kept, but not under *By bot*.
 
-#### Scenarios
+#### Speedrun
 
-![Scenarios](images/scenarios.png)
+![Speedrun](images/speedrun.png)
 
-Repeatable tests on a local server: a scenario sets up a situation, uploads the bot you pick above the list (one of
-yours or a fetched open-source bot), runs a number of ticks,
-watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report. Change your code, run it
-again and compare the two runs. Results belong to the bot picked above the list: a scenario shows that bot's last
-result and version ("PASS · mybot c09a182", or "not run with … yet"), and the comparison shows its last two
-versions. Above the list: the **Bot**, **in the world of** which local server scenarios run (benchmarks and duels
-always run on the benchmark server), and **World after a run**, whether the world is put back afterwards (a snapshot
-before the run, restored after it, so every run starts the same; STILLSUIT's servers only): as the scenario says,
-put back, or keep. Each scenario shows where it plays: its rooms (a click opens one in the room view), or for a
-benchmark or duel its start rooms, chosen at its first run and then kept. A duel picks its second bot in its own
-row (**against**). **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens
-it with its test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open
-folder** are there too. All options are in [SCENARIOS.md](SCENARIOS.md).
+How many ticks a bot needs from a fresh respawn to a room level. Pick the **Bot** (one of yours or a fetched open-source
+bot) and press **Run**; the rest is fixed. **Goal** is the community's speedrun by default: RCL 5 in W7N3, compared with
+the worldwide ranking from speedrun.com, with the place your last run would take. The others are shorter or repeated:
+rcl2, rcl4 and any of your own (**Duplicate** makes one to change). **Mod** is the speedrun mod that sets the server up
+(no invaders, strongholds or NPC bots); another one than the usual is installed first, which takes minutes. The result
+shows when each room level was reached, beside the run before. The rules, and how to be listed:
+[SCENARIOS.md](SCENARIOS.md#the-speedrun).
 
-**Benchmarks** (tag *benchmark*) are scenarios on a separate benchmark server (the server "bench" in Settings →
-Servers, made when the first one needs it): how fast your code and open-source bots reach a goal, e.g. room level 4,
-over several runs; the value is the median. **Duels** (tag *duel*) put the bot picked above the list (A) against the
-one picked in its row under **against** (B) there: the last with a spawn wins, else the higher GCL, and the bots swap rooms
-every other run. Both start on fresh rooms each run, need no local profile, and one scenario runs at a time. Make
-your own like any scenario (`place = "bench"`, see [SCENARIOS.md](SCENARIOS.md#benchmarks-and-duels)).
+Speedruns and duels run on a separate benchmark server (the server "bench" in Settings → Servers, made when the first
+one needs it), on fresh rooms each run, and need no local profile. To watch one, click its room: the profile "bench" is
+logged in as the bot that plays.
 
-**speedrun-rcl5** (tag *speedrun*) is the community's speedrun: ticks from a fresh respawn to RCL 5 in W7N3. Opened, it
-shows when each room level was reached, the worldwide ranking from speedrun.com and the place your last run would take.
-The rules and how to be listed: [SCENARIOS.md](SCENARIOS.md#the-speedrun). The server mods a benchmark or duel plays
-with stand in its row; the benchmark server gets them before the run.
+#### Scenario
+
+![Scenario](images/scenarios.png)
+
+Repeatable tests in a local server's world: a scenario sets up a situation, uploads the bot you pick above the list,
+runs a number of ticks, watches checks (e.g. "no code errors", "the tower kills the attacker") and keeps a report.
+Change your code, run it again and compare the two runs. Results belong to the bot picked above the list: a scenario
+shows that bot's last result and version ("PASS · mybot c09a182", or "not run with … yet"), and the comparison shows its
+last two versions. Above the list: the **Bot**, **in the world of** which local server they run, and **World after a
+run**, whether the world is put back afterwards (a snapshot before the run, restored after it, so every run starts the
+same; STILLSUIT's servers only): as the scenario says, put back, or keep. Each scenario shows its rooms (a click opens
+one in the room view). **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens it with its
+test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open folder** are there
+too. All options are in [SCENARIOS.md](SCENARIOS.md).
+
+#### Duel
+
+Two bots against each other on the benchmark server: pick **Bot A** and **Bot B** and press **Run**. The last with a
+spawn wins, else the higher GCL, and the bots swap rooms every other run. **Duplicate** makes one of yours, e.g. with more
+runs. Speedruns, scenarios and duels are the same kind of file; which part shows one follows from what is in it
+([SCENARIOS.md](SCENARIOS.md#benchmarks-and-duels)).
 
 ### Bots
 
