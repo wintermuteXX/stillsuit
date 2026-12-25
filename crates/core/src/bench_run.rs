@@ -13,11 +13,14 @@ use crate::{
     api::Api,
     benchmark::{self, BENCH_PROFILE},
     mybots::BotRef,
-    scenario::{check_results, cli_run, median_value, paused, run_value, save_report, watch, Ctx, DuelScore, Played, PlayerSpec, Report, RunOutcome, Scenario},
+    scenario::{self, check_results, cli_run, median_value, paused, run_value, save_report, watch, Ctx, DuelScore, Played, PlayerSpec, Report, RunOutcome, Scenario},
     secrets::SecretStore,
     server::ServerCli,
     speedrun, Error, Result,
 };
+
+/// What a report says that was saved while its run went on: it stays when the run broke off.
+const UNFINISHED: &str = "broken off";
 
 fn now_unix() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -157,9 +160,38 @@ pub(crate) async fn run(
     }
 
     let placed = sc.placed(&rooms);
-    let mut runs = Vec::new();
+    let mut runs: Vec<RunOutcome> = Vec::new();
+    // What the report says from the start on; the rest follows.
+    let blank = Report {
+        scenario: sc.name.clone(),
+        file: path.display().to_string(),
+        profile: BENCH_PROFILE.into(),
+        started,
+        git: code_a.as_ref().and_then(|c| c.git.clone()),
+        bot: code_a.as_ref().map(|c| format!("{} {}", c.label, c.version)),
+        played: played(&a_ref, &code_a),
+        ticks_run: 0,
+        seconds: 0,
+        ended_by: UNFINISHED.into(),
+        ok: false,
+        checks: vec![],
+        samples: vec![],
+        events: vec![],
+        error: None,
+        restored: None,
+        place: sc.place,
+        opponent: played(&b_ref, &code_b),
+        runs: vec![],
+        value: None,
+        better: sc.better,
+        duel: None,
+        mods,
+    };
     let mut last = None;
     for n in 0..sc.runs {
+        if scenario::stopped() {
+            break;
+        }
         let mut this = placed.clone();
         // A duel's bots swap rooms every second run.
         if sc.duel && n % 2 == 1 {
@@ -189,7 +221,24 @@ pub(crate) async fn run(
             }
             if sc.speedrun {
                 let start = respawn(&ctx, &this.players[0], &base, code_a.as_ref().map(|c| &c.modules), &mut log).await?;
-                return watch(&ctx, &this, None, &events, &tick_now, None, Some(start), &mut log).await;
+                // Every level reached is saved at once: a run that breaks off (the app closed) keeps them.
+                let mut keep = |splits: &[speedrun::Split]| {
+                    let ticks = splits.last().map_or(0, |s| s.tick);
+                    let mut all = runs.clone();
+                    all.push(RunOutcome {
+                        rooms: run_rooms.clone(),
+                        ok: false,
+                        ticks,
+                        ended_by: UNFINISHED.into(),
+                        value: None,
+                        winner: None,
+                        seconds: run_clock.elapsed().as_secs(),
+                        error: None,
+                        splits: splits.to_vec(),
+                    });
+                    let _ = save_report(&Report { runs: all, ticks_run: ticks, seconds: clock.elapsed().as_secs(), ..blank.clone() });
+                };
+                return watch(&ctx, &this, None, &events, &tick_now, None, Some(start), Some(&mut keep), &mut log).await;
             }
             let mut ids = HashMap::new();
             for p in &this.players {
@@ -199,7 +248,7 @@ pub(crate) async fn run(
                 }
             }
             let duel = sc.duel.then(|| (ids["@profile"].clone(), ids["@opponent"].clone()));
-            watch(&ctx, &this, None, &events, &tick_now, duel.as_ref().map(|(a, b)| (a.as_str(), b.as_str())), None, &mut log).await
+            watch(&ctx, &this, None, &events, &tick_now, duel.as_ref().map(|(a, b)| (a.as_str(), b.as_str())), None, None, &mut log).await
         }
         .await;
         let splits = if sc.speedrun && result.is_ok() { speedrun::splits(&ctx.cli).await.unwrap_or_default() } else { vec![] };
@@ -210,9 +259,6 @@ pub(crate) async fn run(
                 // A speedrun ends at the tick its level was reached, not at the sample that saw it.
                 if let Some(s) = splits.last().filter(|_| w.ended_by.starts_with("stop")) {
                     ticks = s.tick;
-                }
-                if !splits.is_empty() {
-                    log(&splits.iter().map(|s| format!("RCL {} at {}", s.rcl, s.tick)).collect::<Vec<_>>().join(", "));
                 }
                 let ok = if sc.duel { w.winner == Some('a') } else { checks.iter().all(|c| c.ok) };
                 let value = if ok && !sc.duel { run_value(&sc, &w.ended_by, ticks, &checks) } else { None };
@@ -244,6 +290,9 @@ pub(crate) async fn run(
         let _ = cli_run(&ctx.cli, format!("system.setTickDuration({d})")).await;
     }
 
+    if runs.is_empty() {
+        return Err(Error::Command("stopped before the run began".into()));
+    }
     let count = |w: Option<&str>| runs.iter().filter(|r| r.error.is_none() && r.winner.as_deref() == w).count() as u32;
     let duel = sc.duel.then(|| DuelScore { a: count(Some("a")), b: count(Some("b")), draws: count(None) });
     let passed = runs.iter().filter(|r| r.ok).count();
@@ -260,29 +309,17 @@ pub(crate) async fn run(
     let errors: Vec<String> = runs.iter().enumerate().filter_map(|(i, r)| r.error.as_ref().map(|e| format!("run {}: {e}", i + 1))).collect();
     let (checks, samples, _) = last.unwrap_or_default();
     let report = Report {
-        scenario: sc.name.clone(),
-        file: path.display().to_string(),
-        profile: BENCH_PROFILE.into(),
-        started,
-        git: code_a.as_ref().and_then(|c| c.git.clone()),
-        bot: code_a.as_ref().map(|c| format!("{} {}", c.label, c.version)),
-        played: played(&a_ref, &code_a),
         ticks_run: runs.last().map_or(0, |r| r.ticks),
         seconds: clock.elapsed().as_secs(),
         ended_by,
         ok: ok && errors.len() < runs.len(),
         checks,
         samples,
-        events: vec![],
         error: (!errors.is_empty()).then(|| errors.join("; ")),
-        restored: None,
-        place: sc.place,
-        opponent: played(&b_ref, &code_b),
         runs,
         value,
-        better: sc.better,
         duel,
-        mods,
+        ..blank
     };
     save_report(&report)?;
     Ok(report)

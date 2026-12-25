@@ -2973,3 +2973,25 @@ For every server, not only the benchmark one.
 - Checked: core 181, vitest 66, bindings, clippy, svelte-check; all four parts in the mock (picks, mod change, run and
   its error, a run while another part is open, swap of A and B, duplicate). Not yet run in the real app, which was busy
   with a speedrun; so this waits on a branch.
+
+## 2026-12-25: Speedrun, Scenario and Duel in the menu, each with highscores
+
+- Four parts inside one tab were still hard to survey. "Tests" is gone: Speedrun, Scenario and Duel are entries of the
+  menu, each with two parts, the test and its Highscores (TestPage.svelte). Results.svelte shows one kind now; a hidden
+  "tests" tab in an old ui.toml is still read. The tag colours for scenario, benchmark and duel went with the mixed list.
+- One shipped `speedrun` with a goal (RCL 2 to 8, `BenchOptions.goal`, `--goal`) replaces speedrun-rcl5, rcl2 and rcl4. The
+  goal sets the check and the ticks a run may take. Old results of rcl2 and rcl4 stay listed (Other benchmarks); they are
+  not mixed into the speedrun's, since they started under other rules.
+- Highscores by level (`results::levels`): one row per bot, version and speedrun mod, the best tick for each level out of
+  all runs, also those that did not get to their goal. The report is written at every new level, so a run that breaks
+  off keeps what it had. RCL 1 is left out: it is always tick 0.
+- Several bots one after another: the series lives in the app (testRun.svelte.ts), the core plays one run at a time as
+  before. A failed bot does not stop the others. New: a run can be stopped (`scenario::stop`, Stop / Skip in the app,
+  Ctrl+C on the command line); its report is kept.
+- **Bug:** tests that no longer ship would have stayed in the list, because the folder with the shipped files is only
+  written to. Only files that ship now are listed.
+- **Bug:** results of a test without a file were not listed at all, so those of rcl2 and rcl4 would have vanished.
+- Checked: core 182, vitest 66, bindings, clippy, svelte-check; in the mock a series of three with skip and stop, goals,
+  the level table and both other pages. For real, on a separate benchmark server: a run killed hard after RCL 2 kept the
+  level (screeps-ts, tick 400), TooAngel ran to the goal RCL 2 (tick 347), and Ctrl+C ended a
+  run within seconds, its report kept. Not yet run: a series or Stop in the real app, and a real run past RCL 2.

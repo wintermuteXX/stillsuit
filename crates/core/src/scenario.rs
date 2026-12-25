@@ -45,7 +45,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -460,9 +460,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("fresh-start.toml", include_str!("../../../scenarios/fresh-start.toml")),
     ("raid-drain.toml", include_str!("../../../scenarios/raid-drain.toml")),
     ("keeper-gap.toml", include_str!("../../../scenarios/keeper-gap.toml")),
-    ("rcl4.toml", include_str!("../../../scenarios/rcl4.toml")),
-    ("rcl2.toml", include_str!("../../../scenarios/rcl2.toml")),
-    ("speedrun-rcl5.toml", include_str!("../../../scenarios/speedrun-rcl5.toml")),
+    ("speedrun.toml", include_str!("../../../scenarios/speedrun.toml")),
     ("duel-near.toml", include_str!("../../../scenarios/duel-near.toml")),
 ];
 
@@ -553,7 +551,8 @@ pub fn list(extra: &[PathBuf]) -> Vec<Listed> {
         .flatten()
         .collect();
     if let Ok(dir) = write_shipped() {
-        for p in toml_files(&dir) {
+        // Only what ships now: the folder still has the files of earlier versions.
+        for p in toml_files(&dir).into_iter().filter(|p| EXAMPLES.iter().any(|(f, _)| p.file_name().is_some_and(|n| n == *f))) {
             let sc = Scenario::load(&p);
             let stem = p.file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
             if taken.contains(&stem) || sc.as_ref().is_ok_and(|s| taken.contains(&s.name)) {
@@ -1192,6 +1191,55 @@ fn duel_look(a: &str, b: &str) -> String {
     )
 }
 
+static STOP: AtomicBool = AtomicBool::new(false);
+
+/// Ends the run going on at its next look (within a second once it plays); its report is kept, with what it reached.
+pub fn stop() {
+    STOP.store(true, Ordering::Relaxed);
+}
+pub(crate) fn stopped() -> bool {
+    STOP.load(Ordering::Relaxed)
+}
+/// What a run ended by [`stop`] says it ended by.
+pub const STOPPED: &str = "stopped by you";
+
+/// Ticks a speedrun to each room level may take (from RCL 2 on): room for a slow bot, but not for one that is stuck.
+const GOAL_TICKS: [u64; 7] = [5_000, 20_000, 40_000, 80_000, 200_000, 500_000, 1_200_000];
+
+fn goal_check(sc: &Scenario) -> Option<usize> {
+    sc.speedrun.then(|| sc.checks.iter().position(|c| c.rcl && c.stop)).flatten()
+}
+
+/// The room level a speedrun runs to.
+pub fn goal_of(sc: &Scenario) -> Option<u8> {
+    first_number(&sc.checks[goal_check(sc)?].expect).map(|n| n as u8)
+}
+
+/// Another room level for a speedrun to run to, and the ticks that go with it.
+pub fn set_goal(sc: &mut Scenario, rcl: u8) -> Result<()> {
+    let i = goal_check(sc).ok_or_else(|| Error::Profile(format!("{}: only a speedrun has a goal to change", sc.name)))?;
+    if !(2..=8).contains(&rcl) {
+        return Err(Error::Profile(format!("goal RCL {rcl}: 2 to 8")));
+    }
+    if goal_of(sc) != Some(rcl) {
+        sc.checks[i].expect = format!(">= {rcl}");
+        sc.ticks = GOAL_TICKS[rcl as usize - 2];
+    }
+    Ok(())
+}
+
+/// What a run on the bench does differently than its file says.
+#[derive(Debug, Clone, Default)]
+pub struct BenchOptions {
+    /// This speedrun mod in the place of the one the scenario names.
+    pub speedrun_mod: Option<String>,
+    /// A speedrun: to this room level.
+    pub goal: Option<u8>,
+}
+
+/// Told about every room level a speedrun reached, with all of them so far.
+pub(crate) type OnLevels<'a> = &'a mut (dyn FnMut(&[crate::speedrun::Split]) + Send);
+
 /// Watches a run from tick 0: steps at their ticks, a sample of every check every `sample_every` seconds, until a
 /// stop check holds, the ticks are up, or (`duel`: the two players' ids) one side has no spawn left. `start`: the
 /// game tick to count from (none: now).
@@ -1204,6 +1252,7 @@ pub(crate) async fn watch(
     tick_now: &AtomicU64,
     duel: Option<(&str, &str)>,
     start: Option<u64>,
+    mut on_levels: Option<OnLevels<'_>>,
     log: &mut (impl FnMut(&str) + Send),
 ) -> Result<Watched> {
     let game_time = || async { ctx.api.get_public("/api/game/time").await.map(|v| v["time"].as_u64().unwrap_or(0)) };
@@ -1220,6 +1269,7 @@ pub(crate) async fn watch(
     let ended_by;
     let mut winner = None;
     let mut gcl = (0, 0);
+    let mut levels = 0;
     loop {
         let tick = game_time().await?.saturating_sub(t0);
         tick_now.store(tick, Ordering::Relaxed);
@@ -1246,6 +1296,17 @@ pub(crate) async fn watch(
         log(&format!("tick {tick}: {}", summary.join(", ")));
         samples.push(Sample { tick, values: values.clone() });
         last = values;
+        if let Some(on) = on_levels.as_mut() {
+            // A look that fails is no reason to end the run: the next one has them all.
+            let splits = crate::speedrun::splits(&ctx.cli).await.unwrap_or_default();
+            if splits.len() > levels {
+                for s in &splits[levels..] {
+                    log(&format!("RCL {} at tick {}", s.rcl, s.tick));
+                }
+                levels = splits.len();
+                on(&splits);
+            }
+        }
         if let Some((a, b)) = duel {
             let v = cli_json(&ctx.cli, duel_look(a, b)).await?;
             let n = |i: usize, j: usize| v[i][j].as_f64().unwrap_or(0.0) as u64;
@@ -1271,7 +1332,14 @@ pub(crate) async fn watch(
             ended_by = "time limit (server too slow)".to_string();
             break;
         }
-        tokio::time::sleep(Duration::from_secs(sc.sample_every)).await;
+        if stopped() {
+            ended_by = STOPPED.to_string();
+            break;
+        }
+        let next = Instant::now() + Duration::from_secs(sc.sample_every);
+        while Instant::now() < next && !stopped() {
+            tokio::time::sleep(Duration::from_millis(500).min(next.saturating_duration_since(Instant::now()))).await;
+        }
     }
     Ok(Watched { samples, last, specs, ended_by, winner, gcl })
 }
@@ -1339,15 +1407,18 @@ pub async fn run(
     bot: Option<crate::mybots::BotRef>,
     opponent: Option<crate::mybots::BotRef>,
     restore: Option<bool>,
-    // Bench: this speedrun mod in the place of the one the scenario names.
-    speedrun_mod: Option<String>,
+    bench: BenchOptions,
     secrets: Arc<dyn SecretStore>,
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
     let mut sc = Scenario::load(path)?;
+    STOP.store(false, Ordering::Relaxed);
     if sc.place == Place::Bench {
-        if let (Some(m), Some(mods)) = (speedrun_mod, &sc.mods) {
+        if let (Some(m), Some(mods)) = (bench.speedrun_mod, &sc.mods) {
             sc.mods = Some(crate::mods::swap_speedrun(mods, &m)?);
+        }
+        if let Some(rcl) = bench.goal {
+            set_goal(&mut sc, rcl)?;
         }
         return crate::bench_run::run(path, sc, bot, opponent, secrets, log).await;
     }
@@ -1432,7 +1503,7 @@ pub async fn run(
         }
         // Give the monitor a moment to connect before tick 0.
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let w = watch(&ctx, &sc, Some(&session), &events, &tick_now, None, None, &mut log).await?;
+        let w = watch(&ctx, &sc, Some(&session), &events, &tick_now, None, None, None, &mut log).await?;
         Ok::<_, Error>((w.samples, w.last, w.specs, w.ended_by))
     };
     let outcome = body.await;
@@ -1583,8 +1654,9 @@ mod editing_tests {
         std::env::set_var("STILLSUIT_CONFIG_DIR", cfg.path());
         std::env::set_var("STILLSUIT_DATA_DIR", data.path());
         let names = |l: &[Listed]| l.iter().map(|x| (x.scenario.as_ref().unwrap().name.clone(), x.shipped)).collect::<Vec<_>>();
+        std::fs::write(write_shipped().unwrap().join("rcl2.toml"), "name = \"rcl2\"\nticks = 1\n").unwrap(); // of an earlier version
         let all = list(&[]);
-        let shipped = ["duel-near", "fresh-start", "keeper-gap", "raid-drain", "rcl2", "rcl4", "smoke", "speedrun-rcl5", "tower-target"];
+        let shipped = ["duel-near", "fresh-start", "keeper-gap", "raid-drain", "smoke", "speedrun", "tower-target"];
         assert_eq!(names(&all), shipped.map(|n| (n.to_string(), true)));
         create("smoke", template("smoke").unwrap(), None).unwrap();
         create("mine", EMPTY, None).unwrap();
@@ -1598,9 +1670,7 @@ mod editing_tests {
                 ("fresh-start".into(), true),
                 ("keeper-gap".into(), true),
                 ("raid-drain".into(), true),
-                ("rcl2".into(), true),
-                ("rcl4".into(), true),
-                ("speedrun-rcl5".into(), true),
+                ("speedrun".into(), true),
                 ("tower-target".into(), true)
             ]
         );
@@ -1748,9 +1818,17 @@ expect = "== 0"
         assert!(sr("mods = []", "").is_ok());
         let world = Scenario::parse("name = \"w\"\nticks = 1\nmods = [\"screepsmod-history\"]\n", Path::new("t")).unwrap_err().to_string();
         assert!(world.contains("only with place"), "{world}");
-        let shipped = Scenario::parse(template("speedrun-rcl5").unwrap(), Path::new("t")).unwrap();
+        let shipped = Scenario::parse(template("speedrun").unwrap(), Path::new("t")).unwrap();
         assert!(shipped.speedrun && rooms_of(&shipped) == [crate::speedrun::ROOM]);
-        assert_eq!(shipped.mods.unwrap(), [crate::mods::SPEEDRUN]);
+        assert_eq!(shipped.mods.clone().unwrap(), [crate::mods::SPEEDRUN]);
+        assert_eq!(goal_of(&shipped), Some(5));
+        let mut to7 = shipped.clone();
+        set_goal(&mut to7, 7).unwrap();
+        assert_eq!((goal_of(&to7), to7.checks[0].expect.as_str()), (Some(7), ">= 7"));
+        assert!(to7.ticks > shipped.ticks, "a higher level gets more time");
+        assert!(set_goal(&mut to7, 1).is_err() && set_goal(&mut to7, 9).is_err());
+        let mut other = Scenario::parse("name = \"w\"\nticks = 1\n", Path::new("t")).unwrap();
+        assert!(set_goal(&mut other, 3).is_err() && goal_of(&other).is_none());
     }
 
     #[test]

@@ -45,6 +45,8 @@ pub struct ScenarioItem {
     /// By the rules of the community's speedruns, and comparable with the ranking on speedrun.com (room W7N3).
     pub speedrun: bool,
     pub ranked: bool,
+    /// The room level a speedrun runs to; another one can be picked for a run.
+    pub goal: Option<u8>,
     pub error: Option<String>,
     pub last: Option<Report>,
 }
@@ -87,6 +89,7 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     },
                     ranked: s.speedrun && scenario::rooms_of(&s) == [stillsuit_core::speedrun::ROOM],
                     speedrun: s.speedrun,
+                    goal: scenario::goal_of(&s),
                     mods: s.mods,
                     name: s.name,
                     about: s.about,
@@ -113,6 +116,7 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     mods: None,
                     speedrun: false,
                     ranked: false,
+                    goal: None,
                     error: Some(e.to_string()),
                     last: None,
                 }),
@@ -149,6 +153,13 @@ pub async fn scenario_running(runner: State<'_, ScenarioRunner>) -> Result<Optio
     Ok(runner.running.lock().await.clone())
 }
 
+/// Ends the run going on; its report is kept, with what it reached.
+#[tauri::command]
+#[specta::specta]
+pub fn scenario_stop() {
+    scenario::stop();
+}
+
 /// Runs a listed scenario (the UI can only pick files from the list, not any path).
 #[tauri::command]
 #[specta::specta]
@@ -162,6 +173,7 @@ pub async fn scenario_run(
     opponent: Option<String>,
     restore: Option<bool>,
     speedrun_mod: Option<String>,
+    goal: Option<u8>,
 ) -> Result<Report, String> {
     let parse = |b: Option<String>| b.filter(|b| !b.is_empty()).map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose().map_err(|e| e.to_string());
     let (bot, opponent) = (parse(bot)?, parse(opponent)?);
@@ -187,7 +199,7 @@ pub async fn scenario_run(
         let emitter = app.clone();
         let scenario_name = item.name.clone();
         let on_bench = item.kind != stillsuit_core::results::TestKind::Scenario;
-        scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, speedrun_mod, Arc::new(Keyring), move |line| {
+        scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, scenario::BenchOptions { speedrun_mod, goal }, Arc::new(Keyring), move |line| {
             // The bot's player was just made (again): the old session is void, and the app shows the run as this player.
             if on_bench && line.starts_with("player ") && line.contains(": @profile ") {
                 let app = emitter.clone();

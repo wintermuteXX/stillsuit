@@ -251,30 +251,34 @@ your bot in the middle and loads more places as you scroll; your row stays pinne
 On the right: your place and how far it moved since last season, your place by season, and the top ten. The bars
 compare each player with the leader, on a log scale (default) or a linear one. Seasons are months.
 
-### Tests
+### Speedrun, Scenario and Duel
 
-Tests of your bot, in four parts at the top of the tab: **Results**, **Speedrun**, **Scenario** and **Duel**. One test runs
-at a time; its log stays when you change the part.
-
-**Results:** every speedrun, scenario run and duel, always with the bot and version that played. *By bot*: pick a
-bot; each test it ran is a row, its newest versions are the columns (the git commit of yours, the version of a
-catalogue bot), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot
-shows at a glance, across all tests. *By test*: pick a test; its board ranks the bots and versions
-(pass rate first, then the value: by default the ticks until a `stop` check held, the median when a test runs several times;
-lower is better unless the scenario says otherwise; in a duel, "passed" is "won the duel"), and its history lists every result, newest first. A click on a test or a bot switches between the two.
-Runs from before results kept the bot show with the name they kept, but not under *By bot*.
+Three ways to test a bot, each a tab of its own under Lab. Each has two parts at the top: the test itself, and its
+**Highscores**, always with the bot and version that played. One test runs at a time; its log stays when you change the
+tab. **Stop** ends a run; what it reached is kept.
 
 #### Speedrun
 
 ![Speedrun](images/speedrun.png)
 
-How many ticks a bot needs from a fresh respawn to a room level. Pick the **Bot** (one of yours or a fetched open-source
-bot) and press **Run**; the rest is fixed. **Goal** is the community's speedrun by default: RCL 5 in W7N3, compared with
-the worldwide ranking from speedrun.com, with the place your last run would take. The others are shorter or repeated:
-rcl2, rcl4 and any of your own (**Duplicate** makes one to change). **Mod** is the speedrun mod that sets the server up
-(no invaders, strongholds or NPC bots); another one than the usual is installed first, which takes minutes. The result
-shows when each room level was reached, beside the run before. The rules, and how to be listed:
-[SCENARIOS.md](SCENARIOS.md#the-speedrun).
+How many ticks a bot needs from a fresh respawn to a room level, by the rules of the community's speedrun. Pick a
+**bot** (one of yours or a fetched open-source one), the **Goal** (RCL 2 to 8) and press **Run**. RCL 5 is the goal the
+worldwide ranking on speedrun.com counts. A higher goal may take more ticks and much longer: the benchmark server makes
+a few ticks a second.
+
+Pick **several bots** and they play one after another, in the order you picked them. One that fails does not stop the
+others; **Skip to the next bot** ends only the run going on, **Stop all** the whole series.
+
+**Mod** is the speedrun mod that sets the server up (no invaders, strongholds or NPC bots); another one than the usual is
+installed first, which takes minutes. **Duplicate** makes a speedrun of your own, e.g. in another room; with more than
+one, a **Test** field appears. The rules, and how to be listed: [SCENARIOS.md](SCENARIOS.md#the-speedrun).
+
+![Speedrun highscores](images/speedrun-highscores.png)
+
+**Highscores:** a row for each bot in each version, with the tick it reached every room level at, the best of all its
+runs. Every level counts the moment it is reached, also when the run is stopped or breaks off later. A click on a level
+ranks by it; the best time of each level is green. Below, the worldwide ranking with the place your best run to RCL 5
+would take.
 
 Speedruns and duels run on a separate benchmark server (the server "bench" in Settings → Servers, made when the first
 one needs it), on fresh rooms each run, and need no local profile. To watch one, click its room: the profile "bench" is
@@ -299,8 +303,18 @@ too. All options are in [SCENARIOS.md](SCENARIOS.md).
 
 Two bots against each other on the benchmark server: pick **Bot A** and **Bot B** and press **Run**. The last with a
 spawn wins, else the higher GCL, and the bots swap rooms every other run. **Duplicate** makes one of yours, e.g. with more
-runs. Speedruns, scenarios and duels are the same kind of file; which part shows one follows from what is in it
+runs. Speedruns, scenarios and duels are the same kind of file; which tab shows one follows from what is in it
 ([SCENARIOS.md](SCENARIOS.md#benchmarks-and-duels)).
+
+#### Highscores of scenarios and duels
+
+*By scenario* (*By duel*): pick one; its board ranks the bots and versions (pass rate first, then the value: by default
+the ticks until a `stop` check held, the median when a test runs several times; lower is better unless the scenario says
+otherwise; in a duel, "passed" is "won the duel"), and its history lists every result, newest first. *By bot*: pick a
+bot; each test it ran is a row, its newest versions are the columns (the git commit of yours, the version of a catalogue
+bot), a cell says PASS or FAIL (or passed/runs) and ticks where a value counts. So a change to your bot shows at a
+glance. A click on a test or a bot switches between the two. Runs from before results kept the bot show with the name
+they kept, but not under *By bot*.
 
 ### Bots
 
@@ -355,9 +369,8 @@ reference, offline, with search (`/`) and the official examples.
   to read). Takes effect at once in every window; the room view stays dark. Also the **shard colours** of your MMO
   profiles (as in Profiles), with ↺ to go back to the colour STILLSUIT picks. **Room data: Tools and Memory**: grey
   like the other cards (the default), colourful (Tools brown, Memory green) or your own two colours; they then get a
-  frame and a light tint in the Room data panel and in the room view window, so they are easier to find. **Tags in
-  Tests** (scenario, benchmark, duel, shipped in Scenarios and Results): the same three choices, colourful being
-  teal, blue, red and violet. **Bots: my bots and open-source bots**: the same again for the two groups in the Bots
+  frame and a light tint in the Room data panel and in the room view window, so they are easier to find. **Shipped
+  scenarios** (the tag on those that come with STILLSUIT): the same three choices, colourful being violet. **Bots: my bots and open-source bots**: the same again for the two groups in the Bots
   tab (colourful: my bots blue, open-source bots violet); each group's heading block is tinted and each of its bots
   gets an edge in that colour.
 - **Export / import:** your settings in one file, to move STILLSUIT to another computer or keep a copy: profiles,

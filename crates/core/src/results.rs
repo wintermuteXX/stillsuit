@@ -17,6 +17,7 @@ use serde::Serialize;
 use crate::benchmark::{self, Contender, Score};
 use crate::duel::{self, DuelResult};
 use crate::scenario::{self, Better, Place, Report, Scenario};
+use crate::speedrun::Split;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -309,6 +310,50 @@ pub fn matrix(entries: &[ResultEntry], bot: &str, max_versions: usize) -> Result
     ResultMatrix { bot: bot.to_string(), label, versions, rows }
 }
 
+/// A bot in one version in the speedrun highscores: its best tick for every room level, from all its runs. A run
+/// that did not get to its goal counts with the levels it reached.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LevelRow {
+    pub bot: Option<String>,
+    pub label: String,
+    pub version: String,
+    pub levels: Vec<Split>,
+    pub runs: u32,
+    /// Unix seconds of its newest run.
+    pub last: u64,
+    /// The speedrun mod it played with; runs with another one are a row of their own.
+    pub speedrun_mod: Option<String>,
+}
+
+/// The speedrun highscores out of a test's reports: the highest level reached first, then the fewest ticks to it.
+pub fn levels(reports: &[Report]) -> Vec<LevelRow> {
+    let mut rows: Vec<LevelRow> = Vec::new();
+    for r in reports {
+        let e = entry_of(r);
+        let speedrun_mod = r.mods.iter().find(|m| crate::mods::is_speedrun(m)).cloned();
+        for run in r.runs.iter().filter(|x| !x.splits.is_empty()) {
+            let same = |x: &LevelRow| x.bot == e.bot && x.label == e.label && x.version == e.version && x.speedrun_mod == speedrun_mod;
+            let i = rows.iter().position(same).unwrap_or_else(|| {
+                rows.push(LevelRow { bot: e.bot.clone(), label: e.label.clone(), version: e.version.clone(), levels: vec![], runs: 0, last: 0, speedrun_mod: speedrun_mod.clone() });
+                rows.len() - 1
+            });
+            let row = &mut rows[i];
+            row.runs += 1;
+            row.last = row.last.max(r.started);
+            for s in &run.splits {
+                match row.levels.iter_mut().find(|l| l.rcl == s.rcl) {
+                    Some(l) => l.tick = l.tick.min(s.tick),
+                    None => row.levels.push(*s),
+                }
+            }
+            row.levels.sort_by_key(|l| l.rcl);
+        }
+    }
+    rows.sort_by_key(|r| r.levels.last().map(|l| (std::cmp::Reverse(l.rcl), l.tick)));
+    rows
+}
+
 /// A bot that has results.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -350,11 +395,26 @@ pub fn tests(extra: &[std::path::PathBuf]) -> Vec<TestInfo> {
             out.push(info(&s));
         }
     }
+    // Benchmarks that shipped before the speedrun took their place: listed as long as there are results.
+    for name in RETIRED {
+        if !out.iter().any(|t| t.name == name) {
+            let results = result_count(name);
+            if results > 0 {
+                out.push(TestInfo { kind: TestKind::Benchmark, with_bot: true, name: name.into(), about: "Shipped before; now a speedrun with that goal".into(), results });
+            }
+        }
+    }
     out
 }
 
+const RETIRED: [&str; 2] = ["rcl2", "rcl4"];
+
+fn result_count(name: &str) -> u32 {
+    (scenario::load_reports(name).len() + benchmark::highscores(name).len() + duel::results(name).len()) as u32
+}
+
 fn info(s: &Scenario) -> TestInfo {
-    let results = (scenario::load_reports(&s.name).len() + benchmark::highscores(&s.name).len() + duel::results(&s.name).len()) as u32;
+    let results = result_count(&s.name);
     TestInfo { kind: kind_of(s.place, s.duel), with_bot: scenario::needs_bot(s), name: s.name.clone(), about: s.about.clone(), results }
 }
 
@@ -405,6 +465,33 @@ mod tests {
         assert_eq!(b.rows[0].best, Some(50.0));
         assert_eq!((b.rows[2].runs, b.rows[2].passed), (2, 1));
         assert_eq!(b.history.first().unwrap().date, 5);
+    }
+
+    #[test]
+    fn a_best_tick_for_every_level() {
+        let report = |version: &str, started: u64, mods: &[&str], splits: &[(u8, u64)]| -> Report {
+            serde_json::from_value(serde_json::json!({
+                "scenario": "speedrun", "file": "", "profile": "bench", "started": started, "git": null, "ticks_run": 0, "seconds": 0, "ended_by": "", "ok": false,
+                "checks": [], "samples": [], "events": [], "error": null, "place": "bench", "mods": mods,
+                "played": { "key": "mine:a", "label": "a", "version": version },
+                "runs": [{ "rooms": [], "ok": false, "ticks": 0, "ended_by": "", "value": null, "winner": null, "seconds": 0, "error": null,
+                    "splits": splits.iter().map(|(r, t)| serde_json::json!({ "rcl": r, "tick": t })).collect::<Vec<_>>() }],
+            }))
+            .unwrap()
+        };
+        let m = crate::mods::SPEEDRUN;
+        let l = levels(&[
+            report("v1", 1, &[m], &[(2, 400), (3, 5000)]),
+            report("v1", 2, &[m], &[(2, 500), (3, 4000), (4, 9000)]),
+            report("v2", 3, &[m], &[(2, 300), (3, 3000)]),
+            report("v2", 4, &[m], &[]),
+            report("v2", 5, &["screepsmod-server-speedrun"], &[(2, 200)]),
+        ]);
+        let ticks = |i: usize| l[i].levels.iter().map(|s| (s.rcl, s.tick)).collect::<Vec<_>>();
+        assert_eq!(l.len(), 3);
+        assert_eq!((l[0].version.as_str(), l[0].runs, l[0].last, ticks(0)), ("v1", 2, 2, vec![(2, 400), (3, 4000), (4, 9000)]));
+        assert_eq!((l[1].version.as_str(), l[1].runs, ticks(1)), ("v2", 1, vec![(2, 300), (3, 3000)]));
+        assert_eq!(l[2].speedrun_mod.as_deref(), Some("screepsmod-server-speedrun"));
     }
 
     #[test]

@@ -71,9 +71,9 @@
     labels={{ tools: 'Tools', memory: 'Memory' }}
     intro="The panel of a clicked tile (Control → Room data, and the room view window) lists what is there, then Tools and Memory. In a colour of their own they are easier to find." />
 
-  <ColorChoices group={TAGS} title="Tags in Tests" look="tag" colourful="scenario teal, benchmark blue, duel red, shipped violet"
-    labels={{ scenario: 'scenario', benchmark: 'benchmark', duel: 'duel', shipped: 'shipped' }}
-    intro="The marks beside a test in Tests: what kind it is, and whether it ships with STILLSUIT." />
+  <ColorChoices group={TAGS} title="Shipped scenarios" look="tag" colourful="violet"
+    labels={{ shipped: 'shipped' }}
+    intro="The mark beside a scenario that ships with STILLSUIT." />
 
   <ColorChoices group={BOTS} title="Bots: my bots and open-source bots" look="card" colourful="my bots blue, open-source bots violet"
     labels={{ mine: 'My bots', open: 'Open-source bots' }}

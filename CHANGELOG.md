@@ -37,9 +37,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   view's View group (or `P`) turns them off and on. A bot can bring its own texts in `stillsuit.personalities.json`
   in its repository, added to the built-in ones or replacing them, with its own role words and sentences
   ([PERSONALITIES.md](docs/PERSONALITIES.md)).
-- **Speedrun:** the new test `speedrun-rcl5` plays the community's speedrun (fresh respawn to RCL 5 in W7N3) with
-  your bot, counts the ticks exactly, shows when each room level was reached and which place that would be in the
-  worldwide ranking on speedrun.com.
+- **Speedrun:** plays the community's speedrun with your bot: a fresh respawn in W7N3 to a room level of your choice (RCL 2
+  to 8; RCL 5 is ranked worldwide on speedrun.com). It counts the ticks exactly. Several bots can play one after another,
+  and a run can be stopped or skipped.
+- **Speedrun highscores:** the best tick of every bot and version for each room level, next to the worldwide ranking.
+  Every level counts the moment it is reached, also when the run does not get to its goal.
 - **Server mods:** Settings → Servers shows the mods of each server, and a new server can be made with mods of your
   choice: the active ones from the Links tab, older ones, or any by its npm name. Benchmarks and duels name the mods
   they play with (`mods = […]`), and each result keeps them.
@@ -48,9 +50,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
-- **Tests in four parts:** Results, Speedrun, Scenario and Duel instead of one list. A speedrun asks only for the bot (and,
-  if you like, another goal or speedrun mod), a duel for two bots. The log of a running test stays when you change the
-  part.
+- **Speedrun, Scenario and Duel are tabs of their own** instead of one Tests tab, each with its Highscores. The log of a
+  running test stays when you change the tab, and **Stop** ends it.
+- The benchmarks `rcl2` and `rcl4` are gone: a speedrun with the goal RCL 2 or 4 replaces them. Their old results stay
+  under Speedrun → Highscores.
+- **Settings → Appearance:** only the tag "shipped" is left to colour; the tags scenario, benchmark and duel are gone.
 - **Benchmarks and duels start cleaner:** your bot plays from the first tick (no helper bot places its spawn), the
   first spawn always goes to the same good place, and invaders are off. New values are therefore not comparable with
   older ones. In scenario files `bot` is no longer needed when `code` is given; `spawn = [x, y]` sets the place.
@@ -60,7 +64,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Room view: a selected creep always shows its fatigue, also at 0, so the panel no longer jumps.
 - Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
-  plays, so the Control tab, Empire, World map and console show it. A click on its room in the Tests tab goes
+  plays, so the Control tab, Empire, World map and console show it. A click on its room goes
   there. Its base stays after the run until the next one starts.
 
 ## 0.4.3 — 2026-12-18

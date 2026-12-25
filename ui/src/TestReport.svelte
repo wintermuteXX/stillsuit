@@ -1,10 +1,9 @@
 <script lang="ts">
   // A test's last run beside the one before: result, value, room levels, checks.
   import type { ScenarioReport } from './api';
-  import { num, playedBy, shortMod, verdict } from './testRun.svelte';
+  import { num, playedBy, shortMod, splitsOf, verdict } from './testRun.svelte';
 
   let { reports }: { reports: ScenarioReport[] } = $props();
-  const splitsOf = (r: ScenarioReport) => r.runs.find((x) => x.value === r.value)?.splits ?? r.runs.at(-1)?.splits ?? [];
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
   const commit = (r: ScenarioReport) => (r.played ? r.played.version : r.bot ?? (r.git ? `${r.git.commit}${r.git.dirty ? '+' : ''}` : '—'));
   const errorCount = (r: ScenarioReport) => r.events.filter((e) => e.kind === 'error').length;
@@ -23,7 +22,7 @@
         {#if prev}<td class={prev.ok ? 'ok' : 'fail'}>{verdict(prev)}</td>{/if}
         <td class={last.ok ? 'ok' : 'fail'}>{verdict(last)}</td>
       </tr>
-      {#if last.value != null || prev?.value != null}
+      {#if !splitsOf(last).length && (last.value != null || prev?.value != null)}
         <tr>
           <td title="{last.better} is better">value</td>
           {#if prev}<td>{prev.value != null ? num(prev.value) : '—'}</td>{/if}

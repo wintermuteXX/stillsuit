@@ -6,7 +6,11 @@ use serde::{Deserialize, Serialize};
 use crate::{paths, Error, Result};
 
 /// Tabs that may be hidden: all but Settings (the way back to showing them).
-pub const HIDEABLE: &[&str] = &["control", "empire", "history", "memory", "market", "scenarios", "highscores", "bots", "links", "api"];
+/// (The last ones are tabs of before.)
+pub const HIDEABLE: &[&str] = &[
+    "control", "empire", "power", "world", "history", "memory", "market", "rankings", "speedrun", "scenario", "duel", "bots", "links", "api", "scenarios", "highscores",
+    "tests",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

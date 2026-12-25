@@ -1,12 +1,13 @@
-# The community's speedrun: ticks from a fresh respawn to RCL 5 in W7N3, by the rules of the worldwide ranking on
-# https://www.speedrun.com/Screeps_World (invaders and market off, full automation). Fewer ticks are better.
-name = "speedrun-rcl5"
-about = "Fresh respawn to RCL 5 in W7N3, as ranked worldwide on speedrun.com"
+# The community's speedrun: ticks from a fresh respawn to a room level in W7N3, by the rules of the worldwide ranking on
+# https://www.speedrun.com/Screeps_World (RCL 5; invaders and market off, full automation). Fewer ticks are better.
+# The goal can be changed for a run (Goal in Speedrun, --goal on the command line), and so can the ticks it may take.
+name = "speedrun"
+about = "Fresh respawn in W7N3 to a room level; RCL 5 is ranked worldwide on speedrun.com"
 place = "bench"
 mods = ["@admon-dev/screepsmod-speedrun"]  # no invaders, no strongholds, no NPC bots
 speedrun = true        # exact ticks from the respawn, a time for every level, the whole world reset before
 runs = 1
-ticks = 40000
+ticks = 80000
 tick_duration = 50
 sample_every = 5
 deploy = false

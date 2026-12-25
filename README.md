@@ -24,9 +24,8 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
 - **Voice:** STILLSUIT talks to you. It says out loud when you are attacked, a nuke is coming, a room is lost or
   your code throws errors, and whatever your bot asks it to say, so you can follow your colony without looking.
   The speech runs on your own computer (the system's voices or Piper); your rules say what is spoken and when.
-- **Tests:** scenarios (test situations on the local server), benchmarks (how fast a bot reaches a goal on a
-  separate server), duels of two bots, and their results: each bot over its versions, and a board and history
-  for every test.
+- **Speedrun, Scenario, Duel:** how fast bots reach a room level (compared worldwide), test situations on the local
+  server, and two bots against each other, each with its highscores by bot and version.
 - **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
 - **Control:** status tiles, the live console, starting, stopping and updating the local server.
 - **Empire** and **Power creeps:** all your rooms and power creeps across the shards at a glance.

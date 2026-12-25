@@ -105,16 +105,20 @@ export const commands = {
 	resultsTests: (options?: InvokeOptions) => __TAURI_INVOKE<TestInfo[]>("results_tests", undefined, options),
 	/**  One test's board: bots and versions ranked, and its history. */
 	resultsBoard: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<ResultBoard_Serialize>("results_board", { name }, options),
-	/**  The bots that have results, the most recently tested first. */
-	resultsBots: (options?: InvokeOptions) => __TAURI_INVOKE<BotSeen[]>("results_bots", undefined, options),
-	/**  A bot over its six newest versions: every test it ran. */
-	resultsMatrix: (bot: string, options?: InvokeOptions) => __TAURI_INVOKE<ResultMatrix_Serialize>("results_matrix", { bot }, options),
+	/**  A speedrun's highscores: every bot's best tick for each room level. */
+	resultsLevels: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<LevelRow_Serialize[]>("results_levels", { name }, options),
+	/**  The bots that have results in tests of this kind, the most recently tested first. */
+	resultsBots: (kind: TestKind, options?: InvokeOptions) => __TAURI_INVOKE<BotSeen[]>("results_bots", { kind }, options),
+	/**  A bot over its six newest versions: every test of this kind it ran. */
+	resultsMatrix: (bot: string, kind: TestKind, options?: InvokeOptions) => __TAURI_INVOKE<ResultMatrix_Serialize>("results_matrix", { bot, kind }, options),
 	scenarioList: (bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioItem_Serialize[]>("scenario_list", { bot }, options),
 	/**  The last ten runs of a scenario; with `bot`, only that bot's. */
 	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
 	scenarioRunning: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("scenario_running", undefined, options),
 	/**  Runs a listed scenario (the UI can only pick files from the list, not any path). */
-	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, speedrunMod: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore, speedrunMod }, options),
+	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, speedrunMod: string | null, goal: number | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore, speedrunMod, goal }, options),
+	/**  Ends the run going on; its report is kept, with what it reached. */
+	scenarioStop: (options?: InvokeOptions) => __TAURI_INVOKE<void>("scenario_stop", undefined, options),
 	/**  Reads a scenario file or its test code. */
 	scenarioRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioFile>("scenario_read", { path }, options),
 	/**  Checks a scenario's text as the runner would: `None` when it is fine, else what is wrong. */
@@ -1050,6 +1054,44 @@ export type Latest_Serialize = {
 export type Level = "ok" | "warn" | "fail" | 
 /**  Not applicable, or optional and absent. */
 "skip";
+
+/**
+ *  A bot in one version in the speedrun highscores: its best tick for every room level, from all its runs. A run
+ *  that did not get to its goal counts with the levels it reached.
+ */
+export type LevelRow = LevelRow_Serialize | LevelRow_Deserialize;
+
+/**
+ *  A bot in one version in the speedrun highscores: its best tick for every room level, from all its runs. A run
+ *  that did not get to its goal counts with the levels it reached.
+ */
+export type LevelRow_Deserialize = {
+	bot?: string | null,
+	label: string,
+	version: string,
+	levels: Split[],
+	runs: number,
+	/**  Unix seconds of its newest run. */
+	last: number,
+	/**  The speedrun mod it played with; runs with another one are a row of their own. */
+	speedrun_mod?: string | null,
+};
+
+/**
+ *  A bot in one version in the speedrun highscores: its best tick for every room level, from all its runs. A run
+ *  that did not get to its goal counts with the levels it reached.
+ */
+export type LevelRow_Serialize = {
+	bot: string | null,
+	label: string,
+	version: string,
+	levels: Split[],
+	runs: number,
+	/**  Unix seconds of its newest run. */
+	last: number,
+	/**  The speedrun mod it played with; runs with another one are a row of their own. */
+	speedrun_mod: string | null,
+};
 
 export type Link = Link_Serialize | Link_Deserialize;
 
@@ -2122,6 +2164,8 @@ export type ScenarioItem_Deserialize = {
 	/**  By the rules of the community's speedruns, and comparable with the ranking on speedrun.com (room W7N3). */
 	speedrun: boolean,
 	ranked: boolean,
+	/**  The room level a speedrun runs to; another one can be picked for a run. */
+	goal?: number | null,
 	error?: string | null,
 	last?: Report_Deserialize | null,
 };
@@ -2156,6 +2200,8 @@ export type ScenarioItem_Serialize = {
 	/**  By the rules of the community's speedruns, and comparable with the ranking on speedrun.com (room W7N3). */
 	speedrun: boolean,
 	ranked: boolean,
+	/**  The room level a speedrun runs to; another one can be picked for a run. */
+	goal: number | null,
 	error: string | null,
 	last: Report_Serialize | null,
 };

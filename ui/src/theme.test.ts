@@ -67,8 +67,8 @@ describe('tag colours', () => {
     store.set('stillsuit.tagColors', 'colourful');
     expect(groupColors(TAGS)).toEqual(TAG_DEFAULTS);
     store.set('stillsuit.tagColors', 'custom');
-    store.set('stillsuit.tagColor.duel', '#ff0000');
-    expect(groupColors(TAGS)).toEqual({ ...TAG_DEFAULTS, duel: '#ff0000' });
+    store.set('stillsuit.tagColor.shipped', '#ff0000');
+    expect(groupColors(TAGS)).toEqual({ shipped: '#ff0000' });
     vi.unstubAllGlobals();
   });
 });

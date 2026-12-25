@@ -31,7 +31,7 @@ export async function maybeSelftest() {
     const { bench } = await import('./api');
     await step('bots_list', bench.bots, (b) => b.map((x) => `${x.entry.id}:${x.installed ? x.installed.version : 'no'}:copyleft=${x.copyleft}`));
     await step('bench scenarios listed', () => invoke<{ name: string; kind: string; runs: number }[]>('scenario_list', { bot: null }), (l) => l.filter((x) => x.kind !== 'scenario').map((x) => `${x.name}:${x.kind}:${x.runs}`));
-    await step('results_board rcl2', () => invoke<{ rows: unknown[] }>('results_board', { name: 'rcl2' }), (b) => ({ rows: b.rows.length }));
+    await step('results_board duel-near', () => invoke<{ rows: unknown[] }>('results_board', { name: 'duel-near' }), (b) => ({ rows: b.rows.length }));
     await step('bench_server_status', bench.server);
     await step('links_list', () => invoke<{ groups: { name: string; links: unknown[] }[]; problem: string | null }>('links_list'), (v) => ({ groups: v.groups.map((g) => `${g.name}:${g.links.length}`), problem: v.problem }));
     await step('api_examples', () => invoke<{ examples: Record<string, string[]>; fetched: number; problem?: string | null }>('api_examples', { refresh: false }), (v) => ({ anchors: Object.keys(v.examples).length, moveTo: v.examples['Creep.moveTo']?.length, problem: v.problem ?? null }));

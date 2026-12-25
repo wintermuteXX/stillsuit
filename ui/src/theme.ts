@@ -24,8 +24,8 @@ export const MEMORY_KEY = 'stillsuit.cardColor.memory';
 /** "Colourful": Tools brown, Memory green; also where own colours start. */
 export const CARD_DEFAULTS = { tools: '#b07a45', memory: '#4fae6a' };
 export const CARDS: ColorGroup = { modeKey: CARDS_KEY, colorKey: 'stillsuit.cardColor', attr: 'cards', prefix: 'card', defaults: CARD_DEFAULTS };
-/** Tags in Tests: what kind a test is, and whether it ships with STILLSUIT. */
-export const TAG_DEFAULTS = { scenario: '#3fc1b0', benchmark: '#5aa9e6', duel: '#e06c75', shipped: '#b18cf0' };
+/** The mark on a scenario that ships with STILLSUIT. */
+export const TAG_DEFAULTS = { shipped: '#b18cf0' };
 export const TAGS: ColorGroup = { modeKey: 'stillsuit.tagColors', colorKey: 'stillsuit.tagColor', attr: 'tags', prefix: 'tag', defaults: TAG_DEFAULTS };
 /** The two kinds of bots in the Bots tab: your own, and the open-source ones STILLSUIT can fetch. */
 export const BOT_DEFAULTS = { mine: '#5aa9e6', open: '#b18cf0' };

@@ -4,7 +4,8 @@
   import NewTest from './NewTest.svelte';
   import ScenarioEditor from './ScenarioEditor.svelte';
   import TestReport from './TestReport.svelte';
-  import { botLabel, loadBots, num, pickBot, picks, playedBy, realRoom, runTest, syncRun, testRun, verdict } from './testRun.svelte';
+  import RunLog from './RunLog.svelte';
+  import { botLabel, busy, loadBots, num, pickBot, picks, playedBy, realRoom, runTest, testRun, verdict } from './testRun.svelte';
 
   let { profile, local, worlds = [], onworld, onroom, onprofile, onbots }: {
     profile: string;
@@ -97,7 +98,6 @@
     void testRun.finished;
     load().then(loadReports);
   });
-  syncRun();
 
   async function run(item: ScenarioItem) {
     testRun.error = '';
@@ -144,7 +144,6 @@
 
 <section>
   <header>
-    <h2>Scenario</h2>
     <span class="spacer"></span>
     <button onclick={() => (making = { name: '', from: 'template:empty' })} disabled={!!making}>New…</button>
     <button onclick={openFolder} title="Your scenario files in the file manager">Open folder</button>
@@ -205,7 +204,7 @@
           <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
           <button onclick={() => copyOf(s.path, s.name)} title="A new scenario of yours from this one">Duplicate</button>
           {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
-          <button onclick={() => run(s)} disabled={!!testRun.running || !!s.error || !!blocker(s)} title={blocker(s) || (testRun.running ? `${testRun.running} is running` : `Run on ${profile}`)}>{testRun.running === s.name ? 'Running…' : 'Run'}</button>
+          <button onclick={() => run(s)} disabled={!!busy() || !!s.error || !!blocker(s)} title={blocker(s) || (busy() ? `${busy()} is running` : `Run on ${profile}`)}>{testRun.running === s.name ? 'Running…' : 'Run'}</button>
         </div>
         {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks.toLocaleString()} ticks{restoreFor(s) ? ' · world put back afterwards' : ''}</div>
           {#if s.rooms.length}
@@ -218,9 +217,7 @@
         {/if}
 
         {#if testRun.error && testRun.errorFor === s.name}<p class="fail small">{testRun.error}</p>{/if}
-        {#if testRun.running === s.name && testRun.log.length}
-          <pre class="log">{testRun.log.join('\n')}</pre>
-        {/if}
+        {#if testRun.running === s.name}<RunLog />{/if}
 
         {#if open === s.name}<TestReport {reports} />{/if}
       </li>
@@ -238,7 +235,6 @@
 
 <style>
   header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-  h2 { font-size: 14px; margin: 0; }
   .spacer { flex: 1; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   li { border-top: 1px solid var(--line); padding-top: 6px; }
@@ -259,5 +255,4 @@
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }
   .small { font-size: 12px; margin: 2px 0 0; word-break: break-word; }
-  .log { font: 11.5px/1.4 var(--mono); color: var(--muted); background: var(--panel-2); border-radius: 6px; padding: 6px; margin: 6px 0 0; white-space: pre-wrap; max-height: 160px; overflow: auto; }
 </style>

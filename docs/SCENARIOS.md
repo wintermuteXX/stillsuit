@@ -3,8 +3,8 @@
 A scenario sets up a situation on the local private server, uploads your bot, runs a number of ticks, watches
 checks and saves a report. Run one, change your code, run it again and compare: did it get better or worse?
 
-In the app this is Tests → Scenario, and Tests → Speedrun and Duel for those on the benchmark server
-([user guide](GUIDE.md#tests)); on the command line it is
+In the app this is the tab Scenario, and Speedrun and Duel for those on the benchmark server
+([user guide](GUIDE.md#speedrun-scenario-and-duel)); on the command line it is
 `stillsuit scenario` ([CLI.md](CLI.md)). Scenarios need a profile with a local server that is logged in (a run plays
 as its player), and a bot: pick one above the list, one of yours (Bots → My bots: its folder and build command) or a
 fetched open-source bot. On the command line `--bot mine:<name>` or `--bot bot:<id>`; without it the bot the profile
@@ -47,7 +47,7 @@ Copy one (New… → from an example) to change rooms or numbers.
 
 ### In the app
 
-Tests → Scenario makes and edits them too (Speedrun and Duel: **View**, **Edit** and **Duplicate** beside the test):
+The Scenario tab makes and edits them too (Speedrun and Duel: **View**, **Edit** and **Duplicate** beside the test):
 
 - **New…**: a name, and what to start from: an empty one with hints, one of the shipped examples, or a copy of
   any scenario in the list. Test code it names (`code = "towers.js"`) is copied along.
@@ -86,8 +86,8 @@ the version of a catalogue bot). `--bot mine:<name>` or `--bot bot:<id>` on `rep
 bot's runs, so `compare --bot mine:mybot` puts two versions of your bot side by side. In the app the list shows the
 last result of the bot picked above it ("PASS · mybot c09a182"); scenarios where no bot plays show their last run.
 
-Tests → Results (`stillsuit results`) shows every result together: by bot over its versions, or by test as a board
-with its history.
+**Highscores** in each of the three tabs shows the results: by test as a board with its history, or by bot over its
+versions; for speedruns the best tick of every room level. `stillsuit results` prints them.
 
 ## Benchmarks and duels
 
@@ -96,7 +96,7 @@ Benchmarks and duels are scenarios too, with `place = "bench"`: they run on a se
 your profile's world, so they need no local profile and no login.
 
 ```toml
-name = "rcl4"
+name = "my-rcl4"
 place = "bench"        # the benchmark server
 rooms = { count = 1 }  # free start rooms: @room1, @room2, … (count 1–4; distance 1–5 rooms between them)
 runs = 3               # 1–10; the value is the median of the passed runs
@@ -121,7 +121,7 @@ stop = true
 - **Runs and value:** a bench scenario runs `runs` times. Each run has a value: the ticks until a `stop` check held,
   or with `score = "<check name>"` that check's value. The scenario's value is the median of the passed runs (it
   passes when more than half of them did); `better = "lower"` (default) or `"higher"` says which way is better, for
-  the board in Tests → Results.
+  the board under Highscores.
 - **Duels:** `duel = true` and two players, `code = "@profile"` (bot A, the one picked for the run) and
   `code = "@opponent"` (bot B: `--opponent` on the command line). A bot is out when it has no
   spawn left; when the ticks run out, the higher GCL wins. The sides swap rooms every other run, so a better room
@@ -130,7 +130,7 @@ stop = true
   screepsmod-auth and screepsmod-admin-utils, which are always there. The benchmark server gets exactly these before the
   run; when that changes them, it installs them and restarts (minutes). Without `mods` it stays as it is. The shipped
   ones all use the speedrun mod: no invaders, no strongholds, no NPC bots. Each report keeps the mods it ran with.
-  Another speedrun mod can take the place of the named one for a run: **Mod** in Tests → Speedrun, `--speedrun-mod` on
+  Another speedrun mod can take the place of the named one for a run: **Mod** in Speedrun, `--speedrun-mod` on
   the command line.
   Scenarios in the world play with the mods of your server; Settings → Servers shows them.
 - **Players:** a `[[player]]` with `code` starts as a person would: an account on the server (screepsmod-auth), the
@@ -143,11 +143,10 @@ stop = true
 - **What the bench leaves out:** deploy and restore (every run starts on fresh rooms), console steps, and checks on
   your own player (errors, events, console, memory, `user = "me"`); players are named `Bench<name>` there.
 
-The shipped ones: **rcl2**, **rcl4** (from a fresh spawn to room level 2 or 4), **duel-near** (one room between
-two bots) and **speedrun-rcl5**.
+The shipped ones: **speedrun** and **duel-near** (one room between two bots).
 
 ```bash
-stillsuit scenario run rcl4 --bot mine:mybot
+stillsuit scenario run speedrun --goal 4 --bot mine:mybot
 stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
 ```
 
@@ -157,10 +156,10 @@ stillsuit scenario run duel-near --bot mine:mybot --opponent bot:tooangel
 
 ### The speedrun
 
-**speedrun-rcl5** is the community's speedrun: ticks from a fresh respawn to RCL 5 in room W7N3, with invaders and
+**speedrun** is the community's speedrun: ticks from a fresh respawn to RCL 5 in room W7N3, with invaders and
 market off and the bot fully automatic. The worldwide ranking is on
 [speedrun.com](https://www.speedrun.com/Screeps_World); times there are ticks as milliseconds (8.918 s = 8918 ticks).
-Tests → Speedrun shows the ranking and the place your last run would take (`stillsuit scenario world`
+Speedrun → Highscores shows the ranking and the place your best run would take (`stillsuit scenario world`
 prints it). Only then speedrun.com is asked; nothing about you or your bot is sent. To be listed, submit a run there
 yourself; it needs a video.
 
@@ -176,5 +175,13 @@ yourself; it needs a video.
 It needs one player with `code = "@profile"` in a named room and a check with `rcl = true` and `stop = true` there.
 Another room works too, but only W7N3 is compared with the ranking.
 
+**Goal:** the level in that check is where a run ends. Another one can be picked for a run (**Goal** in Speedrun,
+`--goal 2` to `8`); the ticks a run may take then follow the level: 5,000 (RCL 2), 20,000, 40,000, 80,000, 200,000,
+500,000 and 1,200,000 (RCL 8). Runs to different goals share the highscores: a run to RCL 7 has times for RCL 2 to 6 as
+well. RCL 1 is not listed, it is always tick 0.
+
+**Saved as it goes:** the report is written anew at every level reached. Stopped (**Stop**, or Ctrl+C on the command
+line) or broken off, a run keeps the levels it reached.
+
 Benchmark and duel files from before (`<config>/benchmarks/`, `<config>/duels/`) become scenarios of yours on the
-first start, and their results stay under the same test names in Tests → Results.
+first start, and their results stay under the same test names.

@@ -268,6 +268,9 @@ enum ScenarioCmd {
         /// Benchmarks: another speedrun mod than the one the scenario names, e.g. screepsmod-server-speedrun
         #[arg(long)]
         speedrun_mod: Option<String>,
+        /// A speedrun: the room level to run to (2 to 8)
+        #[arg(long)]
+        goal: Option<u8>,
     },
     /// Show the last report of a scenario
     Report {
@@ -1125,6 +1128,16 @@ fn results_cmd(bot: Option<String>, test: Option<String>) -> Result<ExitCode> {
         let found = results::tests(&extra).into_iter().find(|t| t.name == name).ok_or_else(|| anyhow::anyhow!("no scenario {name}"))?;
         let b = results::board(results::of_test(&found.name));
         println!("{} ({:?}): {}", found.name, found.kind, found.about);
+        let levels = results::levels(&scenario::load_reports(&found.name));
+        if !levels.is_empty() {
+            println!("ticks to each room level:");
+            println!("     {:20} {:12} {}", "", "", (2..=8).map(|r| format!("{:>9}", format!("RCL {r}"))).collect::<String>());
+            for (i, r) in levels.iter().enumerate() {
+                let cells = (2..=8).map(|rcl| format!("{:>9}", r.levels.iter().find(|l| l.rcl == rcl).map(|l| l.tick.to_string()).unwrap_or("—".into()))).collect::<String>();
+                println!("{:>3}. {:20} {:12} {cells}", i + 1, r.label, r.version);
+            }
+            println!();
+        }
         for (i, r) in b.rows.iter().enumerate() {
             println!("{:>3}. {:20} {:12} {:>3}/{:<3} {:>12}  {}", i + 1, r.label, r.version, r.passed, r.runs, ticks(r.best), ago(r.last.date));
         }
@@ -1237,7 +1250,7 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("examples already there: {}", paths::config_dir().join("scenarios").display());
             }
         }
-        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world, speedrun_mod } => {
+        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world, speedrun_mod, goal } => {
             let bot = bot.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let opponent = opponent.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let path = find_scenario(&arg)?;
@@ -1251,7 +1264,15 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 (n.to_string(), p.clone())
             };
             println!("scenario {} on {name}: {}", s.name, s.about);
-            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), speedrun_mod, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            // Ctrl+C ends the run and keeps what it reached; a second one ends the program.
+            tokio::spawn(async {
+                let _ = tokio::signal::ctrl_c().await;
+                println!("  stopping (Ctrl+C again: at once)…");
+                scenario::stop();
+                let _ = tokio::signal::ctrl_c().await;
+                std::process::exit(130);
+            });
+            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), scenario::BenchOptions { speedrun_mod, goal }, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });

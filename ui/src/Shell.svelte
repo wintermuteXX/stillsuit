@@ -17,7 +17,10 @@
   import Help from './Help.svelte';
   import { fishbowl } from './api';
   import Bots from './Bots.svelte';
-  import BenchTest from './BenchTest.svelte';
+  import Duel from './Duel.svelte';
+  import Speedrun from './Speedrun.svelte';
+  import SpeedrunScores from './SpeedrunScores.svelte';
+  import TestPage from './TestPage.svelte';
   import Results from './Results.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
@@ -35,7 +38,9 @@
     { id: 'memory', label: 'Memory', group: 'data' },
     { id: 'market', label: 'Market', group: 'data' },
     { id: 'rankings', label: 'Rankings', group: 'data' },
-    { id: 'tests', label: 'Tests', group: 'lab' },
+    { id: 'speedrun', label: 'Speedrun', group: 'lab' },
+    { id: 'scenario', label: 'Scenario', group: 'lab' },
+    { id: 'duel', label: 'Duel', group: 'lab' },
     { id: 'bots', label: 'Bots', group: 'lab' },
     { id: 'links', label: 'Links', group: 'ref' },
     { id: 'api', label: 'API', group: 'ref' },
@@ -60,18 +65,6 @@
   const ACRONYM = 'Screeps Telemetry, Insights, Logs, Launcher, Spectator, Unattended Integration Testing';
 
   let tab = $state('control');
-  // Tests: what the runs found out, then a part for each kind of test: they ask for different things.
-  type TestsPart = 'results' | 'speedrun' | 'scenario' | 'duel';
-  const TEST_PARTS: { id: TestsPart; label: string; tip: string }[] = [
-    { id: 'results', label: 'Results', tip: 'Results of all tests, by bot and by test' },
-    { id: 'speedrun', label: 'Speedrun', tip: 'How fast a bot reaches a room level, on the benchmark server' },
-    { id: 'scenario', label: 'Scenario', tip: "Situations you set up in a local server's world, with checks" },
-    { id: 'duel', label: 'Duel', tip: 'Two bots against each other, on the benchmark server' },
-  ];
-  // What was open last ('scenarios' while the three were one list).
-  const savedPart = localStorage.getItem('stillsuit.testsPart');
-  let testsPart = $state<TestsPart>(savedPart === 'scenarios' ? 'scenario' : TEST_PARTS.find((p) => p.id === savedPart)?.id ?? 'results');
-  $effect(() => localStorage.setItem('stillsuit.testsPart', testsPart));
   let settingsSection = $state<'profiles' | 'servers' | 'rooms' | 'voice' | 'tabs' | 'appearance' | 'transfer' | 'diagnostics' | 'about'>('profiles');
   // A tab that was hidden or removed: on to the first one shown (Settings at the latest).
   $effect(() => {
@@ -210,32 +203,31 @@
   <div class="content">
     <!-- Control stays mounted so its console and status keep running while another tab is open. -->
     <div class="pane" hidden={tab !== 'control'}><Control /></div>
-    {#if tab === 'tests'}
+    {#if tab === 'speedrun'}
       <div class="pane">
-        <div class="parts" role="tablist" aria-label="Tests">
-          {#each TEST_PARTS as p (p.id)}
-            <button role="tab" aria-selected={testsPart === p.id} class:active={testsPart === p.id} onclick={() => (testsPart = p.id)} title={p.tip}>{p.label}</button>
-          {/each}
-        </div>
-      {#if testsPart === 'results'}
-        <Results />
-      {:else if testsPart !== 'scenario'}
-        <div class="narrow">
-          {#key testsPart}
-            <BenchTest kind={testsPart === 'duel' ? 'duel' : 'benchmark'} profile={locals.length ? scenarioProfile : ''} onroom={showScenarioRoom} onbots={() => (tab = 'bots')} />
-          {/key}
-        </div>
-      {:else}
-      <div class="narrow">
-        {#if !locals.length}
-          <p class="muted small">Scenarios change the world, so they run only on local test servers: add a local profile in
-            <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.
-            Speedruns and duels run on the benchmark server without one.</p>
-        {/if}
-        <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} worlds={locals.map((p) => ({ name: p.name, url: p.url }))}
-          onworld={(n) => (scenarioProfile = n)} onroom={showScenarioRoom} onprofile={showProfile} onbots={() => (tab = 'bots')} />
+        <TestPage label="Speedrun">
+          <Speedrun profile={locals.length ? scenarioProfile : ''} onroom={showScenarioRoom} onbots={() => (tab = 'bots')} />
+          {#snippet scores()}<SpeedrunScores />{/snippet}
+        </TestPage>
       </div>
-      {/if}
+    {:else if tab === 'scenario'}
+      <div class="pane">
+        <TestPage label="Scenario">
+          {#if !locals.length}
+            <p class="muted small">Scenarios change the world, so they run only on local test servers: add a local profile in
+              <button class="link" onclick={() => { settingsSection = 'profiles'; tab = 'settings'; }}>Settings → Profiles</button> or with the setup wizard.</p>
+          {/if}
+          <Scenarios profile={locals.length ? scenarioProfile : ''} local={!!locals.length} worlds={locals.map((p) => ({ name: p.name, url: p.url }))}
+            onworld={(n) => (scenarioProfile = n)} onroom={showScenarioRoom} onprofile={showProfile} onbots={() => (tab = 'bots')} />
+          {#snippet scores()}<Results kind="scenario" />{/snippet}
+        </TestPage>
+      </div>
+    {:else if tab === 'duel'}
+      <div class="pane">
+        <TestPage label="Duel">
+          <Duel profile={locals.length ? scenarioProfile : ''} onroom={showScenarioRoom} onbots={() => (tab = 'bots')} />
+          {#snippet scores()}<Results kind="duel" />{/snippet}
+        </TestPage>
       </div>
     {:else if tab === 'empire'}
       <div class="pane"><Empire onshow={showRoom} /></div>
@@ -303,9 +295,5 @@
   .pane { height: 100%; padding: 12px; overflow: auto; }
   .pane[hidden] { display: none; }
   .pane.fill { overflow: hidden; }
-  .narrow { max-width: 760px; }
-  .parts { display: flex; gap: 4px; margin-bottom: 12px; }
-  .parts button { background: none; border: 1px solid var(--line); padding: 3px 10px; }
-  .parts button.active { border-color: var(--accent); background: var(--panel-2); color: var(--accent); }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 </style>

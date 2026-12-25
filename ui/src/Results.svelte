@@ -1,16 +1,20 @@
 <script lang="ts">
-  // Tests → Results: scenarios, speedruns and duels in one place, always tied to the bot (and version) that
-  // played. By bot: all tests over its recent versions. By test: bots and versions ranked, and the history.
+  // The highscores of one kind of test (scenarios, duels), always tied to the bot (and version) that played.
+  // By test: bots and versions ranked, and the history. By bot: its tests over its recent versions.
   import { ago } from './api';
+  import { testRun } from './testRun.svelte';
   import { commands as ipc, type BotSeen, type ResultBoard_Serialize, type ResultMatrix_Serialize, type TestInfo, type TestKind } from './bindings';
 
-  let view = $state<'bot' | 'test'>((localStorage.getItem('stillsuit.resultsView') as 'bot' | 'test') ?? 'bot');
-  $effect(() => localStorage.setItem('stillsuit.resultsView', view));
+  let { kind }: { kind: TestKind } = $props();
+  const own = (() => kind)();
+
+  let view = $state<'bot' | 'test'>((localStorage.getItem('stillsuit.scoresView') as 'bot' | 'test') ?? 'test');
+  $effect(() => localStorage.setItem('stillsuit.scoresView', view));
 
   let bots = $state<BotSeen[]>([]);
   let tests = $state<TestInfo[]>([]);
   let bot = $state(localStorage.getItem('stillsuit.resultsBot') ?? '');
-  let test = $state(localStorage.getItem('stillsuit.resultsTest') ?? '');
+  let test = $state(localStorage.getItem(`stillsuit.scoresTest.${own}`) ?? '');
   let matrix = $state<ResultMatrix_Serialize | null>(null);
   let board = $state<ResultBoard_Serialize | null>(null);
   let error = $state('');
@@ -23,25 +27,33 @@
 
   async function load() {
     try {
-      [bots, tests] = await Promise.all([ipc.resultsBots(), ipc.resultsTests()]);
+      const [b, t] = await Promise.all([ipc.resultsBots(kind), ipc.resultsTests()]);
+      bots = b;
+      tests = t.filter((x) => x.kind === kind);
       if (!bots.some((b) => b.bot === bot)) bot = bots[0]?.bot ?? '';
       if (!tests.some((t) => testKey(t) === test)) test = tests.find((t) => t.results > 0) ? testKey(tests.find((t) => t.results > 0)!) : tests[0] ? testKey(tests[0]) : '';
     } catch (e) {
       error = String(e);
     }
   }
-  load();
+  // Again after every run.
+  $effect(() => {
+    void testRun.finished;
+    load();
+  });
 
   $effect(() => {
     const b = bot;
+    void testRun.finished;
     if (!b) return void (matrix = null);
     localStorage.setItem('stillsuit.resultsBot', b);
-    ipc.resultsMatrix(b).then((m) => (matrix = m)).catch((e) => (error = String(e)));
+    ipc.resultsMatrix(b, kind).then((m) => (matrix = m)).catch((e) => (error = String(e)));
   });
   $effect(() => {
     const t = test;
     if (!t) return void (board = null);
-    localStorage.setItem('stillsuit.resultsTest', t);
+    localStorage.setItem(`stillsuit.scoresTest.${own}`, t);
+    void testRun.finished;
     const { name } = parseKey(t);
     ipc.resultsBoard(name).then((b) => (board = b)).catch((e) => (error = String(e)));
   });
@@ -64,8 +76,8 @@
 <div class="results">
   <div class="head">
     <div class="parts" role="tablist" aria-label="Results by">
+      <button role="tab" aria-selected={view === 'test'} class:active={view === 'test'} onclick={() => (view = 'test')}>By {kind === 'duel' ? 'duel' : 'scenario'}</button>
       <button role="tab" aria-selected={view === 'bot'} class:active={view === 'bot'} onclick={() => (view = 'bot')}>By bot</button>
-      <button role="tab" aria-selected={view === 'test'} class:active={view === 'test'} onclick={() => (view = 'test')}>By test</button>
     </div>
     {#if view === 'bot'}
       <label>Bot
@@ -75,9 +87,9 @@
         </select>
       </label>
     {:else}
-      <label>Test
+      <label>{kind === 'duel' ? 'Duel' : 'Scenario'}
         <select bind:value={test} disabled={!tests.length}>
-          {#each tests as t (testKey(t))}<option value={testKey(t)}>{t.name} ({t.kind}{t.results ? `, ${t.results}` : ', not run yet'})</option>{/each}
+          {#each tests as t (testKey(t))}<option value={testKey(t)}>{t.name} ({t.results || 'not run yet'})</option>{/each}
         </select>
       </label>
     {/if}
@@ -86,7 +98,7 @@
   {#if error}<p class="fail small">{error}</p>{/if}
 
   {#if view === 'bot'}
-    <p class="muted small">Every scenario and benchmark this bot played, over its newest versions (the git commit of yours, the version of
+    <p class="muted small">Every {kind === 'duel' ? 'duel' : 'scenario'} this bot played, over its newest versions (the git commit of yours, the version of
       a catalogue bot). A cell: PASS/FAIL, or passed/runs when it ran more than once; and its value where one counts (by default the ticks until the scenario's goal held; lower is better unless the scenario says otherwise).</p>
     {#if matrix && matrix.rows.length}
       <table>
@@ -94,7 +106,7 @@
         <tbody>
           {#each matrix.rows as r (r.kind + r.test)}
             <tr>
-              <td><button class="link" onclick={() => showTest(r.kind, r.test)} title="Its board and history">{r.test}</button> <span class="tag tag-{r.kind}">{r.kind}</span></td>
+              <td><button class="link" onclick={() => showTest(r.kind, r.test)} title="Its board and history">{r.test}</button></td>
               {#each r.cells as c, i (i)}
                 <td class={c ? (c.last_ok ? 'ok' : 'fail') : 'muted'}>
                   {#if c}{rate(c.passed, c.runs)}{#if c.best != null}<div class="small">{ticks(c.best)}</div>{/if}{:else}—{/if}
@@ -105,9 +117,9 @@
         </tbody>
       </table>
     {:else if bots.length}<p class="muted small">No results for this bot.</p>
-    {:else}<p class="muted small">No results yet: run a speedrun, a scenario or a duel.</p>{/if}
+    {:else}<p class="muted small">No results yet.</p>{/if}
   {:else}
-    {#if current}<p class="muted small">{current.about || current.name} · {current.kind}{current.with_bot ? '' : ' · no bot plays: test code only'}</p>{/if}
+    {#if current}<p class="muted small">{current.about || current.name} {current.with_bot ? '' : ' · no bot plays: test code only'}</p>{/if}
     {#if board && board.rows.length}
       <h3>Board</h3>
       <table>
@@ -157,5 +169,4 @@
   .small { font-size: 12.5px; }
   .mono { font-family: var(--mono); }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
-  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 </style>

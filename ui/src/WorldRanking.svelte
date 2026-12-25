@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The worldwide speedrun ranking from speedrun.com, with a run of yours where it would stand.
+  // The worldwide speedrun ranking from speedrun.com, with your best run where it would stand.
   import { api, openExternal, type BoardRun } from './api';
   import { num } from './testRun.svelte';
 
@@ -31,7 +31,7 @@
         {#each withMine(ticks) as r (r.mine ? 'mine' : `${r.place} ${r.player}`)}
           <tr class:mine={r.mine}><td>{r.place}</td>
             <td>{#if r.url}<button class="plain" onclick={() => openExternal(r.url!)}>{r.player}</button>{:else}{r.player}{/if}</td>
-            <td>{num(r.ticks)}</td><td class="muted">{r.mine ? 'your last run' : r.date ?? ''}</td></tr>
+            <td>{num(r.ticks)}</td><td class="muted">{r.mine ? 'your best run' : r.date ?? ''}</td></tr>
         {/each}
       </tbody>
     </table>

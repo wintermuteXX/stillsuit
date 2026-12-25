@@ -159,25 +159,22 @@ const mockSnapshots = new Map<string, { name: string; created: number; bytes: nu
   ['default', [{ name: 'before-tower-target', created: Math.floor(Date.now() / 1000) - 3600, bytes: 405_112 }]],
 ]);
 
+let mockStop = false;
 function mockScenarioList() {
   return [
-            { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, mods: null, speedrun: false, ranked: false, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
-            { name: 'rcl4', kind: 'benchmark', runs: 3, rooms: ['W5N3'], rooms_chosen: true, about: 'From a fresh spawn to RCL 4', path: '/x/rcl4.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: false, ranked: false, error: null,
-              last: { scenario: 'rcl4', profile: 'bench', started: now - 3000, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 9050, seconds: 1900, ended_by: '3 of 3 runs passed', ok: true,
-                checks: [{ name: 'RCL', expect: '>= 4', value: 4, ok: true }], events: [], error: null, place: 'bench', better: 'lower', value: 9120, duel: null, opponent: null,
-                runs: [9120, 9400, 8900].map((t) => ({ rooms: ['W1N3'], ok: true, ticks: t, ended_by: 'stop: RCL', value: t, winner: null, seconds: 600, error: null })) } },
-            { name: 'speedrun-rcl5', kind: 'benchmark', runs: 1, rooms: ['W7N3'], rooms_chosen: true, about: 'Fresh respawn to RCL 5 in W7N3, as ranked worldwide on speedrun.com', path: '/x/speedrun-rcl5.toml', ticks: 40000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: true, ranked: true, error: null,
-              last: { scenario: 'speedrun-rcl5', profile: 'bench', started: now - 1500, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 11740, seconds: 900, ended_by: 'stop: RCL', ok: true,
+            { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, mods: null, speedrun: false, ranked: false, goal: null, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
+            { name: 'speedrun', kind: 'benchmark', runs: 1, rooms: ['W7N3'], rooms_chosen: true, about: 'Fresh respawn in W7N3 to a room level; RCL 5 is ranked worldwide on speedrun.com', path: '/x/speedrun.toml', ticks: 80000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: true, ranked: true, goal: 5, error: null,
+              last: { scenario: 'speedrun', profile: 'bench', started: now - 1500, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 11740, seconds: 900, ended_by: 'stop: RCL', ok: true,
                 checks: [{ name: 'RCL', expect: '>= 5', value: 5, ok: true }], events: [], error: null, place: 'bench', better: 'lower', value: 11740, duel: null, opponent: null, mods: ['screepsmod-auth', 'screepsmod-admin-utils', '@admon-dev/screepsmod-speedrun'],
                 runs: [{ rooms: ['W7N3'], ok: true, ticks: 11740, ended_by: 'stop: RCL', value: 11740, winner: null, seconds: 900, error: null, splits: [{ rcl: 2, tick: 612 }, { rcl: 3, tick: 2790 }, { rcl: 4, tick: 5900 }, { rcl: 5, tick: 11740 }] }] } },
-            { name: 'duel-near', kind: 'duel', runs: 2, rooms: ['@room1', '@room2'], rooms_chosen: false, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: false, ranked: false, error: null,
+            { name: 'duel-near', kind: 'duel', runs: 2, rooms: ['@room1', '@room2'], rooms_chosen: false, about: 'One room between them: the last with a spawn wins, else the higher GCL', path: '/x/duel-near.toml', ticks: 20000, needs_bot: true, deploy: false, restore: false, editable: false, shipped: true, mods: ['@admon-dev/screepsmod-speedrun'], speedrun: false, ranked: false, goal: null, error: null,
               last: { scenario: 'duel-near', profile: 'bench', started: now - 3600, git: null, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 20000, seconds: 2000, ended_by: 'A 1, B 1', ok: false,
                 checks: [], events: [], error: null, place: 'bench', better: 'lower', value: null, duel: { a: 1, b: 1, draws: 0 }, opponent: { key: 'bot:tooangel', label: 'TooAngel', version: '1.4.0' },
                 runs: [
                   { rooms: ['W1N1', 'W3N1'], ok: false, ticks: 8420, ended_by: 'duel: no spawn left', value: null, winner: 'b', seconds: 600, error: null },
                   { rooms: ['W3N1', 'W1N1'], ok: true, ticks: 20000, ended_by: 'duel: GCL', value: null, winner: 'a', seconds: 1400, error: null },
                 ] } },
-            { name: 'tower-target', kind: 'scenario', runs: 1, rooms: ['W1N3'], rooms_chosen: true, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, mods: null, speedrun: false, ranked: false, error: null, last: null },
+            { name: 'tower-target', kind: 'scenario', runs: 1, rooms: ['W1N3'], rooms_chosen: true, about: 'A target with RCL 5 and two towers', path: '/x/tower-target.toml', ticks: 200, needs_bot: false, deploy: false, restore: true, editable: false, shipped: true, mods: null, speedrun: false, ranked: false, goal: null, error: null, last: null },
             { name: 'broken', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: false, about: '', path: '/x/broken.toml', ticks: 0, needs_bot: false, deploy: false, editable: true, shipped: false, error: 'check "x": needs a room', last: null },
   ];
 }
@@ -433,7 +430,6 @@ export function installMock() {
           return [
             { kind: 'scenario', name: 'smoke', about: 'Deploy and run 60 ticks without code errors', with_bot: true, results: 3 },
             { kind: 'scenario', name: 'tower-target', about: 'A target with RCL 5 and two towers', with_bot: false, results: 1 },
-            { kind: 'benchmark', name: 'rcl4', about: 'From a fresh spawn to RCL 4', with_bot: true, results: 3 },
             { kind: 'duel', name: 'duel-near', about: 'One room between them: the last with a spawn wins, else the higher GCL', with_bot: true, results: 1 },
           ];
         case 'results_bots':
@@ -442,14 +438,25 @@ export function installMock() {
             { bot: 'bot:tooangel', label: 'TooAngel', results: 2, last: now - 86400 },
           ];
         case 'results_matrix':
-          return (args as { bot: string }).bot === 'mine:mybot'
+          return (args as { bot: string; kind: string }).kind === 'scenario'
             ? { bot: 'mine:mybot', label: 'mybot', versions: ['c09a182', 'b3bccba'], rows: [
-                { kind: 'benchmark', test: 'rcl4', cells: [{ runs: 1, passed: 1, best: 38210, last_ok: true }, null] },
                 { kind: 'scenario', test: 'smoke', cells: [{ runs: 1, passed: 1, best: null, last_ok: true }, { runs: 2, passed: 1, best: null, last_ok: false }] },
               ] }
             : { bot: 'bot:tooangel', label: 'TooAngel', versions: ['1.4.0'], rows: [
-                { kind: 'benchmark', test: 'rcl4', cells: [{ runs: 2, passed: 2, best: 31002, last_ok: true }] },
+                { kind: 'duel', test: 'duel-near', cells: [{ runs: 2, passed: 1, best: null, last_ok: true }] },
               ] };
+        case 'results_levels': {
+          const l = (...ticks: number[]) => ticks.map((tick, i) => ({ rcl: i + 2, tick }));
+          const m = '@admon-dev/screepsmod-speedrun';
+          return [
+            { bot: 'bot:tooangel', label: 'TooAngel', version: '1.4.0', levels: l(540, 3120, 6400, 14210, 39800), runs: 2, last: now - 86400, speedrun_mod: m },
+            { bot: 'mine:mybot', label: 'mybot', version: 'c09a182', levels: l(612, 2790, 5900, 11740), runs: 3, last: now - 1500, speedrun_mod: m },
+            { bot: 'mine:mybot', label: 'mybot', version: 'b3bccba', levels: l(640, 3300), runs: 1, last: now - 90000, speedrun_mod: 'screepsmod-server-speedrun' },
+          ];
+        }
+        case 'scenario_stop':
+          mockStop = true;
+          return null;
         case 'results_board': {
           const e = (label: string, bot: string | null, version: string, date: number, ok: boolean, value: number | null, note: string) =>
             ({ kind: 'scenario', test: 'smoke', bot, label, version, date, ok, value, better: 'lower', note });
@@ -912,9 +919,22 @@ export function installMock() {
         case 'bot_deploy':
           await new Promise((r) => setTimeout(r, 600));
           return { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot c09a182' };
-        case 'scenario_run':
-          await new Promise((r) => setTimeout(r, 400));
-          throw `mock: would run with ${(args as { bot: string | null }).bot ?? 'no bot'}, restore ${(args as { restore: boolean | null }).restore ?? 'as the scenario says'}, mod ${(args as { speedrunMod: string | null }).speedrunMod ?? 'as named'}, against ${(args as { opponent: string | null }).opponent ?? 'nobody'}`;
+        case 'scenario_run': {
+          const a = args as { path: string; bot: string | null; opponent: string | null; restore: boolean | null; speedrunMod: string | null; goal: number | null };
+          mockStop = false;
+          const say = (line: string) => emit('scenario-log', { scenario: 'mock', line });
+          say(`mock: ${a.bot ?? 'no bot'}, goal ${a.goal ?? 'as named'}, mod ${a.speedrunMod ?? 'as named'}, against ${a.opponent ?? 'nobody'}, restore ${a.restore ?? 'as the scenario says'}`);
+          const splits: { rcl: number; tick: number }[] = [];
+          for (let rcl = 2; rcl <= (a.goal ?? 2) && !mockStop; rcl++) {
+            for (let i = 0; i < 8 && !mockStop; i++) await new Promise((r) => setTimeout(r, 100));
+            if (mockStop) break;
+            splits.push({ rcl, tick: 300 * rcl ** 2 });
+            say(`RCL ${rcl} at tick ${300 * rcl ** 2}`);
+          }
+          const last = mockScenarioList().find((x) => x.path === a.path)?.last;
+          if (!last) throw 'mock: no report';
+          return { ...last, ok: !mockStop, ended_by: mockStop ? 'stopped by you' : last.ended_by, runs: [{ rooms: [], ok: !mockStop, ticks: 0, ended_by: '', value: null, winner: null, seconds: 1, error: null, splits }] };
+        }
         case 'scenario_reports': {
           if ((args as { bot: string | null }).bot && (args as { bot: string }).bot !== `mine:${mockBots[0]?.name ?? 'mybot'}`) return [];
           const name = (args as { name: string }).name;

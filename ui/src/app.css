@@ -82,11 +82,8 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 [data-bots] .ghead[data-group] h2 { color: color-mix(in srgb, var(--grp) 75%, var(--text)); }
 [data-bots] .member[data-group] { border-left: 3px solid color-mix(in srgb, var(--grp) 75%, transparent); }
 
-/* Tags in Tests (scenario, benchmark, duel, shipped) in colours of their own, when Settings → Appearance says so
+/* The tag of shipped scenarios in a colour of its own, when Settings → Appearance says so
    (theme.ts sets data-tags and --tag-<name>). */
-[data-tags] .tag.tag-scenario { --tag: var(--tag-scenario); }
-[data-tags] .tag.tag-benchmark { --tag: var(--tag-benchmark); }
-[data-tags] .tag.tag-duel { --tag: var(--tag-duel); }
 [data-tags] .tag.tag-shipped { --tag: var(--tag-shipped); }
 [data-tags] .tag[class*='tag-'] {
   border-color: color-mix(in srgb, var(--tag) 70%, transparent);

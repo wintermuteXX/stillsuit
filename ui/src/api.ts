@@ -177,8 +177,10 @@ export const api = {
   /** The last ten runs; with `bot`, only that bot's. */
   scenarioReports: (name: string, bot: string | null = null) => ipc.scenarioReports(name, bot),
   scenarioRunning: () => ipc.scenarioRunning(),
-  scenarioRun: (path: string, profile: string, bot: string | null, opponent: string | null = null, restore: boolean | null = null, speedrunMod: string | null = null) =>
-    ipc.scenarioRun(path, profile, bot, opponent, restore, speedrunMod),
+  scenarioRun: (path: string, profile: string, bot: string | null, opponent: string | null = null, restore: boolean | null = null, speedrunMod: string | null = null, goal: number | null = null) =>
+    ipc.scenarioRun(path, profile, bot, opponent, restore, speedrunMod, goal),
+  /** Ends the run going on at its next look; its report is kept. */
+  scenarioStop: () => ipc.scenarioStop(),
   scenarioRead: (path: string) => ipc.scenarioRead(path),
   /** null when the text is a valid scenario, else what is wrong. */
   scenarioCheck: (text: string) => ipc.scenarioCheck(text),
