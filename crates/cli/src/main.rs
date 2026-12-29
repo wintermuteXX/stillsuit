@@ -132,6 +132,12 @@ enum Cmd {
     },
     /// Upload a bot (mine:<name> or bot:<id>) to a profile's branch; without --bot, the bot the profile suggests
     Deploy {
+        /// List what went up to the profile before, newest first
+        #[arg(long, conflicts_with_all = ["bot", "back"])]
+        history: bool,
+        /// Upload an earlier deploy again, by its number in --history (1 is the newest)
+        #[arg(long, value_name = "N", conflicts_with = "bot")]
+        back: Option<usize>,
         #[arg(short, long)]
         profile: Option<String>,
         #[arg(short, long)]
@@ -545,23 +551,49 @@ async fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Bots { action } => bots_cmd(action).await,
         Cmd::Bench { action } => bench_cmd(action).await,
         Cmd::Mybot { action } => mybot_cmd(action),
-        Cmd::Deploy { profile, bot, yes } => {
+        Cmd::Deploy { profile, bot, yes, history, back } => {
             use stillsuit_core::mybots::{self, BotRef};
             stillsuit_core::mybots::adopt_from_profiles();
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
+            let past = stillsuit_core::deploy::history(&name);
+            if history {
+                if past.is_empty() {
+                    println!("nothing was deployed to {name} yet");
+                }
+                for (i, d) in past.iter().enumerate() {
+                    let r = &d.record;
+                    let back = r.back_to.map(|t| format!(", back to the one of {}", ago(t))).unwrap_or_default();
+                    let subject = r.git.as_ref().map(|g| format!("  {}", g.subject)).unwrap_or_default();
+                    println!("{:3}  {:14} {}  branch {}{back}{}{subject}", i + 1, ago(r.at), r.bot.as_deref().unwrap_or("?"), r.branch, if d.kept { "" } else { "  (code no longer kept)" });
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
+            let confirmed = |what: &str| -> Result<bool> {
+                eprint!("replace the code in branch {} on {name} ({}) with {what}? [y/N] ", p.branch, p.url);
+                let mut answer = String::new();
+                std::io::stdin().read_line(&mut answer)?;
+                Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
+            };
+            if let Some(n) = back {
+                let d = n.checked_sub(1).and_then(|i| past.get(i)).ok_or_else(|| anyhow::anyhow!("no deploy {n} to {name} (see --history)"))?;
+                let what = format!("{} of {}", d.record.bot.as_deref().unwrap_or("the code"), ago(d.record.at));
+                if !yes && !confirmed(&what)? {
+                    println!("not deployed");
+                    return Ok(ExitCode::FAILURE);
+                }
+                let session = stillsuit_core::session::Session::open(&name, p, &Keyring).await?;
+                let r = stillsuit_core::deploy::back(&name, p, &session, d.record.at, |l| println!("  {l}")).await?;
+                println!("deployed {what} to {name}, branch {}", r.branch);
+                return Ok(ExitCode::SUCCESS);
+            }
             let bot = match bot {
                 Some(b) => BotRef::parse(&b)?,
                 None => BotRef::Mine(p.bot.clone().ok_or_else(|| anyhow::anyhow!("profile {name} suggests no bot; pass --bot mine:<name> or bot:<id>"))?),
             };
-            if !yes {
-                eprint!("replace the code in branch {} on {name} ({}) with {}? [y/N] ", p.branch, p.url, bot.key());
-                let mut answer = String::new();
-                std::io::stdin().read_line(&mut answer)?;
-                if !matches!(answer.trim(), "y" | "Y" | "yes") {
-                    println!("not deployed");
-                    return Ok(ExitCode::FAILURE);
-                }
+            if !yes && !confirmed(&bot.key())? {
+                println!("not deployed");
+                return Ok(ExitCode::FAILURE);
             }
             let session = stillsuit_core::session::Session::open(&name, p, &Keyring).await?;
             let code = mybots::code(&bot, &mut |l| println!("  {l}")).await?;

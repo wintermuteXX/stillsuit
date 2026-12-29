@@ -45,6 +45,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **Speedrun highscores:** the best tick of every bot and version for each room level (**Local ranking**), above the worldwide one.
   Every level counts the moment it is reached, also when the run does not get to its goal. A click on a bot shows its
   extensions, spawn use, CPU per tick and code errors on the way to each level.
+- **Deploy history:** Bots → My bots → **Deploy to…** lists what went up to a profile, with bot, commit and branch, and
+  **Back to this one…** uploads an earlier one again when a deploy went wrong (also `stillsuit deploy --history` and
+  `--back N`). The code of the ten newest uploads is kept.
 - **Server mods:** Settings → Servers shows the mods of each server, and a new server can be made with mods of your
   choice: the active ones from the Links tab, older ones, or any by its npm name. Benchmarks and duels name the mods
   they play with (`mods = […]`), and each result keeps them.

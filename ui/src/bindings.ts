@@ -174,6 +174,10 @@ export const commands = {
 	 *  `deploy-log` events.
 	 */
 	botDeploy: (bot: string, profile: string, options?: InvokeOptions) => __TAURI_INVOKE<DeployRecord_Serialize>("bot_deploy", { bot, profile }, options),
+	/**  What went up to a profile, newest first. */
+	deployHistory: (profile: string, options?: InvokeOptions) => __TAURI_INVOKE<PastDeploy_Serialize[]>("deploy_history", { profile }, options),
+	/**  Uploads the code of an earlier deploy (`at`) to the profile's branch again; the UI asks first. */
+	deployBack: (profile: string, at: number, options?: InvokeOptions) => __TAURI_INVOKE<DeployRecord_Serialize>("deploy_back", { profile, at }, options),
 	pickFolder: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_folder", { title }, options),
 	pickFile: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_file", { title }, options),
 	/**  Opens an https link in the system browser (help pages such as the Steam key or token page). */
@@ -568,6 +572,8 @@ export type DeployRecord_Deserialize = {
 	git?: GitInfo | null,
 	/**  Which bot went up (its name, or the catalogue entry's). */
 	bot?: string | null,
+	/**  This upload went back to an earlier one: when that was made. */
+	back_to?: number | null,
 };
 
 export type DeployRecord_Serialize = {
@@ -579,6 +585,8 @@ export type DeployRecord_Serialize = {
 	git?: GitInfo,
 	/**  Which bot went up (its name, or the catalogue entry's). */
 	bot?: string,
+	/**  This upload went back to an earlier one: when that was made. */
+	back_to?: number,
 };
 
 export type DiagView = DiagView_Serialize | DiagView_Deserialize;
@@ -1378,6 +1386,23 @@ export type Page_Serialize = {
 	/**  Players on this board this season. */
 	count: number,
 	entries: Entry_Serialize[],
+};
+
+/**  An upload in the history of a profile. */
+export type PastDeploy = PastDeploy_Serialize | PastDeploy_Deserialize;
+
+/**  An upload in the history of a profile. */
+export type PastDeploy_Deserialize = {
+	record: DeployRecord_Deserialize,
+	/**  Its code is still kept, so it can go up again ([`back`]). */
+	kept: boolean,
+};
+
+/**  An upload in the history of a profile. */
+export type PastDeploy_Serialize = {
+	record: DeployRecord_Serialize,
+	/**  Its code is still kept, so it can go up again ([`back`]). */
+	kept: boolean,
 };
 
 /**  A line a pattern matches, with its named groups. */

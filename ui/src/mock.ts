@@ -162,6 +162,7 @@ const mockSnapshots = new Map<string, { name: string; created: number; bytes: nu
 ]);
 
 let mockStop = false;
+const mockBack: unknown[] = [];
 function mockScenarioList() {
   return [
             { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, mods: null, speedrun: false, ranked: false, goal: null, error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
@@ -921,6 +922,18 @@ export function installMock() {
         case 'bot_deploy':
           await new Promise((r) => setTimeout(r, 600));
           return { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot c09a182' };
+        case 'deploy_history': {
+          const rec = (ago: number, bot: string, subject: string | null, kept: boolean, more = {}) => ({ kept, record: { branch: 'default', at: now - ago, bytes: 48213, modules: ['main', 'utils'], bot, git: subject ? { commit: 'c09a182', subject, dirty: false } : null, ...more } });
+          return (args as { profile: string }).profile === 'local' ? [...mockBack,
+            rec(1800, 'mybot 0.2.0 (c09a182)', 'Haulers take the shorter way', true), rec(86400, 'mybot 0.2.0 (b3bccba)', 'Towers save energy', true),
+            rec(2 * 86400, 'mybot 0.1.9 (9f00aa1)', 'New spawn order', true), rec(3 * 86400, 'TooAngel 1.5.2', null, true),
+            rec(9 * 86400, 'mybot 0.1.8 (1234abc)', 'First remote room', false), rec(20 * 86400, 'mybot 0.1.7 (77aa001)', 'Walls', false)] : [];
+        }
+        case 'deploy_back': {
+          const r = { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot 0.2.0 (b3bccba)', git: null, back_to: (args as { at: number }).at };
+          mockBack.unshift({ kept: true, record: r });
+          return r;
+        }
         case 'scenario_run': {
           const a = args as { path: string; bot: string | null; opponent: string | null; restore: boolean | null; speedrunMod: string | null; goal: number | null };
           mockStop = false;

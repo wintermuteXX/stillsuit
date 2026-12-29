@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ask } from './ask';
   import { listen } from '@tauri-apps/api/event';
-  import { mybots, setup, type BuildResult, type MyBot } from './api';
+  import { ago, mybots, setup, type BuildResult, type MyBot } from './api';
+  import type { PastDeploy_Serialize as PastDeploy } from './bindings';
   import { scope } from './scope.svelte';
 
   let list = $state<MyBot[]>([]);
@@ -27,16 +28,59 @@
     deploying = { bot: b.name, profile: suggested ?? scope.profile, log: [] };
   }
 
+  // What went up to the picked profile before, whichever bot it was.
+  let past = $state<PastDeploy[]>([]);
+  let allPast = $state(false);
+  const target = $derived(deploying?.profile);
+  async function loadPast() {
+    const name = target;
+    const h = name ? await mybots.history(name).catch(() => []) : [];
+    if (name === target) past = h;
+  }
+  $effect(() => {
+    void target;
+    past = [];
+    loadPast();
+  });
+  const label = (d: PastDeploy) => d.record.bot ?? 'unknown code';
+
+  /** Uploads an earlier deploy again, after the same question as Deploy. */
+  async function back(b: MyBot, d: PastDeploy) {
+    const p = scope.profiles.find((x) => x.name === target);
+    if (!p) return;
+    const ok = await ask(
+      `Upload ${label(d)} again, as it went up ${ago(d.record.at)}, to ${p.name} on ${whereOf(p)}, branch "${p.branch}"?\n\n` +
+        `The code in that branch is replaced. Your bot's folder stays as it is.` + liveNote(p),
+      'Back to this one',
+      'Cancel',
+    );
+    if (!ok) return;
+    busy = `deploy:${b.name}`;
+    msg = null;
+    try {
+      const r = await mybots.back(p.name, d.record.at);
+      msg = { text: `Back to ${label(d)} on ${p.name}, branch ${r.branch}`, error: false, bot: b.name };
+    } catch (e) {
+      msg = { text: String(e), error: true, bot: b.name };
+    } finally {
+      busy = '';
+      loadPast();
+    }
+  }
+
+  type Target = (typeof scope.profiles)[number];
+  const whereOf = (p: Target) => (p.kind === 'mmo' ? `the ${p.url.includes('/season') ? 'seasonal server' : 'MMO'}${p.shard ? ` (${p.shard})` : ''}` : p.url);
+  const liveNote = (p: Target) => (p.kind === 'mmo' ? ' If it is your active branch, your rooms run it from the next tick.' : '');
+
   /** Uploads the bot to the picked profile's branch, after a question that says what gets replaced. */
   async function deploy(b: MyBot) {
     const d = deploying;
     const p = scope.profiles.find((x) => x.name === d?.profile);
     if (!d || !p) return;
-    const where = p.kind === 'mmo' ? `the ${p.url.includes('/season') ? 'seasonal server' : 'MMO'}${p.shard ? ` (${p.shard})` : ''}` : p.url;
     const ok = await ask(
-      `Upload ${b.name}${b.git ? ` (${b.git.commit}${b.git.dirty ? ' with uncommitted changes' : ''})` : ''} to ${p.name} on ${where}, branch "${p.branch}"?\n\n` +
+      `Upload ${b.name}${b.git ? ` (${b.git.commit}${b.git.dirty ? ' with uncommitted changes' : ''})` : ''} to ${p.name} on ${whereOf(p)}, branch "${p.branch}"?\n\n` +
         `The code in that branch is replaced${b.build ? `; "${b.build}" runs first` : ''}.` +
-        (p.kind === 'mmo' ? ' If it is your active branch, your rooms run it from the next tick.' : ''),
+        liveNote(p),
       'Deploy',
       'Cancel',
     );
@@ -55,6 +99,7 @@
     } finally {
       un();
       busy = '';
+      loadPast();
     }
   }
 
@@ -164,16 +209,41 @@
             <button onclick={() => (deploying = null)} disabled={busy === `deploy:${b.name}`}>Cancel</button>
           </div>
           <p class="small muted">Replaces the code in that branch, only when you press Deploy. Scenarios and benchmarks upload their bot themselves.</p>
+          {#if past.length}
+            <h3>What went up to {deploying.profile}</h3>
+            <table>
+              <tbody>
+                {#each allPast ? past : past.slice(0, 5) as d, i (d.record.at)}
+                  <tr>
+                    <td class="muted nowrap" title={new Date(d.record.at * 1000).toLocaleString()}>{ago(d.record.at)}</td>
+                    <td>{label(d)}{#if d.record.git}<span class="muted"> {d.record.git.subject}</span>{/if}
+                      {#if d.record.back_to}<span class="muted">· went back to the one of {new Date(d.record.back_to * 1000).toLocaleString()}</span>{/if}</td>
+                    <td class="muted nowrap">{d.record.branch}</td>
+                    <td class="nowrap">{#if i === 0}<span class="muted">newest</span>
+                      {:else if d.kept}<button onclick={() => back(b, d)} disabled={!!busy || !p?.login}>Back to this one…</button>
+                      {:else}<span class="muted" title="The code of the ten newest uploads is kept">code not kept</span>{/if}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if past.length > 5}<button class="more small" onclick={() => (allPast = !allPast)}>{allPast ? 'Fewer' : `All ${past.length}`}</button>{/if}
+          {/if}
           {#if deploying.log.length}<pre class="log small">{deploying.log.join('\n')}</pre>{/if}
         </div>
       {/if}
       {#if built?.bot === b.name}<p class="small ok">{built.r.modules.length} modules ({built.r.modules.join(', ')}), {Math.round(built.r.bytes / 1024)} KB</p>{/if}
-      {#if msg?.bot === b.name}<p class="small fail">{msg.text}</p>{/if}
+      {#if msg?.bot === b.name}<p class="small {msg.error ? 'fail' : 'ok'}">{msg.text}</p>{/if}
     </section>
   {/each}
 
 <style>
   .deploy { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+  .deploy h3 { font-size: 12.5px; margin: 10px 0 2px; }
+  .deploy table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .deploy td { padding: 3px 10px 3px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .nowrap { white-space: nowrap; }
+  .deploy td button { font-size: 12px; padding: 1px 8px; }
+  .more { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; }
   .deploy .log { font: 11.5px/1.4 var(--mono); color: var(--muted); background: var(--panel); border-radius: 6px; padding: 6px; margin: 6px 0 0; white-space: pre-wrap; max-height: 160px; overflow: auto; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   h2 { font-size: 14px; margin: 0 0 4px; }

@@ -3064,3 +3064,13 @@ For every server, not only the benchmark one.
   shrink with the window.
 - Checked: core 186, app 2, vitest 66, clippy, svelte-check; in the mock the page without the section, and with it for a
   made-up benchmark. The picture in the guide still lacks the new heading.
+
+## 2026-12-29: #53 deploy history and back to an earlier state
+
+- Before: run tick and single console lines (2026-12-25) were confirmed in the real app.
+- `deploy.rs`: `<data>/deploys/<profile>/history.json` (30 uploads) and the uploaded modules of the ten newest, gzipped.
+  Keeping the modules instead of building an old commit again: works for catalogue bots and uncommitted changes too, needs
+  no worktree and no build tools, and is exactly what ran. An upload back is an entry of its own that names the first.
+- The last deploy known from before the history is listed, but cannot go up again (its code was not kept).
+- App: in the "Deploy to…" panel, for the profile picked there, whichever bot it was. CLI: `deploy --history`, `--back N`.
+- **Bug:** a successful deploy's message was red like an error.

@@ -78,6 +78,10 @@ export const mybots = {
   build: (name: string) => ipc.mybotBuild(name),
   /** Uploads a bot (`mine:<name>` or `bot:<id>`) to a profile's branch. Progress as `deploy-log` events. */
   deploy: (bot: string, profile: string) => ipc.botDeploy(bot, profile),
+  /** What went up to a profile, newest first; `kept`: its code can go up again. */
+  history: (profile: string) => ipc.deployHistory(profile),
+  /** Uploads an earlier deploy (its `at`) to the profile's branch again. */
+  back: (profile: string, at: number) => ipc.deployBack(profile, at),
 };
 
 export type ProfileDetail = B.ProfileDetail_Serialize;

@@ -1061,6 +1061,8 @@ macro_rules! handlers {
             mybots_cmd::mybot_remove,
             mybots_cmd::mybot_build,
             mybots_cmd::bot_deploy,
+            mybots_cmd::deploy_history,
+            mybots_cmd::deploy_back,
             setup::pick_folder,
             setup::pick_file,
             setup::open_url,

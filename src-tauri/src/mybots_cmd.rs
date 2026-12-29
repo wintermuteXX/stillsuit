@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use stillsuit_core::{
-    deploy::{self, DeployRecord, GitInfo},
+    deploy::{self, DeployRecord, GitInfo, PastDeploy},
     mybots::{self, BotRef, MyBot},
     profile::Profiles,
     secrets::Keyring,
@@ -105,5 +105,24 @@ pub async fn bot_deploy(app: AppHandle, bot: String, profile: String) -> R<Deplo
     let code = mybots::code(&bot, &mut |l| emit(l)).await.map_err(err)?;
     let r = deploy::deploy(&name, p, &session, &code, emit).await.map_err(err)?;
     stillsuit_core::diag::log("info", &format!("deployed {} to {name} (branch {})", code.label, r.branch));
+    Ok(r)
+}
+
+/// What went up to a profile, newest first.
+#[tauri::command]
+#[specta::specta]
+pub fn deploy_history(profile: String) -> Vec<PastDeploy> {
+    deploy::history(&profile)
+}
+
+/// Uploads the code of an earlier deploy (`at`) to the profile's branch again; the UI asks first.
+#[tauri::command]
+#[specta::specta]
+pub async fn deploy_back(profile: String, at: u64) -> R<DeployRecord> {
+    let profiles = Profiles::load().map_err(err)?;
+    let (name, p) = profiles.resolve(Some(&profile)).map_err(err)?;
+    let session = Session::open(&name, p, &Keyring).await.map_err(err)?;
+    let r = deploy::back(&name, p, &session, at, |_| {}).await.map_err(err)?;
+    stillsuit_core::diag::log("info", &format!("went back to {} on {name} (branch {})", r.bot.as_deref().unwrap_or("earlier code"), r.branch));
     Ok(r)
 }

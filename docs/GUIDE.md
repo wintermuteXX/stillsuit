@@ -327,7 +327,9 @@ Two groups, each a heading block with one card per bot under it. **My bots** at 
 are fine, e.g. two versions to compare); **Test build** builds and counts the modules. Scenarios and benchmarks pick
 from them. **Deploy to…** on a bot uploads it to a profile's branch: pick the profile (it starts with one that
 suggests this bot, else the sidebar's), then **Deploy…** asks first and says what is replaced; never on its own, also
-not on the MMO.
+not on the MMO. Below stands what went up to that profile before: when, which bot and commit, to which branch.
+**Back to this one…** uploads that code again, exactly as it went up, whatever your bot's folder has now; the code of the
+ten newest uploads is kept.
 
 Below, open-source bots to fetch for scenarios and benchmarks, with where they come from. **Add…** in their heading adds one from a folder, an
 npm page, a GitHub repository or a `.tar.gz` address. Fetched bots are checked against their recorded version and

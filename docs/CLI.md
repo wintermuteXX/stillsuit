@@ -34,6 +34,7 @@ target/release/stillsuit doctor
 | `stillsuit bots add <folder\|url>` / `forget <id>` | add a bot from a folder, npm page, GitHub repository or `.tar.gz`; remove it again |
 | `stillsuit mybot list\|add\|remove` | your own bots: a name, the folder with the built code, `--build "npm run build"` |
 | `stillsuit deploy [-p NAME] [--bot mine:<name>\|bot:<id>] [--yes]` | uploads a bot to the profile's branch (asks first; default: the bot the profile suggests) |
+| `stillsuit deploy --history\|--back N [-p NAME] [--yes]` | what went up to the profile, newest first; or uploads number N of that list again |
 | `stillsuit bench up\|down` | starts or stops the benchmark server (benchmarks and duels start it themselves) |
 | `stillsuit settings export [FILE]` | writes the settings into one file, for another computer (no logins in it) |
 | `stillsuit settings import FILE [--yes]` | shows what importing the file would change; with `--yes` imports it, keeping a copy of replaced files |
