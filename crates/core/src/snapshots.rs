@@ -86,6 +86,15 @@ fn volume_exists(info: &ServerInfo) -> bool {
     servers::docker(&["volume", "inspect", &info.volume()]).map(|o| o.status.success()).unwrap_or(false)
 }
 
+/// A running server writes its world every 10 s, when something changed. This waits for the next write, so the file has
+/// everything up to now; none in that time: nothing changed.
+fn wait_for_save(info: &ServerInfo) -> Result<()> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    // Not a write that had begun already: at least a second from now.
+    let script = format!("i=0; while [ $i -lt 13 ] && [ \"$(stat -c %Y /from/{WORLD} || echo 0)\" -lt {} ]; do sleep 1; i=$((i+1)); done", now + 2);
+    servers::docker(&["run", "--rm", "--entrypoint", "sh", "-v", &format!("{}:/from:ro", info.volume()), LAUNCHER, "-c", &script]).map(|_| ())
+}
+
 /// The world file as it is now (read only; the server may run).
 fn read_world(info: &ServerInfo) -> Result<Vec<u8>> {
     if !volume_exists(info) {
@@ -116,9 +125,13 @@ fn read_world(info: &ServerInfo) -> Result<Vec<u8>> {
     Err(Error::Command(format!("could not read the world of server {}: {last}", info.name)))
 }
 
-/// Takes a snapshot (an existing one of the same name is replaced). The server may run.
+/// Takes a snapshot (an existing one of the same name is replaced). The server may run; it then takes some seconds, see
+/// [`wait_for_save`].
 pub fn take(info: &ServerInfo, name: &str) -> Result<Snapshot> {
     let path = file_of(info, name)?;
+    if servers::state(info).is_some() {
+        wait_for_save(info)?;
+    }
     let world = read_world(info)?;
     std::fs::create_dir_all(dir(info)).map_err(|e| Error::io(dir(info), e))?;
     let tmp = path.with_extension("tmp");

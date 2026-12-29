@@ -226,7 +226,7 @@
               <tr class="snaps">
                 <td colspan="5">
                   <p class="small muted">A snapshot is a copy of the world (rooms, players, their code and memory; not the installed server), kept in
-                    <span class="mono">{snaps?.folder ?? '…'}</span>. Taking one works while the server runs; putting one back stops and starts it.
+                    <span class="mono">{snaps?.folder ?? '…'}</span>. Taking one works while the server runs (up to 13 seconds, until it has written its world); putting one back stops and starts it.
                     Scenarios can put the world back after each run (Scenario → World after a run).</p>
                   {#if snaps?.list.length}
                     <table>
