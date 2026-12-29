@@ -3178,3 +3178,8 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
   the environment with a bare desktop `PATH` and with an AppImage's.
 - Looked at and fine: links, own web tabs (https only on both sides), pictures from S3, the `srv://` scheme, shipped
   files (compiled in), commands that exist only in debug builds (all guarded).
+
+## 2026-12-29: Release 0.4.5
+
+- A bugfix release soon after 0.4.4: its room view does not start in installed apps (issue 57). Version raised in all
+  files, tag v0.4.5 builds a draft; it is checked before it is published.
