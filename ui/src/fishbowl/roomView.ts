@@ -39,6 +39,8 @@ const resourceMap: Record<string, string> = {};
 for (const [path, url] of Object.entries(images)) resourceMap[path.split('/').pop()!.replace(/\.(svg|png)$/, '')] = url;
 
 const VIEW_BOX = 5000; // 50 cells * CELL_SIZE
+/** A failed start (e.g. the server is down) is tried again after this long (ms). */
+const RETRY_START = 10_000;
 const FIRST_STATE_TIMEOUT = 3000;
 // PixiJS picks its loader by file extension, so the badge URL ends in .svg (served by the app's srv:// scheme).
 const BADGE_URL =
@@ -1351,10 +1353,17 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     await listen('fishbowl-ranking', () => refreshPicker()),
     await listen('fishbowl-status', () => refreshPicker()),
     await listen<string>('fishbowl-error', (e) => showError(e.payload)),
+    // The server was stopped: a new start, tried again until it is back.
+    await listen<string>('fishbowl-lost', (e) => setProfile(e.payload).catch(showError)),
   );
 
+  let profileCalls = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  cleanups.push(() => clearTimeout(retryTimer));
   /** Shows `name`'s rooms: (re)starts the chooser if it runs for another profile (or none). */
   async function setProfile(name: string | null, shard?: string | null) {
+    const call = ++profileCalls;
+    clearTimeout(retryTimer);
     $('error').textContent = '';
     let now = await ipc.fishbowlStatus();
     if (!now.profile || (name && now.profile !== name) || (shard && now.shard !== shard)) {
@@ -1367,12 +1376,27 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
         $('reason').textContent = '';
       }
       shown = '';
-      await ipc.fishbowlStart(name, shard ?? null);
+      try {
+        await ipc.fishbowlStart(name, shard ?? null);
+      } catch (e) {
+        // E.g. a local server that is not started yet: try again now and then, unless another profile was picked.
+        if (!alive || call !== profileCalls) throw e;
+        retryTimer = setTimeout(() => retryProfile(name, shard).catch(showError), RETRY_START);
+        throw new Error(`${e instanceof Error ? e.message : e}; trying again every ${RETRY_START / 1000} s`);
+      }
       now = await refreshPicker();
     }
     showShard(now.profile, now.shard ?? null);
     if (now.current && now.current !== shown) await switchTo(now.current, 'current');
     else refreshPicker();
+  }
+
+  /** Tries again after a failed start; what the other room view window started meanwhile stays. */
+  async function retryProfile(name: string | null, shard?: string | null) {
+    const call = profileCalls;
+    const now = await ipc.fishbowlStatus();
+    if (!alive || call !== profileCalls) return;
+    await (now.profile ? setProfile(now.profile, now.shard) : setProfile(name, shard));
   }
 
   // The shard next to the room name, in its colour (MMO only).

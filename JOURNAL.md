@@ -3137,3 +3137,12 @@ For every server, not only the benchmark one.
 
 - CI and the release run green, all five jobs on the first try; 17 assets, latest.json with 0.4.4 for all eleven
   platform keys, each signed. Published as latest at the user's request; the live updater file answers 0.4.4.
+
+## 2026-12-29: Room view stayed empty when the server was started late
+
+- **Bug:** the room view signed in once, when its profile was picked. With the local server still down that failed
+  ("connection refused" in the log, two seconds before the container was created) and nothing tried again; the console
+  does so every 30 s. Now a failed start is tried again every 10 s, unless another profile was picked meanwhile.
+- **Same picture, second way:** a server stopped while the room view ran. Logins of private servers last 60 s, so
+  after a longer stop the view kept polling with a dead one. After five failed polls in a row the feed now gives up
+  (`fishbowl-lost`) and the window starts it anew with a new login. Not on the MMO: its limits are too tight for that.

@@ -11,6 +11,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 ### Fixed
 
 - Room view: a creep that had been hit could not be clicked any more.
+- Room view: it stayed empty when the server was started after its profile was picked; it now tries again every 10 s.
+  The same after the server was stopped for more than a minute and started again.
 
 ## 0.4.4 — 2026-12-29
 

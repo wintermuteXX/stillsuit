@@ -25,6 +25,8 @@ use tokio::sync::{mpsc, Mutex};
 const SCAN_EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_secs(1);
 const POLL_EVERY_MMO: Duration = Duration::from_secs(3);
+/// A private server that gave no answer this many times in a row: the room view signs in anew (see `feed_loop`).
+const LOST_AFTER: u32 = 5;
 /// The map asks the server for room owners at most this often per area.
 const MAP_STATS_EVERY: Duration = Duration::from_secs(60);
 
@@ -523,6 +525,7 @@ async fn feed_loop(
         None => Feed::Poll,
     };
     let mut state: Option<RoomState> = None;
+    let mut failed = 0;
     let mut decide = tokio::time::interval(Duration::from_secs(1));
     // Polling the official servers (their websocket did not answer): every few seconds, a tick there takes as long.
     let mut poll = tokio::time::interval(if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY });
@@ -589,6 +592,18 @@ async fn feed_loop(
                         Some(s) => s.get(&path).await,
                         None => api.room_objects(&st.room).await,
                     };
+                    if v.is_ok() {
+                        failed = 0;
+                    } else if session.is_some() && profile.kind != Kind::Mmo {
+                        // Stopped, or started again since: its logins last a minute, so this one is no good any more.
+                        // The window starts the room view anew, and keeps trying while the server is down.
+                        failed += 1;
+                        if failed >= LOST_AFTER {
+                            app.state::<Fishbowl>().stop().await;
+                            let _ = app.emit("fishbowl-lost", &name);
+                            return;
+                        }
+                    }
                     if let Ok(v) = v {
                         st.objects = v["objects"]
                             .as_array()
