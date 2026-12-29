@@ -3117,3 +3117,10 @@ For every server, not only the benchmark one.
   files of the checkout, not the shipped ones of the program: the first keeper-gap run was the old file.
 - Checked: core 192, app 2, vitest 66, clippy, svelte-check; in the mock the history with an upload back, the questions at
   Run, and the ranking.
+
+## 2026-12-29: release 0.4.4
+
+- The user tried the five issues' work in the real app; #47, #51, #52, #53 and #55 are closed.
+- Version 0.4.4 (0.4.3 had been out since 2026-12-18) in Cargo.toml and Cargo.lock, the CLI's core dependency,
+  package.json with its lock, and tauri.conf.json; the changelog's section dated.
+- Checks: clippy, Rust tests (192 + 2), vitest 66, svelte-check, UI build; CI green on 67370cd before.
