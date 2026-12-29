@@ -3132,3 +3132,8 @@ For every server, not only the benchmark one.
   put that object in place of the whole list. So any creep whose body parts had been damaged or healed since the room
   was opened broke the panel. Lists are now changed by index (null: gone).
 - Older than 0.4.4, and not in that release: its tag was already building.
+
+## 2026-12-29: 0.4.4 published
+
+- CI and the release run green, all five jobs on the first try; 17 assets, latest.json with 0.4.4 for all eleven
+  platform keys, each signed. Published as latest at the user's request; the live updater file answers 0.4.4.
