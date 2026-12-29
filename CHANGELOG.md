@@ -48,6 +48,11 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - **Deploy history:** Bots → My bots → **Deploy to…** lists what went up to a profile, with bot, commit and branch, and
   **Back to this one…** uploads an earlier one again when a deploy went wrong (also `stillsuit deploy --history` and
   `--back N`). The code of the ten newest uploads is kept.
+- **Scenarios fill in rooms and ask for values:** `$my_room`, `$free_room_near_me` and `$my_keeper_room` in a scenario are
+  found when it runs, and `[[ask]]` asks for what only you know, e.g. how your bot is told to raid; the answers are
+  remembered (`--set name=value` on the command line). The report says which were used. **raid-drain**, **keeper-gap**,
+  **tower-target** and **fresh-start** use them, so they run on your world without editing.
+- **Duel ranking:** Duel → Highscores ranks the bots over all duels (Elo).
 - **Server mods:** Settings → Servers shows the mods of each server, and a new server can be made with mods of your
   choice: the active ones from the Links tab, older ones, or any by its npm name. Benchmarks and duels name the mods
   they play with (`mods = […]`), and each result keeps them.
@@ -69,15 +74,15 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- **Snapshots of a running server could be up to 10 seconds old**, so what happened just before was missing after
+  putting one back. They now wait until the server has written its world.
+- Duels: a run stopped by you no longer counts as a draw.
+- Bots → Deploy to…: the message of a successful deploy was red.
 - Console: every line could come twice, e.g. during a benchmark run; only one connection stays open now.
 - Room view: a selected creep always shows its fatigue, also at 0, so the panel no longer jumps.
 - Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it or send 0.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
   plays, so the Control tab, Empire, World map and console show it. A click on its room goes
-- **Snapshots of a running server could be up to 10 seconds old**, so what happened just before was missing after
-  putting one back. They now wait until the server has written its world.
-- Duels: a run stopped by you no longer counts as a draw.
-- Bots → Deploy to…: the message of a successful deploy was red.
   there. Its base stays after the run until the next one starts.
 
 ## 0.4.3 — 2026-12-18

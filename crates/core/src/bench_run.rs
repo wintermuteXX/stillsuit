@@ -295,7 +295,7 @@ pub(crate) async fn run(
     if runs.is_empty() {
         return Err(Error::Command("stopped before the run began".into()));
     }
-    let count = |w: Option<&str>| runs.iter().filter(|r| r.error.is_none() && r.winner.as_deref() == w).count() as u32;
+    let count = |w: Option<&str>| runs.iter().filter(|r| r.error.is_none() && !(r.winner.is_none() && r.ended_by == scenario::STOPPED) && r.winner.as_deref() == w).count() as u32;
     let duel = sc.duel.then(|| DuelScore { a: count(Some("a")), b: count(Some("b")), draws: count(None) });
     let passed = runs.iter().filter(|r| r.ok).count();
     let ok = match duel {

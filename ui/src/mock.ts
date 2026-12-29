@@ -440,6 +440,12 @@ export function installMock() {
             { bot: 'mine:mybot', label: 'mybot', results: 4, last: now - 120 },
             { bot: 'bot:tooangel', label: 'TooAngel', results: 2, last: now - 86400 },
           ];
+        case 'results_elo':
+          return [
+            { bot: 'bot:tooangel', label: 'TooAngel', version: '1.4.0', rating: 1541.6, change: 12.4, won: 5, lost: 2, drawn: 1, last: now - 3600 },
+            { bot: 'mine:mybot', label: 'mybot', version: 'c09a182', rating: 1502.1, change: -12.4, won: 3, lost: 3, drawn: 1, last: now - 3600 },
+            { bot: 'bot:overmind', label: 'Overmind', version: '0.5.2', rating: 1456.3, change: -15.1, won: 0, lost: 3, drawn: 0, last: now - 5 * 86400 },
+          ];
         case 'results_matrix':
           return (args as { bot: string; kind: string }).kind === 'scenario'
             ? { bot: 'mine:mybot', label: 'mybot', versions: ['c09a182', 'b3bccba'], rows: [

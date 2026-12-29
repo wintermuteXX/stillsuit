@@ -384,6 +384,106 @@ pub fn bots(entries: &[ResultEntry]) -> Vec<BotSeen> {
     all
 }
 
+// ---- Elo over all duels ----
+
+/// One run of a duel between two bots.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Game {
+    pub date: u64,
+    /// Key (`mine:<name>` / `bot:<id>`), name and version of A and B.
+    pub a: (String, String, String),
+    pub b: (String, String, String),
+    /// A's points: 1 won, 0.5 drawn, 0 lost.
+    pub score: f64,
+}
+
+/// A bot in the ranking of all duels.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct EloRow {
+    pub bot: String,
+    pub label: String,
+    /// The version of its last duel; the rating is the bot's, over all its versions.
+    pub version: String,
+    pub rating: f64,
+    /// What its last duel (all runs of it) changed.
+    pub change: f64,
+    pub won: u32,
+    pub lost: u32,
+    pub drawn: u32,
+    /// Unix seconds of its last duel.
+    pub last: u64,
+}
+
+/// Every bot starts here; a run moves at most `ELO_K` points from one to the other.
+const ELO_START: f64 = 1500.0;
+const ELO_K: f64 = 32.0;
+
+/// The ranking out of the runs, oldest first: whoever beats a higher rated bot gains more.
+pub fn elo(mut games: Vec<Game>) -> Vec<EloRow> {
+    games.sort_by_key(|g| g.date);
+    let mut rows: Vec<EloRow> = Vec::new();
+    // A bot against itself (two versions) says nothing about it against others.
+    for g in games.iter().filter(|g| g.a.0 != g.b.0) {
+        let [a, b] = [&g.a, &g.b].map(|side| {
+            let i = rows.iter().position(|r| r.bot == side.0).unwrap_or_else(|| {
+                rows.push(EloRow { bot: side.0.clone(), label: String::new(), version: String::new(), rating: ELO_START, change: 0.0, won: 0, lost: 0, drawn: 0, last: 0 });
+                rows.len() - 1
+            });
+            (rows[i].label, rows[i].version) = (side.1.clone(), side.2.clone());
+            i
+        });
+        let expected = 1.0 / (1.0 + 10f64.powf((rows[b].rating - rows[a].rating) / 400.0));
+        let gain = ELO_K * (g.score - expected);
+        for (i, gain, score) in [(a, gain, g.score), (b, -gain, 1.0 - g.score)] {
+            let r = &mut rows[i];
+            if r.last != g.date {
+                (r.last, r.change) = (g.date, 0.0);
+            }
+            r.rating += gain;
+            r.change += gain;
+            *(if score > 0.5 { &mut r.won } else if score < 0.5 { &mut r.lost } else { &mut r.drawn }) += 1;
+        }
+    }
+    rows.sort_by(|x, y| y.rating.total_cmp(&x.rating).then(y.last.cmp(&x.last)));
+    rows
+}
+
+fn points(winner: Option<&str>) -> f64 {
+    match winner {
+        Some("a") => 1.0,
+        Some(_) => 0.0,
+        None => 0.5,
+    }
+}
+
+/// The runs of a duel's report that were played to the end: no errors, not stopped.
+fn games_of(r: &Report) -> Vec<Game> {
+    let (Some(_), Some(a), Some(b)) = (&r.duel, &r.played, &r.opponent) else { return vec![] };
+    let side = |p: &scenario::Played| (p.key.clone(), p.label.clone(), p.version.clone());
+    let played = r.runs.iter().filter(|x| x.error.is_none() && !(x.winner.is_none() && x.ended_by == scenario::STOPPED));
+    played.map(|x| Game { date: r.started, a: side(a), b: side(b), score: points(x.winner.as_deref()) }).collect()
+}
+
+/// The runs of a duel of before duels were scenarios.
+fn games_of_old(d: &DuelResult) -> Vec<Game> {
+    let side = |s: &duel::Side| s.key().map(|k| (k, s.label.clone(), s.version.clone()));
+    let (Some(a), Some(b)) = (side(&d.a), side(&d.b)) else { return vec![] };
+    d.runs.iter().filter(|x| x.error.is_none()).map(|x| Game { date: d.date, a: a.clone(), b: b.clone(), score: points(x.winner.as_deref()) }).collect()
+}
+
+/// The ranking over all duels, whatever their rules.
+pub fn duel_ranking(extra: &[std::path::PathBuf]) -> Vec<EloRow> {
+    let duels = tests(extra).into_iter().filter(|t| t.kind == TestKind::Duel);
+    elo(duels
+        .flat_map(|t| {
+            let mut g: Vec<Game> = scenario::load_reports(&t.name).iter().flat_map(games_of).collect();
+            g.extend(duel::results(&t.name).iter().flat_map(games_of_old));
+            g
+        })
+        .collect())
+}
+
 // ---- reading what is stored ----
 
 /// The tests: the scenarios (yours, those in `extra` folders and the shipped ones), with how many results each has.
@@ -456,6 +556,38 @@ mod tests {
         assert_eq!(b.rows[0].best, Some(50.0));
         assert_eq!((b.rows[2].runs, b.rows[2].passed), (2, 1));
         assert_eq!(b.history.first().unwrap().date, 5);
+    }
+
+    #[test]
+    fn elo_over_duels() {
+        let side = |k: &str, v: &str| (format!("mine:{k}"), k.to_string(), v.to_string());
+        let g = |date, a: &str, b: &str, score| Game { date, a: side(a, "v1"), b: side(b, "v1"), score };
+        assert!(elo(vec![]).is_empty());
+        // Even bots: the winner takes half of K.
+        let r = elo(vec![g(1, "a", "b", 1.0)]);
+        assert_eq!(r.iter().map(|x| (x.label.as_str(), x.rating, x.won, x.lost)).collect::<Vec<_>>(), [("a", 1516.0, 1, 0), ("b", 1484.0, 0, 1)]);
+        // In order of date, not of the list; a draw against a stronger one gains; nothing is lost on the whole.
+        let r = elo(vec![g(3, "c", "a", 0.5), g(1, "a", "b", 1.0), g(2, "a", "b", 1.0), g(2, "a", "b", 1.0)]);
+        assert_eq!(r.iter().map(|x| x.label.as_str()).collect::<Vec<_>>(), ["a", "c", "b"]);
+        assert!(r[1].rating > 1500.0 && (r[1].change - (r[1].rating - 1500.0)).abs() < 1e-9 && r[1].drawn == 1);
+        assert!((r.iter().map(|x| x.rating).sum::<f64>() - 4500.0).abs() < 1e-9);
+        // The change is that of the whole last duel (two runs here).
+        assert!((r[2].change + 14.53 + 13.21).abs() < 0.02, "{}", r[2].change);
+        // Two versions of one bot do not rate it.
+        assert!(elo(vec![g(1, "a", "a", 1.0)]).is_empty());
+    }
+
+    #[test]
+    fn games_of_a_duel() {
+        let run = |winner: Option<&str>, ended_by: &str, error: Option<&str>| serde_json::json!({ "rooms": [], "ok": false, "ticks": 1, "ended_by": ended_by, "value": null, "winner": winner, "seconds": 0, "error": error });
+        let r: Report = serde_json::from_value(serde_json::json!({
+            "scenario": "duel-near", "file": "", "profile": "bench", "started": 7, "git": null, "ticks_run": 0, "seconds": 0, "ended_by": "", "ok": false,
+            "checks": [], "samples": [], "events": [], "error": null, "place": "bench", "duel": { "a": 1, "b": 1, "draws": 1 },
+            "played": { "key": "mine:a", "label": "a", "version": "1" }, "opponent": { "key": "bot:b", "label": "b", "version": "2" },
+            "runs": [run(Some("a"), "duel: GCL", None), run(Some("b"), "duel: GCL", None), run(None, "duel: equal GCL", None), run(None, "stopped by you", None), run(None, "error", Some("x"))],
+        }))
+        .unwrap();
+        assert_eq!(games_of(&r).iter().map(|g| g.score).collect::<Vec<_>>(), [1.0, 0.0, 0.5]);
     }
 
     #[test]

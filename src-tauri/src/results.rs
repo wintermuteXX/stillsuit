@@ -1,6 +1,6 @@
 //! The Highscores of Speedrun, Scenario and Duel: results in one model (see stillsuit_core::results).
 
-use stillsuit_core::results::{self, ResultBoard, BotSeen, LevelRow, ResultMatrix, TestInfo, TestKind};
+use stillsuit_core::results::{self, ResultBoard, BotSeen, EloRow, LevelRow, ResultMatrix, TestInfo, TestKind};
 
 /// The scenarios and benchmarks, with how many results each has.
 #[tauri::command]
@@ -39,4 +39,11 @@ pub async fn results_bots(kind: TestKind) -> Result<Vec<BotSeen>, String> {
 #[specta::specta]
 pub async fn results_matrix(bot: String, kind: TestKind) -> Result<ResultMatrix, String> {
     tauri::async_runtime::spawn_blocking(move || results::matrix(&of_kind(kind), &bot, 6)).await.map_err(|e| e.to_string())
+}
+
+/// The bots ranked over all duels (Elo).
+#[tauri::command]
+#[specta::specta]
+pub async fn results_elo() -> Result<Vec<EloRow>, String> {
+    tauri::async_runtime::spawn_blocking(|| results::duel_ranking(&[])).await.map_err(|e| e.to_string())
 }

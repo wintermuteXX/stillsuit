@@ -312,6 +312,9 @@ runs. Speedruns, scenarios and duels are the same kind of file; which tab shows 
 
 #### Highscores of scenarios and duels
 
+Duel → Highscores begins with the **Ranking** of all bots over all duels (Elo): every run won gives points, more
+against a stronger bot; hover the text for the numbers.
+
 *By scenario* (*By duel*): pick one; its board ranks the bots and versions (pass rate first, then the value: by default
 the ticks until a `stop` check held, the median when a test runs several times; lower is better unless the scenario says
 otherwise; in a duel, "passed" is "won the duel"), and its history lists every result, newest first. *By bot*: pick a

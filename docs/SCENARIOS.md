@@ -117,7 +117,8 @@ bot's runs, so `compare --bot mine:mybot` puts two versions of your bot side by 
 last result of the bot picked above it ("PASS · mybot c09a182"); scenarios where no bot plays show their last run.
 
 **Highscores** in each of the three tabs shows the results: by test as a board with its history, or by bot over its
-versions; for speedruns the best tick of every room level. `stillsuit results` prints them.
+versions; for speedruns the best tick of every room level; for duels first the ranking (below). `stillsuit results`
+prints them.
 
 ## Benchmarks and duels
 
@@ -156,6 +157,10 @@ stop = true
   `code = "@opponent"` (bot B: `--opponent` on the command line). A bot is out when it has no
   spawn left; when the ticks run out, the higher GCL wins. The sides swap rooms every other run, so a better room
   does not decide it; the result is the score, e.g. 1–1.
+- **Ranking:** Duel → Highscores ranks the bots over all duels, whatever their rules, with an Elo rating as in chess:
+  all start at 1500, and every run moves up to 32 points from the loser to the winner, more when the winner was the
+  weaker one; a draw moves some from the stronger to the weaker. A bot keeps its rating over its versions. Runs with an
+  error or stopped by you do not count, nor a bot against itself.
 - **Server mods:** `mods = ["@admon-dev/screepsmod-speedrun"]` names the mods a bench scenario plays with, besides
   screepsmod-auth and screepsmod-admin-utils, which are always there. The benchmark server gets exactly these before the
   run; when that changes them, it installs them and restarts (minutes). Without `mods` it stays as it is. The shipped

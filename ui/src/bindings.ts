@@ -111,6 +111,8 @@ export const commands = {
 	resultsBots: (kind: TestKind, options?: InvokeOptions) => __TAURI_INVOKE<BotSeen[]>("results_bots", { kind }, options),
 	/**  A bot over its six newest versions: every test of this kind it ran. */
 	resultsMatrix: (bot: string, kind: TestKind, options?: InvokeOptions) => __TAURI_INVOKE<ResultMatrix_Serialize>("results_matrix", { bot, kind }, options),
+	/**  The bots ranked over all duels (Elo). */
+	resultsElo: (options?: InvokeOptions) => __TAURI_INVOKE<EloRow[]>("results_elo", undefined, options),
 	scenarioList: (bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ScenarioItem_Serialize[]>("scenario_list", { bot }, options),
 	/**  The last ten runs of a scenario; with `bot`, only that bot's. */
 	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
@@ -708,6 +710,22 @@ export type Editable_Serialize = {
 	/**  "profile" (`rules/<profile>.toml`), "all" (`rules.toml`) or "default" (built in, no file yet). */
 	scope: string,
 	path: string | null,
+};
+
+/**  A bot in the ranking of all duels. */
+export type EloRow = {
+	bot: string,
+	label: string,
+	/**  The version of its last duel; the rating is the bot's, over all its versions. */
+	version: string,
+	rating: number,
+	/**  What its last duel (all runs of it) changed. */
+	change: number,
+	won: number,
+	lost: number,
+	drawn: number,
+	/**  Unix seconds of its last duel. */
+	last: number,
 };
 
 export type Empire = Empire_Serialize | Empire_Deserialize;
@@ -1788,6 +1806,8 @@ export type Report_Deserialize = {
 	error?: string | null,
 	/**  The snapshot the world was put back to after the run (none: the run's changes stay). */
 	restored?: string | null,
+	/**  What the run filled in: the rooms found (`my_room`, …) and the values asked for. */
+	filled?: { [key in string]: string },
 	place?: Place,
 	/**  A duel's second bot (B; `played` is A). */
 	opponent?: Played | null,
@@ -1806,8 +1826,6 @@ export type Report_Serialize = {
 	scenario: string,
 	file: string,
 	profile: string,
-	/**  What the run filled in: the rooms found (`my_room`, …) and the values asked for. */
-	filled?: { [key in string]: string },
 	/**  Unix seconds. */
 	started: number,
 	git: GitInfo | null,
@@ -1825,6 +1843,8 @@ export type Report_Serialize = {
 	error: string | null,
 	/**  The snapshot the world was put back to after the run (none: the run's changes stay). */
 	restored: string | null,
+	/**  What the run filled in: the rooms found (`my_room`, …) and the values asked for. */
+	filled: { [key in string]: string },
 	place: Place,
 	/**  A duel's second bot (B; `played` is A). */
 	opponent: Played | null,
@@ -1843,8 +1863,6 @@ export type Report_Serialize = {
  *  The board of one test: bots and versions, best first (pass rate, then value, then newest), and all results,
  *  newest first (the history).
  */
-	/**  What the run filled in: the rooms found (`my_room`, …) and the values asked for. */
-	filled: { [key in string]: string },
 export type ResultBoard = ResultBoard_Serialize | ResultBoard_Deserialize;
 
 /**
@@ -2163,6 +2181,13 @@ export type Sample = {
 	values: Value[],
 };
 
+export type ScenarioAsk = {
+	name: string,
+	question: string,
+	value: string,
+	optional: boolean,
+};
+
 export type ScenarioFile = {
 	path: string,
 	/**  The bare file name (`x.toml`). */
@@ -2181,13 +2206,6 @@ export type ScenarioItem_Deserialize = {
 	path: string,
 	ticks: number,
 	/**  A bot plays (your player, or players with `code = "@profile"`): the run needs one picked. */
-export type ScenarioAsk = {
-	name: string,
-	question: string,
-	value: string,
-	optional: boolean,
-};
-
 	needs_bot: boolean,
 	/**  In the world, a benchmark (on the benchmark server, a measured value) or a duel (needs a second bot). */
 	kind: TestKind,
@@ -2214,6 +2232,8 @@ export type ScenarioAsk = {
 	ranked: boolean,
 	/**  The room level a speedrun runs to; another one can be picked for a run. */
 	goal?: number | null,
+	/**  What it asks at Run, each with the answer of the run before (or its default). */
+	asks: ScenarioAsk[],
 	error?: string | null,
 	last?: Report_Deserialize | null,
 };
@@ -2232,8 +2252,6 @@ export type ScenarioItem_Serialize = {
 	/**
 	 *  Where it plays: the rooms it names. On the bench the rooms chosen for `@room1..` at the first run, or the
 	 *  placeholders before that (`rooms_chosen` false).
-	/**  What it asks at Run, each with the answer of the run before (or its default). */
-	asks: ScenarioAsk[],
 	 */
 	rooms: string[],
 	rooms_chosen: boolean,
@@ -2252,6 +2270,8 @@ export type ScenarioItem_Serialize = {
 	ranked: boolean,
 	/**  The room level a speedrun runs to; another one can be picked for a run. */
 	goal: number | null,
+	/**  What it asks at Run, each with the answer of the run before (or its default). */
+	asks: ScenarioAsk[],
 	error: string | null,
 	last: Report_Serialize | null,
 };
@@ -2270,8 +2290,6 @@ export type Series = {
 };
 
 export type ServerInfo = ServerInfo_Serialize | ServerInfo_Deserialize;
-	/**  What it asks at Run, each with the answer of the run before (or its default). */
-	asks: ScenarioAsk[],
 
 export type ServerInfo_Deserialize = {
 	name: string,

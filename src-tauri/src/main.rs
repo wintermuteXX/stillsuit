@@ -1022,6 +1022,7 @@ macro_rules! handlers {
             results::results_levels,
             results::results_bots,
             results::results_matrix,
+            results::results_elo,
             scenarios::scenario_list,
             scenarios::scenario_reports,
             scenarios::scenario_running,

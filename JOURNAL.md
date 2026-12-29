@@ -3074,3 +3074,46 @@ For every server, not only the benchmark one.
 - The last deploy known from before the history is listed, but cannot go up again (its code was not kept).
 - App: in the "Deploy to…" panel, for the profile picked there, whichever bot it was. CLI: `deploy --history`, `--back N`.
 - **Bug:** a successful deploy's message was red like an error.
+- **Bug, found on the test server:** two uploads within one second had the same time as their name, and the first
+  vanished from the history. A new one is now at least a second later.
+
+## 2026-12-29: #52 rooms and values a run fills in, #47 the shipped scenarios use them
+
+- State before: raid-drain and keeper-gap (#47) and snapshots (#51) had shipped, but with fixed rooms to edit, and
+  without a real stop/restore ever run.
+- `placeholders.rs`: `$my_room`, `$free_room_near_me` (within 6 rooms, along open sides of the terrain, not as the crow
+  flies), `$my_keeper_room` (within 3, where most of your creeps are), and `[[ask]]` for values, `$name` in rooms, steps
+  and `expect`. Unknown `$names` stay as they are, since JavaScript uses `$` too. A step left empty is dropped. Rooms
+  are found after the login and before the snapshot, so a run that finds none changes nothing. World only.
+- Answers are in `<data>/scenario-values.json`; the report has `filled`. App: **Run…** opens the questions; CLI: asks in a
+  terminal, `--set name=value`.
+- keeper-gap: "energy left < 12000" held in a room with two sources without any mining. Now the sources'
+  `nextRegenerationTime`: set only while energy is taken, 300 ticks at most, so at the end it is about mining after the gap.
+
+## 2026-12-29: #55 Elo over all duels
+
+- `results::elo`: start 1500, K = 32, each run a game in order of date. Per bot, not per version: with few duels every
+  commit would start anew. Not counted: errors, runs stopped by you, a bot against itself. Old duel results count.
+- Duel → Highscores: card "Ranking"; `stillsuit results` prints it.
+- **Bug:** a duel's run stopped by you counted as a draw in its score.
+- Not tried with a real duel (none has been played yet): tested with made-up reports.
+
+## 2026-12-29: #51 snapshots, the first real restore
+
+- **Bug, found by it:** a snapshot of the running test server lacked a spawn placed seconds before. The server's storage
+  writes the world every 10 s (`autosaveInterval`), and only then is it in `db.json`. `take` now waits for a write that
+  begins after the request, 13 s at most (none: nothing changed).
+
+## 2026-12-29: The five issues on the separate test server
+
+- A copy of the benchmark server's world on a server of its own, with a small bot, a player "IsoTester" in W4N3 and two
+  creeps put into the keeper room W4N4. Tried there: deploy, history, back (the first code was up again); snapshot and
+  restore (tick and room back as they were); `$my_room` = W4N3, `$my_keeper_room` = W4N4, `$free_room_near_me` = W4N2, and
+  without a room of one's own W1N1; an answer reaching the bot's console with the room put in; the keeper killer
+  removed by the step; the world put back after the run.
+- raid-drain, tower-target and keeper-gap fail there as they should: the small bot neither raids nor mines keeper rooms.
+  A pass needs a real bot that does. No duel was played.
+- **Pitfall:** `stillsuit scenario run NAME` takes `./scenarios` first, so in this repository's folder it runs the
+  files of the checkout, not the shipped ones of the program: the first keeper-gap run was the old file.
+- Checked: core 192, app 2, vitest 66, clippy, svelte-check; in the mock the history with an upload back, the questions at
+  Run, and the ranking.

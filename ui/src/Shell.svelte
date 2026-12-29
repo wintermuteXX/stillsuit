@@ -21,6 +21,7 @@
   import Speedrun from './Speedrun.svelte';
   import SpeedrunScores from './SpeedrunScores.svelte';
   import TestPage from './TestPage.svelte';
+  import DuelRanking from './DuelRanking.svelte';
   import Results from './Results.svelte';
   import Links from './Links.svelte';
   import ApiRef from './ApiRef.svelte';
@@ -226,7 +227,7 @@
       <div class="pane">
         <TestPage label="Duel">
           <Duel profile={locals.length ? scenarioProfile : ''} onroom={showScenarioRoom} onbots={() => (tab = 'bots')} />
-          {#snippet scores()}<Results kind="duel" />{/snippet}
+          {#snippet scores()}<DuelRanking /><Results kind="duel" />{/snippet}
         </TestPage>
       </div>
     {:else if tab === 'empire'}

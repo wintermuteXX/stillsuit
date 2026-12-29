@@ -110,7 +110,7 @@ enum Cmd {
         #[command(subcommand)]
         action: ScenarioCmd,
     },
-    /// Results of scenarios and benchmarks: the bots and tests with results, one bot over its versions
+    /// Results of scenarios, benchmarks and duels: the bots (ranked over all duels) and tests with results, one bot over its versions
     /// (--bot), or one test's board and history (--test)
     Results {
         /// mine:<name> or bot:<id>: every test it ran, over its newest versions
@@ -1188,6 +1188,13 @@ fn results_cmd(bot: Option<String>, test: Option<String>) -> Result<ExitCode> {
         for b in results::bots(&all) {
             println!("  {:24} {:20} {:>4} results, last {}", b.bot, b.label, b.results, ago(b.last));
         }
+        let ranking = results::duel_ranking(&extra);
+        if !ranking.is_empty() {
+            println!("duels (Elo):");
+        }
+        for (i, r) in ranking.iter().enumerate() {
+            println!("  {:>3}. {:20} {:12} {:>5.0} ({:+.0})  won {}, lost {}, drawn {}, last {}", i + 1, r.label, r.version, r.rating, r.change, r.won, r.lost, r.drawn, ago(r.last));
+        }
         println!("tests:");
         for t in results::tests(&extra) {
             println!("  {:24} {:10} {:>4} results", t.name, format!("{:?}", t.kind).to_lowercase(), t.results);
@@ -1238,6 +1245,9 @@ fn print_report(r: &scenario::Report) {
             println!("  RCL {} at {}{stats}", s.rcl, s.tick);
         }
     }
+    for (what, value) in &r.filled {
+        println!("  {}: {}", stillsuit_core::placeholders::about(what), if value.is_empty() { "—" } else { value });
+    }
     if !r.mods.is_empty() {
         println!("  server mods: {}", r.mods.join(", "));
     }
@@ -1245,9 +1255,6 @@ fn print_report(r: &scenario::Report) {
         println!("  value: {} ({} is better)", num(v), if r.better == scenario::Better::Lower { "lower" } else { "higher" });
     }
     for c in &r.checks {
-    for (what, value) in &r.filled {
-        println!("  {}: {}", stillsuit_core::placeholders::about(what), if value.is_empty() { "—" } else { value });
-    }
         println!("  {} {:24} {:>10}   expected {}", if c.ok { "✔" } else { "✘" }, c.name, value_text(&c.value), c.expect);
     }
     if let Some(e) = &r.error {
@@ -1305,13 +1312,6 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 (n.to_string(), p.clone())
             };
             println!("scenario {} on {name}: {}", s.name, s.about);
-            // Ctrl+C ends the run and keeps what it reached; a second one ends the program.
-            tokio::spawn(async {
-                let _ = tokio::signal::ctrl_c().await;
-                println!("  stopping (Ctrl+C again: at once)…");
-                scenario::stop();
-                let _ = tokio::signal::ctrl_c().await;
-                std::process::exit(130);
             let mut answers = std::collections::BTreeMap::new();
             for a in &set {
                 let (k, v) = a.split_once('=').ok_or_else(|| anyhow::anyhow!("--set {a:?}: NAME=VALUE"))?;
@@ -1328,6 +1328,13 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                     }
                 }
             }
+            // Ctrl+C ends the run and keeps what it reached; a second one ends the program.
+            tokio::spawn(async {
+                let _ = tokio::signal::ctrl_c().await;
+                println!("  stopping (Ctrl+C again: at once)…");
+                scenario::stop();
+                let _ = tokio::signal::ctrl_c().await;
+                std::process::exit(130);
             });
             let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), scenario::BenchOptions { speedrun_mod, goal }, &answers, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
