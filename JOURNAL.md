@@ -3183,3 +3183,10 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
 
 - A bugfix release soon after 0.4.4: its room view does not start in installed apps (issue 57). Version raised in all
   files, tag v0.4.5 builds a draft; it is checked before it is published.
+
+## 2026-12-29: 0.4.5 published
+
+- CI green, with the new start test step "room view without eval"; all five release jobs green on the first try, so the
+  Windows part of `proc.rs` compiles. 17 assets, latest.json with 0.4.5 for all eleven platform keys, each signed.
+  Published as latest; the live updater file answers 0.4.5.
+- Issues 57 and 58 answered: fixed in 0.4.5, not yet tried in the field, please confirm. Both stay open until then.
