@@ -3124,3 +3124,11 @@ For every server, not only the benchmark one.
 - Version 0.4.4 (0.4.3 had been out since 2026-12-18) in Cargo.toml and Cargo.lock, the CLI's core dependency,
   package.json with its lock, and tauri.conf.json; the changelog's section dated.
 - Checks: clippy, Rust tests (192 + 2), vitest 66, svelte-check, UI build; CI green on 67370cd before.
+
+## 2026-12-29: A creep that had been hit could not be clicked
+
+- **Bug:** in the season's E18S29 a click on the miner at 26,46 opened no panel; the log had "{} is not iterable"
+  from `objectInfo.ts`. The websocket sends changes in a list by index (`body: {"3": {"hits": 40}}`), and `merge_json`
+  put that object in place of the whole list. So any creep whose body parts had been damaged or healed since the room
+  was opened broke the panel. Lists are now changed by index (null: gone).
+- Older than 0.4.4, and not in that release: its tag was already building.

@@ -27,6 +27,22 @@ pub fn merge_json(target: &mut Value, patch: &Value) {
                 }
             }
         }
+        // A list's changes come by index: `{"3": {"hits": 40}}` is a creep's fourth body part, null one that is gone.
+        (Value::Array(t), Value::Object(p)) if p.keys().all(|k| k.parse::<usize>().is_ok()) => {
+            let mut changes: Vec<(usize, &Value)> = p.iter().filter_map(|(k, v)| Some((k.parse().ok()?, v))).collect();
+            changes.sort_by_key(|c| c.0);
+            for (i, v) in changes.iter().filter(|c| !c.1.is_null()) {
+                match t.get_mut(*i) {
+                    Some(existing) => merge_json(existing, v),
+                    None => t.push((*v).clone()),
+                }
+            }
+            for (i, _) in changes.iter().rev().filter(|c| c.1.is_null()) {
+                if *i < t.len() {
+                    t.remove(*i);
+                }
+            }
+        }
         (t, p) => *t = p.clone(),
     }
 }
@@ -639,6 +655,27 @@ pub fn declared_rooms(ev: &crate::events::Event) -> Vec<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_hit_changes_single_body_parts() {
+        let mut room = RoomState::new("E18S29");
+        let part = |ty: &str| serde_json::json!({ "type": ty, "hits": 100 });
+        room.apply(&serde_json::json!({ "objects": { "c": { "type": "creep", "body": [part("carry"), part("work"), part("move")], "hits": 300 } } }));
+        room.apply(&serde_json::json!({ "objects": { "c": { "body": { "0": { "hits": 0 }, "1": { "hits": 40 } }, "hits": 140 } } }));
+        assert_eq!(
+            room.objects["c"]["body"],
+            serde_json::json!([{ "type": "carry", "hits": 0 }, { "type": "work", "hits": 40 }, { "type": "move", "hits": 100 }])
+        );
+        // No change, a new item, items gone, and a whole new list.
+        let mut list = serde_json::json!([1, 2, 3]);
+        merge_json(&mut list, &serde_json::json!({}));
+        merge_json(&mut list, &serde_json::json!({ "3": 4, "0": 9 }));
+        assert_eq!(list, serde_json::json!([9, 2, 3, 4]));
+        merge_json(&mut list, &serde_json::json!({ "2": null, "3": null }));
+        assert_eq!(list, serde_json::json!([9, 2]));
+        merge_json(&mut list, &serde_json::json!([5]));
+        assert_eq!(list, serde_json::json!([5]));
+    }
 
     #[test]
     fn flags_become_objects() {

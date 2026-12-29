@@ -6,6 +6,12 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Fixed
+
+- Room view: a creep that had been hit could not be clicked any more.
+
 ## 0.4.4 — 2026-12-29
 
 ### Added
