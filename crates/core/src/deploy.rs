@@ -4,7 +4,7 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -69,7 +69,7 @@ pub struct GitInfo {
 }
 
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git").arg("-C").arg(dir).args(args).stdin(Stdio::null()).output().ok()?;
+    let out = crate::proc::command("git").arg("-C").arg(dir).args(args).stdin(Stdio::null()).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
@@ -93,11 +93,11 @@ pub fn build(code_dir: &Path, command: &str) -> Result<()> {
     let existing = code_dir.ancestors().find(|p| p.is_dir()).unwrap_or(code_dir);
     let root = git(existing, &["rev-parse", "--show-toplevel"]).map(PathBuf::from).unwrap_or_else(|| existing.into());
     let mut cmd = if cfg!(windows) {
-        let mut c = Command::new("cmd");
+        let mut c = crate::proc::command("cmd");
         c.arg("/C").arg(command);
         c
     } else {
-        let mut c = Command::new("sh");
+        let mut c = crate::proc::command("sh");
         c.arg("-c").arg(command);
         c
     };

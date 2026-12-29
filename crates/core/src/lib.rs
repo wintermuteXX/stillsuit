@@ -39,6 +39,7 @@ pub mod results;
 pub mod rooms;
 pub mod rules;
 pub mod scenario;
+pub mod proc;
 pub mod profile;
 pub mod ratelimit;
 pub mod rivals;

@@ -3161,3 +3161,20 @@ For every server, not only the benchmark one.
   one by one, use at most half of the pace, and are kept on disk for a week (`badges.rs`).
 - **Found on the way:** a badge that cannot be loaded made the renderer drop the whole tick (terrain, but hardly any
   objects), which the used-up limit could cause. The room view gets a plain grey badge then.
+
+## 2026-12-29: What else breaks only in the installed app
+
+Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
+
+- **Room view window lost its inline styles:** `fishbowl.html` had a `<style>`; Tauri gives that a nonce and adds it to
+  the page's CSP, and with a nonce there the browser ignores `unsafe-inline`. The info card's body part colours were
+  gone. The styles are now in `window.css`, and a test keeps both pages free of inline styles and scripts.
+- **Starting other programs** now goes through `proc.rs` (a test keeps it that way): the login shell's `PATH` when not
+  started from a terminal, no AppImage paths handed on (its AppRun sets `LD_LIBRARY_PATH`, `PYTHONHOME` and more), no
+  console windows on Windows (`CREATE_NO_WINDOW`). The Windows and macOS parts follow from how the systems work;
+  neither was tried on such a machine, and the Windows line is only compiled by the release build.
+- **How it was checked:** all tabs opened in a browser under the app's real CSP, listening for violations (left: the
+  handlers of bot HTML in the console, blocked on purpose); the start test of the real app in a headless GNOME session;
+  the environment with a bare desktop `PATH` and with an AppImage's.
+- Looked at and fine: links, own web tabs (https only on both sides), pictures from S3, the `srv://` scheme, shipped
+  files (compiled in), commands that exist only in debug builds (all guarded).

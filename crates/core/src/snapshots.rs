@@ -10,7 +10,7 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
@@ -196,7 +196,7 @@ pub fn restore(info: &ServerInfo, name: &str, secrets: &dyn crate::secrets::Secr
 fn write_world(info: &ServerInfo, world: &[u8]) -> Result<()> {
     let to = format!("{}:/to", info.volume());
     let script = format!("cat > /to/{WORLD}.restore && chown \"$(stat -c %u:%g /to)\" /to/{WORLD}.restore && mv /to/{WORLD}.restore /to/{WORLD}");
-    let mut child = Command::new("docker")
+    let mut child = crate::proc::command("docker")
         .args(["run", "--rm", "-i", "--user", "0:0", "--entrypoint", "sh", "-v", &to, LAUNCHER, "-c", &script])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

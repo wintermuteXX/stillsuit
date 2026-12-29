@@ -12,7 +12,7 @@
 use std::{
     io::Write,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     time::Duration,
 };
 
@@ -208,7 +208,7 @@ pub fn voice_installed(id: &str) -> bool {
 /// A player for WAV files, from the system (PipeWire, PulseAudio or ALSA).
 pub fn player() -> Option<&'static str> {
     ["pw-play", "paplay", "aplay"].into_iter().find(|p| {
-        Command::new(p)
+        crate::proc::command(p)
             .arg("--version")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -473,7 +473,7 @@ pub fn synthesize(voice: &Voice, rate: Option<i32>, text: &str, wav: &Path) -> R
         ));
     }
     let prog = program();
-    let mut child = Command::new(&prog)
+    let mut child = crate::proc::command(&prog)
         .current_dir(prog.parent().expect("in a folder"))
         .arg("--model")
         .arg(voice_file(voice.id))
@@ -513,7 +513,7 @@ pub fn speak(voice: Option<&str>, rate: Option<i32>, text: &str) -> Result<()> {
         .ok_or_else(|| Error::Command("no audio player found (pw-play, paplay or aplay)".into()))?;
     let wav = dir().join(format!("say-{}.wav", std::process::id()));
     let r = synthesize(v, rate, text, &wav).and_then(|_| {
-        let mut c = Command::new(player);
+        let mut c = crate::proc::command(player);
         if player == "aplay" {
             c.arg("-q");
         }

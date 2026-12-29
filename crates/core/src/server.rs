@@ -57,7 +57,7 @@ impl Compose {
                 self.file.display()
             )));
         }
-        let mut cmd = Command::new("docker");
+        let mut cmd = crate::proc::command("docker");
         cmd.arg("compose").arg("-f").arg(&self.file).args(args);
         if let Some(dir) = self.file.parent() {
             cmd.current_dir(dir);

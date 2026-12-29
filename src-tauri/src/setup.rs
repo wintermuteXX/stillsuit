@@ -391,6 +391,9 @@ pub fn open_url(app: AppHandle, url: String) -> R<()> {
     if !url.starts_with("https://") {
         return Err("only https links".into());
     }
+    if let Some(done) = stillsuit_core::proc::open_from_appimage(&url) {
+        return done.map_err(err);
+    }
     app.opener().open_url(url, None::<&str>).map_err(err)
 }
 

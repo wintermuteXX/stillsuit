@@ -919,6 +919,7 @@ fn main() {
             );
             app.manage(VoiceRuntime::new(app.handle().clone()));
             build_tray(app)?;
+            std::thread::spawn(stillsuit_core::proc::warm);
             // Release builds look for a new version once at start, quietly.
             #[cfg(not(debug_assertions))]
             {

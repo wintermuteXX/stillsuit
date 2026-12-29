@@ -1,4 +1,5 @@
 // The room view window (`fishbowl.html`): the room view filling the whole window.
+import './window.css';
 import { mountRoomView } from './roomView';
 import { watchAppearance } from '../theme';
 import { enhanceSelects } from '../chip';

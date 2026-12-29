@@ -347,6 +347,9 @@ pub fn scenario_open_folder(app: AppHandle) -> R<()> {
     use tauri_plugin_opener::OpenerExt;
     let dir = scenario::own_dir();
     std::fs::create_dir_all(&dir).map_err(err)?;
+    if let Some(done) = stillsuit_core::proc::open_from_appimage(&dir.display().to_string()) {
+        return done.map_err(err);
+    }
     app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(err)
 }
 

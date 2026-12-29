@@ -357,7 +357,7 @@ fn run(cmd: &mut Command, what: &str) -> Result<()> {
 
 #[cfg(unix)]
 fn user_flag() -> Option<String> {
-    let id = |a: &str| Command::new("id").arg(a).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    let id = |a: &str| crate::proc::command("id").arg(a).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
     Some(format!("{}:{}", id("-u")?, id("-g")?))
 }
 
@@ -408,9 +408,9 @@ pub async fn fetch(entry: &BotEntry, mut log: impl FnMut(&str) + Send) -> Result
                     log(&format!("fetching {repo} at {} with git", &commit[..12]));
                     let src = work.join("src");
                     std::fs::create_dir_all(&src).map_err(|e| Error::io(&src, e))?;
-                    run(Command::new("git").arg("-C").arg(&src).arg("init").arg("-q"), "git init (git is needed for repositories outside GitHub)")?;
-                    run(Command::new("git").arg("-C").arg(&src).args(["fetch", "-q", "--depth", "1", repo, commit]), "git fetch")?;
-                    run(Command::new("git").arg("-C").arg(&src).args(["checkout", "-q", "FETCH_HEAD"]), "git checkout")?;
+                    run(crate::proc::command("git").arg("-C").arg(&src).arg("init").arg("-q"), "git init (git is needed for repositories outside GitHub)")?;
+                    run(crate::proc::command("git").arg("-C").arg(&src).args(["fetch", "-q", "--depth", "1", repo, commit]), "git fetch")?;
+                    run(crate::proc::command("git").arg("-C").arg(&src).args(["checkout", "-q", "FETCH_HEAD"]), "git checkout")?;
                     src
                 }
             };
@@ -423,7 +423,7 @@ pub async fn fetch(entry: &BotEntry, mut log: impl FnMut(&str) + Send) -> Result
                 log(&format!("building in a throwaway {image} container: {script}"));
                 let src2 = src.clone();
                 tokio::task::spawn_blocking(move || {
-                    let mut cmd = Command::new("docker");
+                    let mut cmd = crate::proc::command("docker");
                     cmd.args(["run", "--rm", "-e", "HOME=/tmp", "-w", "/src", "-v"]).arg(format!("{}:/src", src2.display()));
                     if let Some(u) = user_flag() {
                         cmd.args(["--user", &u]);

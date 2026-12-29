@@ -6,7 +6,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
 };
 
 use serde::{Deserialize, Serialize};
@@ -240,7 +240,7 @@ pub fn create_on(name: &str, config: Option<&str>, imported_from: Option<String>
 }
 
 pub(crate) fn docker(args: &[&str]) -> Result<std::process::Output> {
-    Command::new("docker").args(args).stdin(Stdio::null()).output().map_err(|e| Error::Command(format!("docker: {e}")))
+    crate::proc::command("docker").args(args).stdin(Stdio::null()).output().map_err(|e| Error::Command(format!("docker: {e}")))
 }
 
 pub(crate) fn docker_ok(args: &[&str]) -> Result<String> {

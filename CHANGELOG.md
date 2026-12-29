@@ -17,6 +17,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - World map: opening it on the official server for the first time used up the 100 requests a minute. It now asks once
   where the terrain pictures are, and reads the players' badges bit by bit and keeps them for a week.
 - Room view: one player badge the server did not give no longer leaves the whole room empty.
+- Room view window: the body parts of a selected creep had no colours in the installed app.
+- Installed app started from the desktop: docker, git, npm and the like are now found where your shell finds them
+  (Homebrew and Docker on macOS, nvm on Linux). On Windows they no longer flash up console windows.
+- AppImage: programs it starts (git, npm, speech, the browser) no longer get the AppImage's own libraries.
 
 ## 0.4.4 — 2026-12-29
 

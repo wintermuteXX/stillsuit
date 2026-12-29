@@ -3,7 +3,7 @@
 use std::{
     net::{TcpStream, ToSocketAddrs},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     time::Duration,
 };
 
@@ -68,7 +68,7 @@ pub struct RealSystem;
 
 impl System for RealSystem {
     fn command(&self, program: &str, args: &[&str]) -> Option<CmdOut> {
-        let out = Command::new(program).args(args).stdin(Stdio::null()).output().ok()?;
+        let out = crate::proc::command(program).args(args).stdin(Stdio::null()).output().ok()?;
         Some(CmdOut {
             success: out.status.success(),
             stdout: String::from_utf8_lossy(&out.stdout).trim().to_string(),

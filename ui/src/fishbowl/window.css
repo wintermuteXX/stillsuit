@@ -1,0 +1,3 @@
+/* The room view window. Not as <style> in fishbowl.html: for that Tauri adds a nonce to the page's CSP, and with one
+   the browser ignores `unsafe-inline`, which the body part colours of the info card (style="…") need. */
+html, body, #app { margin: 0; height: 100%; background: #0d0e10; overflow: hidden; }

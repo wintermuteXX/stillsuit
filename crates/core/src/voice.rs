@@ -7,7 +7,7 @@ use std::{
     collections::VecDeque,
     io::Write,
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{Arc, Condvar, Mutex},
     thread,
 };
@@ -21,7 +21,7 @@ use crate::{
 const MAX_QUEUE: usize = 5;
 
 fn has(program: &str) -> bool {
-    Command::new(program)
+    crate::proc::command(program)
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -63,7 +63,7 @@ pub fn speak(cfg: &VoiceConfig, text: &str) -> Result<()> {
         Backend::Piper => return crate::piper::speak(cfg.voice.as_deref(), cfg.rate, &text),
         Backend::Auto => unreachable!("resolved"),
         Backend::SpeechDispatcher => {
-            let mut c = Command::new("spd-say");
+            let mut c = crate::proc::command("spd-say");
             c.arg("-w"); // wait until spoken
             if let Some(v) = &cfg.voice {
                 c.args(["-l", v]);
@@ -75,7 +75,7 @@ pub fn speak(cfg: &VoiceConfig, text: &str) -> Result<()> {
             c
         }
         Backend::Espeak => {
-            let mut c = Command::new("espeak-ng");
+            let mut c = crate::proc::command("espeak-ng");
             if let Some(v) = &cfg.voice {
                 c.args(["-v", v]);
             }
@@ -86,7 +86,7 @@ pub fn speak(cfg: &VoiceConfig, text: &str) -> Result<()> {
             c
         }
         Backend::Say => {
-            let mut c = Command::new("say");
+            let mut c = crate::proc::command("say");
             if let Some(v) = &cfg.voice {
                 c.args(["-v", v]);
             }
@@ -97,7 +97,7 @@ pub fn speak(cfg: &VoiceConfig, text: &str) -> Result<()> {
             c
         }
         Backend::Windows => {
-            let mut c = Command::new("powershell");
+            let mut c = crate::proc::command("powershell");
             c.args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -130,7 +130,7 @@ pub fn speak(cfg: &VoiceConfig, text: &str) -> Result<()> {
 
 /// Writes speech to a WAV file with espeak-ng (tests and checks without a speaker).
 pub fn speak_to_wav(cfg: &VoiceConfig, text: &str, path: &Path) -> Result<()> {
-    let mut c = Command::new("espeak-ng");
+    let mut c = crate::proc::command("espeak-ng");
     if let Some(v) = &cfg.voice {
         c.args(["-v", v]);
     }
