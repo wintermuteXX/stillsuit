@@ -35,6 +35,15 @@ export async function maybeSelftest() {
     await step('bench_server_status', bench.server);
     await step('links_list', () => invoke<{ groups: { name: string; links: unknown[] }[]; problem: string | null }>('links_list'), (v) => ({ groups: v.groups.map((g) => `${g.name}:${g.links.length}`), problem: v.problem }));
     await step('api_examples', () => invoke<{ examples: Record<string, string[]>; fetched: number; problem?: string | null }>('api_examples', { refresh: false }), (v) => ({ anchors: Object.keys(v.examples).length, moveTo: v.examples['Creep.moveTo']?.length, problem: v.problem ?? null }));
+    // The drawing library under the app's own security rules (dev mode has none): its shader part refuses to start
+    // where code from text is forbidden, unless noEval.ts took care of it.
+    await step('room view without eval', async () => {
+      const { evalAllowed } = await import('./fishbowl/noEval');
+      await import('./fishbowl/roomView');
+      new (window as any).PIXI.ShaderSystem({});
+      if (evalAllowed()) throw new Error('the page allows eval: this proves nothing');
+      return 'ok';
+    });
     await step('bot_detect folder', () => invoke('bot_detect', { input: '/definitely/not/here' }));
     await report({ step: 'header', nav: document.querySelector('nav')?.textContent?.replace(/\s+/g, ' ').trim(), brandTitle: document.querySelector('.brand')?.getAttribute('title') });
     await step('open_url refuses non-https', () => invoke('open_url', { url: 'http://example.org' }));

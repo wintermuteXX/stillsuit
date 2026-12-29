@@ -32,6 +32,7 @@ expect "results_board duel-near" ok
 expect bench_server_status ok
 expect api_examples ok
 expect links_list ok
+expect "room view without eval" ok
 expect "bot_detect folder" refused
 expect "open_url refuses non-https" refused
 grep -q '"step":"header"' "$log" || { echo "MISSING: header"; fail=1; }

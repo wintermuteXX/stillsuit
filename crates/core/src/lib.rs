@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod announce;
+pub mod badges;
 pub mod battle;
 pub mod bench_run;
 pub mod benchmark;

@@ -222,7 +222,7 @@ pub fn parse_shard_ticks(v: &Value) -> Vec<ShardTick> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
@@ -259,7 +259,7 @@ mod tests {
     }
 
     /// A small HTTP server on a free local port: answers each request by its path, counts the requests per path.
-    fn limit_server(answer: fn(&str) -> String) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    pub(crate) fn limit_server(answer: fn(&str) -> String) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
         use std::io::{BufRead, BufReader, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -284,7 +284,7 @@ mod tests {
         (base, seen)
     }
 
-    fn reply(status: &str, headers: &str) -> String {
+    pub(crate) fn reply(status: &str, headers: &str) -> String {
         let body = r#"{"ok":1,"protocol":14,"users":1}"#;
         format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
     }

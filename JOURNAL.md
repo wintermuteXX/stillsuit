@@ -3146,3 +3146,18 @@ For every server, not only the benchmark one.
 - **Same picture, second way:** a server stopped while the room view ran. Logins of private servers last 60 s, so
   after a longer stop the view kept polling with a dead one. After five failed polls in a row the feed now gives up
   (`fishbowl-lost`) and the window starts it anew with a new login. Not on the MMO: its limits are too tight for that.
+
+## 2026-12-29: First reports from testers (issues 57 and 58)
+
+- **57, room view does not start in the installed app:** PixiJS inside @screeps/renderer makes code from text
+  (`new Function`), which the app's CSP forbids. The CSP applies only to built apps, not under `tauri dev`, so it was
+  never seen here; the note under step 4 ("PixiJS 7 needs no eval") was wrong. Rather than allow `unsafe-eval`
+  (the console shows HTML from bots), PixiJS's own replacement (@pixi/unsafe-eval) goes into the renderer's copy
+  (`noEval.ts`). Seen before and after with a build served under the app's real CSP in a browser.
+- **So it is not missed again:** the start test of the real app in CI has a new step "room view without eval".
+- **58, request limit on the first open of the world map:** every terrain picture asked `/api/version` where the
+  pictures are; until the first answer came, hundreds asked at once. Now one asks and the others wait (test: 300
+  pictures, one request). Besides, each badge on the map is a request too: on the official server they are now read
+  one by one, use at most half of the pace, and are kept on disk for a week (`badges.rs`).
+- **Found on the way:** a badge that cannot be loaded made the renderer drop the whole tick (terrain, but hardly any
+  objects), which the used-up limit could cause. The room view gets a plain grey badge then.

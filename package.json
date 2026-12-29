@@ -17,6 +17,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@pixi/unsafe-eval": "7.4.3",
     "@screeps/renderer": "1.7.1",
     "@screeps/renderer-metadata": "1.7.2",
     "@tauri-apps/api": "2.12.4",

@@ -13,6 +13,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Room view: a creep that had been hit could not be clicked any more.
 - Room view: it stayed empty when the server was started after its profile was picked; it now tries again every 10 s.
   The same after the server was stopped for more than a minute and started again.
+- Room view did not start in the installed app ("Current environment does not allow unsafe-eval").
+- World map: opening it on the official server for the first time used up the 100 requests a minute. It now asks once
+  where the terrain pictures are, and reads the players' badges bit by bit and keeps them for a week.
+- Room view: one player badge the server did not give no longer leaves the whole room empty.
 
 ## 0.4.4 — 2026-12-29
 

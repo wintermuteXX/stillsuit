@@ -95,6 +95,22 @@ pub async fn before(host: &str, endpoint: &str) -> Result<(), String> {
     }
 }
 
+/// For requests nobody waits for (e.g. the badges on the world map): waits, however long, until less than half of the
+/// pace is in use. One at a time: hold the returned guard until the answer is there.
+pub async fn background(host: &str) -> tokio::sync::MutexGuard<'static, ()> {
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let turn = TURN.lock().await;
+    while is_official(host) && in_last_minute(host) >= PACE / 2 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    turn
+}
+
+fn in_last_minute(host: &str) -> usize {
+    let st = state().lock().unwrap();
+    st.recent.get(host).map(|q| q.iter().filter(|t| t.elapsed() < Duration::from_secs(60)).count()).unwrap_or(0)
+}
+
 /// After an answer: remember what the server says about the endpoint's limit. `too_many` for a 429.
 pub fn after(host: &str, endpoint: &str, limit: Option<u64>, remaining: Option<u64>, reset: Option<i64>, too_many: bool) {
     if limit.is_none() && remaining.is_none() && !too_many {
@@ -165,5 +181,18 @@ mod tests {
             before(host, "/api/z").await.unwrap();
         }
         assert_eq!(snapshot().1.iter().find(|(h, _)| h == host).map(|x| x.1), Some(PACE));
+    }
+
+    #[tokio::test]
+    async fn background_requests_leave_half_of_the_pace() {
+        let host = "background.screeps.com";
+        let waits = |h: &'static str| tokio::time::timeout(Duration::from_millis(100), background(h));
+        for _ in 0..PACE / 2 - 1 {
+            before(host, "/api/z").await.unwrap();
+        }
+        assert!(waits(host).await.is_ok(), "room for one more");
+        before(host, "/api/z").await.unwrap();
+        assert!(waits(host).await.is_err(), "half in use: the background waits");
+        before(host, "/api/z").await.expect("what the user waits for goes on");
     }
 }

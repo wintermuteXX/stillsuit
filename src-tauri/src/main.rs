@@ -649,6 +649,8 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
         }
         let name_ok = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c));
         let rest = path.strip_prefix("/badge/").and_then(|p| p.strip_suffix(".svg")).unwrap_or_default();
+        // The world map and the rankings name their profile: many badges, read without hurry (badges.rs).
+        let many = rest.contains('/');
         let (host, user) = match rest.split_once('/') {
             Some((prof, user)) if stillsuit_core::profile::valid_name(prof) => (profile(Some(prof)).ok().map(|(_, p)| p.url), user),
             Some(_) => (None, ""),
@@ -665,7 +667,8 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
         if let Some(svg) = kept.lock().unwrap().get(&key).cloned() {
             return responder.respond(reply(200, "image/svg+xml", svg));
         }
-        match Api::new(&host).badge_svg(user).await {
+        let got = if many { stillsuit_core::badges::badge(&host, user).await } else { Api::new(&host).badge_svg(user).await };
+        match got {
             Ok(svg) => {
                 let mut k = kept.lock().unwrap();
                 if k.len() > 2000 {
@@ -674,10 +677,15 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
                 k.insert(key, svg.clone());
                 responder.respond(reply(200, "image/svg+xml", svg))
             }
+            // The room view's renderer stops drawing the whole room at a badge it cannot load: a plain one instead.
+            Err(_) if !many => responder.respond(reply(200, "image/svg+xml", PLAIN_BADGE.to_vec())),
             Err(e) => responder.respond(reply(502, "text/plain", e.to_string().into_bytes())),
         }
     });
 }
+
+/// Stands in for a player's badge the server did not give.
+const PLAIN_BADGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><circle cx="50" cy="50" r="50" fill="#555b63"/></svg>"##;
 
 // ---- debug-only self-test hooks (STILLSUIT_SELFTEST=1); not compiled into release builds ----
 

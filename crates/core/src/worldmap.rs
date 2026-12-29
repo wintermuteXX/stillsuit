@@ -198,7 +198,7 @@ fn terrain_file(base: &str, shard: &str, room: &str) -> PathBuf {
 }
 
 /// A folder name for a picture source: its address without the scheme, letters and digits only.
-fn source_folder(base: &str) -> String {
+pub(crate) fn source_folder(base: &str) -> String {
     let rest = base.split_once("://").map(|(_, r)| r).unwrap_or(base);
     let clean: String = rest.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     let clean = clean.trim_matches('_');
@@ -218,18 +218,22 @@ pub fn parse_map_url(version: &Value) -> Option<String> {
 }
 
 /// Where the map pictures of an official server are: the address the server names, else the usual one. Asked once
-/// per server and session.
+/// per server and session, or again a minute after a failure. Every picture of the map calls this, hundreds at once
+/// when it opens: the lock is held while asking, so they wait for the one answer instead of each asking the server.
 pub async fn map_source(server: &str) -> String {
-    static KNOWN: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-    let known = KNOWN.get_or_init(Default::default);
-    if let Some(b) = known.lock().unwrap().get(server) {
-        return b.clone();
+    type Known = HashMap<String, (String, Option<Instant>)>;
+    static KNOWN: OnceLock<tokio::sync::Mutex<Known>> = OnceLock::new();
+    let mut known = KNOWN.get_or_init(Default::default).lock().await;
+    if let Some((base, failed)) = known.get(server) {
+        if failed.is_none_or(|at| at.elapsed() < Duration::from_secs(60)) {
+            return base.clone();
+        }
     }
-    let Ok(v) = crate::api::Api::new(server).get_public("/api/version").await else {
-        return CDN.into();
+    let (base, failed) = match crate::api::Api::new(server).get_public("/api/version").await {
+        Ok(v) => (parse_map_url(&v).unwrap_or_else(|| CDN.into()), None),
+        Err(_) => (CDN.into(), Some(Instant::now())),
     };
-    let base = parse_map_url(&v).unwrap_or_else(|| CDN.into());
-    known.lock().unwrap().insert(server.to_string(), base.clone());
+    known.insert(server.to_string(), (base.clone(), failed));
     base
 }
 
@@ -339,6 +343,17 @@ mod drawing_tests {
         assert_eq!(parse_map_url(&json!({"serverData": {"features": [{"name": "map-url-replace", "mapUrl": "file:///etc"}]}})), None);
         assert!(terrain_file(CDN, "shard3", "W1N1").ends_with("map/shard3/W1N1.png"));
         assert!(terrain_file(&url, "shardSeason", "W1N1").ends_with("map/s3_amazonaws_com_static_screeps_com_seasons_season12_map/shardSeason/W1N1.png"));
+    }
+
+    #[tokio::test]
+    async fn many_pictures_ask_for_their_source_once() {
+        use crate::api::tests::{limit_server, reply};
+        for (status, what) in [("200 OK", "answered"), ("500 Internal Server Error", "failed")] {
+            let (base, seen) = limit_server(if status == "200 OK" { |_| reply("200 OK", "") } else { |_| reply("500 Internal Server Error", "") });
+            let all = futures_util::future::join_all((0..300).map(|_| map_source(&base))).await;
+            assert!(all.iter().all(|b| b == CDN));
+            assert_eq!(seen.lock().unwrap().len(), 1, "{what}: one request for 300 pictures");
+        }
     }
 
     #[test]

@@ -13,6 +13,7 @@ import './roomView.css';
 import { drawVisuals, parseVisuals } from './visuals';
 import { cardsAt, groupStore, n, resourceName, FLAG_COLORS, type Card, type Held } from './objectInfo';
 import type { Texts } from './personality';
+import { withoutEval } from './noEval';
 
 type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
 type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
@@ -28,6 +29,7 @@ type MapCell = {
 const w = window as any;
 const GameRenderer = w.GameRenderer;
 const metadata = w.RENDERER_METADATA;
+withoutEval(w.PIXI);
 
 // Every texture the metadata names ships in @screeps/renderer-metadata/images.
 const images = import.meta.glob('../../../node_modules/@screeps/renderer-metadata/images/*.{svg,png}', {
