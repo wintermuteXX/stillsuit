@@ -216,8 +216,8 @@
                 {#each allPast ? past : past.slice(0, 5) as d, i (d.record.at)}
                   <tr>
                     <td class="muted nowrap" title={new Date(d.record.at * 1000).toLocaleString()}>{ago(d.record.at)}</td>
-                    <td>{label(d)}{#if d.record.git}<span class="muted"> {d.record.git.subject}</span>{/if}
-                      {#if d.record.back_to}<span class="muted">· went back to the one of {new Date(d.record.back_to * 1000).toLocaleString()}</span>{/if}</td>
+                    <td>{label(d)}{#if d.record.git}{' '}<span class="muted">{d.record.git.subject}</span>{/if}
+                      {#if d.record.back_to}{' '}<span class="muted">· went back to the one of {new Date(d.record.back_to * 1000).toLocaleString()}</span>{/if}</td>
                     <td class="muted nowrap">{d.record.branch}</td>
                     <td class="nowrap">{#if i === 0}<span class="muted">newest</span>
                       {:else if d.kept}<button onclick={() => back(b, d)} disabled={!!busy || !p?.login}>Back to this one…</button>

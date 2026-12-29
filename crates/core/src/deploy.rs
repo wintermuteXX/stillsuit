@@ -230,18 +230,24 @@ pub async fn back(name: &str, profile: &Profile, session: &Session, at: u64, mut
     let modules = kept_code(name, at)?;
     on_step(&format!("uploading {} again: {} modules, {} bytes, branch {}", old.bot.as_deref().unwrap_or("the earlier code"), modules.len(), old.bytes, profile.branch));
     // Going back to one that itself went back: name the first.
-    let record = DeployRecord { branch: profile.branch.clone(), at: now(), back_to: old.back_to.or(Some(at)), ..old };
+    let record = DeployRecord { branch: profile.branch.clone(), back_to: old.back_to.or(Some(at)), ..old };
     upload(name, profile, session, &modules, record).await
+}
+
+/// The time of a new upload, which also names it: later than the one before, should both fall into one second.
+fn next_at(profile: &str, now: u64) -> u64 {
+    load_history(profile).first().map_or(now, |r| now.max(r.at + 1))
 }
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-async fn upload(name: &str, profile: &Profile, session: &Session, modules: &Map<String, Value>, record: DeployRecord) -> Result<DeployRecord> {
+async fn upload(name: &str, profile: &Profile, session: &Session, modules: &Map<String, Value>, mut record: DeployRecord) -> Result<DeployRecord> {
     session
         .post("/api/user/code", &serde_json::json!({ "branch": profile.branch, "modules": modules }))
         .await?;
+    record.at = next_at(name, now());
     // The history first: until it exists it starts with the last upload, which `save_record` replaces. The code is up
     // already, so a full disk is no reason to call the deploy failed.
     if let Err(e) = remember(name, &record, modules) {
@@ -266,7 +272,7 @@ pub async fn deploy(
     on_step(&format!("uploading {} ({}): {} modules, {} bytes, branch {}", code.label, code.version, code.modules.len(), code.bytes, profile.branch));
     let record = DeployRecord {
         branch: profile.branch.clone(),
-        at: now(),
+        at: 0, // set when it is up
         bytes: code.bytes,
         modules: code.modules.keys().cloned().collect(),
         git: code.git.clone(),
@@ -314,6 +320,8 @@ mod tests {
         assert_eq!(kept_code("p", 31).unwrap(), code(31));
         assert!(kept_code("p", 30).unwrap_err().to_string().contains("no longer kept"));
         assert!(history("other").is_empty());
+        // Two uploads in one second are two entries.
+        assert_eq!((next_at("p", 40), next_at("p", 99), next_at("other", 7)), (41, 99, 7));
         std::env::remove_var("STILLSUIT_DATA_DIR");
     }
 
