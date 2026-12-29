@@ -33,6 +33,7 @@ pub mod error;
 pub mod paths;
 pub mod personalities;
 pub mod piper;
+pub mod placeholders;
 pub mod results;
 pub mod rooms;
 pub mod rules;

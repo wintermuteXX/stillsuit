@@ -74,6 +74,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Room view: a selected controller shows its progress with the goal (3588 / 45k), also on servers that do not send it or send 0.
 - **Benchmarks can be watched:** during a benchmark, duel or speedrun the profile "bench" is logged in as the bot that
   plays, so the Control tab, Empire, World map and console show it. A click on its room goes
+- **Snapshots of a running server could be up to 10 seconds old**, so what happened just before was missing after
+  putting one back. They now wait until the server has written its world.
+- Duels: a run stopped by you no longer counts as a draw.
+- Bots → Deploy to…: the message of a successful deploy was red.
   there. Its base stays after the run until the next one starts.
 
 ## 0.4.3 — 2026-12-18

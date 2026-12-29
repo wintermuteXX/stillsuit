@@ -7,17 +7,17 @@ deploy = false
 
 [[player]]
 name = "FreshStart"
-room = "W3N1"
+room = "$free_room_near_me"
 code = "@profile"
 
 [[check]]
 name = "RCL"
-room = "W3N1"
+room = "$free_room_near_me"
 rcl = true
 expect = ">= 2"
 
 [[check]]
 name = "creeps"
-room = "W3N1"
+room = "$free_room_near_me"
 count = { type = "creep", user = "FreshStart" }
 expect = ">= 3"

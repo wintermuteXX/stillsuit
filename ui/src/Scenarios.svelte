@@ -5,7 +5,7 @@
   import ScenarioEditor from './ScenarioEditor.svelte';
   import TestReport from './TestReport.svelte';
   import RunLog from './RunLog.svelte';
-  import { botLabel, busy, loadBots, num, pickBot, picks, playedBy, realRoom, runTest, testRun, verdict } from './testRun.svelte';
+  import { botLabel, busy, FOUND_ROOMS, loadBots, num, pickBot, picks, playedBy, realRoom, runTest, testRun, verdict } from './testRun.svelte';
 
   let { profile, local, worlds = [], onworld, onroom, onprofile, onbots }: {
     profile: string;
@@ -99,12 +99,21 @@
     load().then(loadReports);
   });
 
+  // What a scenario asks before it runs; the answers are remembered with it.
+  let asking = $state<{ name: string; answers: Record<string, string> } | null>(null);
+  function start(item: ScenarioItem) {
+    if (!item.asks.length) return void run(item);
+    asking = asking?.name === item.name ? null : { name: item.name, answers: Object.fromEntries(item.asks.map((a) => [a.name, a.value])) };
+  }
+
   async function run(item: ScenarioItem) {
+    const answers = asking?.name === item.name ? { ...asking.answers } : undefined;
+    asking = null;
     testRun.error = '';
     if (noLogin && !(await autoLogin())) return;
     open = item.name;
     reports = [];
-    await runTest(item, { profile, bot: item.needs_bot ? picks.bot : '', restore: world === 'scenario' ? null : world === 'restore' });
+    await runTest(item, { profile, bot: item.needs_bot ? picks.bot : '', restore: world === 'scenario' ? null : world === 'restore', answers });
   }
 
   function toggle(name: string) {
@@ -204,18 +213,31 @@
           <button onclick={() => (editing = s.path)} title={s.editable ? 'Edit this scenario' : 'Look at it (shipped, read only)'}>{s.editable ? 'Edit' : 'View'}</button>
           <button onclick={() => copyOf(s.path, s.name)} title="A new scenario of yours from this one">Duplicate</button>
           {#if s.editable}<button class="danger" onclick={() => remove(s)} title="Delete this scenario">Delete</button>{/if}
-          <button onclick={() => run(s)} disabled={!!busy() || !!s.error || !!blocker(s)} title={blocker(s) || (busy() ? `${busy()} is running` : `Run on ${profile}`)}>{testRun.running === s.name ? 'Running…' : 'Run'}</button>
+          <button onclick={() => start(s)} disabled={!!busy() || !!s.error || !!blocker(s)} title={blocker(s) || (busy() ? `${busy()} is running` : `Run on ${profile}`)}>{testRun.running === s.name ? 'Running…' : s.asks.length ? 'Run…' : 'Run'}</button>
         </div>
         {#if s.error}<div class="fail small">{s.error}</div>{:else}<div class="muted small">{s.about} · {s.ticks.toLocaleString()} ticks{restoreFor(s) ? ' · world put back afterwards' : ''}</div>
           {#if s.rooms.length}
             <div class="where small"><span class="muted">in</span>
               {#each s.rooms as r (r)}
-                {#if realRoom(r) && onroom}<button class="room" title="Open {r} in the room view ({profile})" onclick={() => onroom(profile, r)}>{r}</button>{:else}<span class="room">{r}</span>{/if}
+                {#if realRoom(r) && onroom}<button class="room" title="Open {r} in the room view ({profile})" onclick={() => onroom(profile, r)}>{r}</button>{:else}<span title="Found when it runs">{FOUND_ROOMS[r.slice(1)] ?? r}</span>{/if}
               {/each}
             </div>
           {/if}
         {/if}
 
+        {#if asking?.name === s.name}
+          <form class="asks" onsubmit={(e) => { e.preventDefault(); run(s); }}>
+            {#each s.asks as a (a.name)}
+              <label><span>{a.question}{#if a.optional}<span class="muted">{' '}(may stay empty)</span>{/if}</span>
+                <input bind:value={asking.answers[a.name]} required={!a.optional} spellcheck="false" autocomplete="off" />
+              </label>
+            {/each}
+            <div class="row"><span class="spacer"></span>
+              <button type="button" onclick={() => (asking = null)}>Cancel</button>
+              <button class="primary" disabled={!!busy() || !!blocker(s)}>Run</button>
+            </div>
+          </form>
+        {/if}
         {#if testRun.error && testRun.errorFor === s.name}<p class="fail small">{testRun.error}</p>{/if}
         {#if testRun.running === s.name}<RunLog />{/if}
 
@@ -251,6 +273,9 @@
   .where { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
   .room { font: 11.5px var(--mono); padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--text); }
   button.room:hover { border-color: var(--accent); color: var(--accent); }
+  .asks { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
+  .asks label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+  .asks input { font: 12px var(--mono); }
   .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
   .row { display: flex; align-items: center; gap: 8px; }
   .link { background: none; border: none; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; }

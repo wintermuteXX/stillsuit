@@ -116,7 +116,7 @@ export const commands = {
 	scenarioReports: (name: string, bot: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize[]>("scenario_reports", { name, bot }, options),
 	scenarioRunning: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("scenario_running", undefined, options),
 	/**  Runs a listed scenario (the UI can only pick files from the list, not any path). */
-	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, speedrunMod: string | null, goal: number | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore, speedrunMod, goal }, options),
+	scenarioRun: (path: string, profile: string | null, bot: string | null, opponent: string | null, restore: boolean | null, speedrunMod: string | null, goal: number | null, answers: { [key in string]: string } | null, options?: InvokeOptions) => __TAURI_INVOKE<Report_Serialize>("scenario_run", { path, profile, bot, opponent, restore, speedrunMod, goal, answers }, options),
 	/**  Ends the run going on; its report is kept, with what it reached. */
 	scenarioStop: (options?: InvokeOptions) => __TAURI_INVOKE<void>("scenario_stop", undefined, options),
 	/**  Reads a scenario file or its test code. */
@@ -1806,6 +1806,8 @@ export type Report_Serialize = {
 	scenario: string,
 	file: string,
 	profile: string,
+	/**  What the run filled in: the rooms found (`my_room`, …) and the values asked for. */
+	filled?: { [key in string]: string },
 	/**  Unix seconds. */
 	started: number,
 	git: GitInfo | null,
@@ -1841,6 +1843,8 @@ export type Report_Serialize = {
  *  The board of one test: bots and versions, best first (pass rate, then value, then newest), and all results,
  *  newest first (the history).
  */
+	/**  What the run filled in: the rooms found (`my_room`, …) and the values asked for. */
+	filled: { [key in string]: string },
 export type ResultBoard = ResultBoard_Serialize | ResultBoard_Deserialize;
 
 /**
@@ -2177,6 +2181,13 @@ export type ScenarioItem_Deserialize = {
 	path: string,
 	ticks: number,
 	/**  A bot plays (your player, or players with `code = "@profile"`): the run needs one picked. */
+export type ScenarioAsk = {
+	name: string,
+	question: string,
+	value: string,
+	optional: boolean,
+};
+
 	needs_bot: boolean,
 	/**  In the world, a benchmark (on the benchmark server, a measured value) or a duel (needs a second bot). */
 	kind: TestKind,
@@ -2221,6 +2232,8 @@ export type ScenarioItem_Serialize = {
 	/**
 	 *  Where it plays: the rooms it names. On the bench the rooms chosen for `@room1..` at the first run, or the
 	 *  placeholders before that (`rooms_chosen` false).
+	/**  What it asks at Run, each with the answer of the run before (or its default). */
+	asks: ScenarioAsk[],
 	 */
 	rooms: string[],
 	rooms_chosen: boolean,
@@ -2257,6 +2270,8 @@ export type Series = {
 };
 
 export type ServerInfo = ServerInfo_Serialize | ServerInfo_Deserialize;
+	/**  What it asks at Run, each with the answer of the run before (or its default). */
+	asks: ScenarioAsk[],
 
 export type ServerInfo_Deserialize = {
 	name: string,

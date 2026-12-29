@@ -1,7 +1,7 @@
 <script lang="ts">
   // A test's last run beside the one before: result, value, room levels, checks.
   import type { ScenarioReport } from './api';
-  import { num, playedBy, shortMod, splitsOf, verdict } from './testRun.svelte';
+  import { FOUND_ROOMS, num, playedBy, shortMod, splitsOf, verdict } from './testRun.svelte';
 
   let { reports }: { reports: ScenarioReport[] } = $props();
   const fmt = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
@@ -63,7 +63,7 @@
       </tr>
     </tbody>
   </table>
-  <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)}${last.opponent ? ` against ${last.opponent.label} ${last.opponent.version}` : ''} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}{last.mods?.length ? ` · server mods: ${last.mods.map(shortMod).join(', ')}` : ''}</p>
+  <p class="muted small">{playedBy(last) ? `Played by ${playedBy(last)}${last.opponent ? ` against ${last.opponent.label} ${last.opponent.version}` : ''} · ` : ''}Ended by {last.ended_by}{last.error ? ` · ${last.error}` : ''}{last.restored ? ` · world put back (snapshot ${last.restored})` : ''}{#each Object.entries(last.filled ?? {}) as [k, v] (k)}{' · '}{FOUND_ROOMS[k] ?? k}: <span class="mono">{v || '—'}</span>{/each}{last.mods?.length ? ` · server mods: ${last.mods.map(shortMod).join(', ')}` : ''}</p>
 {/if}
 
 <style>

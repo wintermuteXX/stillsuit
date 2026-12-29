@@ -180,6 +180,7 @@ pub(crate) async fn run(
         events: vec![],
         error: None,
         restored: None,
+        filled: BTreeMap::new(),
         place: sc.place,
         opponent: played(&b_ref, &code_b),
         runs: vec![],

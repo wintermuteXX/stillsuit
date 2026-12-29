@@ -277,6 +277,9 @@ enum ScenarioCmd {
         /// A speedrun: the room level to run to (2 to 8)
         #[arg(long)]
         goal: Option<u8>,
+        /// An answer to what the scenario asks, e.g. --set raid='Memory.raid = "$free_room_near_me"'
+        #[arg(long = "set", value_name = "NAME=VALUE")]
+        set: Vec<String>,
     },
     /// Show the last report of a scenario
     Report {
@@ -1242,6 +1245,9 @@ fn print_report(r: &scenario::Report) {
         println!("  value: {} ({} is better)", num(v), if r.better == scenario::Better::Lower { "lower" } else { "higher" });
     }
     for c in &r.checks {
+    for (what, value) in &r.filled {
+        println!("  {}: {}", stillsuit_core::placeholders::about(what), if value.is_empty() { "—" } else { value });
+    }
         println!("  {} {:24} {:>10}   expected {}", if c.ok { "✔" } else { "✘" }, c.name, value_text(&c.value), c.expect);
     }
     if let Some(e) = &r.error {
@@ -1285,7 +1291,7 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("examples already there: {}", paths::config_dir().join("scenarios").display());
             }
         }
-        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world, speedrun_mod, goal } => {
+        ScenarioCmd::Run { scenario: arg, profile, bot, opponent, restore, keep_world, speedrun_mod, goal, set } => {
             let bot = bot.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let opponent = opponent.map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose()?;
             let path = find_scenario(&arg)?;
@@ -1306,8 +1312,24 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 scenario::stop();
                 let _ = tokio::signal::ctrl_c().await;
                 std::process::exit(130);
+            let mut answers = std::collections::BTreeMap::new();
+            for a in &set {
+                let (k, v) = a.split_once('=').ok_or_else(|| anyhow::anyhow!("--set {a:?}: NAME=VALUE"))?;
+                answers.insert(k.trim().to_string(), v.to_string());
+            }
+            let before = stillsuit_core::placeholders::answers(&s);
+            if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                for a in s.asks.iter().filter(|a| !answers.contains_key(&a.name)).collect::<Vec<_>>() {
+                    eprint!("{} [{}] ", a.question, before[&a.name]);
+                    let mut line = String::new();
+                    std::io::stdin().read_line(&mut line)?;
+                    if !line.trim().is_empty() {
+                        answers.insert(a.name.clone(), line.trim().to_string());
+                    }
+                }
+            }
             });
-            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), scenario::BenchOptions { speedrun_mod, goal }, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
+            let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), scenario::BenchOptions { speedrun_mod, goal }, &answers, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;
             println!();
             print_report(&r);
             return Ok(if r.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE });

@@ -90,11 +90,11 @@ export async function syncRun() {
 }
 
 /** Runs a test; what goes wrong ends up in `testRun.error`. */
-export async function runTest(item: ScenarioItem, o: { profile: string; bot?: string; opponent?: string; restore?: boolean | null } & BenchOptions): Promise<ScenarioReport | null> {
+export async function runTest(item: ScenarioItem, o: { profile: string; bot?: string; opponent?: string; restore?: boolean | null; answers?: Record<string, string> } & BenchOptions): Promise<ScenarioReport | null> {
   ours = true;
   Object.assign(testRun, { running: item.name, log: [], error: '', errorFor: item.name, stopping: false });
   try {
-    return await api.scenarioRun(item.path, o.profile, o.bot || null, o.opponent || null, o.restore ?? null, o.speedrunMod || null, o.goal ?? null);
+    return await api.scenarioRun(item.path, o.profile, o.bot || null, o.opponent || null, o.restore ?? null, o.speedrunMod || null, o.goal ?? null, o.answers ?? null);
   } catch (e) {
     testRun.error = String(e);
     return null;
@@ -144,5 +144,11 @@ export const verdict = (r: ScenarioReport) => (r.duel ? `${r.duel.a}–${r.duel.
 export const shortMod = (m: string) => m.replace(/^screepsmod-/, '');
 /** One of the speedrun setups (as in the core's mods.rs). */
 export const isSpeedrunMod = (m: string) => m.includes('screepsmod-') && m.endsWith('-speedrun');
-/** Placeholders like @room1 are not rooms yet. */
-export const realRoom = (r: string) => !r.startsWith('@');
+/** Placeholders like @room1 and $my_room are not rooms yet. */
+export const realRoom = (r: string) => !/^[@$]/.test(r);
+/** Rooms found when a scenario runs, in words (the names are those of the core's placeholders.rs). */
+export const FOUND_ROOMS: Record<string, string> = {
+  my_room: 'your best room',
+  free_room_near_me: 'the nearest free room',
+  my_keeper_room: 'the source keeper room you work',
+};

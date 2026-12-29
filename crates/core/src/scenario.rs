@@ -18,13 +18,19 @@
 //!
 //! [[player]]
 //! name = "Target"
-//! room = "W1N3"
+//! room = "$free_room_near_me" # a room name, or what a run finds: $my_room, $free_room_near_me, $my_keeper_room
 //! code = "towers.js"         # what plays it: a path relative to this file, "@profile" (the bot picked for the run) or
 //!                            #   "@bot:<id>" (a fetched bot). Or `bot = "…"` instead: a bot AI installed on the server
 //! spawn = [25, 25]           # optional: where its first spawn goes (else a good place, always the same)
 //! rcl = 5                    # optional
 //! towers = 2                 # optional: towers with energy next to the spawn
 //! keep = false               # remove the player afterwards (default)
+//!
+//! [[ask]]                    # a value asked at Run and remembered; `$raid` stands for it in rooms, steps, expect
+//! name = "raid"
+//! question = "How is your bot told to raid?"
+//! default = ""               # optional
+//! optional = true            # may stay empty; a step with nothing left is skipped (default: false)
 //!
 //! [[step]]
 //! at = 0                     # tick offset
@@ -42,7 +48,7 @@
 //! ```
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -61,6 +67,7 @@ use crate::{
     deploy::{self, GitInfo},
     events::{Event, Source},
     monitor, paths,
+    placeholders::{self, Ask},
     profile::{valid_name, valid_room_name, Kind, Profile},
     secrets::SecretStore,
     server::ServerCli,
@@ -136,6 +143,9 @@ pub struct Scenario {
     pub steps: Vec<Step>,
     #[serde(default, rename = "check")]
     pub checks: Vec<CheckSpec>,
+    /// Values asked at Run (see [`crate::placeholders`]).
+    #[serde(default, rename = "ask")]
+    pub asks: Vec<Ask>,
     #[serde(default)]
     pub place: Place,
     /// How often to run it (bench); the value of the scenario is then the median of the passed runs.
@@ -311,15 +321,16 @@ impl Scenario {
         Self::parse(&text, path)
     }
 
-    /// A room in the file: a room name, or on the bench `@room1`… up to the number of start rooms.
+    /// A room in the file: a room name; on the bench also `@room1`… up to the number of start rooms, in the world
+    /// also what a run fills in (`$my_room`, a value asked for).
     fn valid_room(&self, room: &str) -> bool {
         match room.strip_prefix("@room").and_then(|n| n.parse::<u8>().ok()) {
             Some(n) => self.place == Place::Bench && n >= 1 && n <= self.rooms.as_ref().map_or(0, |r| r.count),
-            None => valid_room_name(room),
+            None => valid_room_name(room) || self.place == Place::World && placeholders::known(room, &self.asks),
         }
     }
 
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         let bad = |m: String| Err(Error::Profile(m));
         if !valid_name(&self.name) {
             return bad(format!("name {:?}: letters, digits, - and _", self.name));
@@ -340,6 +351,10 @@ impl Scenario {
                 return bad(format!("score {sc:?}: \"ticks\" or the name of a check"));
             }
         }
+        if !self.asks.is_empty() && self.place == Place::Bench {
+            return bad("place = \"bench\": nothing is asked there, every run plays by the same rules".into());
+        }
+        placeholders::validate(&self.asks).map_err(Error::Profile)?;
         for p in &self.players {
             if !valid_name(&p.name) || !self.valid_room(&p.room) || p.bot.as_deref().is_some_and(|b| !valid_name(b)) {
                 return bad(format!("player {:?}: check name, room and bot", p.name));
@@ -401,7 +416,8 @@ impl Scenario {
             }
         }
         for c in &self.checks {
-            parse_expect(&c.expect)?;
+            // A value asked for may be a number.
+            parse_expect(&self.asks.iter().fold(c.expect.clone(), |t, a| t.replace(&format!("${}", a.name), "0")))?;
             let kinds = [c.count.is_some(), c.rcl, c.errors, c.event.is_some(), c.console.is_some(), c.memory.is_some()];
             if kinds.iter().filter(|k| **k).count() != 1 {
                 return bad(format!("check {:?}: give exactly one of count, rcl, errors, event, console, memory", c.name));
@@ -593,11 +609,19 @@ code = "towers.js"           # what plays it: a file next to this one, "@profile
 rcl = 5                      # optional
 towers = 2                   # optional: towers with energy
 spawn = [25, 25]             # optional: where its first spawn goes
+#   Rooms can also be what they are for you, found when it runs: "$my_room" (your best one),
+#   "$free_room_near_me", "$my_keeper_room" (a source keeper room your creeps work)
 keep = false                 # keep the player afterwards
+
+[[ask]]                      # a value asked at Run and remembered; $raid stands for it in
+name = "raid"                #   rooms, steps and expect
+question = "How is your bot told to raid?"
+default = ""
+optional = true              # may stay empty; a step with nothing left is skipped
 
 [[step]]                     # at a tick: one of console or cli
 at = 0
-console = 'Memory.target = "W1N3"'
+console = 'Memory.target = "$free_room_near_me"'
 # cli = 'storage.db...'      # server CLI JavaScript; $me is your player's id
 
 [[check]]                    # sampled; all must hold at the end
@@ -635,7 +659,7 @@ deploy = true            # upload the bot picked for the run first
 # Players with a bot next to you (optional):
 # [[player]]
 # name = "Target"
-# room = "W1N3"
+# room = "$free_room_near_me"
 # code = "@bot:tooangel"
 # rcl = 3
 
@@ -816,6 +840,9 @@ pub struct Report {
     /// The snapshot the world was put back to after the run (none: the run's changes stay).
     #[serde(default)]
     pub restored: Option<String>,
+    /// What the run filled in: the rooms found (`my_room`, …) and the values asked for.
+    #[serde(default)]
+    pub filled: BTreeMap<String, String>,
     #[serde(default)]
     pub place: Place,
     /// A duel's second bot (B; `played` is A).
@@ -1423,7 +1450,8 @@ pub fn snapshot_name(scenario: &str) -> String {
 /// without one, the bot the profile suggests for deploy. `restore`: put the world back afterwards (none: as the
 /// scenario says).
 /// Runs a scenario: in the world of a local profile (`name`, `profile`), or on the benchmark server (`place =
-/// "bench"`; the profile is not used). `bot`: the bot picked for the run; `opponent`: a duel's second bot.
+/// "bench"`; the profile is not used). `bot`: the bot picked for the run; `opponent`: a duel's second bot. `answers`: to
+/// what the scenario asks; what is missing is taken from the run before.
 #[allow(clippy::too_many_arguments)]
 pub async fn run(
     path: &Path,
@@ -1433,6 +1461,7 @@ pub async fn run(
     opponent: Option<crate::mybots::BotRef>,
     restore: Option<bool>,
     bench: BenchOptions,
+    answers: &BTreeMap<String, String>,
     secrets: Arc<dyn SecretStore>,
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
@@ -1451,12 +1480,21 @@ pub async fn run(
     if profile.kind != Kind::Local {
         return Err(Error::Profile(format!("scenarios change the world; profile {name} is not local")));
     }
+    let (sc, mut filled) = placeholders::ask(&sc, answers)?;
+    let session = Session::open(name, profile, secrets.as_ref()).await?;
+    let me = session.me().await?;
+    let (sc, found) = placeholders::rooms(&sc, &session, &me.id).await?;
+    for (what, room) in &found {
+        log(&format!("{}: {room}", placeholders::about(what)));
+    }
+    filled.extend(found);
     // Before anything changes: the world as it is.
     let snapshot = if restore.unwrap_or(sc.restore) {
         let info = crate::snapshots::server_of(profile).ok_or_else(|| {
             Error::Profile(format!("putting the world back needs one of STILLSUIT's servers; profile {name} uses its own compose file (run it with the world kept: --keep-world, or World after a run: keep the changes)"))
         })?;
         let snap = snapshot_name(&sc.name);
+        log("saving the world…");
         let (i, n) = (info.clone(), snap.clone());
         let taken = tokio::task::spawn_blocking(move || crate::snapshots::take(&i, &n)).await.map_err(|e| Error::Command(e.to_string()))??;
         log(&format!("world saved as snapshot {snap} ({} KB); it is put back after the run", taken.bytes / 1024));
@@ -1464,8 +1502,6 @@ pub async fn run(
     } else {
         None
     };
-    let session = Session::open(name, profile, secrets.as_ref()).await?;
-    let me = session.me().await?;
     let ctx = Ctx {
         api: Api::new(&profile.url),
         session: Some(&session),
@@ -1608,6 +1644,7 @@ pub async fn run(
         events: event_lines,
         error: error.clone(),
         restored,
+        filled,
         place: Place::World,
         opponent: None,
         runs: vec![RunOutcome { rooms: vec![], ok, ticks: ticks_run, ended_by: ended_by_copy, value, winner: None, seconds: clock.elapsed().as_secs(), error, splits: vec![] }],
@@ -1816,7 +1853,7 @@ expect = "== 0"
             samples: vec![Sample { tick: 0, values: vec![json!(0)] }],
             events: vec![],
             error: None,
-            restored: None,
+            restored: None, filled: BTreeMap::new(),
             played: Some(Played { key: "mine:a".into(), label: "a".into(), version: "abc1234".into() }),
             place: Place::Bench,
             opponent: None,

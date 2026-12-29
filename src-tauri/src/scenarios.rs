@@ -1,6 +1,6 @@
 //! Scenarios in the app: list, run one at a time with live log lines, show and compare reports.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use serde::Serialize;
 use stillsuit_core::{
@@ -47,8 +47,23 @@ pub struct ScenarioItem {
     pub ranked: bool,
     /// The room level a speedrun runs to; another one can be picked for a run.
     pub goal: Option<u8>,
+    /// What it asks at Run, each with the answer of the run before (or its default).
+    pub asks: Vec<ScenarioAsk>,
     pub error: Option<String>,
     pub last: Option<Report>,
+}
+
+#[derive(Serialize, specta::Type)]
+pub struct ScenarioAsk {
+    pub name: String,
+    pub question: String,
+    pub value: String,
+    pub optional: bool,
+}
+
+fn asks_of(s: &scenario::Scenario) -> Vec<ScenarioAsk> {
+    let mut before = stillsuit_core::placeholders::answers(s);
+    s.asks.iter().map(|a| ScenarioAsk { value: before.remove(&a.name).unwrap_or_default(), name: a.name.clone(), question: a.question.clone(), optional: a.optional }).collect()
 }
 
 #[derive(Clone, Serialize, specta::Type)]
@@ -90,6 +105,7 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     ranked: s.speedrun && scenario::rooms_of(&s) == [stillsuit_core::speedrun::ROOM],
                     speedrun: s.speedrun,
                     goal: scenario::goal_of(&s),
+                    asks: asks_of(&s),
                     mods: s.mods,
                     name: s.name,
                     about: s.about,
@@ -117,6 +133,7 @@ fn items(bot: Option<&str>) -> Vec<ScenarioItem> {
                     speedrun: false,
                     ranked: false,
                     goal: None,
+                    asks: vec![],
                     error: Some(e.to_string()),
                     last: None,
                 }),
@@ -174,6 +191,7 @@ pub async fn scenario_run(
     restore: Option<bool>,
     speedrun_mod: Option<String>,
     goal: Option<u8>,
+    answers: Option<BTreeMap<String, String>>,
 ) -> Result<Report, String> {
     let parse = |b: Option<String>| b.filter(|b| !b.is_empty()).map(|b| stillsuit_core::mybots::BotRef::parse(&b)).transpose().map_err(|e| e.to_string());
     let (bot, opponent) = (parse(bot)?, parse(opponent)?);
@@ -199,7 +217,7 @@ pub async fn scenario_run(
         let emitter = app.clone();
         let scenario_name = item.name.clone();
         let on_bench = item.kind != stillsuit_core::results::TestKind::Scenario;
-        scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, scenario::BenchOptions { speedrun_mod, goal }, Arc::new(Keyring), move |line| {
+        scenario::run(&PathBuf::from(&path), &name, &p, bot, opponent, restore, scenario::BenchOptions { speedrun_mod, goal }, &answers.unwrap_or_default(), Arc::new(Keyring), move |line| {
             // The bot's player was just made (again): the old session is void, and the app shows the run as this player.
             if on_bench && line.starts_with("player ") && line.contains(": @profile ") {
                 let app = emitter.clone();

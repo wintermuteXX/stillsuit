@@ -37,13 +37,43 @@ stillsuit scenario init
 - **fresh-start:** your bot as a new player in a free room: how far it gets from RCL 1.
 - **tower-target:** a target player with RCL 5 and two towers; are the towers gone after your attack?
 - **raid-drain:** the same kind of target, for a drain raid: first the towers' energy (`sum = "store.energy"`),
-  then the towers, then the spawn. Change the room to one next to yours and tell your bot to raid it.
-- **keeper-gap:** on a world where your bot works a source keeper room: at tick 20 a `cli` step removes your
+  then the towers, then the spawn. The target goes into the nearest free room; how your bot is told to raid is asked
+  at Run (left empty, your bot has to come by itself).
+- **keeper-gap:** on a world where your bot works a source keeper room (found when it runs): at tick 20 a `cli` step removes your
   creeps with ATTACK or RANGED_ATTACK parts there (`$me` is your player's id). No creep of yours may die there
-  (`always = true`: at no sample a tombstone of yours), your creeps work the room again and the sources are
-  mined. Change the room (in the checks and in the step) to yours.
+  (`always = true`: at no sample a tombstone of yours), your creeps are in the room at the end and its sources are
+  mined again.
 
 Copy one (New… → from an example) to change rooms or numbers.
+
+### Rooms and values filled in at Run
+
+A room can be named by what it is for you, in players, checks and steps. The run finds it before anything changes:
+
+| | |
+|---|---|
+| `$my_room` | your room with the highest level |
+| `$free_room_near_me` | the nearest room, by walking, with a controller nobody has, no source keepers and nothing of a player's; within 6 rooms of yours (without a room of your own: any free one) |
+| `$my_keeper_room` | the source keeper room within 3 rooms of yours where most of your creeps are |
+
+What only you know is asked at Run:
+
+```toml
+[[ask]]
+name = "raid"
+question = "Console command that tells your bot to raid"
+default = ""       # optional
+optional = true    # may stay empty: a step with nothing left in it is skipped
+
+[[step]]
+at = 5
+console = '$raid'
+```
+
+`$raid` then stands for the answer in steps, rooms and `expect`. An answer can name rooms itself:
+`Memory.raid = "$free_room_near_me"`. In the app **Run…** shows the questions, on the command line they are asked in the
+terminal, or given with `--set raid='…'`. The answers are remembered for the next run of the scenario; the report says
+which rooms and values were used. On the bench there is nothing to fill in: its rooms are `@room1`…
 
 ### In the app
 
@@ -67,7 +97,7 @@ stillsuit scenario run smoke
 A run changes the world: players, rooms, what your bot built. For runs that should start from the same world each
 time, `restore = true` in the scenario (or `--restore` for one run, `--keep-world` against it) takes a snapshot of
 the server's world before the run and puts it back afterwards; the server stops and starts again for that, about a
-minute. The snapshot is `before-<scenario>` in Settings → Servers → Snapshots (one per scenario, replaced by the
+minute. Taking it can wait up to 13 seconds: a running server writes its world only every 10 seconds. The snapshot is `before-<scenario>` in Settings → Servers → Snapshots (one per scenario, replaced by the
 next run). Only for STILLSUIT's own servers, not for servers taken over with their own compose file. In the app:
 **World after a run** above the list.
 

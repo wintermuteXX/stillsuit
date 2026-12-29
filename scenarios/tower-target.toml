@@ -1,5 +1,5 @@
-# A target player with two towers in a free room. Use it to test your raid or defence logic: point your bot at
-# the room with a console step (bot-specific), then check what is left. Change `room` to a free room near you.
+# A target player with two towers in a free room. Use it to test your raid or defence logic: how your
+# bot is told to attack is asked at Run, and the target goes into the nearest free room.
 name = "tower-target"
 about = "A target with RCL 5 and two towers; how many towers are left after the watch"
 ticks = 200
@@ -8,24 +8,29 @@ deploy = false
 
 [[player]]
 name = "TowerTarget"
-room = "W1N3"
+room = "$free_room_near_me"
 code = "towers.js"
 rcl = 5
 towers = 2
 
-# [[step]]
-# at = 5
-# console = 'Memory.attack = "W1N3"'   # however your bot is told to attack
+[[ask]]
+name = "attack"
+question = "Console command that tells your bot to attack, with $free_room_near_me for the target's room"
+optional = true
+
+[[step]]
+at = 5
+console = '$attack'   # e.g. Memory.attack = "$free_room_near_me"
 
 [[check]]
 name = "target towers left"
-room = "W1N3"
+room = "$free_room_near_me"
 count = { type = "tower", user = "TowerTarget" }
 expect = "== 0"
 stop = true
 
 [[check]]
 name = "target RCL"
-room = "W1N3"
+room = "$free_room_near_me"
 rcl = true
 expect = ">= 5"

@@ -298,7 +298,8 @@ shows that bot's last result and version ("PASS · mybot c09a182", or "not run w
 last two versions. Above the list: the **Bot**, **in the world of** which local server they run, and **World after a
 run**, whether the world is put back afterwards (a snapshot before the run, restored after it, so every run starts the
 same; STILLSUIT's servers only): as the scenario says, put back, or keep. Each scenario shows its rooms (a click opens
-one in the room view). **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens it with its
+one in the room view), or what a run looks for, such as the nearest free room. **Run…** (with dots) asks something
+first, e.g. how your bot is told to raid; it remembers the answers. **New…** makes one (empty with hints, from an example, or as a copy), **Edit** opens it with its
 test code, checked as you type and with the format beside it; **Duplicate**, **Delete** and **Open folder** are there
 too. All options are in [SCENARIOS.md](SCENARIOS.md).
 
@@ -356,7 +357,7 @@ reference, offline, with search (`/`) and the official examples.
   each server stand under its name; for a new one, **Server mods** offers the active ones from the Links tab, older
   ones, and any other by its npm name (they are other people's code, installed at the first start).
   **Snapshots** keeps copies of a server's world (rooms, players, their code and memory; a few hundred KB to some
-  MB, the installed server is not in it) next to the server: **Snapshot now** works while it runs, **Put back**
+  MB, the installed server is not in it) next to the server: **Snapshot now** works while it runs (it waits up to 13 seconds for the server to write its world), **Put back**
   stops and starts it. Scenarios use them to put the world back after a run.
   **Import server** reads a screeps-launcher server you set up before (its docker-compose.yml):
   *Take over* makes a profile that keeps using that file as it is (listed under **Taken over** with its path and
