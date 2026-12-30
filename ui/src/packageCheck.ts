@@ -46,6 +46,11 @@ async function graphics() {
     c.addEventListener('webglcontextcreationerror', (e) => (reason = (e as WebGLContextEvent).statusMessage));
     const gl = c.getContext(kind, { stencil: true }) as WebGLRenderingContext | null;
     if (!gl) continue;
+    // GitHub's Intel Macs hand one out that is lost from the start: it knows nothing about itself and draws nothing.
+    if (gl.isContextLost() || !gl.getContextAttributes()) {
+      reason = `(${kind}: lost from the start)`;
+      continue;
+    }
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const got = { kind, stencil: gl.getContextAttributes()?.stencil, renderer: String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) };
     gl.getExtension('WEBGL_lose_context')?.loseContext();

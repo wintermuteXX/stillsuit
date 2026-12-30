@@ -3354,3 +3354,5 @@ server were left out for now.
 - Third trial run: all Windows and Linux packages pass. On the Intel Mac the app starts and shows every page, but PixiJS
   finds no way to draw. WebKit has a report of WebGL missing in GitHub's virtual Intel Macs. The check now asks for WebGL by
   itself (step "graphics"): where there is none at all, and only on that machine, the room view counts as not checked.
+- Fourth trial run: the package for Apple silicon passes, room view included. The Intel Mac gives out a WebGL context that
+  is lost from the start; the check now takes that for none.
