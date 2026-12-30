@@ -3254,3 +3254,8 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
 - **Fix:** a small plugin in the vite config compiles the component first. Built apps have ready CSS files and never had
   this.
 - The Requests tile's 856 at the start are the search for the rooms a private server has, once per start.
+
+## 2026-12-30: Release 0.4.6
+
+- Room view and Cache Reset work in the running app. Released soon, since the room view of 0.4.5 does not start in
+  installed apps (issue 57). Version raised in all files, tag v0.4.6 builds a draft; it is checked before publishing.
