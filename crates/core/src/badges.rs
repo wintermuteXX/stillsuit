@@ -11,9 +11,14 @@ use crate::{api::Api, error::Result, paths, ratelimit, worldmap::source_folder};
 
 const KEEP: Duration = Duration::from_secs(7 * 24 * 3600);
 
+/// Where the badges of the server at `base` are kept.
+pub(crate) fn folder(base: &str) -> PathBuf {
+    paths::data_dir().join("badges").join(source_folder(base))
+}
+
 fn file(base: &str, user: &str) -> Option<PathBuf> {
     let ok = !user.is_empty() && user.len() <= 100 && user.chars().all(|c| c.is_ascii_alphanumeric() || "-_%.".contains(c));
-    ok.then(|| paths::data_dir().join("badges").join(source_folder(base)).join(format!("{user}.svg")))
+    ok.then(|| folder(base).join(format!("{user}.svg")))
 }
 
 /// The badge of `user` (URL-safe) on the server at `base`, without hurry.
@@ -33,6 +38,10 @@ pub async fn badge(base: &str, user: &str) -> Result<Vec<u8>> {
         return Ok(svg);
     }
     let _turn = ratelimit::background(&host).await;
+    // Asked for twice (e.g. again after a reset): the other one got it while this one waited.
+    if let Some((_, svg)) = kept().filter(|(age, _)| *age < KEEP) {
+        return Ok(svg);
+    }
     match api.badge_svg(user).await {
         Ok(svg) => {
             if let Some(f) = &file {

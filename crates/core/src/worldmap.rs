@@ -3,7 +3,10 @@
 //!   borders"), `own {user, level}` (level 0: reserved), `novice` / `respawnArea` (unix ms until the zone ends),
 //!   `sign {user, text, time}`, `isPowerEnabled`, `minerals0 {type, density}` (not in highway rooms), and
 //!   `users {id: {username, badge}}`. ("owner0" gives the same without the minerals.) The MMO allows 60 of these an hour but
-//!   400 rooms in one, so the map asks in blocks of 20 × 20 rooms and keeps each block 15 minutes.
+//!   400 rooms in one, so the map asks in blocks of 20 × 20 rooms and keeps each block 12 hours on disk; when the
+//!   server does not answer, an older one stands in. Other servers have no such limit and can start a new world: there a
+//!   block is kept 15 minutes, in memory.
+//! - [`reset`] forgets everything kept for a shard's map.
 //! - Terrain: the official server's map pictures, `https://d3os7yery2usni.cloudfront.net/map/<shard>/<room>.png`
 //!   (150 × 150, unchanged since 2018); kept on disk once fetched. Private and local servers have their own
 //!   terrain and no such pictures: there it is drawn from `room-terrain` ([`server_terrain_png`]), kept in memory
@@ -13,12 +16,12 @@
 
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::{
@@ -30,9 +33,12 @@ use crate::{
 
 pub const BLOCK: i32 = 20;
 pub const KEEP: Duration = Duration::from_secs(15 * 60);
+/// Official servers: blocks on disk are used this long, and up to `KEEP_OLD` when the server does not answer.
+const KEEP_DISK: Duration = Duration::from_secs(12 * 3600);
+const KEEP_OLD: Duration = Duration::from_secs(7 * 24 * 3600);
 const CDN: &str = "https://d3os7yery2usni.cloudfront.net/map";
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MapRoom {
     pub room: String,
@@ -102,23 +108,121 @@ pub fn parse(v: &Value, rooms: &[String], now: i64) -> Vec<MapRoom> {
         .collect()
 }
 
-type Blocks = Mutex<HashMap<String, (Instant, Vec<MapRoom>)>>;
+/// A block of the map and when it was read.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MapBlock {
+    /// Unix ms.
+    pub at: i64,
+    pub rooms: Vec<MapRoom>,
+    /// Why this is an old one: what the server said when it was asked for a new one.
+    #[serde(default)]
+    pub problem: Option<String>,
+}
+
+impl MapBlock {
+    fn age(&self, now: i64) -> Duration {
+        Duration::from_millis(now.saturating_sub(self.at).max(0) as u64)
+    }
+
+    /// Without the novice and respawn zones that ended since it was read.
+    fn without_ended_zones(mut self, now: i64) -> Self {
+        for r in self.rooms.iter_mut().filter(|r| r.zone_until.is_some_and(|t| t <= now)) {
+            (r.novice, r.respawn, r.zone_until) = (false, false, None);
+        }
+        self
+    }
+}
+
+fn official(base: &str) -> bool {
+    reqwest::Url::parse(base).ok().and_then(|u| u.host_str().map(crate::ratelimit::is_official)).unwrap_or(false)
+}
+
+/// What the keys of a shard's blocks and rooms begin with in the memory caches.
+fn key_start(base: &str, shard: Option<&str>) -> String {
+    format!("{}|{}|", base.trim_end_matches('/'), shard.unwrap_or(""))
+}
+
+fn block_dir(base: &str, shard: Option<&str>) -> PathBuf {
+    let shard = shard.filter(|s| valid_shard(s)).unwrap_or("_");
+    paths::data_dir().join("map-blocks").join(source_folder(base)).join(shard)
+}
+
+fn block_file(base: &str, shard: Option<&str>, bx: i32, by: i32) -> PathBuf {
+    block_dir(base, shard).join(format!("{bx}_{by}.json"))
+}
+
+fn read_block(file: &Path) -> Option<MapBlock> {
+    let b: MapBlock = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    (b.rooms.len() == (BLOCK * BLOCK) as usize).then_some(b)
+}
+
+/// A block that cannot be written is asked for again next time.
+fn write_block(file: &Path, b: &MapBlock) {
+    let _ = file.parent().map(std::fs::create_dir_all);
+    if let Ok(text) = serde_json::to_vec(b) {
+        let _ = std::fs::write(file, text);
+    }
+}
+
+fn remove_dir(dir: &Path) -> Result<()> {
+    match std::fs::remove_dir_all(dir) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Error::Api(format!("{}: {e}", dir.display()))),
+        _ => Ok(()),
+    }
+}
+
+/// Forgets what is kept for the map of a server's shard: owners, terrain, room facts and the server's badges.
+pub async fn reset(base: &str, shard: Option<&str>) -> Result<()> {
+    if shard.is_some_and(|s| !valid_shard(s)) {
+        return Err(Error::Profile("no such shard".into()));
+    }
+    let start = key_start(base, shard);
+    cache().lock().unwrap().retain(|k, _| !k.starts_with(&start));
+    facts_cache().lock().unwrap().retain(|k, _| !k.starts_with(&start));
+    let server = format!("{}|", base.trim_end_matches('/'));
+    drawn().lock().unwrap().retain(|k, _| !k.starts_with(&server));
+    if !official(base) {
+        return Ok(());
+    }
+    remove_dir(&block_dir(base, shard))?;
+    remove_dir(&crate::badges::folder(base))?;
+    if let Some(shard) = shard {
+        if let Some(dir) = terrain_file(&map_source(base).await, shard, "x").parent() {
+            remove_dir(dir)?;
+        }
+    }
+    Ok(())
+}
+
+type Blocks = Mutex<HashMap<String, MapBlock>>;
 
 fn cache() -> &'static Blocks {
     static C: OnceLock<Blocks> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
-/// One block of the map; `fresh` asks again unless the last answer is under 2 minutes old.
-pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<Vec<MapRoom>> {
+/// One block of the map; `fresh` asks again unless the last answer is under 2 minutes old. If the server does not
+/// answer, an older block comes back with its `problem`.
+pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<MapBlock> {
     if !(-10..10).contains(&bx) || !(-10..10).contains(&by) {
         return Err(Error::Profile(format!("no such map block {bx},{by}")));
     }
-    let key = format!("{}|{}|{bx}|{by}", s.api.base(), s.shard.as_deref().unwrap_or(""));
-    if let Some((at, rooms)) = cache().lock().unwrap().get(&key) {
-        let age = at.elapsed();
-        if age < KEEP && (!fresh || age < Duration::from_secs(120)) {
-            return Ok(rooms.clone());
+    let base = s.api.base().to_string();
+    let file = official(&base).then(|| block_file(&base, s.shard.as_deref(), bx, by));
+    let key = format!("{}{bx}|{by}", key_start(&base, s.shard.as_deref()));
+    let now = now_ms();
+    let kept = {
+        let mut c = cache().lock().unwrap();
+        if let (None, Some(b)) = (c.get(&key), file.as_deref().and_then(read_block)) {
+            c.insert(key.clone(), b);
+        }
+        c.get(&key).cloned().map(|b| b.without_ended_zones(now))
+    };
+    let keep = if file.is_some() { KEEP_DISK } else { KEEP };
+    if let Some(b) = &kept {
+        if b.age(now) < if fresh { Duration::from_secs(120) } else { keep } {
+            return Ok(b.clone());
         }
     }
     let names = block_rooms(bx, by);
@@ -126,9 +230,15 @@ pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<Vec<Map
     if let Some(sh) = &s.shard {
         body["shard"] = json!(sh);
     }
-    let v = s.post("/api/game/map-stats", &body).await?;
-    let out = parse(&v, &names, now_ms());
-    cache().lock().unwrap().insert(key, (Instant::now(), out.clone()));
+    let v = match s.post("/api/game/map-stats", &body).await {
+        Ok(v) => v,
+        Err(e) => return kept.filter(|b| file.is_some() && b.age(now) < KEEP_OLD).map(|b| MapBlock { problem: Some(e.to_string()), ..b }).ok_or(e),
+    };
+    let out = MapBlock { at: now_ms(), rooms: parse(&v, &names, now_ms()), problem: None };
+    if let Some(f) = &file {
+        write_block(f, &out);
+    }
+    cache().lock().unwrap().insert(key, out.clone());
     Ok(out)
 }
 
@@ -158,7 +268,7 @@ pub async fn room_facts(s: &Session, room: &str) -> Result<RoomFacts> {
     if !crate::profile::valid_room_name(room) {
         return Err(Error::Profile(format!("no room {room}")));
     }
-    let key = format!("{}|{}|{room}", s.api.base(), s.shard.as_deref().unwrap_or(""));
+    let key = format!("{}{room}", key_start(s.api.base(), s.shard.as_deref()));
     if let Some(f) = facts_cache().lock().unwrap().get(&key) {
         return Ok(f.clone());
     }
@@ -294,7 +404,7 @@ pub async fn server_terrain_png(base_url: &str, room: &str) -> Result<Vec<u8>> {
     if !crate::profile::valid_room_name(room) {
         return Err(Error::Profile(format!("no room {room}")));
     }
-    let key = format!("{base_url}|{room}");
+    let key = format!("{}|{room}", base_url.trim_end_matches('/'));
     if let Some(png) = drawn().lock().unwrap().get(&key) {
         return Ok(png.clone());
     }
@@ -426,6 +536,36 @@ mod tests {
         assert!(!r[3].exists, "missing from the answer");
         assert_eq!((r[0].mineral.as_deref(), r[0].density), (Some("O"), Some(2)));
         assert_eq!(r[1].mineral, None);
+    }
+
+    #[test]
+    fn blocks_on_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a/b/0_0.json");
+        assert_eq!(read_block(&file), None);
+        let names = block_rooms(0, 0);
+        let v = json!({"stats": {"E0S0": {"status": "normal", "novice": 5_000}, "E1S0": {"status": "normal", "respawnArea": 50_000}}, "users": {}});
+        let b = MapBlock { at: 1_000, rooms: parse(&v, &names, 1_000), problem: None };
+        write_block(&file, &b);
+        assert_eq!(read_block(&file).as_ref(), Some(&b));
+        assert_eq!(b.age(61_000), Duration::from_secs(60));
+        assert_eq!(b.age(0), Duration::ZERO, "a clock set back");
+        let later = b.without_ended_zones(10_000);
+        assert!(!later.rooms[0].novice && later.rooms[0].zone_until.is_none(), "the zone ended meanwhile");
+        assert!(later.rooms[1].respawn);
+        std::fs::write(&file, b"{\"at\": 1, \"rooms\": []}").unwrap();
+        assert_eq!(read_block(&file), None, "not a whole block");
+        remove_dir(dir.path()).unwrap();
+        remove_dir(dir.path()).expect("nothing there is fine");
+    }
+
+    #[test]
+    fn block_places() {
+        let a = block_file("https://screeps.com", Some("shard3"), -1, 2);
+        assert!(a.ends_with("map-blocks/screeps_com/shard3/-1_2.json"), "{a:?}");
+        assert!(block_dir("https://screeps.com/season", Some("../x")).ends_with("map-blocks/screeps_com_season/_"));
+        assert!(official("https://screeps.com/season") && !official("http://127.0.0.1:21025"));
+        assert_eq!(key_start("http://a:1/", None), "http://a:1||");
     }
 
     #[test]

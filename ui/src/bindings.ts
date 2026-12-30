@@ -194,8 +194,10 @@ export const commands = {
 	powerGet: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<PowerView_Serialize>("power_get", { name }, options),
 	/**  What the world map needs to start: the world's size, who the player is and where their rooms are. */
 	worldInfo: (name: string, shard: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorldInfo_Serialize>("world_info", { name, shard }, options),
-	/**  One block of 20 × 20 rooms of the map (kept 15 minutes; `fresh` asks again). */
-	worldBlock: (name: string, shard: string | null, bx: number, by: number, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MapRoom_Serialize[]>("world_block", { name, shard, bx, by, fresh }, options),
+	/**  One block of 20 × 20 rooms of the map (kept 12 hours on official servers, else 15 minutes; `fresh` asks again). */
+	worldBlock: (name: string, shard: string | null, bx: number, by: number, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MapBlock_Serialize>("world_block", { name, shard, bx, by, fresh }, options),
+	/**  Forgets everything kept for the map of this profile's shard, so it is built as on the first start. */
+	worldReset: (name: string, shard: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("world_reset", { name, shard }, options),
 	/**  Sources and the like of one room (read once per session). */
 	worldRoom: (name: string, shard: string | null, room: string, options?: InvokeOptions) => __TAURI_INVOKE<RoomFacts>("world_room", { name, shard, room }, options),
 	/**  A player's World and Power rank this season (kept 5 minutes). */
@@ -1179,6 +1181,27 @@ export type LocalSetup = {
 	dir: string,
 	written: string[],
 	steam_key: boolean,
+};
+
+/**  A block of the map and when it was read. */
+export type MapBlock = MapBlock_Serialize | MapBlock_Deserialize;
+
+/**  A block of the map and when it was read. */
+export type MapBlock_Deserialize = {
+	/**  Unix ms. */
+	at: number,
+	rooms: MapRoom_Deserialize[],
+	/**  Why this is an old one: what the server said when it was asked for a new one. */
+	problem?: string | null,
+};
+
+/**  A block of the map and when it was read. */
+export type MapBlock_Serialize = {
+	/**  Unix ms. */
+	at: number,
+	rooms: MapRoom_Serialize[],
+	/**  Why this is an old one: what the server said when it was asked for a new one. */
+	problem: string | null,
 };
 
 export type MapCell = MapCell_Serialize | MapCell_Deserialize;

@@ -48,6 +48,8 @@ function startDemoRoom() {
   setTimeout(send, 300);
   setInterval(send, 3000);
 }
+/** The map blocks the mock's app has kept: when read. */
+const mapBlocks = new Map<string, number>();
 // The world map's live rooms in the mock.
 const liveMock: { rooms: string[]; detail: string[]; profile: string; tick: number; timer?: ReturnType<typeof setInterval> } = { rooms: [], detail: [], profile: '', tick: 0 };
 /** A demo object as the app's livemap::slim gives it. */
@@ -719,8 +721,17 @@ export function installMock() {
                 mineral: hw ? null : 'HOUKLZX'[Math.floor(v * 977) % 7], density: hw ? null : 1 + (Math.floor(v * 331) % 4) });
             }
           }
-          return out;
+          // The first time slowly, as when the cache is empty; ?mock&limit: the server's limit is used up.
+          if (new URLSearchParams(location.search).has('limit')) throw "/api/game/map-stats: the server's limit is used up; allowed again at 14:05:09";
+          const kept = `${prof}|${bx}|${by}`;
+          const at = mapBlocks.get(kept) ?? Date.now();
+          if (!mapBlocks.has(kept)) await new Promise((r) => setTimeout(r, 1500));
+          mapBlocks.set(kept, at);
+          return { at, rooms: out, problem: null };
         }
+        case 'world_reset':
+          mapBlocks.clear();
+          return null;
         case 'world_room': {
           const { room } = args as { room: string };
           const m = /^[WE](\d+)[NS](\d+)$/.exec(room);

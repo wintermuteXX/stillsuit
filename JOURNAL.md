@@ -3216,3 +3216,18 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
   the rest on pointing. The graph's bars sit on a fixed grid of time, else they would flicker at every refresh.
 - The CPU limit on the MMO is now the shard's (`cpuShard`), not the account's total, as the CPU shown is the shard's.
 - Checked in the demo (local, MMO, narrow window), not yet against the official server.
+
+### World map: blocks on disk, Cache Reset, messages while it is built
+
+- Blocks of the official servers are kept in `map-blocks/<server>/<shard>/` for 12 hours. When the server does not
+  answer, one up to seven days old stands in, with the reason. Zones that ended meanwhile are taken out on reading.
+  Private and local servers have no such limit and can start a new world: 15 minutes in memory, as before.
+- `world_reset` clears the shard's blocks, terrain and room facts and the server's badges (also used by Rankings). The
+  picture addresses get `?reset=n`, else the web engine would give its own copies.
+- `mapStatus.ts`: yellow messages with progress over the map, only if it takes longer than 0.7 s, so not from the disk.
+  A used-up limit is yellow too and is tried again every 20 s; until the reset time the app answers that itself.
+- **Bug found on the way:** answers were only checked against the profile, so after a change of shard those of the old
+  one could land on the new map. They are now tied to the run of the map.
+- **Bug (own, before the commit):** the message came ten seconds late, since every progress step started its wait anew.
+- **Badges:** two requests for the same one, waiting in the queue, both asked the server; the second now looks on disk.
+- `tests/live_mapcache.rs` against the seasonal server: one request, the second read from the cache, the reset clears.

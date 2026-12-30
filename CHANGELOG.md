@@ -10,6 +10,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
+- World map: **Cache Reset** forgets everything kept for the map (owners, terrain, badges) and builds it again.
+- World map: while it is built for the first time, yellow messages over the map show what is still missing and how far
+  it is. They also say when the server's limit is used up and when the map goes on, which it does by itself.
 - Control: a Requests tile with a small graph of what STILLSUIT asks the server, tick by tick, and the server limit
   closest to its end. Point at it for what was asked, all limits, and whether another program uses up the same limit.
 - Control: point at any of the tiles for more: users, tick range and mods; points and time to the next GCL, GPL and
@@ -17,6 +20,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Changed
 
+- World map: on the official server, owners are kept on disk for 12 hours instead of 15 minutes in memory, so moving
+  over the map and starting the app use far fewer of the 60 map requests an hour. If the server gives no new ones, the
+  map shows the old ones. The top row says how old they are; Refresh asks again.
 - Control: the tick time is in the Server tile, the memory is labelled, and on the official server the CPU limit shown
   is that of the shard.
 

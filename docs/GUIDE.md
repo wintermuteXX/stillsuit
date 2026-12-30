@@ -188,7 +188,13 @@ badge and the mineral letter. With **Minerals** at the top the map is coloured b
 is a denser mineral) and owners are only frames.
 
 Owners are read once, not live: the MMO allows only 60 map requests an hour, so they are read for the part you look
-at when you are zoomed in, in blocks of 20 × 20 rooms, and kept 15 minutes. Refresh asks again.
+at when you are zoomed in, in blocks of 20 × 20 rooms, and kept on disk for 12 hours (other servers: 15 minutes, in
+memory). The top row says how old they are; Refresh asks again.
+
+While the map is built for the first time, a yellow message says what is still missing: owners, terrain pictures,
+badges. The badges come slowly, to stay within the server's limit, and are kept for a week. If the limit for map
+requests is used up, the message says when it starts afresh; the map then goes on by itself. **Cache Reset** forgets
+all that is kept for this map and builds it again, as on the first start.
 
 Zoomed in, the map goes live, step by step (a "Live" badge says how many rooms):
 - **Closer:** up to 256 rooms in view show what stands and moves in them, every tick: walls, roads, sources,

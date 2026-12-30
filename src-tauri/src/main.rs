@@ -614,11 +614,16 @@ async fn fishbowl_terrain(fb: State<'_, Fishbowl>, room: String) -> CmdResult<St
     fb.terrain(&room).await
 }
 
+/// Badges read in this session, by server and player.
+fn kept_badges() -> &'static std::sync::Mutex<HashMap<String, Vec<u8>>> {
+    static KEPT: OnceLock<std::sync::Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
+    KEPT.get_or_init(Default::default)
+}
+
 /// `srv://localhost/badge/<user>.svg` -> the server's badge SVG with CORS headers, so PixiJS can use it as a
 /// WebGL texture. `srv://localhost/badge/<profile>/<user>.svg` reads it from that profile's server instead of the
 /// fishbowl's (the Rankings tab). Only this one read-only endpoint is reachable; badges are kept for the session.
 fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, responder: tauri::UriSchemeResponder) {
-    static KEPT: OnceLock<std::sync::Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
     let fishbowl_host = app.state::<Fishbowl>().host.lock().unwrap().clone();
     let path = request.uri().path().to_string();
     async_runtime::spawn(async move {
@@ -674,7 +679,7 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
             return responder.respond(reply(400, "text/plain", b"bad name".to_vec()));
         }
         let key = format!("{host}/{user}");
-        let kept = KEPT.get_or_init(Default::default);
+        let kept = kept_badges();
         if let Some(svg) = kept.lock().unwrap().get(&key).cloned() {
             return responder.respond(reply(200, "image/svg+xml", svg));
         }
@@ -1093,6 +1098,7 @@ macro_rules! handlers {
             world::power_get,
             world::world_info,
             world::world_block,
+            world::world_reset,
             world::world_room,
             world::world_ranks,
             world::world_live,

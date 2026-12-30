@@ -115,14 +115,23 @@ pub async fn world_info(state: State<'_, AppState>, name: String, shard: Option<
     })
 }
 
-/// One block of 20 × 20 rooms of the map (kept 15 minutes; `fresh` asks again).
+/// One block of 20 × 20 rooms of the map (kept 12 hours on official servers, else 15 minutes; `fresh` asks again).
 #[tauri::command]
 #[specta::specta]
-pub async fn world_block(state: State<'_, AppState>, name: String, shard: Option<String>, bx: i32, by: i32, fresh: bool) -> CmdResult<Vec<stillsuit_core::worldmap::MapRoom>> {
+pub async fn world_block(state: State<'_, AppState>, name: String, shard: Option<String>, bx: i32, by: i32, fresh: bool) -> CmdResult<stillsuit_core::worldmap::MapBlock> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
     let s = s.on_shard(shard);
     stillsuit_core::worldmap::block(&s, bx, by, fresh).await.map_err(err)
+}
+
+/// Forgets everything kept for the map of this profile's shard, so it is built as on the first start.
+#[tauri::command]
+#[specta::specta]
+pub async fn world_reset(name: String, shard: Option<String>) -> CmdResult<()> {
+    let (_, p) = profile(Some(&name))?;
+    crate::kept_badges().lock().unwrap().clear();
+    stillsuit_core::worldmap::reset(&p.url, shard.as_deref()).await.map_err(err)
 }
 
 /// Sources and the like of one room (read once per session).
