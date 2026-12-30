@@ -3345,3 +3345,5 @@ server were left out for now.
 - The drawing of the demo room moved to `demoDraw.ts`; both start tests use it.
 - Tried on Linux with a real release .deb: passes. With the bugs of 0.4.4 and 0.4.5 put back in, it fails both times with
   the very messages the player sent. The workflow itself (Windows, macOS) has not run yet.
+- First trial run: GitHub had no Apple silicon machine free for 15 minutes and gave up on that build, so nothing was tried.
+  The packages that were built are now tried anyway.

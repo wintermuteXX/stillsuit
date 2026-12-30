@@ -126,6 +126,8 @@ jobs:
   try:
     name: try ${{ matrix.package }} on ${{ matrix.platform }}
     needs: build
+    # Also when one build failed (or GitHub had no Mac free): the other packages are tried, the missing one shows red.
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:
