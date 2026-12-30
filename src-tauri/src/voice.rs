@@ -18,10 +18,13 @@ use stillsuit_core::{
 use tauri::{async_runtime::JoinHandle, AppHandle, Emitter, Manager};
 use tokio::sync::{mpsc, Mutex};
 
+use crate::sessions::{since, LoginOf, Since};
+
 const RECENT: usize = 200;
 
 struct Running {
     profile: String,
+    login: LoginOf,
     rules_from: String,
     backend: String,
     tasks: [JoinHandle<()>; 2],
@@ -75,6 +78,7 @@ impl VoiceRuntime {
         let (file, rules_from) = rules::load(&name).map_err(|e| e.to_string())?;
         let engine = Engine::new(&file).map_err(|e| e.to_string())?;
         self.speaker.set_config(file.voice.clone());
+        let login = LoginOf::new(&name, profile);
         let backend = format!("{:?}", voice::resolve(file.voice.backend));
 
         let (tx, rx) = mpsc::channel(256);
@@ -106,8 +110,26 @@ impl VoiceRuntime {
             }
             let _ = emitter.emit("voice", env);
         }));
-        *self.running.lock().await = Some(Running { profile: name, rules_from, backend, tasks: [monitor, announcer] });
+        *self.running.lock().await = Some(Running { profile: name, login, rules_from, backend, tasks: [monitor, announcer] });
         Ok(())
+    }
+
+    /// Starts again when the profile watched was changed since; ends when it is gone.
+    pub async fn follow_changes(&self, app: &AppHandle) {
+        let changed = {
+            let r = self.running.lock().await;
+            let Some(r) = r.as_ref() else { return };
+            (r.profile.clone(), since(&r.profile, &r.login))
+        };
+        match changed {
+            (_, Since::Same) => {}
+            (_, Since::Gone) => self.stop().await,
+            (name, Since::Changed) => {
+                if let Err(e) = self.start(app, &name).await {
+                    let _ = app.emit("voice-error", e);
+                }
+            }
+        }
     }
 
     /// The profile voice runs for, if it runs.

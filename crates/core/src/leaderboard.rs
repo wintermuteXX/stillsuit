@@ -180,11 +180,6 @@ pub async fn page(s: &Session, mode: &str, season: &str, offset: u64, fresh: boo
     Ok(parse_page(&get(s, &path, fresh).await?))
 }
 
-/// The server's error answer for a player without a rank, not a refusal (rate limit, login).
-fn not_ranked(message: &str) -> bool {
-    !message.contains("too many requests") && message != "unauthorized"
-}
-
 /// A player's result in one season; `None` when not ranked there.
 pub async fn standing(s: &Session, mode: &str, season: &str, username: &str, fresh: bool) -> Result<Option<Standing>> {
     check(mode, season)?;
@@ -194,8 +189,8 @@ pub async fn standing(s: &Session, mode: &str, season: &str, username: &str, fre
     let path = format!("/api/leaderboard/find?mode={mode}&season={season}&username={username}");
     match get(s, &path, fresh).await {
         Ok(v) => Ok(parse_standing(&v)),
-        // Not ranked: the server answers with an error.
-        Err(Error::Api(m)) if not_ranked(&m) => Ok(None),
+        // Not ranked: the server answers with an error of its own. A used-up limit or an ended login is another one.
+        Err(Error::Api(_)) => Ok(None),
         Err(e) => Err(e),
     }
 }
@@ -208,7 +203,7 @@ pub async fn history(s: &Session, mode: &str, username: &str) -> Result<Vec<Stan
     let path = format!("/api/leaderboard/find?mode={mode}&username={username}");
     match get(s, &path, false).await {
         Ok(v) => Ok(parse_history(&v)),
-        Err(Error::Api(m)) if not_ranked(&m) => Ok(Vec::new()),
+        Err(Error::Api(_)) => Ok(Vec::new()),
         Err(e) => Err(e),
     }
 }
@@ -269,5 +264,24 @@ mod tests {
         assert_eq!(centred_offset(28, 1593), 17);
         assert_eq!(centred_offset(1593, 1593), 1573);
         assert_eq!(centred_offset(5, 7), 0);
+    }
+
+    /// "Not ranked" is what the server says of a player; a used-up limit says nothing about one.
+    #[tokio::test]
+    async fn a_used_up_limit_is_not_a_missing_rank() {
+        use crate::{api::tests::limit_server, profile::{Auth, Kind, Profile}, secrets::{profile_key, MemoryStore, SecretStore}};
+        let (url, _) = limit_server(|path| {
+            let answer = |status: &str, body: &str| format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            if path.contains("username=busy") { answer("429 Too Many Requests", "{}") } else { answer("200 OK", r#"{"error":"result not found"}"#) }
+        });
+        let secrets = MemoryStore::default();
+        secrets.set(&profile_key("m", "token"), "t").unwrap();
+        let p = Profile { kind: Kind::Mmo, url, shard: Some("shard3".into()), auth: Auth::Token, ..Profile::local_default() };
+        let s = Session::open("m", &p, &secrets).await.unwrap();
+        assert_eq!(standing(&s, "world", "2026-12", "nobody", false).await.unwrap(), None);
+        assert!(history(&s, "world", "nobody").await.unwrap().is_empty());
+        assert!(matches!(standing(&s, "world", "2026-12", "busy", false).await, Err(Error::Limit(_))), "refused by the server");
+        // From now on the endpoint is used up here already.
+        assert!(matches!(history(&s, "world", "busy").await, Err(Error::Limit(_))));
     }
 }

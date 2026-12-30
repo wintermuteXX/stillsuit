@@ -97,7 +97,7 @@
       await tick();
       list.scrollTop = t + (list.scrollHeight - h);
     } catch (e) {
-      error = String(e);
+      if (id === loadId) error = String(e);
     } finally {
       more = '';
     }
@@ -114,7 +114,7 @@
       if (id !== loadId) return;
       rows = [...rows, ...p.entries.filter((e) => e.rank > last)];
     } catch (e) {
-      error = String(e);
+      if (id === loadId) error = String(e);
     } finally {
       more = '';
     }
@@ -176,6 +176,8 @@
     profile;
     mode;
     untrack(() => {
+      loadId++;
+      loading = false;
       view = null;
       rows = [];
       load();

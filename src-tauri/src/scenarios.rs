@@ -223,7 +223,7 @@ pub async fn scenario_run(
                 let app = emitter.clone();
                 let room = line.split(" in ").nth(1).and_then(|r| r.split(',').next()).unwrap_or_default().to_string();
                 tauri::async_runtime::spawn(async move {
-                    app.state::<crate::AppState>().sessions.lock().await.remove("bench");
+                    app.state::<crate::AppState>().sessions.forget("bench").await;
                     let _ = app.emit("bench-player", room);
                 });
             }
@@ -239,11 +239,7 @@ pub async fn scenario_run(
 
 // ---- making and editing ----
 
-type R<T> = Result<T, String>;
-
-fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
-}
+use crate::{err, CmdResult as R};
 
 /// A listed scenario file, or a file next to one (its test code); nothing else is read.
 fn readable(path: &str) -> R<PathBuf> {

@@ -10,8 +10,15 @@ pub enum Error {
     Profile(String),
     #[error("{url}: {message}")]
     Http { url: String, message: String },
+    /// The server's own refusal of a request, in its words (or an answer that makes no sense).
     #[error("server: {0}")]
     Api(String),
+    /// The server does not know the login (any more).
+    #[error("server: unauthorized")]
+    Unauthorized,
+    /// Too many requests: the server said so, or STILLSUIT holds the request back because it would.
+    #[error("server: {0}")]
+    Limit(String),
     #[error("keychain: {0}")]
     Secret(String),
     #[error("{0}")]

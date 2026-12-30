@@ -97,10 +97,6 @@ pub fn parse_me(v: &Value) -> Option<UserInfo> {
     })
 }
 
-fn unauthorized(e: &Error) -> bool {
-    matches!(e, Error::Api(m) if m == "unauthorized")
-}
-
 impl Session {
     /// Signs in with the profile's stored password or token.
     pub async fn open(name: &str, profile: &Profile, secrets: &dyn SecretStore) -> Result<Session> {
@@ -158,7 +154,7 @@ impl Session {
         let mut now = self.login.token.lock().await;
         if now.0 == old {
             let Some((user, password)) = &self.login.password else {
-                return Err(Error::Api("unauthorized".into()));
+                return Err(Error::Unauthorized);
             };
             *now = (self.api.signin(user, password).await?, Instant::now());
         }
@@ -168,7 +164,7 @@ impl Session {
     pub async fn get(&self, path: &str) -> Result<Value> {
         let token = self.login.token.lock().await.0.clone();
         match self.api.get_authed(path, &token).await {
-            Err(e) if unauthorized(&e) && self.login.password.is_some() => self.api.get_authed(path, &self.renew(&token).await?).await,
+            Err(Error::Unauthorized) if self.login.password.is_some() => self.api.get_authed(path, &self.renew(&token).await?).await,
             r => r,
         }
     }
@@ -177,7 +173,7 @@ impl Session {
         let token = self.login.token.lock().await.0.clone();
         match self.api.post_authed(path, &token, body).await {
             // Turned down before the server did anything: safe to send again.
-            Err(e) if unauthorized(&e) && self.login.password.is_some() => self.api.post_authed(path, &self.renew(&token).await?, body).await,
+            Err(Error::Unauthorized) if self.login.password.is_some() => self.api.post_authed(path, &self.renew(&token).await?, body).await,
             r => r,
         }
     }
@@ -202,7 +198,7 @@ impl Session {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::{
         atomic::{AtomicU32, Ordering},
@@ -211,7 +207,7 @@ mod tests {
 
     /// A server that takes only the newest token it gave: `t1`, `t2`, … Returns its address, the number of the token
     /// it takes (raise it to end a login) and what it was asked.
-    fn login_server() -> (String, Arc<AtomicU32>, Arc<Mutex<Vec<String>>>) {
+    pub(crate) fn login_server() -> (String, Arc<AtomicU32>, Arc<Mutex<Vec<String>>>) {
         use std::io::{BufRead, BufReader, Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -285,7 +281,7 @@ mod tests {
         let (base, valid, seen) = login_server();
         let s = session(&base, false);
         valid.fetch_add(1, Ordering::SeqCst);
-        assert!(unauthorized(&s.get("/api/a").await.unwrap_err()));
+        assert!(matches!(s.get("/api/a").await, Err(Error::Unauthorized)));
         assert_eq!(*seen.lock().unwrap(), ["/api/a"], "asked once, no login tried");
     }
 

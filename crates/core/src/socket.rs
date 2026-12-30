@@ -4,13 +4,13 @@
 //! `subscribe user:<id>/console` and `user:<id>/cpu`. Data frames are `[channel, data]` JSON, on the MMO
 //! often as `gz:` + base64 of gzip.
 
-use std::io::Read;
+use std::{io::Read, time::Duration};
 
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
-use tokio::{sync::mpsc, task::JoinHandle};
+use tokio::{sync::mpsc, task::JoinHandle, time::Instant};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::{Error, Result};
@@ -157,42 +157,83 @@ pub async fn connect(base: &str, token: &str, user_id: &str) -> Result<ConsoleSt
     let (tx, rx) = mpsc::channel(256);
     let task = tokio::spawn(async move {
         let _ = tx.send(SocketEvent::Connected).await;
-        let reason = loop {
-            match ws.next().await {
-                Some(Ok(Message::Text(t))) => {
-                    for ev in parse_frame(&t) {
-                        if tx.send(ev).await.is_err() {
-                            return; // receiver gone
-                        }
-                    }
-                }
-                Some(Ok(Message::Ping(p))) => {
-                    let _ = ws.send(Message::Pong(p)).await;
-                }
-                Some(Ok(Message::Close(c))) => break c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into()),
-                Some(Ok(_)) => {}
-                Some(Err(e)) => break e.to_string(),
-                None => break "closed".into(),
-            }
-        };
-        let _ = tx.send(SocketEvent::Disconnected { reason }).await;
+        if let Some(reason) = pump(&mut ws, None, &tx, QUIET, parse_frame).await {
+            let _ = tx.send(SocketEvent::Disconnected { reason }).await;
+        }
     });
     Ok(ConsoleStream { events: rx, task })
 }
 
 pub(crate) type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
-/// Connects and signs in.
+/// After this long without a word from the server it is asked for a sign of life; after as long again the connection
+/// counts as dead. A connection cut without a goodbye (standby, a changed network) looks open otherwise, for good.
+pub const QUIET: Duration = Duration::from_secs(30);
+
+/// Runs a connection: hands what `parse` makes of the server's text to `tx` and sends `commands`, until it ends.
+/// Returns why it ended, or None when nobody listens (or steers) any more.
+pub(crate) async fn pump<T, I: IntoIterator<Item = T>>(
+    ws: &mut Ws,
+    mut commands: Option<mpsc::Receiver<String>>,
+    tx: &mpsc::Sender<T>,
+    quiet: Duration,
+    parse: impl Fn(&str) -> I,
+) -> Option<String> {
+    let mut heard = Instant::now();
+    let mut asked = false;
+    loop {
+        let limit = if asked { quiet * 2 } else { quiet };
+        let msg = tokio::select! {
+            cmd = async { match &mut commands { Some(c) => c.recv().await, None => std::future::pending().await } } => {
+                if let Err(e) = ws.send(Message::text(cmd?)).await {
+                    return Some(e.to_string());
+                }
+                continue;
+            }
+            msg = ws.next() => msg,
+            _ = tokio::time::sleep_until(heard + limit) => {
+                if asked {
+                    return Some(format!("no sign of life from the server for {} s", limit.as_secs()));
+                }
+                asked = true;
+                if let Err(e) = ws.send(Message::Ping(Default::default())).await {
+                    return Some(e.to_string());
+                }
+                continue;
+            }
+        };
+        // Anything counts, also the answer to the ping.
+        (heard, asked) = (Instant::now(), false);
+        match msg {
+            Some(Ok(Message::Text(t))) => {
+                for x in parse(&t) {
+                    tx.send(x).await.ok()?;
+                }
+                // Waiting for the receiver is not the server's silence.
+                heard = Instant::now();
+            }
+            Some(Ok(Message::Ping(p))) => {
+                let _ = ws.send(Message::Pong(p)).await;
+            }
+            Some(Ok(Message::Close(c))) => return Some(c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into())),
+            Some(Ok(_)) => {}
+            Some(Err(e)) => return Some(e.to_string()),
+            None => return Some("closed".into()),
+        }
+    }
+}
+
 /// How long a server may take to accept the websocket. Without a limit a server that takes the connection but never
 /// answers (the seasonal server, 2026-12-18, while its HTTP API answered) kept the console at "connecting" and the
 /// room view on the last room of the profile before, for good.
-pub const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// Connects and signs in.
 pub(crate) async fn open(base: &str, token: &str) -> Result<Ws> {
     open_within(base, token, CONNECT_TIMEOUT).await
 }
 
-async fn open_within(base: &str, token: &str, limit: std::time::Duration) -> Result<Ws> {
+async fn open_within(base: &str, token: &str, limit: Duration) -> Result<Ws> {
     let url = socket_url(base);
     let (mut ws, _) = tokio::time::timeout(limit, tokio_tungstenite::connect_async(&url))
         .await
@@ -202,7 +243,7 @@ async fn open_within(base: &str, token: &str, limit: std::time::Duration) -> Res
 
     ws.send(Message::text(format!("auth {token}"))).await.map_err(ws_err)?;
     // Wait for the auth answer; the server sends `time`/`protocol` lines first.
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
     loop {
         let msg = tokio::time::timeout_at(deadline, ws.next())
             .await
@@ -280,31 +321,12 @@ impl RoomStream {
 pub async fn connect_rooms(base: &str, token: &str, shard: Option<&str>) -> Result<RoomStream> {
     let mut ws = open(base, token).await?;
     let (tx, rx) = mpsc::channel(64);
-    let (ctx, mut crx) = mpsc::channel::<String>(16);
+    let (ctx, crx) = mpsc::channel::<String>(16);
     let task = tokio::spawn(async move {
-        let reason = loop {
-            tokio::select! {
-                cmd = crx.recv() => match cmd {
-                    Some(c) => if let Err(e) = ws.send(Message::text(c)).await { break e.to_string() },
-                    None => return,
-                },
-                msg = ws.next() => match msg {
-                    Some(Ok(Message::Text(t))) => {
-                        if let Some((room, data)) = parse_room_frame(&t) {
-                            if tx.send(RoomFrame::Data { room, data }).await.is_err() {
-                                return;
-                            }
-                        }
-                    }
-                    Some(Ok(Message::Ping(p))) => { let _ = ws.send(Message::Pong(p)).await; }
-                    Some(Ok(Message::Close(c))) => break c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into()),
-                    Some(Ok(_)) => {}
-                    Some(Err(e)) => break e.to_string(),
-                    None => break "closed".into(),
-                },
-            }
-        };
-        let _ = tx.send(RoomFrame::Disconnected { reason }).await;
+        let frames = |t: &str| parse_room_frame(t).map(|(room, data)| RoomFrame::Data { room, data });
+        if let Some(reason) = pump(&mut ws, Some(crx), &tx, QUIET, frames).await {
+            let _ = tx.send(RoomFrame::Disconnected { reason }).await;
+        }
     });
     Ok(RoomStream { frames: rx, commands: ctx, shard: shard.map(String::from), current: None, task })
 }
@@ -362,6 +384,39 @@ mod tests {
         assert_eq!(unpack("gz:H4sIAAAAAAAAA6uuBQBDv6ajAgAAAA==").as_deref(), Some("{}"));
     }
 
+    /// A signed-in connection to a server that answers pings (`alive`) or, as after a cut line, nothing any more.
+    async fn quiet_server(alive: bool) -> (Ws, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move {
+            let (conn, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(conn).await.unwrap();
+            ws.next().await;
+            ws.send(Message::text("auth ok x")).await.unwrap();
+            if alive {
+                // Reading answers the pings.
+                while ws.next().await.is_some_and(|m| m.is_ok()) {}
+            } else {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+            }
+        });
+        (open(&format!("http://{addr}"), "t").await.unwrap(), task)
+    }
+
+    #[tokio::test]
+    async fn a_dead_connection_ends_and_a_quiet_one_stays() {
+        let quiet = Duration::from_millis(100);
+        let (tx, _rx) = mpsc::channel(4);
+        let (mut dead, server) = quiet_server(false).await;
+        let why = tokio::time::timeout(Duration::from_secs(5), pump(&mut dead, None, &tx, quiet, parse_frame)).await.expect("ends by itself");
+        assert!(why.unwrap().contains("no sign of life"));
+        server.abort();
+        let (mut calm, server) = quiet_server(true).await;
+        let r = tokio::time::timeout(quiet * 10, pump(&mut calm, None, &tx, quiet, parse_frame)).await;
+        assert!(r.is_err(), "still open: {r:?}");
+        server.abort();
+    }
+
     /// A server that takes the connection and then says nothing (the seasonal server, 2026-12-18) must not keep the
     /// caller waiting for good.
     #[tokio::test]
@@ -370,11 +425,11 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         let hold = tokio::spawn(async move {
             let (_conn, _) = listener.accept().await.unwrap();
-            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            tokio::time::sleep(Duration::from_secs(30)).await;
         });
-        let t = std::time::Instant::now();
-        let Err(err) = open_within(&format!("http://{addr}"), "token", std::time::Duration::from_millis(300)).await else { panic!("an error") };
-        assert!(t.elapsed() < std::time::Duration::from_secs(3), "gave up in time");
+        let t = Instant::now();
+        let Err(err) = open_within(&format!("http://{addr}"), "token", Duration::from_millis(300)).await else { panic!("an error") };
+        assert!(t.elapsed() < Duration::from_secs(3), "gave up in time");
         assert!(err.to_string().contains("did not answer"), "{err}");
         hold.abort();
     }

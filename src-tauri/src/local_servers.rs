@@ -13,11 +13,7 @@ use stillsuit_core::{
 };
 use tauri::{async_runtime, AppHandle, Emitter};
 
-type R<T> = Result<T, String>;
-
-fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
-}
+use crate::{err, CmdResult as R};
 
 #[derive(Serialize, specta::Type)]
 pub struct ServerView {

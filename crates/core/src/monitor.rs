@@ -36,43 +36,68 @@ fn remember(profile: &str, watcher: &RoomWatcher, events: &[Event]) {
             let _ = rivals.save(profile);
         }
     }
+    note(profile, events);
+}
+
+/// Notes events in the diary.
+fn note(profile: &str, events: &[Event]) {
     let mut diary = crate::diary::Diary::load(profile);
-    if diary.note(events, now) {
+    if diary.note(events, unix_now()) {
         let _ = diary.save(profile);
+    }
+}
+
+/// How long to wait before connecting again.
+struct Backoff(Duration);
+
+impl Backoff {
+    const FIRST: Duration = Duration::from_secs(5);
+    const MOST: Duration = Duration::from_secs(60);
+
+    /// The wait after a connection (or a try at one) that lasted `held`: twice as long each time, but from the start
+    /// again after one that stood for a while.
+    fn after(&mut self, held: Duration) -> Duration {
+        if held >= Self::MOST {
+            self.0 = Self::FIRST;
+        }
+        let wait = self.0;
+        self.0 = (wait * 2).min(Self::MOST);
+        wait
     }
 }
 
 /// Runs until the receiver is dropped.
 pub async fn run(name: String, profile: Profile, secrets: Arc<dyn SecretStore>, tx: mpsc::Sender<Event>, room_poll: Duration) {
-    let mut backoff = Duration::from_secs(5);
+    let mut backoff = Backoff(Backoff::FIRST);
     let mut server_up: Option<bool> = None;
     loop {
         if tx.is_closed() {
             return;
         }
-        match connect_and_follow(&name, &profile, secrets.as_ref(), &tx, room_poll, &mut server_up).await {
-            Ok(()) => backoff = Duration::from_secs(5),
-            Err(e) => {
-                let _ = tx.send(status(format!("{e}; retrying in {} s", backoff.as_secs()))).await;
-            }
+        let started = tokio::time::Instant::now();
+        let ended = connect_and_follow(&name, &profile, secrets.as_ref(), &tx, room_poll, &mut server_up).await;
+        let wait = backoff.after(started.elapsed());
+        if let Err(e) = ended {
+            let _ = tx.send(status(format!("{e}; retrying in {} s", wait.as_secs()))).await;
         }
         // Is the server itself gone?
         let reachable = Api::new(&profile.url).version().await.is_ok();
         if server_up == Some(true) && !reachable {
-            let _ = tx.send(Event::new(Source::Server, "server-down", None, format!("{} not reachable", profile.url))).await;
+            let down = Event::new(Source::Server, "server-down", None, format!("{} not reachable", profile.url));
+            note(&name, std::slice::from_ref(&down));
+            let _ = tx.send(down).await;
         }
         if !reachable {
             server_up = Some(false);
         }
         // Wait out the backoff, but reconnect as soon as a server that was down answers again.
-        let until = tokio::time::Instant::now() + backoff;
+        let until = tokio::time::Instant::now() + wait;
         while tokio::time::Instant::now() < until {
             tokio::time::sleep(Duration::from_secs(5).min(until - tokio::time::Instant::now())).await;
             if !reachable && Api::new(&profile.url).version().await.is_ok() {
                 break;
             }
         }
-        backoff = (backoff * 2).min(Duration::from_secs(60));
     }
 }
 
@@ -86,7 +111,9 @@ async fn connect_and_follow(
 ) -> crate::Result<()> {
     let session = Session::open(name, profile, secrets).await?;
     if *server_up == Some(false) {
-        let _ = tx.send(Event::new(Source::Server, "server-up", None, format!("{} is back", profile.url))).await;
+        let up = Event::new(Source::Server, "server-up", None, format!("{} is back", profile.url));
+        note(name, std::slice::from_ref(&up));
+        let _ = tx.send(up).await;
     }
     *server_up = Some(true);
     let me = session.me().await?;
@@ -140,5 +167,41 @@ async fn watch_rooms(name: &str, session: &Session, mut watcher: RoomWatcher, tx
             }
         }
         tokio::time::sleep(watcher.pause(every, official)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waits_longer_only_while_it_keeps_failing() {
+        let mut b = Backoff(Backoff::FIRST);
+        let short = Duration::from_secs(1);
+        let waits: Vec<u64> = (0..6).map(|_| b.after(short).as_secs()).collect();
+        assert_eq!(waits, [5, 10, 20, 40, 60, 60]);
+        assert_eq!(b.after(Duration::from_secs(3600)).as_secs(), 5, "a connection that stood for an hour");
+        assert_eq!(b.after(short).as_secs(), 10);
+    }
+
+    /// The diary hears of the server going away from the monitor itself (room polls do not see it).
+    #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
+    async fn the_server_going_away_is_noted() {
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let data = tempfile::tempdir().unwrap();
+        std::env::set_var("STILLSUIT_DATA_DIR", data.path());
+        // It takes the login, and nothing after that works: neither the player's data nor the version.
+        let (url, _, _) = crate::session::tests::login_server();
+        let p = Profile { url, auth: crate::profile::Auth::Password, username: Some("me".into()), ..Profile::local_default() };
+        let secrets = crate::secrets::MemoryStore::default();
+        secrets.set(&crate::secrets::profile_key("home", "password"), "pw").unwrap();
+        let (tx, mut rx) = mpsc::channel(8);
+        let run = tokio::spawn(run("home".into(), p, Arc::new(secrets), tx, ROOM_POLL));
+        while rx.recv().await.expect("an event").kind != "server-down" {}
+        run.abort();
+        let kinds: Vec<String> = crate::diary::Diary::load("home").entries.into_iter().map(|e| e.kind).collect();
+        std::env::remove_var("STILLSUIT_DATA_DIR");
+        assert_eq!(kinds, ["server-down"]);
     }
 }

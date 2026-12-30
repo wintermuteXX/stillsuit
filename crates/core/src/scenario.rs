@@ -994,19 +994,6 @@ pub(crate) async fn cli_json(cli: &Arc<ServerCli>, expr: String) -> Result<Value
     tokio::task::spawn_blocking(move || cli.json(&expr)).await.map_err(|e| Error::Command(e.to_string()))?
 }
 
-/// Runs `body` with the simulation paused, so the processors do not write objects back over the changes.
-pub(crate) async fn paused<F, Fut, T>(cli: &Arc<ServerCli>, body: F) -> Result<T>
-where
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T>>,
-{
-    cli_run(cli, "system.pauseSimulation()".into()).await?;
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    let r = body().await;
-    cli_run(cli, "system.resumeSimulation()".into()).await?;
-    r
-}
-
 pub(crate) fn js(v: impl Serialize) -> String {
     serde_json::to_string(&v).expect("serialisable")
 }
@@ -1025,7 +1012,7 @@ impl Ctx<'_> {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = Result<T>>,
     {
-        if self.held { body().await } else { paused(&self.cli, body).await }
+        if self.held { body().await } else { crate::pause::paused(&self.cli, body).await }
     }
 
     async fn user_id(&self, name: &str) -> Result<Option<String>> {
@@ -1493,6 +1480,8 @@ pub async fn run(
     mut log: impl FnMut(&str) + Send,
 ) -> Result<Report> {
     let mut sc = Scenario::load(path)?;
+    // A server an earlier run left standing (the program ended in the middle of it).
+    let _ = tokio::task::spawn_blocking(crate::pause::release_left).await;
     STOP.store(false, Ordering::Relaxed);
     if sc.place == Place::Bench {
         if let (Some(m), Some(mods)) = (bench.speedrun_mod, &sc.mods) {

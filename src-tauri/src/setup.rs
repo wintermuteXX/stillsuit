@@ -15,14 +15,7 @@ use stillsuit_core::{
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
-type R<T> = Result<T, String>;
-
-/// An error for the UI, also written to the log file (Settings → Diagnostics).
-fn err(e: impl std::fmt::Display) -> String {
-    let m = e.to_string();
-    stillsuit_core::diag::log("error", &m);
-    m
-}
+use crate::{err, CmdResult as R};
 
 fn load() -> R<Profiles> {
     Profiles::load().map_err(err)
@@ -91,6 +84,10 @@ pub fn profile_details() -> R<Vec<ProfileDetail>> {
         .collect())
 }
 
+fn taken(name: &str) -> String {
+    format!("a profile {name} exists already: pick another name, or change that one under Settings → Profiles")
+}
+
 /// Creates or updates a profile; with `original` set to another name, renames it (and moves its secret).
 #[tauri::command]
 #[specta::specta]
@@ -100,6 +97,10 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
         return Err("name: letters, digits, - and _".into());
     }
     let mut all = load()?;
+    // The wizard's first profile may replace the one that is there without a file.
+    if original.is_none() && all.profiles.contains_key(&name) && Profiles::path().exists() {
+        return Err(taken(&name));
+    }
     // Shard colours are set apart (Settings → Profiles → Shards) and kept here.
     let shard_colors = all.profiles.get(original.as_deref().unwrap_or(&name)).map(|p| p.shard_colors.clone()).unwrap_or_default();
     let p = Profile {
@@ -123,7 +124,7 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
     p.validate().map_err(err)?;
     if let Some(old) = original.filter(|o| *o != name) {
         if all.profiles.contains_key(&name) {
-            return Err(format!("a profile {name} exists already"));
+            return Err(taken(&name));
         }
         for what in ["password", "token"] {
             if let Some(s) = Keyring.get(&secrets::profile_key(&old, what)).map_err(err)? {

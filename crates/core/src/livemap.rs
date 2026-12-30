@@ -17,11 +17,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
 use tokio::{sync::mpsc, task::JoinHandle};
-use tokio_tungstenite::tungstenite::Message;
 
 use crate::{socket, Error, Result};
 
@@ -174,35 +172,15 @@ impl MapControl {
 pub async fn connect(base: &str, token: &str, shard: Option<&str>) -> Result<(MapControl, mpsc::Receiver<MapFrame>)> {
     let mut ws = socket::open(base, token).await?;
     let (tx, rx) = mpsc::channel(256);
-    let (ctx, mut crx) = mpsc::channel::<String>(256);
+    let (ctx, crx) = mpsc::channel::<String>(256);
     let task = tokio::spawn(async move {
-        let reason = loop {
-            tokio::select! {
-                cmd = crx.recv() => match cmd {
-                    Some(c) => if let Err(e) = ws.send(Message::text(c)).await { break e.to_string() },
-                    None => return,
-                },
-                msg = ws.next() => match msg {
-                    Some(Ok(Message::Text(t))) => {
-                        let frame = match parse_map_frame(&t) {
-                            Some((room, map)) => Some(MapFrame::Data { room, map }),
-                            None => socket::parse_room_frame(&t).map(|(room, data)| MapFrame::Room { room, data }),
-                        };
-                        if let Some(f) = frame {
-                            if tx.send(f).await.is_err() {
-                                return;
-                            }
-                        }
-                    }
-                    Some(Ok(Message::Ping(p))) => { let _ = ws.send(Message::Pong(p)).await; }
-                    Some(Ok(Message::Close(c))) => break c.map(|c| c.reason.to_string()).unwrap_or_else(|| "closed".into()),
-                    Some(Ok(_)) => {}
-                    Some(Err(e)) => break e.to_string(),
-                    None => break "closed".into(),
-                },
-            }
+        let frames = |t: &str| match parse_map_frame(t) {
+            Some((room, map)) => Some(MapFrame::Data { room, map }),
+            None => socket::parse_room_frame(t).map(|(room, data)| MapFrame::Room { room, data }),
         };
-        let _ = tx.send(MapFrame::Disconnected { reason }).await;
+        if let Some(reason) = socket::pump(&mut ws, Some(crx), &tx, socket::QUIET, frames).await {
+            let _ = tx.send(MapFrame::Disconnected { reason }).await;
+        }
     });
     Ok((MapControl { commands: ctx, shard: shard.map(String::from), rooms: BTreeSet::new(), detail: BTreeSet::new(), task }, rx))
 }

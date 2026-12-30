@@ -7,6 +7,7 @@
   import Credits from './Credits.svelte';
   import Trade, { type Action } from './Trade.svelte';
   import { short as n, price } from './format';
+  import { latest } from './latest';
 
   // The market: what is traded, one resource's prices and orders, your orders and credits; and trading by hand (a
   // deal on an order, a new order, changing or cancelling yours: Trade.svelte). The MMO allows 60 market requests an hour each, so answers are reused for 5 minutes and
@@ -47,40 +48,54 @@
     }, 4000);
   }
 
+  const overviewAsked = latest();
+  const resourceAsked = latest();
   async function loadOverview(fresh: boolean) {
     if (!profile) return;
+    const mine = overviewAsked.next();
     loading = 'overview';
     error = '';
     try {
       // The orders and money are the server's JSON as it is (`Value` on the Rust side).
-      overview = (await ipc.marketOverview(profile, fresh, shard)) as unknown as Overview;
+      const got = (await ipc.marketOverview(profile, fresh, shard)) as unknown as Overview;
+      if (mine()) overview = got;
     } catch (e) {
+      if (!mine()) return;
       error = String(e);
       overview = null;
     } finally {
-      loading = '';
+      if (mine()) loading = '';
     }
   }
   async function loadResource(r: string, fresh: boolean) {
+    const mine = resourceAsked.next();
     resource = r;
     loading = 'resource';
     error = '';
     try {
-      detail = (await ipc.marketResource(profile, r, fresh, shard)) as unknown as { orders: Order[] | null; stats: Stat[] | null };
+      const got = (await ipc.marketResource(profile, r, fresh, shard)) as unknown as { orders: Order[] | null; stats: Stat[] | null };
+      if (mine()) detail = got;
     } catch (e) {
+      if (!mine()) return;
       error = String(e);
       detail = null;
     } finally {
-      loading = '';
+      if (mine()) loading = '';
     }
   }
   let lastProfile = '';
   $effect(() => {
     shard;
-    if (!profile) return;
+    profile;
     untrack(() => {
+      // Answers still on their way are of the profile or shard before, and so is an open trade.
+      overviewAsked.drop();
+      resourceAsked.drop();
+      loading = '';
+      act = null;
       // Another profile: start over; another shard: the same resource there.
       if (profile !== lastProfile) {
+        overview = null;
         resource = null;
         detail = null;
       }

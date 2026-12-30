@@ -31,10 +31,15 @@ pub fn valid_resource(r: &str) -> bool {
     !r.is_empty() && r.len() <= 40 && r.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+fn kept_key(base: &str, login: &str, path: &str) -> String {
+    format!("{base}|{login}|{path}")
+}
+
 /// GET through the cache; `fresh` asks again unless the last answer is under a minute old.
 async fn get(s: &Session, path: &str, fresh: bool) -> Result<Value> {
     let path = crate::api::with_shard(path, s.shard.as_deref());
-    let key = format!("{}{path}", s.api.base());
+    // Orders and credits are the player's own: two logins on one server keep theirs apart.
+    let key = kept_key(s.api.base(), s.id(), &path);
     if let Some((at, v)) = cache().lock().unwrap().get(&key) {
         let age = at.elapsed();
         if age < KEEP && (!fresh || age < Duration::from_secs(60)) {
@@ -196,8 +201,8 @@ pub fn expression(t: &Trade) -> Result<String> {
 pub async fn trade(s: &Session, t: &Trade) -> Result<()> {
     let expr = expression(t)?;
     s.console(&expr).await?;
-    let base = s.api.base().to_string();
-    cache().lock().unwrap().retain(|k, _| !k.starts_with(&base));
+    let server = format!("{}|", s.api.base());
+    cache().lock().unwrap().retain(|k, _| !k.starts_with(&server));
     Ok(())
 }
 
@@ -305,5 +310,12 @@ mod tests {
         assert!(!t.store.contains_key("H"));
         assert_eq!(t.cooldown, 4);
         assert!(parse_terminal(&serde_json::json!({"objects": []}), "me").is_none());
+    }
+
+    #[test]
+    fn two_players_on_one_server_keep_their_answers_apart() {
+        let (a, b) = (kept_key("https://x", "a", "/my-orders"), kept_key("https://x", "b", "/my-orders"));
+        assert_ne!(a, b);
+        assert!(a.starts_with("https://x|") && b.starts_with("https://x|"), "a trade forgets both");
     }
 }

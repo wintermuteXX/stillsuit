@@ -22,6 +22,8 @@ use stillsuit_core::{
 use tauri::{async_runtime::JoinHandle, AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::{mpsc, Mutex};
 
+use crate::sessions::{since, LoginOf, Since};
+
 const SCAN_EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_secs(1);
 const POLL_EVERY_MMO: Duration = Duration::from_secs(3);
@@ -36,6 +38,9 @@ const MAP_STATS_EVERY: Duration = Duration::from_secs(60);
 
 struct Running {
     profile: String,
+    login: LoginOf,
+    /// The shard asked for; none: the profile's own.
+    asked: Option<String>,
     url: String,
     /// The shard shown (MMO).
     shard: Option<String>,
@@ -165,6 +170,35 @@ impl Fishbowl {
         if let Some(r) = self.running.lock().await.take() {
             r.tasks.into_iter().for_each(|t| t.abort());
         }
+    }
+
+    /// Starts again when the profile on show was changed since, with the room it shows; ends when it is gone.
+    pub async fn follow_changes(&self, app: &AppHandle) {
+        let (name, asked, what) = {
+            let r = self.running.lock().await;
+            let Some(r) = r.as_ref() else { return };
+            (r.profile.clone(), r.asked.clone(), since(&r.profile, &r.login))
+        };
+        match what {
+            Since::Same => return,
+            Since::Gone => self.stop().await,
+            Since::Changed => {
+                // The room somebody picked stays; the autopilot finds its own.
+                let room = {
+                    let c = self.chooser.lock().unwrap();
+                    c.current().filter(|_| !c.autopilot).map(String::from)
+                };
+                match self.start(app, Some(&name), asked.as_deref()).await {
+                    Ok(_) => {
+                        if let Some(room) = room {
+                            let _ = self.pick(app, &room).await;
+                        }
+                    }
+                    Err(e) => stillsuit_core::diag::log("warn", &format!("room view of {name}: {e}")),
+                }
+            }
+        }
+        let _ = app.emit("fishbowl-status", ());
     }
 
     pub async fn status(&self) -> FishbowlStatus {
@@ -366,6 +400,7 @@ impl Fishbowl {
         let profiles = Profiles::load().map_err(|e| e.to_string())?;
         let (name, profile) = profiles.resolve(name).map_err(|e| e.to_string())?;
         let mut profile = profile.clone();
+        let login = LoginOf::new(&name, &profile);
         if let Some(sh) = shard.filter(|s| !s.is_empty()) {
             profile.shard = Some(sh.to_string());
         }
@@ -416,7 +451,7 @@ impl Fishbowl {
             owners: self.owners.clone(),
         }));
         let feed = tauri::async_runtime::spawn(feed_loop(app.clone(), name.clone(), profile.clone(), session.clone(), self.chooser.clone(), picks_rx));
-        *self.running.lock().await = Some(Running { profile: name.clone(), url: profile.url.clone(), shard: profile.shard.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
+        *self.running.lock().await = Some(Running { profile: name.clone(), login, asked: shard.map(String::from), url: profile.url.clone(), shard: profile.shard.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
         Ok(name)
     }
 }

@@ -341,7 +341,16 @@ impl ServerCli {
         let file = profile
             .compose_file()
             .ok_or_else(|| Error::Profile(format!("profile {name} is not local; the server CLI is only used on local servers")))?;
-        Ok(ServerCli { file, service: "screeps".into() })
+        Ok(Self::at(file))
+    }
+
+    /// The CLI of the server with this compose file.
+    pub(crate) fn at(file: PathBuf) -> Self {
+        ServerCli { file, service: "screeps".into() }
+    }
+
+    pub(crate) fn file(&self) -> &Path {
+        &self.file
     }
 
     /// Runs JavaScript in the server CLI and returns what it printed (promises are awaited by the CLI).

@@ -67,7 +67,7 @@ pub async fn object_memory(
     if !paths.is_empty() {
         let s = session_on(&state, &name, &p, shard.clone()).await?;
         for path in paths {
-            let key = format!("{name}|{}|{path}", shard.as_deref().unwrap_or(""));
+            let key = format!("{}|{}|{path}", s.id(), shard.as_deref().unwrap_or(""));
             let kept = memory_cache().lock().unwrap().get(&key).filter(|(t, _)| !fresh && t.elapsed() < Duration::from_secs(30)).map(|(_, v)| v.clone());
             let value = match kept {
                 Some(v) => v,

@@ -1334,6 +1334,8 @@ async fn scenario_cmd(action: ScenarioCmd) -> Result<ExitCode> {
                 println!("  stopping (Ctrl+C again: at once)…");
                 scenario::stop();
                 let _ = tokio::signal::ctrl_c().await;
+                // Not in the middle of a pause: the server would stand still.
+                stillsuit_core::pause::release_held();
                 std::process::exit(130);
             });
             let r = scenario::run(&path, &name, &p, bot, opponent, (restore || keep_world).then_some(restore), scenario::BenchOptions { speedrun_mod, goal }, &answers, std::sync::Arc::new(Keyring), |line| println!("  {line}")).await?;

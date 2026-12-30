@@ -14,6 +14,7 @@ mod memory;
 mod piper;
 mod results;
 mod scenarios;
+mod sessions;
 mod setup;
 mod update;
 mod voice;
@@ -44,21 +45,22 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WindowEvent, Wry,
 };
 use fishbowl::{Fishbowl, FishbowlStatus};
+use sessions::{LoginOf, Since};
 use voice::{VoiceRuntime, VoiceView};
 
 /// The tray's "Mute voice" entry, kept to mirror mute changes made in the window.
 struct MuteItem(CheckMenuItem<Wry>);
 use tauri_plugin_notification::NotificationExt;
-use tokio::sync::Mutex;
 
 const TRAY_ID: &str = "main";
 const WATCH_EVERY: Duration = Duration::from_secs(15);
 
 #[derive(Default)]
 struct AppState {
-    /// Signed-in sessions per profile, reused so the server does not see a login every poll.
-    sessions: Mutex<HashMap<String, Arc<Session>>>,
+    sessions: sessions::Sessions,
     console: Newest,
+    /// Whose console is followed, and the login it was made with.
+    console_of: std::sync::Mutex<Option<(String, LoginOf)>>,
 }
 
 /// One background task at a time, the one asked for last. Starting takes a while (login, connecting): a start that is
@@ -104,15 +106,7 @@ fn profile(name: Option<&str>) -> CmdResult<(String, Profile)> {
 }
 
 async fn session(state: &AppState, name: &str, p: &Profile, fresh: bool) -> CmdResult<Arc<Session>> {
-    let mut sessions = state.sessions.lock().await;
-    if !fresh {
-        if let Some(s) = sessions.get(name) {
-            return Ok(s.clone());
-        }
-    }
-    let s = Arc::new(Session::open(name, p, &Keyring).await.map_err(err)?);
-    sessions.insert(name.to_string(), s.clone());
-    Ok(s)
+    state.sessions.get(name, p, fresh, &Keyring).await
 }
 
 /// The profile's session, aimed at `shard` when one is given (MMO), else at its start shard.
@@ -404,32 +398,39 @@ struct ConsoleEvent {
 async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<String> {
     let start = state.console.begin();
     let (name, p) = profile(Some(&name))?;
+    *state.console_of.lock().unwrap() = Some((name.clone(), LoginOf::new(&name, &p)));
     let sess = session(&state, &name, &p, true).await?;
     let me = sess.me().await.map_err(err)?;
     let mut stream = socket::connect(&p.url, &sess.token().await.map_err(err)?, &me.id).await.map_err(err)?;
     let profile_name = name.clone();
     let handle = async_runtime::spawn(async move {
-        // While connected, the History tab's values are recorded too (see history.rs).
-        let mut slow = tokio::time::interval(history::SLOW_EVERY);
-        loop {
-            tokio::select! {
-                event = stream.events.recv() => {
-                    let Some(event) = event else { break };
-                    // Structured bot events (e.g. stats with the bucket) also go out on their own.
-                    if let SocketEvent::Log { lines, .. } = &event {
-                        for e in lines.iter().map(|l| from_console_line("log", l)).filter(|e| e.source == Source::Bot) {
-                            let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
-                        }
+        let recorder = app.state::<history::Recorder>();
+        let console = async {
+            while let Some(event) = stream.events.recv().await {
+                // Structured bot events (e.g. stats with the bucket) also go out on their own.
+                if let SocketEvent::Log { lines, .. } = &event {
+                    for e in lines.iter().map(|l| from_console_line("log", l)).filter(|e| e.source == Source::Bot) {
+                        let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
                     }
-                    if let SocketEvent::Cpu { shard, cpu, memory } = &event {
-                        app.state::<history::Recorder>().cpu(&profile_name, shard.as_deref(), *cpu, *memory);
-                    }
-                    let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
                 }
-                _ = slow.tick() => {
-                    history::sample_slow(&app.state::<history::Recorder>(), &profile_name, &sess).await;
+                if let SocketEvent::Cpu { shard, cpu, memory } = &event {
+                    recorder.cpu(&profile_name, shard.as_deref(), *cpu, *memory);
                 }
+                let _ = app.emit("console", ConsoleEvent { profile: profile_name.clone(), event });
             }
+        };
+        // While connected, the History tab's values are recorded too (see history.rs). Beside the console: reading
+        // them takes many requests, and the lines must not wait for it.
+        let slow = async {
+            let mut every = tokio::time::interval(history::SLOW_EVERY);
+            loop {
+                every.tick().await;
+                history::sample_slow(&recorder, &profile_name, &sess).await;
+            }
+        };
+        tokio::select! {
+            _ = console => {}
+            () = slow => {}
         }
     });
     state.console.keep(start, handle);
@@ -447,6 +448,7 @@ struct BotEvent {
 #[specta::specta]
 async fn console_stop(state: State<'_, AppState>) -> CmdResult<()> {
     state.console.begin();
+    *state.console_of.lock().unwrap() = None;
     Ok(())
 }
 
@@ -809,12 +811,31 @@ fn tray_action(app: &AppHandle, id: &str) {
     });
 }
 
+/// What runs on a profile that was changed since (its address, player, shard or login) starts again with what it is
+/// now; for a profile that is gone it ends.
+async fn follow_changes(app: &AppHandle) {
+    app.state::<VoiceRuntime>().follow_changes(app).await;
+    app.state::<Fishbowl>().follow_changes(app).await;
+    let state = app.state::<AppState>();
+    let old = {
+        let mut of = state.console_of.lock().unwrap();
+        of.take_if(|(name, login)| sessions::since(name, login) != Since::Same)
+    };
+    if let Some((name, _)) = old {
+        state.console.begin();
+        // The console tab connects again when it hears this.
+        let event = SocketEvent::Disconnected { reason: "the profile was changed".into() };
+        let _ = app.emit("console", ConsoleEvent { profile: name, event });
+    }
+}
+
 /// Polls the default profile without login, keeps the tray tooltip current and notifies when the server
 /// goes down or comes back.
 fn watch(app: AppHandle) {
     async_runtime::spawn(async move {
         let mut last: Option<bool> = None;
         loop {
+            follow_changes(&app).await;
             if let Ok((name, p)) = profile(None) {
                 let s = public_status(&p).await;
                 let tip = match (s.reachable, s.tick_ms) {
@@ -878,6 +899,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             }
             "quit" => {
                 app.state::<history::Recorder>().flush();
+                stillsuit_core::pause::release_held();
                 app.exit(0);
             }
             "mute" => {
@@ -936,6 +958,13 @@ fn main() {
             app.manage(VoiceRuntime::new(app.handle().clone()));
             build_tray(app)?;
             std::thread::spawn(stillsuit_core::proc::warm);
+            // A server that a run left paused when the app ended (a crash, a restart) runs on; one that is off now, once
+            // it is back.
+            std::thread::spawn(|| {
+                while stillsuit_core::pause::release_left() > 0 {
+                    std::thread::sleep(Duration::from_secs(60));
+                }
+            });
             // Release builds look for a new version once at start, quietly.
             #[cfg(not(debug_assertions))]
             {

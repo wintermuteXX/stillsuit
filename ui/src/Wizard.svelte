@@ -29,7 +29,8 @@
   let busy = $state('');
   let error = $state('');
   let info = $state('');
-  let saved = $state(false);
+  // The profiles this wizard made: saving one again changes it; any other name that is taken is refused.
+  const made = new Set<string>();
   let checks = $state<Check[]>([]);
 
   const index = $derived(STEPS.indexOf(step));
@@ -62,12 +63,12 @@
 
   /** Saves the profile with what we know so far (the login step needs it saved). */
   async function saveProfile(auth: 'none' | 'password' | 'token') {
-    await setup.save(saved ? name : null, name, {
+    await setup.save(made.has(name.trim()) ? name.trim() : null, name, {
       kind, url, shard: kind === 'mmo' ? shard : null, branch: 'default', auth,
       username: auth === 'password' ? username : null, compose_file: kind === 'local' && ownServer ? composeFile : null,
       code_dir: codeDir || null, build_command: buildCommand || null,
     });
-    saved = true;
+    made.add(name.trim());
   }
 
   async function waitForServer(seconds: number) {

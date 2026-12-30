@@ -11,14 +11,7 @@ use stillsuit_core::{
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
-type R<T> = Result<T, String>;
-
-/// An error for the UI, also written to the log file (Settings → Diagnostics).
-fn err(e: impl std::fmt::Display) -> String {
-    let m = e.to_string();
-    stillsuit_core::diag::log("error", &m);
-    m
-}
+use crate::{err, CmdResult as R};
 
 #[derive(Default)]
 pub struct BenchState {

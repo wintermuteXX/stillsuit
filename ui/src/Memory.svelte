@@ -10,6 +10,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { scope, current, multi, colorOf, target } from './scope.svelte';
+  import { latest } from './latest';
 
   // Memory and memory segments of a profile's player. Read once when a profile is first shown, then only on request:
   // the MMO allows few memory reads per day (about one a minute on average) and fewer writes. Writes act in the player's next tick and are confirmed
@@ -68,25 +69,32 @@
   const apiPath = (rel: string) => join(loadedBase, rel.split('\u0000').filter(Boolean).join('.'));
   const writable = (rel: string) => !!apiPath(rel) && rel.split('\u0000').filter(Boolean).every((k) => !k.includes('.'));
 
+  const asked = latest();
   async function load() {
     if (!profile) return;
+    const mine = asked.next();
+    const of = key;
     loading = true;
     error = '';
     notice = null;
     try {
       const path = base.trim();
-      data = await ipc.memoryGet(profile, path, shard);
+      const got = await ipc.memoryGet(profile, path, shard);
+      const first = new Set(['']);
+      // Kept for its profile also when another one shows by now: the MMO allows few reads.
+      if (mine() || of !== key) loadedFor.set(of, { base: path, data: got, open: first });
+      if (!mine()) return;
+      data = got;
       loadedBase = path;
-      open = new Set(['']);
-      loadedFor.set(key, { base: path, data, open });
+      open = first;
       more = {};
       selected = null;
       newPath = null;
       confirm = null;
     } catch (e) {
-      error = String(e);
+      if (mine()) error = String(e);
     } finally {
-      loading = false;
+      if (mine()) loading = false;
     }
   }
 
@@ -108,6 +116,16 @@
   });
   function showProfile(k: string) {
     lastProfile = k;
+    // Nothing begun on the profile before goes on here: a write confirmed now goes to this one.
+    asked.drop();
+    checked.drop();
+    segAsked.drop();
+    loading = checking = segLoading = false;
+    confirm = null;
+    selected = null;
+    newPath = null;
+    notice = null;
+    error = '';
     segText = null;
     segEdit = '';
     segMsg = null;
@@ -118,9 +136,6 @@
       loadedBase = l.base;
       data = l.data;
       open = l.open;
-      selected = null;
-      newPath = null;
-      confirm = null;
     } else {
       data = undefined;
       base = takeJump() ?? '';
@@ -190,20 +205,23 @@
 
   // Before writing or deleting, read the path again: if the bot changed it since it was loaded, the confirmation
   // says so and shows the value now, so an old copy does not overwrite newer data unnoticed.
+  const checked = latest();
   async function ask(kind: 'save' | 'delete', value?: unknown) {
     if (selected === null) return;
+    const mine = checked.next();
     const rel = selected;
     const path = apiPath(rel);
     checking = true;
     notice = null;
     try {
       const now = await ipc.memoryGet(profile, path, shard);
+      if (!mine()) return;
       const changed = stable(now) !== stable(at(rel)) ? { now } : undefined;
       confirm = { kind, path, value, changed };
     } catch (e) {
-      notice = { text: `Could not check the current value: ${e}`, error: true };
+      if (mine()) notice = { text: `Could not check the current value: ${e}`, error: true };
     } finally {
-      checking = false;
+      if (mine()) checking = false;
     }
   }
 
@@ -254,14 +272,16 @@
       return;
     }
     editError = '';
+    const mine = checked.next();
     checking = true;
     try {
       const now = await ipc.memoryGet(profile, newPath, shard);
+      if (!mine()) return;
       confirm = { kind: 'save', path: newPath, value, create: true, changed: now === null || now === undefined ? undefined : { now } };
     } catch (e) {
-      notice = { text: `Could not check the current value: ${e}`, error: true };
+      if (mine()) notice = { text: `Could not check the current value: ${e}`, error: true };
     } finally {
-      checking = false;
+      if (mine()) checking = false;
     }
   }
 
@@ -286,12 +306,14 @@
     if (!confirm) return;
     const c = confirm;
     confirm = null;
+    const of = key;
     try {
       await ipc.memorySet(profile, c.path, c.kind === 'save' ? (c.value as Value) : null, shard);
+      if (of !== key) return;
       notice = { text: `${c.create ? 'Created' : c.kind === 'save' ? 'Written' : 'Deleted'}: ${c.path}. The game applies it in your bot's next tick; load again to see it.`, error: false };
       if (c.create) newPath = null;
     } catch (e) {
-      notice = { text: String(e), error: true };
+      if (of === key) notice = { text: String(e), error: true };
     }
   }
 
@@ -304,21 +326,25 @@
   let segConfirm = $state(false);
   const segBytes = $derived(new TextEncoder().encode(segEdit).length);
 
+  const segAsked = latest();
   async function loadSegment() {
+    const mine = segAsked.next();
     segLoading = true;
     segMsg = null;
     segConfirm = false;
     try {
-      segText = (await ipc.segmentGet(profile, segment, shard)) ?? '';
+      const got = (await ipc.segmentGet(profile, segment, shard)) ?? '';
+      if (!mine()) return;
+      segText = got;
       try {
         segEdit = JSON.stringify(JSON.parse(segText), null, 2);
       } catch {
         segEdit = segText;
       }
     } catch (e) {
-      segMsg = { text: String(e), error: true };
+      if (mine()) segMsg = { text: String(e), error: true };
     } finally {
-      segLoading = false;
+      if (mine()) segLoading = false;
     }
   }
 
@@ -329,12 +355,14 @@
     try {
       out = JSON.stringify(JSON.parse(segEdit));
     } catch {}
+    const mine = segAsked.next();
     try {
       await ipc.segmentSet(profile, segment, out, shard);
+      if (!mine()) return;
       segText = out;
       segMsg = { text: `Segment ${segment} written.`, error: false };
     } catch (e) {
-      segMsg = { text: String(e), error: true };
+      if (mine()) segMsg = { text: String(e), error: true };
     }
   }
 </script>

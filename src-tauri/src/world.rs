@@ -159,6 +159,7 @@ type RoomStates = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<Stri
 /// The world map's live connection: which profile and shard it serves, its control, and the rooms followed in full.
 struct LiveConn {
     profile: String,
+    login: crate::sessions::LoginOf,
     shard: Option<String>,
     ctl: stillsuit_core::livemap::MapControl,
     states: RoomStates,
@@ -199,7 +200,8 @@ pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<
     }
     let (name, p) = profile(Some(&name))?;
     let s = session_on(&state, &name, &p, shard).await?;
-    let same = matches!(&*cur, Some(c) if c.profile == name && c.shard == s.shard);
+    let login = crate::sessions::LoginOf::new(&name, &p);
+    let same = matches!(&*cur, Some(c) if c.profile == name && c.shard == s.shard && c.login == login);
     if !same {
         *cur = None;
         let (ctl, mut rx) = livemap::connect(&p.url, &s.token().await.map_err(err)?, s.shard.as_deref()).await.map_err(err)?;
@@ -238,7 +240,7 @@ pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<
                 }
             }
         });
-        *cur = Some(LiveConn { profile: name, shard: s.shard.clone(), ctl, states });
+        *cur = Some(LiveConn { profile: name, login, shard: s.shard.clone(), ctl, states });
     }
     let c = cur.as_mut().expect("connected above");
     let detail: Vec<String> = detail.into_iter().take(livemap::MAX_DETAIL).collect();

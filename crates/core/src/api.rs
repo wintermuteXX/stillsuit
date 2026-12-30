@@ -56,7 +56,7 @@ impl Api {
             Ok(u) => (u.host_str().unwrap_or_default().to_string(), ratelimit::server_of(&u), ratelimit::endpoint_of(u.path())),
             Err(_) => Default::default(),
         };
-        ratelimit::before(&host, &endpoint).await.map_err(Error::Api)?;
+        ratelimit::before(&host, &endpoint).await.map_err(Error::Limit)?;
         let sent = req.send().await;
         let too_many = sent.as_ref().is_ok_and(|r| r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS);
         ratelimit::count(&server, &endpoint, too_many);
@@ -71,7 +71,7 @@ impl Api {
             too_many,
         );
         if too_many {
-            return Err(Error::Api(format!("{endpoint}: too many requests; the server asks to wait")));
+            return Err(Error::Limit(format!("{endpoint}: too many requests; the server asks to wait")));
         }
         Ok(res)
     }
@@ -82,14 +82,18 @@ impl Api {
         let status = res.status();
         let text = res.text().await.map_err(http_err)?;
         if status == reqwest::StatusCode::UNAUTHORIZED {
-            return Err(Error::Api("unauthorized".into()));
+            return Err(Error::Unauthorized);
         }
         let body: Value = serde_json::from_str(&text).map_err(|_| Error::Http {
             url: url.into(),
             message: format!("{status}, not a Screeps API answer"),
         })?;
         if let Some(e) = body.get("error") {
-            return Err(Error::Api(e.as_str().unwrap_or("error").to_string()));
+            // Some servers say it with status 200.
+            return Err(match e.as_str().unwrap_or("error") {
+                "unauthorized" => Error::Unauthorized,
+                m => Error::Api(m.to_string()),
+            });
         }
         if !status.is_success() {
             return Err(Error::Http { url: url.into(), message: status.to_string() });
@@ -178,7 +182,7 @@ impl Api {
         let url = format!("{}/api/auth/signin", self.base);
         let req = self.http.post(&url).json(&serde_json::json!({ "email": username, "password": password }));
         let body = self.send(req, &url).await.map_err(|e| match e {
-            Error::Api(m) if m == "unauthorized" => Error::Api("wrong username or password".into()),
+            Error::Unauthorized => Error::Api("wrong username or password".into()),
             e => e,
         })?;
         body["token"].as_str().map(String::from).ok_or_else(|| Error::Api("no token in answer".into()))

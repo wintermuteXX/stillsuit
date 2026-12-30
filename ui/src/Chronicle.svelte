@@ -36,7 +36,7 @@
       rivals = r as Rival[];
       error = '';
     } catch (e) {
-      error = String(e);
+      if (name === profile) error = String(e);
     }
   }
   $effect(() => {

@@ -12,13 +12,7 @@ use stillsuit_core::{
 };
 use tauri::{AppHandle, Emitter};
 
-type R<T> = Result<T, String>;
-
-fn err(e: impl std::fmt::Display) -> String {
-    let m = e.to_string();
-    stillsuit_core::diag::log("error", &m);
-    m
-}
+use crate::{err, CmdResult as R};
 
 #[derive(Serialize, specta::Type)]
 pub struct MyBotView {

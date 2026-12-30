@@ -1,6 +1,7 @@
 <script lang="ts">
   import { commands as ipc } from './bindings';
   import { untrack } from 'svelte';
+  import { latest } from './latest';
   import { scope, current, colorOf } from './scope.svelte';
 
   // The account's global power level (GPL) and its power creeps, to look at: creating, upgrading, renaming and
@@ -19,24 +20,30 @@
   let error = $state('');
   let at = $state<Date | null>(null);
 
+  const asked = latest();
   async function load() {
     if (!profile || loading) return;
+    const name = profile;
+    const mine = asked.next();
     loading = true;
     error = '';
     try {
-      const name = profile;
       const got = await ipc.powerGet(name);
-      if (name === profile) view = got;
+      if (!mine()) return;
+      view = got;
       at = new Date();
     } catch (e) {
-      error = String(e);
+      if (mine()) error = String(e);
     } finally {
-      loading = false;
+      if (mine()) loading = false;
     }
   }
   $effect(() => {
-    if (!profile) return;
+    profile;
     untrack(() => {
+      // Another profile: its own is read at once, without waiting for the answer of the one before.
+      asked.drop();
+      loading = false;
       view = null;
       load();
     });

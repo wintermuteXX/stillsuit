@@ -1,6 +1,9 @@
 //! Secrets (Steam key, passwords, tokens) live only in the OS keychain, never in config files.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Mutex,
+};
 
 use crate::{Error, Result};
 
@@ -12,6 +15,21 @@ pub const STEAM_KEY: &str = "steam-key";
 /// Keychain entry of a profile's password or token.
 pub fn profile_key(profile: &str, what: &str) -> String {
     format!("profile/{profile}/{what}")
+}
+
+/// How often each profile's login was changed since the start (see [`changes`]).
+static CHANGES: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
+
+/// Counts up with every new, changed or removed login of a profile in the keychain: what signed in before is out of
+/// date then.
+pub fn changes(profile: &str) -> u64 {
+    CHANGES.lock().unwrap().get(profile).copied().unwrap_or(0)
+}
+
+fn changed(key: &str) {
+    if let Some((profile, _)) = key.strip_prefix("profile/").and_then(|k| k.rsplit_once('/')) {
+        *CHANGES.lock().unwrap().entry(profile.to_string()).or_default() += 1;
+    }
 }
 
 pub trait SecretStore: Send + Sync {
@@ -39,12 +57,22 @@ impl SecretStore for Keyring {
     }
 
     fn set(&self, key: &str, value: &str) -> Result<()> {
-        Self::entry(key)?.set_password(value).map_err(|e| Error::Secret(e.to_string()))
+        // Logging in with what is stored already changes nothing for those signed in.
+        if self.get(key).ok().flatten().as_deref() == Some(value) {
+            return Ok(());
+        }
+        Self::entry(key)?.set_password(value).map_err(|e| Error::Secret(e.to_string()))?;
+        changed(key);
+        Ok(())
     }
 
     fn delete(&self, key: &str) -> Result<()> {
         match Self::entry(key)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Ok(()) => {
+                changed(key);
+                Ok(())
+            }
+            Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(Error::Secret(e.to_string())),
         }
     }
@@ -65,5 +93,19 @@ impl SecretStore for MemoryStore {
     fn delete(&self, key: &str) -> Result<()> {
         self.0.lock().unwrap().remove(key);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_a_profiles_changes() {
+        changed(&profile_key("count-me", "password"));
+        changed(&profile_key("count-me", "token"));
+        changed(STEAM_KEY);
+        assert_eq!(changes("count-me"), 2);
+        assert_eq!(changes("somebody-else"), 0);
     }
 }

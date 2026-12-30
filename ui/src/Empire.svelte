@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { latest } from './latest';
   import { commands as ipc } from './bindings';
   import { onDestroy, untrack } from 'svelte';
   import { scope, current, multi, colorOf } from './scope.svelte';
@@ -27,25 +28,31 @@
   let error = $state('');
   let at = $state<Date | null>(null);
 
+  const asked = latest();
   async function load() {
     if (!profile || loading) return;
+    const name = profile;
+    const mine = asked.next();
     loading = true;
     error = '';
     try {
-      const name = profile;
       const got = await ipc.empireGet(name);
-      if (name === profile) parts = got;
+      if (!mine()) return;
+      parts = got;
       at = new Date();
     } catch (e) {
-      error = String(e);
+      if (mine()) error = String(e);
     } finally {
-      loading = false;
+      if (mine()) loading = false;
     }
   }
   // Only the profile triggers a load here (load() reads `loading`, which must not re-trigger it).
   $effect(() => {
-    if (!profile) return;
+    profile;
     untrack(() => {
+      // Another profile: its own is read at once, without waiting for the answer of the one before.
+      asked.drop();
+      loading = false;
       parts = null;
       load();
     });

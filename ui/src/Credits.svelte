@@ -20,6 +20,7 @@
   import { multi, colorOf, roomView } from './scope.svelte';
   import LineChart from './LineChart.svelte';
   import { short as n, full, price } from './format';
+  import { latest } from './latest';
 
   // The credit history: balance over time, a summary and the deals per resource for a period, and the changes
   // themselves with filters. The server sends 20 changes a page (one market request each), so older pages are only
@@ -47,26 +48,31 @@
   let kindFilter = $state<Kind | ''>('');
   let resFilter = $state('');
   // New overview (refresh, another profile): start from its first page again.
+  const asked = latest();
   $effect(() => {
     first;
+    asked.drop();
+    loading = false;
     older = [];
     page = 0;
     more = firstMore;
   });
 
   async function loadMore() {
+    const mine = asked.next();
     loading = true;
     error = '';
     try {
       const v = await ipc.marketMoney(profile, page + 1);
+      if (!mine()) return;
       const seen = new Set([...first, ...older].map((m) => m._id ?? m.date));
       older = [...older, ...((v.list ?? []) as unknown as Money[]).filter((m) => !seen.has(m._id ?? m.date))];
       page += 1;
       more = v.more;
     } catch (e) {
-      error = String(e);
+      if (mine()) error = String(e);
     } finally {
-      loading = false;
+      if (mine()) loading = false;
     }
   }
 
