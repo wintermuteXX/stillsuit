@@ -38,6 +38,22 @@ async function mapRoom() {
   return `${c.width}x${c.height}, ${colors.size} colours`;
 }
 
+/** Whether this machine's web engine can draw with WebGL at all, which the room view needs; says so when it cannot. */
+async function graphics() {
+  let reason = '';
+  for (const kind of ['webgl2', 'webgl'] as const) {
+    const c = document.createElement('canvas');
+    c.addEventListener('webglcontextcreationerror', (e) => (reason = (e as WebGLContextEvent).statusMessage));
+    const gl = c.getContext(kind, { stencil: true }) as WebGLRenderingContext | null;
+    if (!gl) continue;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const got = { kind, stencil: gl.getContextAttributes()?.stencil, renderer: String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) };
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return got;
+  }
+  throw new Error(`no WebGL on this machine ${reason}`.trim());
+}
+
 /** Every page of the app once. The wiki and the like are other people's sites: left out. */
 async function allPages() {
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('nav [role=tab]')].filter((t) => t.textContent?.trim() !== 'Wiki');
@@ -75,6 +91,7 @@ export async function packageCheck() {
   await step('pages', allPages);
   await step('picture through the app\'s scheme', schemePicture);
   await step('world map room', mapRoom);
+  await step('graphics', graphics);
   await step('room view', async () => {
     const { drawDemoRoom } = await import('./demoDraw');
     const got = await drawDemoRoom();

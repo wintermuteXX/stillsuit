@@ -3351,3 +3351,6 @@ server were left out for now.
   graphics card). The AppImage missed `libEGL` on the test machine: part of the graphics driver, never inside an
   AppImage. The same file passes on a desktop; the machine now gets these libraries. No Apple silicon machine was free
   again, so the Intel package is now built on an Intel Mac.
+- Third trial run: all Windows and Linux packages pass. On the Intel Mac the app starts and shows every page, but PixiJS
+  finds no way to draw. WebKit has a report of WebGL missing in GitHub's virtual Intel Macs. The check now asks for WebGL by
+  itself (step "graphics"): where there is none at all, and only on that machine, the room view counts as not checked.

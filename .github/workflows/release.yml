@@ -137,7 +137,7 @@ jobs:
           - { platform: windows-latest, packages: windows, package: setup.exe }
           - { platform: windows-latest, packages: windows, package: msi }
           - { platform: macos-15, packages: macos-arm64, package: dmg }
-          - { platform: macos-15-intel, packages: macos-x64, package: dmg }
+          - { platform: macos-15-intel, packages: macos-x64, package: dmg, options: --webgl-optional } # no graphics there
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 15
     permissions:
@@ -206,9 +206,9 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a node scripts/package-check.mjs "$APP" --out check
+            xvfb-run -a node scripts/package-check.mjs "$APP" --out check ${{ matrix.options }}
           else
-            node scripts/package-check.mjs "$APP" --out check
+            node scripts/package-check.mjs "$APP" --out check ${{ matrix.options }}
           fi
 
       - name: Keep the report and the picture of the room
