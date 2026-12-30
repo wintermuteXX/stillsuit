@@ -3259,3 +3259,10 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
 
 - Room view and Cache Reset work in the running app. Released soon, since the room view of 0.4.5 does not start in
   installed apps (issue 57). Version raised in all files, tag v0.4.6 builds a draft; it is checked before publishing.
+
+## 2026-12-30: 0.4.6 published
+
+- The build for Macs with Apple chips was cancelled by GitHub after 15 minutes without running a step (GitHub reported
+  a shortage of these machines); only that build was run again and passed. 17 assets, latest.json with 0.4.6 for all
+  eleven platform keys, each signed. Published as latest; the live updater file answers 0.4.6.
+- Issue 57 answered: fixed in 0.4.6, not yet tried against the official server, please confirm. It stays open until then.
