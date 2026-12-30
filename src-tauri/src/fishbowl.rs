@@ -778,8 +778,10 @@ mod tests {
     /// A server with one room, over the websocket and by request; it refuses requests without a shard, as the MMO does.
     /// The first connection ends after its first frame, with creeps a and b there; later only b is left.
     async fn server(listener: TcpListener, asked: Arc<StdMutex<Vec<String>>>) {
-        for n in 0.. {
+        let mut first = true;
+        loop {
             let (mut tcp, _) = listener.accept().await.unwrap();
+            let first = std::mem::take(&mut first);
             let asked = asked.clone();
             tokio::spawn(async move {
                 let mut head = [0u8; 2048];
@@ -787,7 +789,7 @@ mod tests {
                 let head = String::from_utf8_lossy(&head[..len]).to_string();
                 let path = head.split(' ').nth(1).unwrap_or_default().to_string();
                 if path.starts_with("/socket") {
-                    socket(tcp, n == 0).await;
+                    socket(tcp, first).await;
                     return;
                 }
                 let body = if path.contains("shard=shard1") {
