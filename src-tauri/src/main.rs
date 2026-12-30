@@ -252,6 +252,14 @@ async fn status(state: State<'_, AppState>, name: String) -> CmdResult<Status> {
     Ok(s)
 }
 
+/// What STILLSUIT asked the profile's server lately (the status line's graph). Asks the server nothing.
+#[tauri::command]
+#[specta::specta]
+fn request_usage(name: String) -> CmdResult<stillsuit_core::ratelimit::Usage> {
+    let (_, p) = profile(Some(&name))?;
+    Ok(stillsuit_core::ratelimit::usage(&p.url))
+}
+
 #[tauri::command]
 
 #[specta::specta]
@@ -981,6 +989,7 @@ macro_rules! handlers {
         tauri_specta::collect_commands![
             profiles,
             status,
+            request_usage,
             run_doctor,
             server_up,
             server_down,

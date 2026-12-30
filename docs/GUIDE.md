@@ -98,8 +98,8 @@ from the tray menu. STILLSUIT runs only once: starting it again brings the runni
 
 ### Control
 
-The start page: STILLSUIT's version at the top right (an update shows below it); the server's state, tick time, GCL
-and CPU on top; the room view with the live console below it; on
+The start page: STILLSUIT's version at the top right (an update shows below it); the server's state and tick time, the requests
+to it, GCL and CPU on top (point at one for more); the room view with the live console below it; on
 the right the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
 console. A room link in your bot's console output (and a room in Market or Settings → Rooms) shows that room in the
@@ -107,7 +107,13 @@ room view right here, not in a window of its own (⧉ opens that); a link to a c
 for the official client, also selects it (a creep is followed). A click on a tile in the room view shows what is
 there in the sidebar. More in [The room view](#the-room-view).
 
-**Private server version:** the Server tile shows which version of the server package (`screeps`) a private server
+**Requests:** the tile counts what STILLSUIT asks the server; one bar is one tick (or several, if they are shorter than
+a second). At its right is the server's limit that is closest to its end, e.g. `map-stats 9 of 60 left`: the official
+server allows 60 of these map requests an hour. Point at the tile for what was asked, every limit and when it starts
+afresh. It also says when requests under a limit came from another program with the same login. Counting costs no
+request of its own.
+
+**Private server version:** pointing at the Server tile shows which version of the server package (`screeps`) a private server
 runs (the server says it, or, for a local server, STILLSUIT reads it in the container: screepsmod-admin-utils leaves it
 out of the server's answer), and STILLSUIT compares it once a day with the newest release on npm (where the developers
 publish it). When a newer one is out, the tile says so. For the local server STILLSUIT runs itself, **Local server →

@@ -7,6 +7,7 @@
   import { api, isNewer, type UpdateInfo, type ProfileView, type Status } from './api';
   import Console from './Console.svelte';
   import Fold from './Fold.svelte';
+  import StatusTiles from './StatusTiles.svelte';
   import Voice from './Voice.svelte';
   import { scope, loadProfiles } from './scope.svelte';
 
@@ -190,7 +191,6 @@
   const serverUp = () => act('up', () => api.serverUp(selected));
   const serverDown = () => act('down', () => api.serverDown(selected));
 
-  const fmtTick = (ms: number | null | undefined) => (ms == null ? '—' : ms >= 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
 </script>
 
 <div class="app">
@@ -216,32 +216,7 @@
     </div>
   {/if}
 
-  <div class="tiles">
-    <div class="tile">
-      <div class="label">Server</div>
-      <div class="value {status?.reachable ? 'ok' : status ? 'fail' : ''}">{status == null ? '…' : status.reachable ? 'Up' : 'Down'}</div>
-      <div class="sub" title={status?.package_version ? `Server package screeps ${status.package_version}${latest ? `; newest release ${latest}` : ''}` : ''}>
-        {#if status?.reachable}{#if status.package_version}<span class:warn={outdated}>v{status.package_version}</span>{' · '}{/if}protocol {status.protocol ?? '?'} · {status.users ?? '?'} users{:else}{status?.error ?? ''}{/if}</div>
-      {#if outdated}<div class="sub warn">{latest} is out{current?.managed ? ' (Local server → Update)' : ''}</div>{/if}
-    </div>
-    <div class="tile">
-      <div class="label">Tick</div>
-      <div class="value">{fmtTick(status?.tick_ms)}</div>
-      <div class="sub">{status?.mods.join(', ') ?? ''}</div>
-    </div>
-    <div class="tile">
-      <div class="label">GCL</div>
-      <div class="value">{status?.user?.gcl_level ?? '—'}</div>
-      {#if status?.user?.gcl_progress != null}
-        <div class="bar" title="{Math.round(status.user.gcl_progress * 100)} %"><div style="width: {status.user.gcl_progress * 100}%"></div></div>
-      {:else}<div class="sub">{status?.login_error ?? (current?.login ? '' : 'no login')}</div>{/if}
-    </div>
-    <div class="tile">
-      <div class="label">CPU</div>
-      <div class="value">{cpu ? cpu.used.toFixed(1) : '—'}<span class="muted"> / {status?.user?.cpu ?? '—'}</span></div>
-      <div class="sub">{cpu ? `memory ${(cpu.memory / 1024).toFixed(1)} KB` : 'from the live console'}</div>
-    </div>
-  </div>
+  <StatusTiles {status} {current} {cpu} {latest} {outdated} />
 
   <main>
     <div class="left">
@@ -327,14 +302,6 @@
   .version-line { margin: 6px 0 0; }
   .link { background: none; border: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
   .update-log { max-height: 220px; overflow: auto; margin: 4px 0 0; padding: 6px 8px; font: 11px/1.35 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
-  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-  .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .value span { font-size: 14px; font-weight: 400; }
-  .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bar { height: 6px; margin-top: 8px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
-  .bar div { height: 100%; background: var(--accent); }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; flex: 1; }
   .left { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
   /* The room view's height can be dragged at its lower edge; the console takes the rest. */

@@ -7,6 +7,8 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	profiles: (options?: InvokeOptions) => __TAURI_INVOKE<ProfileView_Serialize[]>("profiles", undefined, options),
 	status: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Status_Serialize>("status", { name }, options),
+	/**  What STILLSUIT asked the profile's server lately (the status line's graph). Asks the server nothing. */
+	requestUsage: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Usage_Serialize>("request_usage", { name }, options),
 	runDoctor: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<Check_Serialize[]>("run_doctor", { name }, options),
 	serverUp: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_up", { name }, options),
 	serverDown: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_down", { name }, options),
@@ -757,6 +759,11 @@ export type EndpointLimit_Deserialize = {
 	remaining?: number | null,
 	/**  Unix seconds when the limit starts afresh. */
 	reset?: number | null,
+	/**
+	 *  Of the used up requests, how many somebody else made since STILLSUIT first asked under this limit: another tool
+	 *  or window with the same login (the bot's own requests never count here).
+	 */
+	others: number,
 };
 
 export type EndpointLimit_Serialize = {
@@ -766,6 +773,11 @@ export type EndpointLimit_Serialize = {
 	remaining: number | null,
 	/**  Unix seconds when the limit starts afresh. */
 	reset: number | null,
+	/**
+	 *  Of the used up requests, how many somebody else made since STILLSUIT first asked under this limit: another tool
+	 *  or window with the same login (the bot's own requests never count here).
+	 */
+	others: number,
 };
 
 export type Entry = Entry_Serialize | Entry_Deserialize;
@@ -2590,6 +2602,37 @@ export type UpdateInfo_Serialize = {
 	date: string | null,
 };
 
+/**  What STILLSUIT asked one server in the last minutes, for the status line. */
+export type Usage = Usage_Serialize | Usage_Deserialize;
+
+/**  What STILLSUIT asked one server in the last minutes, for the status line. */
+export type Usage_Deserialize = {
+	/**  Milliseconds since each request, oldest first; at most ten minutes back. */
+	ages: number[],
+	/**  How many of them the server turned down (429). */
+	refused: number,
+	/**  Requests per endpoint in the last minute, most first. */
+	endpoints: ([string, number])[],
+	/**  The limits the server told, the one closest to its end first. */
+	limits: EndpointLimit_Deserialize[],
+	/**  The most STILLSUIT sends a minute (official server only). */
+	pace?: number | null,
+};
+
+/**  What STILLSUIT asked one server in the last minutes, for the status line. */
+export type Usage_Serialize = {
+	/**  Milliseconds since each request, oldest first; at most ten minutes back. */
+	ages: number[],
+	/**  How many of them the server turned down (429). */
+	refused: number,
+	/**  Requests per endpoint in the last minute, most first. */
+	endpoints: ([string, number])[],
+	/**  The limits the server told, the one closest to its end first. */
+	limits: EndpointLimit_Serialize[],
+	/**  The most STILLSUIT sends a minute (official server only). */
+	pace: number | null,
+};
+
 export type UserInfo = UserInfo_Serialize | UserInfo_Deserialize;
 
 export type UserInfo_Deserialize = {
@@ -2597,10 +2640,21 @@ export type UserInfo_Deserialize = {
 	username: string,
 	/**  CPU limit. */
 	cpu?: number | null,
+	/**  The share of it each shard has (MMO). */
+	cpu_shards: { [key in string]: number },
 	/**  Global control level, from the GCL points. */
 	gcl_level?: number | null,
 	/**  Progress to the next GCL level, 0..1. */
 	gcl_progress?: number | null,
+	/**  All GCL points so far. */
+	gcl_points?: number | null,
+	/**  Points still missing to the next GCL level. */
+	gcl_missing?: number | null,
+	/**  Global power level, from the processed power. */
+	gpl_level?: number | null,
+	/**  Progress to the next GPL level, 0..1. */
+	gpl_progress?: number | null,
+	credits?: number | null,
 };
 
 export type UserInfo_Serialize = {
@@ -2608,10 +2662,21 @@ export type UserInfo_Serialize = {
 	username: string,
 	/**  CPU limit. */
 	cpu: number | null,
+	/**  The share of it each shard has (MMO). */
+	cpu_shards: { [key in string]: number },
 	/**  Global control level, from the GCL points. */
 	gcl_level: number | null,
 	/**  Progress to the next GCL level, 0..1. */
 	gcl_progress: number | null,
+	/**  All GCL points so far. */
+	gcl_points: number | null,
+	/**  Points still missing to the next GCL level. */
+	gcl_missing: number | null,
+	/**  Global power level, from the processed power. */
+	gpl_level: number | null,
+	/**  Progress to the next GPL level, 0..1. */
+	gpl_progress: number | null,
+	credits: number | null,
 };
 
 export type Utterance = Utterance_Serialize | Utterance_Deserialize;

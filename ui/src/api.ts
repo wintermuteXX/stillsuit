@@ -9,6 +9,7 @@ export type ProfileView = B.ProfileView_Serialize;
 export type UserInfo = B.UserInfo_Serialize;
 
 export type Status = B.Status_Serialize;
+export type RequestUsage = B.Usage_Serialize;
 
 export type Level = B.Level;
 
@@ -205,6 +206,7 @@ export const api = {
   voiceTest: (text: string) => ipc.voiceTest(text),
   profiles: () => ipc.profiles(),
   status: (name: string) => ipc.status(name),
+  requestUsage: (name: string) => ipc.requestUsage(name),
   doctor: (name: string) => ipc.runDoctor(name),
   serverUp: (name: string) => ipc.serverUp(name),
   serverDown: (name: string) => ipc.serverDown(name),

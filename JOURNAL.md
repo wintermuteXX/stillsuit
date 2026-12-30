@@ -3202,3 +3202,17 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
   The start test now mounts the room view in the real app, draws the demo room, counts what is on the stage and saves
   a picture of it. With the bug still in, it failed with the tester's very message; with the fix it passes.
 - Also: without a server the room view gets the plain badge too, instead of a "not found".
+
+### Control: a tile for the requests
+
+- schealex still often meets a limit on the world map. The official server allows 60 `map-stats` an hour; a view needs
+  up to four of them, and they are kept for 15 minutes, in memory only. Still open: keep them longer and on disk.
+- To see it happen: `ratelimit.rs` now counts every request per server (host and port, ten minutes back), and
+  `request_usage` gives them to the new `StatusTiles.svelte`, which took the tiles out of `Control.svelte`.
+- **Other programs under the same limit:** the server says how much is used up. What grows beyond our own requests
+  since our first one in that window came from somebody else. What was used before that is not counted: it may be ours
+  from before a restart.
+- Decisions: four tiles with the graph the full width of its tile; the tick in the Server tile; no protocol version;
+  the rest on pointing. The graph's bars sit on a fixed grid of time, else they would flicker at every refresh.
+- The CPU limit on the MMO is now the shard's (`cpuShard`), not the account's total, as the CPU shown is the shard's.
+- Checked in the demo (local, MMO, narrow window), not yet against the official server.

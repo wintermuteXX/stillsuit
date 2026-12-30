@@ -23,10 +23,21 @@ pub struct UserInfo {
     pub username: String,
     /// CPU limit.
     pub cpu: Option<f64>,
+    /// The share of it each shard has (MMO).
+    pub cpu_shards: std::collections::BTreeMap<String, f64>,
     /// Global control level, from the GCL points.
     pub gcl_level: Option<u32>,
     /// Progress to the next GCL level, 0..1.
     pub gcl_progress: Option<f64>,
+    /// All GCL points so far.
+    pub gcl_points: Option<f64>,
+    /// Points still missing to the next GCL level.
+    pub gcl_missing: Option<f64>,
+    /// Global power level, from the processed power.
+    pub gpl_level: Option<u32>,
+    /// Progress to the next GPL level, 0..1.
+    pub gpl_progress: Option<f64>,
+    pub credits: Option<f64>,
 }
 
 /// GCL level from control points (Screeps formula: points for level L = (L-1)^2.4 * 1e6).
@@ -39,14 +50,29 @@ pub fn gcl_level(points: f64) -> (u32, f64) {
     (level, ((points - base) / (next - base)).clamp(0.0, 1.0))
 }
 
+/// GPL level from processed power (Screeps formula: points for level L = L^2 * 1000).
+pub fn gpl_level(points: f64) -> (u32, f64) {
+    let level = (points / 1000.0).sqrt().floor();
+    let (base, next) = (level.powi(2) * 1000.0, (level + 1.0).powi(2) * 1000.0);
+    (level as u32, ((points - base) / (next - base)).clamp(0.0, 1.0))
+}
+
 pub fn parse_me(v: &Value) -> Option<UserInfo> {
-    let gcl = v["gcl"].as_f64().map(gcl_level);
+    let points = v["gcl"].as_f64();
+    let gcl = points.map(gcl_level);
+    let gpl = v["power"].as_f64().map(gpl_level);
     Some(UserInfo {
         id: v["_id"].as_str()?.to_string(),
         username: v["username"].as_str()?.to_string(),
         cpu: v["cpu"].as_f64(),
+        cpu_shards: v["cpuShard"].as_object().map(|o| o.iter().filter_map(|(k, n)| Some((k.clone(), n.as_f64()?))).collect()).unwrap_or_default(),
         gcl_level: gcl.map(|g| g.0),
         gcl_progress: gcl.map(|g| g.1),
+        gcl_points: points,
+        gcl_missing: points.zip(gcl).map(|(p, g)| (g.0 as f64).powf(2.4) * 1_000_000.0 - p),
+        gpl_level: gpl.map(|g| g.0),
+        gpl_progress: gpl.map(|g| g.1),
+        credits: v["money"].as_f64(),
     })
 }
 
@@ -123,10 +149,16 @@ mod tests {
 
     #[test]
     fn me_answer() {
-        let v = serde_json::json!({"_id":"abc","username":"x","cpu":100,"gcl":1500000});
+        let v = serde_json::json!({"_id":"abc","username":"x","cpu":100,"gcl":1500000,"cpuShard":{"shard0":20,"shard3":80}});
         let u = parse_me(&v).unwrap();
         assert_eq!(u.gcl_level, Some(2));
         assert_eq!(u.cpu, Some(100.0));
+        assert_eq!(u.cpu_shards["shard3"], 80.0);
+        // Level 3 starts at 5.278e6 points.
+        assert_eq!(u.gcl_missing.map(|m| m.round()), Some(3_778_032.0));
+        assert_eq!((u.gpl_level, u.credits), (None, None), "not every server tells");
+        assert_eq!(gpl_level(999.0).0, 0);
+        assert_eq!(gpl_level(2500.0), (1, 0.5));
         assert!(parse_me(&serde_json::json!({"error":"unauthorized"})).is_none());
     }
 }

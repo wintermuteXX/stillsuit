@@ -8,6 +8,18 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ## unreleased
 
+### Added
+
+- Control: a Requests tile with a small graph of what STILLSUIT asks the server, tick by tick, and the server limit
+  closest to its end. Point at it for what was asked, all limits, and whether another program uses up the same limit.
+- Control: point at any of the tiles for more: users, tick range and mods; points and time to the next GCL, GPL and
+  credits; average and highest CPU, memory and the CPU limit per shard.
+
+### Changed
+
+- Control: the tick time is in the Server tile, the memory is labelled, and on the official server the CPU limit shown
+  is that of the shard.
+
 ### Fixed
 
 - Room view: it still did not start in the installed app on Linux and macOS ("Failed to load tauri://assets/…").

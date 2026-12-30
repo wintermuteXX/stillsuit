@@ -4,6 +4,8 @@
 //!   answer counts the same);
 //! - in all, at most `PACE` requests a minute to the official server (it allows 120); more wait for a free slot.
 //!
+//! Beside that, every request is counted for the Control tab's status line ([`usage`]), private servers included.
+//!
 //! The state is shared by every `Api` in the process (there are several, one per use) and keyed by host.
 
 use std::{
@@ -18,6 +20,9 @@ use serde::Serialize;
 pub const PACE: usize = 100;
 /// The longest STILLSUIT waits for a free slot before giving up.
 const MAX_WAIT: Duration = Duration::from_secs(20);
+/// How long a sent request is remembered for the status line, and how many of them at most per server.
+const REMEMBER: Duration = Duration::from_secs(10 * 60);
+const REMEMBER_MAX: usize = 20_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -28,12 +33,50 @@ pub struct EndpointLimit {
     pub remaining: Option<u64>,
     /// Unix seconds when the limit starts afresh.
     pub reset: Option<i64>,
+    /// Of the used up requests, how many somebody else made since STILLSUIT first asked under this limit: another tool
+    /// or window with the same login (the bot's own requests never count here).
+    pub others: u64,
+}
+
+/// What STILLSUIT asked one server in the last minutes, for the status line.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Usage {
+    /// Milliseconds since each request, oldest first; at most ten minutes back.
+    pub ages: Vec<u32>,
+    /// How many of them the server turned down (429).
+    pub refused: u32,
+    /// Requests per endpoint in the last minute, most first.
+    pub endpoints: Vec<(String, u32)>,
+    /// The limits the server told, the one closest to its end first.
+    pub limits: Vec<EndpointLimit>,
+    /// The most STILLSUIT sends a minute (official server only).
+    pub pace: Option<u32>,
+}
+
+struct Sent {
+    at: Instant,
+    endpoint: String,
+    refused: bool,
+}
+
+/// One endpoint's current limit window, to tell our requests from others'.
+struct Window {
+    reset: i64,
+    /// Used up, as the server said it at our first request of this window (that request included).
+    first_used: u64,
+    most_used: u64,
+    /// Our answers since then, without the first.
+    ours: u64,
 }
 
 #[derive(Default)]
 struct State {
     endpoints: HashMap<(String, String), EndpointLimit>,
     recent: HashMap<String, VecDeque<Instant>>,
+    /// By host and port, so two local servers stay apart.
+    sent: HashMap<String, VecDeque<Sent>>,
+    windows: HashMap<(String, String), Window>,
 }
 
 fn state() -> &'static Mutex<State> {
@@ -125,10 +168,74 @@ pub fn after(host: &str, endpoint: &str, limit: Option<u64>, remaining: Option<u
         limit: None,
         remaining: None,
         reset: None,
+        others: 0,
     });
     e.limit = limit.or(e.limit);
     e.remaining = if too_many { Some(0) } else { remaining };
     e.reset = reset.or(if too_many { Some(now_secs() + 60) } else { None }).or(e.reset);
+    if let (Some(limit), Some(remaining), Some(reset)) = (limit, remaining, reset) {
+        let used = limit.saturating_sub(remaining);
+        let key = (host.to_string(), endpoint.to_string());
+        let others = match st.windows.get_mut(&key) {
+            // The same window; its end may be told a second or two apart.
+            Some(w) if (w.reset - reset).abs() <= 5 => {
+                w.ours += 1;
+                w.most_used = w.most_used.max(used);
+                // Answers can come out of order: of an earlier one the server counted less than of the first.
+                w.first_used = w.first_used.min(used);
+                (w.most_used - w.first_used).saturating_sub(w.ours)
+            }
+            _ => {
+                st.windows.insert(key.clone(), Window { reset, first_used: used, most_used: used, ours: 0 });
+                0
+            }
+        };
+        if let Some(e) = st.endpoints.get_mut(&key) {
+            e.others = others;
+        }
+    }
+}
+
+/// Counts an answered (or failed) request to `server` (host and port).
+pub fn count(server: &str, endpoint: &str, refused: bool) {
+    let mut st = state().lock().unwrap();
+    let q = st.sent.entry(server.to_string()).or_default();
+    while q.len() >= REMEMBER_MAX || q.front().is_some_and(|s| s.at.elapsed() >= REMEMBER) {
+        q.pop_front();
+    }
+    q.push_back(Sent { at: Instant::now(), endpoint: endpoint.to_string(), refused });
+}
+
+/// Host and port of a server address.
+pub fn server_of(url: &reqwest::Url) -> String {
+    format!("{}:{}", url.host_str().unwrap_or_default(), url.port_or_known_default().unwrap_or_default())
+}
+
+/// What was asked the server at `base` lately. Asks nothing itself.
+pub fn usage(base: &str) -> Usage {
+    let Ok(url) = reqwest::Url::parse(base) else { return Usage::default() };
+    let host = url.host_str().unwrap_or_default();
+    let mut out = Usage { pace: is_official(host).then_some(PACE as u32), ..Usage::default() };
+    let st = state().lock().unwrap();
+    let mut per: HashMap<&str, u32> = HashMap::new();
+    for s in st.sent.get(&server_of(&url)).into_iter().flatten() {
+        let age = s.at.elapsed();
+        if age >= REMEMBER {
+            continue;
+        }
+        out.ages.push(age.as_millis() as u32);
+        out.refused += s.refused as u32;
+        if age < Duration::from_secs(60) {
+            *per.entry(&s.endpoint).or_default() += 1;
+        }
+    }
+    out.endpoints = per.into_iter().map(|(e, n)| (e.to_string(), n)).collect();
+    out.endpoints.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let now = now_secs();
+    out.limits = st.endpoints.values().filter(|e| e.host == host && e.reset.is_some_and(|r| r > now)).cloned().collect();
+    let left = |e: &EndpointLimit| e.remaining.unwrap_or(u64::MAX) as f64 / e.limit.unwrap_or(1).max(1) as f64;
+    out.limits.sort_by(|a, b| left(a).total_cmp(&left(b)).then_with(|| a.endpoint.cmp(&b.endpoint)));
+    out
 }
 
 /// What is known about the limits, and the requests to each official host in the last minute.
@@ -163,6 +270,46 @@ mod tests {
         after(host, "/api/y", None, None, None, true);
         assert!(before(host, "/api/y").await.is_err());
         assert!(snapshot().0.iter().any(|e| e.endpoint == "/api/y" && e.remaining == Some(0)));
+    }
+
+    #[test]
+    fn requests_of_others_show() {
+        let host = "others.example";
+        let end = now_secs() + 600;
+        let said = |remaining, reset| after(host, "/api/m", Some(60), Some(remaining), Some(reset), false);
+        let others = || snapshot().0.iter().find(|e| e.host == host).unwrap().others;
+        // 20 were used before our first request: not known by whom, so nobody is blamed.
+        said(39, end);
+        assert_eq!(others(), 0);
+        said(38, end);
+        said(37, end + 1);
+        assert_eq!(others(), 0, "all ours");
+        said(30, end);
+        assert_eq!(others(), 6, "one of these seven was ours");
+        // Two of ours at once, the later answer first.
+        said(28, end);
+        said(29, end);
+        assert_eq!(others(), 6);
+        said(59, end + 3600);
+        assert_eq!(others(), 0, "a new window");
+    }
+
+    #[test]
+    fn usage_per_server() {
+        for _ in 0..3 {
+            count("usage.example:21025", "/api/a", false);
+        }
+        count("usage.example:21025", "/api/b", true);
+        count("usage.example:21035", "/api/a", false);
+        after("usage.example", "/api/a", Some(100), Some(80), Some(now_secs() + 60), false);
+        after("usage.example", "/api/b", Some(10), Some(1), Some(now_secs() + 60), false);
+        let u = usage("http://usage.example:21025/");
+        assert_eq!((u.ages.len(), u.refused, u.pace), (4, 1, None));
+        assert_eq!(u.endpoints, vec![("/api/a".into(), 3), ("/api/b".into(), 1)]);
+        assert_eq!(u.limits[0].endpoint, "/api/b", "the closest to its end first");
+        assert_eq!(usage("http://usage.example:21035").ages.len(), 1);
+        assert_eq!(usage("https://screeps.com").pace, Some(PACE as u32));
+        assert_eq!(usage("not an address"), Usage::default());
     }
 
     #[test]

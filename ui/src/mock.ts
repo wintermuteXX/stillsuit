@@ -194,8 +194,23 @@ export function installMock() {
         case 'status':
           return {
             reachable: true, error: null, protocol: 14, users: 3, package_version: (args as { name: string }).name === 'mmo' ? null : mockServer.version, mods: ['screepsmod-auth', 'screepsmod-admin-utils'], tick_ms: 723.5,
-            user: { id: 'abc', username: 'stillsuit-test', cpu: 100, gcl_level: 3, gcl_progress: 0.42 }, login_error: null,
+            user: { id: 'abc', username: 'stillsuit-test', cpu: 100, cpu_shards: (args as { name: string }).name === 'mmo' ? { shard0: 20, shard3: 80 } : {}, gcl_level: 3, gcl_progress: 0.42, gcl_points: 8_970_000, gcl_missing: 5_090_000, gpl_level: 2, gpl_progress: 0.3, credits: 1_234_567 }, login_error: null,
           };
+        case 'request_usage': {
+          // The status every 10 seconds, and now and then the world map.
+          const ages: number[] = [];
+          const now = Date.now();
+          for (let t = Math.floor(now / 10_000) * 10_000; t > now - 600_000; t -= 10_000) {
+            ages.push(now - t, now - t, now - t);
+            if ((t / 10_000) % 7 === 0) ages.push(...Array(9).fill(now - t));
+          }
+          const mmo = (args as { name: string }).name === 'mmo';
+          const reset = Math.floor(now / 1000) + 1500;
+          return {
+            ages: ages.reverse(), refused: mmo ? 1 : 0, endpoints: [['/api/version', 6], ['/api/game/shards/info', 6], ['/api/auth/me', 6], ['/api/game/map-stats', 4]], pace: mmo ? 100 : null,
+            limits: mmo ? [{ host: 'screeps.com', endpoint: '/api/game/map-stats', limit: 60, remaining: 9, reset, others: 12 }, { host: 'screeps.com', endpoint: '/api/game/room-terrain', limit: 360, remaining: 341, reset, others: 0 }] : [],
+          };
+        }
         case 'server_latest':
           return { server: '4.3.4', server_engine: '4.3.4', engine: '4.4.3' };
         case 'server_update': {

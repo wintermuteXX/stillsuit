@@ -44,15 +44,16 @@ impl Api {
     /// the MMO. Every request to a server goes through here.
     async fn braked(req: reqwest::RequestBuilder, url: &str) -> Result<reqwest::Response> {
         let http_err = |e: reqwest::Error| Error::Http { url: url.into(), message: short_error(&e) };
-        let (host, endpoint) = match reqwest::Url::parse(url) {
-            Ok(u) => (u.host_str().unwrap_or_default().to_string(), ratelimit::endpoint_of(u.path())),
-            Err(_) => (String::new(), String::new()),
+        let (host, server, endpoint) = match reqwest::Url::parse(url) {
+            Ok(u) => (u.host_str().unwrap_or_default().to_string(), ratelimit::server_of(&u), ratelimit::endpoint_of(u.path())),
+            Err(_) => Default::default(),
         };
         ratelimit::before(&host, &endpoint).await.map_err(Error::Api)?;
-        let res = req.send().await.map_err(http_err)?;
-        let status = res.status();
+        let sent = req.send().await;
+        let too_many = sent.as_ref().is_ok_and(|r| r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS);
+        ratelimit::count(&server, &endpoint, too_many);
+        let res = sent.map_err(http_err)?;
         let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(|v| v.trim().to_string());
-        let too_many = status == reqwest::StatusCode::TOO_MANY_REQUESTS;
         ratelimit::after(
             &host,
             &endpoint,
