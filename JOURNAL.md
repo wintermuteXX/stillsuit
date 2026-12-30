@@ -3326,3 +3326,4 @@ The ten problems only found by reading are fixed, and the refactoring list is do
 - Left as is: signing in holds the lock on all sessions, so one slow server delays the others.
 - After the push, Clippy failed on GitHub only: it runs the newest stable Rust (1.101), which has a new rule against
   `for n in 0..`; here it is 1.97.1. The one place, a made-up server in a room view test, is a plain `loop` now.
+- Control, Local server: the note on the engine's own version numbers is a tooltip of the version line (dotted underline).

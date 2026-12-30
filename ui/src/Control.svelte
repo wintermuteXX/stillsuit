@@ -147,6 +147,9 @@
   // The engine (@screeps/engine) has its own versions; one newer than the newest server release has is no update yet.
   let serverEngine = $state<string | null>(null);
   let engineAhead = $state<string | null>(null);
+  const engineNote = $derived(
+    `The game engine has its own version numbers: engine ${engineAhead} is published, but no server release has it yet (${latest} comes with engine ${serverEngine}). An update brings it once a server release does.`,
+  );
   let latestError = $state('');
   async function checkLatest(force = false) {
     latestError = '';
@@ -250,12 +253,10 @@
             {/if}
           </div>
           <p class="small muted version-line">
-            {#if status?.package_version}Version {status.package_version}{:else if status?.reachable}Version not reported{:else}Version shown while it runs{/if}{#if latest}{` · newest ${latest}`}{/if}
+            <span class:hint={engineAhead} title={engineAhead ? engineNote : undefined}>{#if status?.package_version}Version {status.package_version}{:else if status?.reachable}Version not reported{:else}Version shown while it runs{/if}{#if latest}{` · newest ${latest}`}{/if}</span>
             {#if outdated}<span class="warn"> · update available</span>{:else if latest && status?.package_version}<span class="ok"> · up to date</span>{/if}
             <button class="link" onclick={() => checkLatest(true)} title="Ask npm for the newest release now">check</button>
           </p>
-          {#if engineAhead}<p class="small muted">The game engine has its own version numbers: engine {engineAhead} is published, but no server
-            release has it yet ({latest} comes with engine {serverEngine}). An update brings it once a server release does.</p>{/if}
           {#if latestError}<p class="small fail">Could not check: {latestError}</p>{/if}
           {#if !current.managed}<p class="small muted">Your own compose file: update it there (in the launcher: <code>screeps-launcher upgrade</code>).</p>{/if}
           {#if updateLog.length}
@@ -299,6 +300,7 @@
   .warn { color: var(--warn); }
   .ok { color: var(--ok); }
   .small { font-size: 12px; }
+  .version-line .hint { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
   .version-line { margin: 6px 0 0; }
   .link { background: none; border: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
   .update-log { max-height: 220px; overflow: auto; margin: 4px 0 0; padding: 6px 8px; font: 11px/1.35 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-word; }

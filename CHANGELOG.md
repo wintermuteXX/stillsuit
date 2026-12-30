@@ -14,6 +14,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   stay well within the server's limit.
 - The diary notes when a server stops answering and when it is back.
 - Adding a profile under a name that exists already is refused; before, it replaced the other profile.
+- Control: the note that a newer game engine is not in a server release yet shows when you point at the version, no
+  longer all the time.
 
 ### Fixed
 
