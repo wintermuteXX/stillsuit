@@ -1,0 +1,152 @@
+// The pictures of the world map: terrain (the server's, or drawn tile by tile close up) and the players' badges. Loaded
+// when first needed and kept.
+import * as terrain from './terrain';
+
+const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/' : 'srv://localhost/';
+const PIC = `${SRV}map/`;
+/** No srv scheme in the browser mock. */
+export const BADGES = !(import.meta.env.DEV && location.search.includes('mock'));
+/** The most pixels kept in drawn rooms (about 4 bytes each). */
+const DETAIL_BUDGET = 24_000_000;
+
+export type MapPictures = ReturnType<typeof mapPictures>;
+
+/**
+ * `where`: whose map it is. `redraw`: called when a picture came. `counted`: told of every picture asked for, for the
+ * messages over the map.
+ */
+export function mapPictures(
+  where: () => { profile: string; shard: string | null },
+  redraw: () => void,
+  counted: (what: 'terrain' | 'badges', img: HTMLImageElement) => void,
+) {
+  const keyOf = (room: string) => `${where().profile}|${where().shard ?? ''}|${room}`;
+  /** Resets so far; in the addresses, so the web engine does not give its own copies. */
+  let resets = 0;
+  const again = () => (resets ? `?reset=${resets}` : '');
+  const terrainUrl = (room: string) => {
+    const { profile, shard } = where();
+    return `${shard ? `${PIC}${profile}/${shard}` : `${SRV}lmap/${profile}`}/${room}.png${again()}`;
+  };
+  const pics = new Map<string, HTMLImageElement | 'failed'>();
+  // The MMO has official pictures per shard; other servers draw them from their own terrain (lmap).
+  function pic(room: string): HTMLImageElement | null {
+    if (!where().profile || !BADGES) return null;
+    const key = keyOf(room);
+    const p = pics.get(key);
+    if (p === 'failed') return null;
+    if (p) return p.complete && p.naturalWidth ? p : null;
+    const img = new Image();
+    img.onload = () => redraw();
+    img.onerror = () => pics.set(key, 'failed');
+    counted('terrain', img);
+    img.src = terrainUrl(room);
+    pics.set(key, img);
+    return null;
+  }
+
+  // Terrain per tile, read back from the picture once (a picture loaded for reading: crossOrigin, so the canvas may
+  // read it; the picture on the map is left as it is). The mock has no pictures: made-up terrain there.
+  const grids = new Map<string, Uint8Array | 'loading' | 'failed'>();
+  function grid(room: string): Uint8Array | null {
+    if (!where().profile) return null;
+    const key = keyOf(room);
+    const g = grids.get(key);
+    if (g instanceof Uint8Array) return g;
+    if (g) return null;
+    if (!BADGES) {
+      const d = terrain.demo(room);
+      grids.set(key, d);
+      return d;
+    }
+    grids.set(key, 'loading');
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 150;
+        const x = c.getContext('2d', { willReadFrequently: true })!;
+        x.drawImage(img, 0, 0, 150, 150);
+        grids.set(key, terrain.decode(x.getImageData(0, 0, 150, 150).data));
+        redraw();
+      } catch {
+        grids.set(key, 'failed');
+      }
+    };
+    img.onerror = () => grids.set(key, 'failed');
+    img.src = terrainUrl(room);
+    return null;
+  }
+  /** Rooms drawn at a scale, newest last; the oldest go when they hold more than DETAIL_BUDGET pixels. */
+  const painted = new Map<string, HTMLCanvasElement>();
+  let paintedPx = 0;
+  /** Rooms still to be drawn in this frame; the rest wait for the next ones (the picture stands in meanwhile). */
+  let paintBudget = 0;
+  let paintMore = 0;
+  function paintedRoom(room: string, tiles: Uint8Array, t: number): HTMLCanvasElement | null {
+    const key = `${keyOf(room)}|${t}`;
+    let c = painted.get(key);
+    if (c) {
+      painted.delete(key);
+      painted.set(key, c);
+      return c;
+    }
+    if (paintBudget <= 0) {
+      if (!paintMore) paintMore = requestAnimationFrame(() => { paintMore = 0; redraw(); });
+      return null;
+    }
+    paintBudget--;
+    c = terrain.paint(tiles, t);
+    painted.set(key, c);
+    paintedPx += c.width * c.height;
+    for (const [k, old] of painted) {
+      if (paintedPx <= DETAIL_BUDGET || k === key) break;
+      painted.delete(k);
+      paintedPx -= old.width * old.height;
+    }
+    return c;
+  }
+
+  // Player badges from the server (through the srv scheme), loaded when first needed and kept.
+  const badgePics = new Map<string, HTMLImageElement | 'failed'>();
+  const badgeUrl = (user: string) => `${SRV}badge/${where().profile}/${encodeURIComponent(user)}.svg${again()}`;
+  function badge(user: string): HTMLImageElement | null {
+    if (!where().profile || !BADGES) return null;
+    const p = badgePics.get(user);
+    if (p === 'failed') return null;
+    if (p) return p.complete && p.naturalWidth ? p : null;
+    const img = new Image();
+    img.onload = () => redraw();
+    img.onerror = () => badgePics.set(user, 'failed');
+    counted('badges', img);
+    img.src = badgeUrl(user);
+    badgePics.set(user, img);
+    return null;
+  }
+
+  return {
+    terrain: pic,
+    /** The room drawn tile by tile with `t` pixels per tile; none until its terrain is read (and it is its turn). */
+    close: (room: string, t: number) => {
+      const tiles = grid(room);
+      return tiles ? paintedRoom(room, tiles, t) : null;
+    },
+    badge,
+    badgeUrl,
+    /** Before each drawing: this many rooms may be drawn tile by tile in it. */
+    newFrame: () => {
+      paintBudget = 8;
+    },
+    /** Everything goes and is asked for again. */
+    reset: () => {
+      resets++;
+      pics.clear();
+      grids.clear();
+      painted.clear();
+      paintedPx = 0;
+      badgePics.clear();
+    },
+    stop: () => cancelAnimationFrame(paintMore),
+  };
+}

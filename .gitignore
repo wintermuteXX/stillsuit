@@ -3,3 +3,5 @@ node_modules/
 ui/dist/
 src-tauri/gen/
 ui/src/generated/
+# What is left of the first prototype on some machines (its code is in the git history).
+/prototype/

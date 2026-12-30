@@ -66,7 +66,10 @@ impl Recorder {
     /// One CPU message of the live connection (about one a tick, per shard on the MMO); stored as the average of
     /// each minute, per shard when the message names one.
     pub fn cpu(&self, profile: &str, shard: Option<&str>, cpu: f64, memory: u64) {
-        let t = now();
+        self.cpu_at(now(), profile, shard, cpu, memory);
+    }
+
+    fn cpu_at(&self, t: i64, profile: &str, shard: Option<&str>, cpu: f64, memory: u64) {
         let minute = t - t.rem_euclid(60);
         self.with(profile, |r| {
             let m = r.minutes.entry(shard.map(|s| format!("@{s}")).unwrap_or_default()).or_default();
@@ -126,5 +129,31 @@ pub async fn sample_slow(recorder: &Recorder, profile: &str, session: &stillsuit
                 recorder.add(profile, &metric(name, e.shard.as_deref()), v);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cpu_is_kept_as_the_average_of_a_minute() {
+        let _dirs = crate::test_dirs();
+        let r = Recorder::default();
+        let t = now();
+        let start = t - t.rem_euclid(60) - 120;
+        for (s, cpu) in [(1, 10.0), (30, 20.0), (59, 60.0), (61, 5.0)] {
+            r.cpu_at(start + s, "p", None, cpu, 2048);
+        }
+        // The other shard has a minute of its own.
+        r.cpu_at(start + 1, "p", Some("shard3"), 7.0, 1024);
+        r.cpu_at(start + 62, "p", Some("shard3"), 9.0, 1024);
+        let got = r.since("p", &["cpu".into(), "memory".into(), "cpu@shard3".into()], start);
+        assert_eq!(got["cpu"], [(start + 30, 30.0)], "the running minute is not there yet");
+        assert_eq!(got["memory"], [(start + 30, 2.0)]);
+        assert_eq!(got["cpu@shard3"], [(start + 30, 7.0)]);
+        // Written on quit, read by the next start.
+        r.flush();
+        assert_eq!(Recorder::default().since("p", &["cpu".into()], start)["cpu"], [(start + 30, 30.0)]);
     }
 }

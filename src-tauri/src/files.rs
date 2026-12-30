@@ -135,3 +135,18 @@ pub async fn commands_import(app: AppHandle) -> CmdResult<Option<CommandsImporte
     console_cmds::save(&own).map_err(err)?;
     Ok(Some(CommandsImported { added, replaced, own }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picked_file_has_a_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("x.json");
+        std::fs::write(&f, "12345").unwrap();
+        assert_eq!(read_limited(&f, 5, "settings file").unwrap(), "12345");
+        assert!(read_limited(&f, 4, "settings file").unwrap_err().contains("too large to be a settings file"));
+        assert!(read_settings(&f).is_err(), "not a settings file");
+    }
+}

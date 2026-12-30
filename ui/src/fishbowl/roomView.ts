@@ -1,4 +1,4 @@
-import { commands as ipc, type FishbowlStatus_Serialize, type Preset, type RoomAction } from '../bindings';
+import { commands as ipc, type FishbowlStatus_Serialize, type Preset } from '../bindings';
 // The room view: shows the room the Rust chooser picks, with @screeps/renderer. Mounted twice in the app: in the
 // Control tab (embedded) and as the full room view window (`fishbowl.html`, standalone). Both follow the same
 // chooser in Rust, so they show the same room.
@@ -11,20 +11,21 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import './roomView.css';
 import { drawVisuals, parseVisuals } from './visuals';
-import { cardsAt, groupStore, n, resourceName, FLAG_COLORS, type Card, type Held } from './objectInfo';
+import { cardsAt } from './objectInfo';
+import { cardHtml } from './cards';
+import { frameTimes } from './frames';
+import { esc, patchText, shape } from './html';
+import { rampartOverlays } from './ramparts';
+import { colourUsers, terrainObjects } from './roomData';
+import { MARKUP } from './roomMarkup';
+import { tileMemory } from './tileMemory';
+import { tileTools } from './tileTools';
+import type { MapCell, RoomChange, RoomUpdate, Tile } from './types';
 import type { Texts } from './personality';
 import { withoutEval } from './noEval';
 
-type Obj = { _id: string; type: string; x: number; y: number; room: string; [k: string]: unknown };
-type Users = Record<string, { _id?: string; username?: string; color?: string; [k: string]: unknown }>;
-type RoomUpdate = { room: string; objects: Obj[]; users: Users; game_time: number | null; run_start?: number | null; visual?: string };
-type RoomChange = { profile: string; room: string; reason: string };
 /** What the fishbowl shows (generated from the Rust side). */
 type Status = FishbowlStatus_Serialize;
-type MapCell = {
-  room: string; exists: boolean | null; owner: string | null; level: number | null; own: boolean;
-  current: boolean; pinned: boolean; excluded: boolean; bookmarked: boolean; score: number;
-};
 
 const w = window as any;
 const GameRenderer = w.GameRenderer;
@@ -52,67 +53,6 @@ const BADGE_URL =
   // The demo data in a plain browser (?mock) has no srv:// scheme: every player gets the demo badge.
   import.meta.env.DEV && location.search.includes('mock') ? '/src/fishbowl/demoBadge.svg'
   : navigator.userAgent.includes('Windows') ? 'http://srv.localhost/badge/%1.svg' : 'srv://localhost/badge/%1.svg';
-
-
-const MARKUP = `
-  <div class="rv-stage" data-rv="stage"></div>
-  <div class="rv-veil" data-rv="veil"></div>
-  <button class="edge" data-rv="edge-north" aria-label="Room to the north">▲</button>
-  <button class="edge" data-rv="edge-east" aria-label="Room to the east">▶</button>
-  <button class="edge" data-rv="edge-south" aria-label="Room to the south">▼</button>
-  <button class="edge" data-rv="edge-west" aria-label="Room to the west">◀</button>
-  <div class="hud" data-rv="hud">
-    <div class="room">
-      <span class="rv-shard" data-rv="shard" hidden><i data-rv="shard-dot"></i><span data-rv="shard-name"></span></span>
-      <form data-rv="goto"><input data-rv="room" aria-label="Room name" spellcheck="false" autocomplete="off" /></form>
-      <span data-rv="lockmark" hidden title="Locked">🔒</span>
-      <button data-rv="gobtn" class="icon" title="Jump to a room: type its name (G)" aria-label="Jump to a room">➜</button>
-      <button data-rv="bookmark" class="icon" title="Bookmark this room (B)" aria-pressed="false">☆</button>
-      <span class="spacer"></span>
-      <button data-rv="full" class="icon-btn" title="Fullscreen (F)">⛶</button>
-      <button data-rv="home" class="home" title="Back to the STILLSUIT window (S)">STILLSUIT</button>
-    </div>
-    <div data-rv="reason" class="muted reason"></div>
-    <div data-rv="ticks" class="ticks" title="A test plays on this server: its own ticks, as in its log and the highscores, and the server's game tick (Game.time), which goes on from run to run" hidden></div>
-    <div class="grp">
-      <div class="glabel">Fishbowl</div>
-      <div class="controls">
-        <button data-rv="autopilot" class="switch" role="switch" aria-checked="true" title="Fishbowl: pick rooms by itself (A)"><i></i><span>On</span></button>
-        <select data-rv="preset" class="preset" aria-label="What the fishbowl looks for" title="What the fishbowl looks for (Settings → Rooms has the details)">
-          <option value="balanced">balanced</option><option value="combat">combat</option><option value="empire">empire</option>
-          <option value="growth">growth</option><option value="tour">tour</option><option value="custom">custom</option>
-        </select>
-      </div>
-    </div>
-    <div class="grp">
-      <div class="glabel">Navigation</div>
-      <div class="controls">
-        <select data-rv="picker" class="picker" aria-label="Jump to a room"></select>
-        <button data-rv="mapbtn" title="Map (M)" aria-pressed="false">Map</button>
-        <button data-rv="lock" title="Stay in this room (L)" aria-pressed="false">Lock</button>
-      </div>
-    </div>
-    <div class="grp">
-      <div class="glabel">View</div>
-      <div class="controls">
-        <span class="zoom" role="group" aria-label="Zoom">
-          <button data-rv="zoomout" title="Zoom out (-)" aria-label="Zoom out">−</button>
-          <button data-rv="zoomfit" title="Show the whole room (0)">1×</button>
-          <button data-rv="zoomin" title="Zoom in (+, or the mouse wheel; drag to move)" aria-label="Zoom in">+</button>
-        </span>
-        <button data-rv="visbtn" title="Your bot's RoomVisuals (V)" aria-pressed="true">Visuals</button>
-        <button data-rv="biobtn" title="Creep personalities on the creep and tombstone cards (P)" aria-pressed="true">Bios</button>
-        <button data-rv="debugbtn" title="Frame rate (D)" aria-pressed="false">fps</button>
-      </div>
-    </div>
-    <div class="map" data-rv="map" hidden></div>
-    <div class="debug" data-rv="debug" hidden></div>
-    <div class="error" data-rv="error"></div>
-  </div>
-  <canvas class="rv-visuals" data-rv="visuals"></canvas>
-  <div class="tile-mark" data-rv="mark" hidden></div>
-  <aside class="info rv-info" data-rv="info" hidden aria-live="polite"></aside>
-  <div class="toast rv-toast" data-rv="toast" role="status" hidden></div>`;
 
 export type RoomViewOptions = {
   /** In the Control tab: sized by its box, keys only while it has focus, ⛶ opens the room view window. */
@@ -157,8 +97,6 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   const memEl = document.createElement('div');
   memEl.className = 'rv-memory';
   infoEl.append(bodyEl, actionsEl, memEl);
-  /** Per profile: the object kinds that have memory paths (asked again on each tile click). */
-  const memKinds = new Map<string, string[]>();
   if (embedded) {
     root.tabIndex = 0;
     const full = root.querySelector('[data-rv="full"]')!;
@@ -179,57 +117,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   const showError = (e: unknown) => ($('error').textContent = String(e instanceof Error ? e.message : e));
   if (!embedded) on(window, 'unhandledrejection', (e) => showError(e.reason));
 
-  // ---- frame timing ----
-  const frames: number[] = [];
-  let lastFrame = performance.now();
-  let worstSince: { since: number; worst: number } | null = null;
-  function onFrame(now: number) {
-    if (!alive) return;
-    const dt = now - lastFrame;
-    lastFrame = now;
-    frames.push(dt);
-    if (frames.length > 240) frames.shift();
-    if (worstSince) worstSince.worst = Math.max(worstSince.worst, dt);
-    requestAnimationFrame(onFrame);
-  }
-  requestAnimationFrame(onFrame);
-  const fps = () => {
-    const s = [...frames].sort((a, b) => a - b);
-    const mean = s.reduce((a, b) => a + b, 0) / (s.length || 1);
-    return { fps: +(1000 / mean).toFixed(1), p95: +(s[Math.floor(s.length * 0.95)] ?? 0).toFixed(1) };
-  };
-
-  // ---- helpers ----
-  function terrainObjects(room: string, encoded: string) {
-    const out: { type: string; room: string; x: number; y: number }[] = [];
-    for (let i = 0; i < 2500; i++) {
-      const v = encoded.charCodeAt(i) - 48;
-      const x = i % 50;
-      const y = (i / 50) | 0;
-      if (v & 1) out.push({ type: 'wall', room, x, y });
-      else if (v & 2) out.push({ type: 'swamp', room, x, y });
-    }
-    return out;
-  }
-
-  // The server sends no player colours; the renderer needs one per user for ramparts.
-  function colourUsers(users: Users): Users {
-    for (const u of Object.values(users)) {
-      if (u.color || !u.username) continue;
-      let h = 0;
-      for (const c of u.username) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-      u.color = hsl(h % 360, 0.7, 0.55);
-    }
-    return users;
-  }
-  function hsl(h: number, s: number, l: number) {
-    const f = (n: number) => {
-      const k = (n + h / 30) % 12;
-      const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-      return Math.round(c * 255).toString(16).padStart(2, '0');
-    };
-    return `#${f(0)}${f(8)}${f(4)}`;
-  }
+  const frames = frameTimes(() => alive);
+  const fps = frames.fps;
 
   // ---- renderer ----
   // The renderer reads this on every update, so `player` can be filled in once the chooser reports it.
@@ -407,40 +296,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     onVisible = null;
   }
 
-  // The renderer draws each player's (non-public) ramparts as one overlay sprite, cached on the stage per player. A
-  // changed overlay is built hidden and shown once its picture has loaded; only then is the one before destroyed.
-  // When the new one is destroyed first (a room change, the next change, or the terrain update), the one before is
-  // never destroyed and stays on screen: ramparts of rooms shown earlier sat in rock (W5N8, 2026-11-30; again
-  // 2026-12-07, because clearing the cache alone missed those). So overlays are found on the stage itself.
-  function rampartCache() {
-    return renderer?.app?.stage?.terrainObjects?.rampartsObjects as Record<string, { sprite: any; md5: string }> | undefined;
-  }
-  /** Rampart overlays on the stage: the renderer's SVG sprites on its effects layer. */
-  function rampartSprites(): any[] {
-    const effects = renderer?.world?.layers?.effects;
-    const stage = renderer?.app?.stage;
-    if (!effects || !stage) return [];
-    return stage.children.filter((c: any) => c._generatedSvgTexture && c.parentLayer === effects && !c.destroyed);
-  }
-  function destroySprite(c: any) {
-    try {
-      c.destroy(true);
-    } catch {}
-  }
-  /** On a room change: every overlay goes, and the cache with it. */
-  function clearRampartOverlays() {
-    const cache = rampartCache();
-    for (const c of rampartSprites()) destroySprite(c);
-    if (!cache) return;
-    for (const id of Object.keys(cache)) delete cache[id];
-  }
-  /** After an update: overlays no player's cache points at are left-overs; once no new overlay is still loading
-   *  (it shows only then), they go. */
-  function dropStaleRamparts() {
-    const current = new Set(Object.values(rampartCache() ?? {}).map((r) => r.sprite).filter(Boolean));
-    if ([...current].some((c: any) => !c.visible)) return;
-    for (const c of rampartSprites()) if (!current.has(c)) destroySprite(c);
-  }
+  const ramparts = rampartOverlays(() => renderer);
 
   /** Why a room is shown, without the bare creep count (it says little). */
   function plainReason(reason: string) {
@@ -474,7 +330,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     showTicks(null);
     select(null);
     renderer.erase();
-    clearRampartOverlays();
+    ramparts.clear();
     renderer.setTerrain(terrainObjects(room, terrain));
     firstStateTimer = setTimeout(reveal, FIRST_STATE_TIMEOUT);
     refreshPicker();
@@ -495,7 +351,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const tick = waitingFirst ? 0 : Math.min(1.5, (now - lastStateAt) / 1000);
     lastStateAt = now;
     renderer.applyState({ objects: s.objects, users: colourUsers(s.users), gameTime: s.game_time ?? undefined }, tick);
-    dropStaleRamparts();
+    ramparts.dropStale();
     if (waitingFirst) requestAnimationFrame(() => requestAnimationFrame(reveal));
     lastState = s;
     if (selected?.follow) {
@@ -609,13 +465,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   let selected: { x: number; y: number; follow?: string } | null = null;
   // The fishbowl's state (asked by refreshPicker); declared here, as the tile panel and the context read it too.
   let st: Status | null = null;
-  const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-  const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
   let lastInfoHtml = '';
-  const shape = (h: string) => h.replace(/>[^<]*</g, '><');
-  const PART_COLORS: Record<string, string> = { move: '#a9b7c6', work: '#ffe56d', carry: '#777', attack: '#f93842',
-    ranged_attack: '#5d80b2', heal: '#65fd62', tough: '#fff', claim: '#b99cfb' };
-
   // The body as boxes with counts ("work 3"), or as the official client draws it: a circle per part in its colour, a
   // boosted part with a thick ring, a destroyed one (0 hits) hollow. The choice is kept.
   let bodyCircles = (() => {
@@ -634,44 +484,6 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     showInfo();
   }
 
-  function cardHtml(c: Card) {
-    const color = (part: string) => PART_COLORS[part] ?? '#888';
-    const name = (part: string) => part.replace('_', ' ');
-    const switcher = `<button class="bodystyle" data-bodystyle title="${bodyCircles ? 'Show the parts as boxes with counts' : 'Show every part as a circle, like the official client'}" aria-label="Switch how the body is shown">${bodyCircles ? '▭' : '●'}</button>`;
-    const body = !c.body?.length
-      ? ''
-      : bodyCircles && c.parts?.length
-        ? `<div class="body circles">${c.parts
-            .map((p) => `<span class="dot${p.boost ? ' boosted' : ''}${p.hits <= 0 ? ' gone' : ''}" style="--c:${color(p.part)}" title="${esc(name(p.part))}${p.boost ? `, boosted (${esc(p.boost)})` : ''}${p.hits < 100 ? `, ${p.hits} hits` : ''}"></span>`)
-            .join('')}${switcher}</div>`
-        : `<div class="body">${c.body
-            .map((b) => `<span class="part${b.boosted ? ' boosted' : ''}" style="border-color:${color(b.part)}" title="${esc(name(b.part))}${b.boosted ? `, ${b.boosted} boosted` : ''}">${esc(b.part.replace('_attack', ''))} <b>${b.count}</b>${b.boosted ? ` <span class="star">★${b.boosted}</span>` : ''}</span>`)
-            .join('')}${switcher}</div>`;
-    const rows = (r: [string, string][]) => r.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === 'ID' ? ' class="id" title="Click to copy"' : ''}>${esc(v)}</dd>`).join('');
-    // The game's resource icons (as in the client); the full name shows on hover, the code if an icon is missing.
-    // A few resources: a small table with names. Many: groups in the game's order, three aligned columns each.
-    const icon = (h: Held) => `<img src="${ICONS}${encodeURIComponent(h.res)}.png" alt="${esc(h.res)}" />`;
-    let store = '';
-    if (c.store?.length && c.store.length <= 3) {
-      store = `<table class="store-list">${groupStore(c.store)
-        .flatMap((g) => g.items)
-        .map((h) => `<tr><td>${icon(h)}</td><td>${esc(resourceName(h.res))}</td><td class="num">${esc(n(h.amount))}</td></tr>`)
-        .join('')}</table>`;
-    } else if (c.store?.length) {
-      store = groupStore(c.store)
-        .map(
-          (g) => `<div class="store-group"><div class="store-label">${esc(g.label)}</div><div class="store-grid">${g.items
-            .map((h) => `<span class="res" data-name="${esc(resourceName(h.res))}">${icon(h)}<span class="num">${esc(n(h.amount))}</span></span>`)
-            .join('')}</div></div>`,
-        )
-        .join('');
-    }
-    const character = c.bio ? `<p class="bio">${esc(c.bio.line)}${c.bio.says ? ` <q>${esc(c.bio.says.replace(/^"|"$/g, ''))}</q>` : ''}</p>` : '';
-    return `<section class="card"><h4>${esc(c.title)}${c.kind ? ` <small>${esc(c.kind)}</small>` : ''}</h4>${character}
-      <dl>${rows(c.rows)}</dl>${store}${body}
-      ${c.more.length ? `<details><summary>More</summary><dl>${rows(c.more)}</dl></details>` : ''}</section>`;
-  }
-
   function showInfo() {
     const info = infoEl;
     if (!selected) {
@@ -684,7 +496,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const ground = v & 1 ? 'wall' : v & 2 ? 'swamp' : 'plain';
     const cards = lastState ? cardsAt(lastState.objects as any, lastState.users as any, lastState.game_time, x, y, showBios ? { texts: botTexts } : null) : [];
     const html = `<header><b>${esc(shown)} · ${x}, ${y}</b><span class="muted">${ground}</span><button class="close" title="Close (Esc)" aria-label="Close">×</button></header>
-      ${cards.length ? cards.map(cardHtml).join('') : '<p class="muted">Nothing here.</p>'}`;
+      ${cards.length ? cards.map((c) => cardHtml(c, bodyCircles)).join('') : '<p class="muted">Nothing here.</p>'}`;
     if (html !== lastInfoHtml) {
       // Every tick brings new numbers. If only text changed, patch the text, so the elements (and a hover tooltip
       // or an open "More") stay; otherwise rebuild the panel.
@@ -699,31 +511,13 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
       }
       lastInfoHtml = html;
     }
-    renderActions();
-    renderMemory();
+    tools.render();
+    memory.render();
     const opening = info.hidden;
     info.hidden = false;
     // Docked in the sidebar it may be below the fold: bring it into view when it opens.
     if (opening && opts.infoHost) requestAnimationFrame(() => info.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
     placeMark();
-  }
-
-  function patchText(target: HTMLElement, html: string): boolean {
-    const t = document.createElement('template');
-    t.innerHTML = html;
-    const texts = (root: Node) => {
-      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      const out: Text[] = [];
-      while (w.nextNode()) out.push(w.currentNode as Text);
-      return out;
-    };
-    const have = texts(target);
-    const want = texts(t.content);
-    if (have.length !== want.length) return false;
-    have.forEach((node, i) => {
-      if (node.nodeValue !== want[i].nodeValue) node.nodeValue = want[i].nodeValue;
-    });
-    return true;
   }
 
   // The frame around the selected tile, over the canvas (which is square and centred in the stage).
@@ -765,10 +559,9 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const creep = tile && (lastState?.objects as { _id?: string; type?: string; x?: number; y?: number }[] | undefined)
       ?.find((o) => (o.type === 'creep' || o.type === 'powerCreep') && o.x === tile.x && o.y === tile.y);
     selected = tile && { x: tile.x, y: tile.y, ...(creep?._id ? { follow: creep._id } : {}) };
-    memKinds.clear(); // the settings or the bot may have named new paths
+    memory.forgetKinds(); // the settings or the bot may have named new paths
     lastInfoHtml = '';
-    form = null;
-    actionsKey = '';
+    tools.reset();
     showInfo();
     reportContext();
   }
@@ -786,283 +579,14 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     opts.onContext({ room: shown, shard: st?.shard ?? null, player, tile: selected ? { x: selected.x, y: selected.y } : null, objects: objs });
   }
 
-  // ---- acting on the tile by hand (needs a login): flags, construction sites, safe mode, unclaim, destroy, kill,
-  // the first spawn. Each asks first; the dangerous ones need the room name typed. Intents act in the next tick.
-  type Form =
-    | { kind: 'flag'; name: string }
-    | { kind: 'recolour'; name: string; color: number; secondary: number }
-    | { kind: 'build' }
-    | { kind: 'spawn' }
-    | { kind: 'confirm'; action: Record<string, unknown>; text: string; typed?: string };
-  let form: Form | null = null;
-  let actionsKey = '';
-  let busyAct = false;
-  const worldStatus = new Map<string, string>();
-  const BUILD = ['road', 'container', 'extension', 'spawn', 'tower', 'storage', 'link', 'rampart', 'constructedWall', 'extractor', 'lab', 'terminal', 'factory', 'observer', 'powerSpawn', 'nuker'];
-  const CAN_DESTROY = new Set([...BUILD, 'spawn']);
-  const words = (t: string) => t.replace(/([A-Z])/g, ' $1').toLowerCase();
-
+  /** Whose room the panel acts on (none without a player: nothing to do by hand then). */
   function actor() {
     if (!st?.profile || !st.player || !shown) return null;
     return { profile: st.profile, shard: st.shard ?? null, player: st.player, room: shown };
   }
-  function wsKey(a: { profile: string; shard: string | null }) {
-    return `${a.profile}|${a.shard ?? ''}`;
-  }
-  // "empty": the player has no spawn yet and may place one.
-  function knowStatus(a: { profile: string; shard: string | null }) {
-    const k = wsKey(a);
-    if (worldStatus.has(k)) return;
-    worldStatus.set(k, '');
-    ipc.worldStatus(a.profile, a.shard).then((v) => {
-      worldStatus.set(k, v);
-      actionsKey = '';
-      renderActions();
-    }, () => {});
-  }
-
-  type Btn = { act: string; label: string; danger?: boolean; data?: Record<string, string> };
-  function available(): Btn[] {
-    const a = actor();
-    if (!a || !selected || !lastState) return [];
-    knowStatus(a);
-    const objs = lastState.objects as Obj[];
-    const here = objs.filter((o) => o.x === selected!.x && o.y === selected!.y);
-    const ctrl = objs.find((o) => o.type === 'controller') as Obj & { user?: string; safeMode?: number; safeModeAvailable?: number; safeModeCooldown?: number } | undefined;
-    const mine = ctrl?.user === a.player;
-    const others = !!ctrl?.user && !mine;
-    const out: Btn[] = [{ act: 'flag', label: 'Flag here' }];
-    const inner = selected.x > 0 && selected.y > 0 && selected.x < 49 && selected.y < 49;
-    if (inner && !others) out.push({ act: 'build', label: 'Build here' });
-    if (inner && ctrl && !ctrl.user && worldStatus.get(wsKey(a)) === 'empty') out.push({ act: 'spawn', label: 'Place your first spawn here' });
-    const t = lastState.game_time ?? 0;
-    for (const o of here) {
-      const id = String(o._id);
-      if (o.type === 'flag') {
-        out.push({ act: 'recolour', label: `Colours of ${o.name}`, data: { name: String(o.name), color: String(o.color), secondary: String(o.secondaryColor) } });
-        out.push({ act: 'remove_flag', label: `Remove ${o.name}`, data: { name: String(o.name) } });
-      } else if (o.type === 'constructionSite' && (o.user === a.player || mine)) {
-        out.push({ act: 'remove_site', label: `Remove the ${words(String(o.structureType ?? 'site'))} site`, data: { id } });
-      } else if (o.type === 'creep' && o.user === a.player) {
-        out.push({ act: 'suicide', label: `Kill ${o.name ?? 'creep'}`, danger: true, data: { id, name: String(o.name ?? 'the creep') } });
-      } else if (o.type === 'controller' && mine) {
-        const c = o as typeof ctrl & Obj;
-        if (!(c!.safeMode && c!.safeMode > t) && (c!.safeModeAvailable ?? 0) > 0 && !(c!.safeModeCooldown && c!.safeModeCooldown > t)) {
-          out.push({ act: 'safe_mode', label: 'Activate safe mode', danger: true, data: { id } });
-        }
-        out.push({ act: 'unclaim', label: 'Unclaim this room', danger: true, data: { id } });
-      } else if (mine && CAN_DESTROY.has(String(o.type))) {
-        out.push({ act: 'destroy', label: `Destroy the ${words(String(o.type))}`, danger: true, data: { id, what: words(String(o.type)) } });
-      }
-    }
-    return out;
-  }
-
-  const escA = (v: string) => esc(v).replace(/'/g, '&#39;');
-  const colourSelect = (field: string, value: number) =>
-    `<select data-f="${field}">${FLAG_COLORS.map(([nm], i) => `<option value="${i + 1}"${i + 1 === value ? ' selected' : ''}>${nm}</option>`).join('')}</select>`;
-  function renderActions() {
-    if (!selected) {
-      actionsEl.innerHTML = '';
-      actionsKey = '';
-      return;
-    }
-    const btns = available();
-    const key = JSON.stringify([btns, form, busyAct]);
-    if (key === actionsKey) return;
-    // A form being filled in stays as it is; only its buttons' state changes.
-    if (form && actionsEl.querySelector('form') && actionsKey) {
-      actionsEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = busyAct));
-      actionsKey = key;
-      return;
-    }
-    actionsKey = key;
-    if (!btns.length) {
-      actionsEl.innerHTML = '';
-      return;
-    }
-    const dataAttrs = (d?: Record<string, string>) => Object.entries(d ?? {}).map(([k, v]) => ` data-${k}='${escA(v)}'`).join('');
-    let html = '';
-    if (!form) {
-      html = `<div class="rv-act-list">${btns.map((b) => `<button type="button" class="rv-act${b.danger ? ' danger' : ''}" data-act="${b.act}"${dataAttrs(b.data)}>${esc(b.label)}</button>`).join('')}</div>`;
-    } else if (form.kind === 'flag') {
-      html = `<form data-form="flag"><b>New flag</b>
-        <label>Name <input data-f="name" maxlength="60" value='${escA(form.name)}' /></label>
-        <label>Colour ${colourSelect('color', 1)}</label><label>Second colour ${colourSelect('secondary', 1)}</label>
-        <div class="rv-row"><button type="submit">Place the flag</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
-    } else if (form.kind === 'recolour') {
-      html = `<form data-form="recolour"><b>Colours of ${esc(form.name)}</b>
-        <label>Colour ${colourSelect('color', form.color)}</label><label>Second colour ${colourSelect('secondary', form.secondary)}</label>
-        <div class="rv-row"><button type="submit">Change</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
-    } else if (form.kind === 'build') {
-      html = `<form data-form="build"><b>Construction site at ${selected.x}, ${selected.y}</b>
-        <label>Structure <select data-f="structure">${BUILD.map((b) => `<option value="${b}">${words(b)}</option>`).join('')}</select></label>
-        <label>Name (spawns only) <input data-f="name" maxlength="50" placeholder="Spawn2" /></label>
-        <div class="rv-row"><button type="submit">Place the site</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
-    } else if (form.kind === 'spawn') {
-      html = `<form data-form="spawn"><b>Your first spawn at ${selected.x}, ${selected.y} in ${esc(shown)}</b>
-        <label>Name <input data-f="name" maxlength="50" value="Spawn1" /></label>
-        <p class="rv-note">Starts you in this room. It needs a free spot and a room nobody owns.</p>
-        <div class="rv-row"><button type="submit">Place the spawn</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
-    } else {
-      html = `<form data-form="confirm"><p class="rv-warn">${esc(form.text)}</p>
-        ${form.typed ? `<label>Type <b>${esc(form.typed)}</b> to confirm <input data-f="typed" autocomplete="off" /></label>` : ''}
-        <div class="rv-row"><button type="submit" class="danger">Do it</button><button type="button" data-act="cancel">Cancel</button></div></form>`;
-    }
-    actionsEl.innerHTML = `<section class="card rv-tools-card"><h4>Tools</h4>${html}</section>`;
-    actionsEl.querySelector<HTMLInputElement>('form input')?.focus();
-  }
-
-  async function act(action: Record<string, unknown>, done: string) {
-    const a = actor();
-    if (!a) return;
-    busyAct = true;
-    renderActions();
-    try {
-      await ipc.roomAction(a.profile, a.shard, { room: a.room, ...action } as RoomAction);
-      form = null;
-      toast(done);
-      if (action.kind === 'place_spawn') worldStatus.delete(wsKey(a));
-    } catch (e) {
-      toast(`Not done: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      busyAct = false;
-      actionsKey = '';
-      renderActions();
-    }
-  }
-
-  // ---- memory of what is on the tile (and of the room), read on request: the MMO allows few memory reads ----
-
-  type MemTarget = { key: string; kind: string; label: string; vars: Record<string, string> };
-  type MemResult = { source: string; templates: string[]; entries: { path: string; value: unknown }[] };
-  const memState = new Map<string, { busy?: boolean; result?: MemResult; error?: string }>();
-  let memKey = '';
-
-  function memoryKinds(a: { profile: string }) {
-    if (!memKinds.has(a.profile)) {
-      memKinds.set(a.profile, []);
-      ipc.memoryKinds(a.profile).then((k) => {
-        memKinds.set(a.profile, k);
-        memKey = '';
-        renderMemory();
-      }, () => {});
-    }
-    return memKinds.get(a.profile)!;
-  }
-  function memTargets(): MemTarget[] {
-    const a = actor();
-    if (!a || !selected || !lastState) return [];
-    const kinds = memoryKinds(a);
-    const out: MemTarget[] = [];
-    for (const o of lastState.objects as Obj[]) {
-      if (o.x !== selected.x || o.y !== selected.y) continue;
-      const own = o.type === 'flag' || o.user === a.player;
-      const kind = ['creep', 'powerCreep', 'spawn', 'flag'].includes(o.type) ? o.type : 'structure';
-      if (!own || !kinds.includes(kind) || (kind === 'structure' && !CAN_DESTROY.has(o.type) && o.type !== 'controller')) continue;
-      const name = typeof o.name === 'string' ? o.name : '';
-      out.push({ key: `${a.profile}|${a.shard ?? ''}|${kind}|${o._id}`, kind, label: name || words(o.type).trim(), vars: { name, id: String(o._id), room: a.room, type: o.type } });
-    }
-    if (kinds.includes('room')) out.push({ key: `${a.profile}|${a.shard ?? ''}|room|${a.room}`, kind: 'room', label: `the room ${a.room}`, vars: { room: a.room, name: a.room, type: 'room' } });
-    return out;
-  }
-  const MEM_MAX = 6000;
-  function memText(v: unknown) {
-    const t = JSON.stringify(v, null, 2) ?? 'undefined';
-    return t.length > MEM_MAX ? `${t.slice(0, MEM_MAX)}\n… (${t.length.toLocaleString()} characters; open it in the Memory tab for all)` : t;
-  }
-  function renderMemory() {
-    const targets = memTargets();
-    const key = JSON.stringify(targets.map((t) => [t.key, memState.get(t.key)]));
-    if (key === memKey) return;
-    memKey = key;
-    if (!targets.length) {
-      memEl.innerHTML = '';
-      return;
-    }
-    const where = (r: MemResult) => (r.source === 'game' ? 'the game\u2019s place' : r.source === 'bot' ? 'where your bot said' : 'your setting');
-    memEl.innerHTML = `<section class="card rv-mem-card"><h4>Memory</h4>${targets.map((t) => {
-      const m = memState.get(t.key);
-      const head = `<div class="rv-mem-head"><span>${esc(t.label)}</span>
-        <button type="button" data-mem="${escA(t.key)}"${m?.busy ? ' disabled' : ''}>${m?.busy ? 'Reading…' : m?.result ? 'Refresh' : 'Show memory'}</button></div>`;
-      if (m?.error) return `${head}<p class="rv-warn">${esc(m.error)}</p>`;
-      if (!m?.result) return head;
-      const r = m.result;
-      const found = r.entries.filter((e) => e.value !== null && e.value !== undefined);
-      if (!found.length) {
-        return `${head}<p class="rv-note">Nothing at ${r.entries.map((e) => `<code>${esc(e.path)}</code>`).join(', ') || r.templates.map((x) => `<code>${esc(x)}</code>`).join(', ')} (${where(r)}). If your bot keeps it elsewhere, set the path in Settings → Rooms → Memory paths.</p>`;
-      }
-      return head + found.map((e) => `<div class="rv-mem-path"><code>${esc(e.path)}</code><button type="button" data-open="${escA(e.path)}">Open in the Memory tab</button></div>
-        <pre class="rv-mem">${esc(memText(e.value))}</pre>`).join('');
-    }).join('')}</section>`;
-  }
-  on(memEl, 'click', async (e: MouseEvent) => {
-    const b = (e.target as Element).closest<HTMLElement>('[data-mem],[data-open]');
-    const a = actor();
-    if (!b || !a) return;
-    if (b.dataset.open) {
-      ipc.openMemory(a.profile, a.shard, b.dataset.open).catch((err) => toast(String(err)));
-      return;
-    }
-    const t = memTargets().find((x) => x.key === b.dataset.mem);
-    if (!t) return;
-    const had = memState.get(t.key);
-    memState.set(t.key, { ...had, busy: true, error: undefined });
-    renderMemory();
-    try {
-      const result = await ipc.objectMemory(a.profile, a.shard, t.kind, t.vars, !!had?.result);
-      memState.set(t.key, { result });
-    } catch (err) {
-      memState.set(t.key, { error: `Could not read the memory: ${err instanceof Error ? err.message : String(err)}` });
-    }
-    renderMemory();
-  });
-
-  on(actionsEl, 'click', async (e: MouseEvent) => {
-    const b = (e.target as Element).closest<HTMLElement>('[data-act]');
-    if (!b || busyAct) return;
-    const d = b.dataset;
-    const a = actor();
-    if (!a || !selected) return;
-    switch (d.act) {
-      case 'cancel': form = null; break;
-      case 'flag': {
-        const name = await ipc.flagName(a.profile, a.shard).catch(() => 'Flag1');
-        form = { kind: 'flag', name };
-        break;
-      }
-      case 'recolour': form = { kind: 'recolour', name: d.name!, color: Number(d.color), secondary: Number(d.secondary) }; break;
-      case 'build': form = { kind: 'build' }; break;
-      case 'spawn': form = { kind: 'spawn' }; break;
-      case 'remove_flag': await act({ kind: 'remove_flag', name: d.name }, `Flag ${d.name} removed`); return;
-      case 'remove_site': await act({ kind: 'remove_construction', id: d.id }, 'Construction site removed (next tick)'); return;
-      case 'suicide': form = { kind: 'confirm', action: { kind: 'suicide', id: d.id }, text: `Kill ${d.name}? It dies in the next tick and drops what it carries.` }; break;
-      case 'destroy': form = { kind: 'confirm', action: { kind: 'destroy', id: d.id }, text: `Destroy the ${d.what}? It leaves a ruin; this cannot be undone. (Not while hostile creeps are in the room.)`, typed: a.room }; break;
-      case 'safe_mode': form = { kind: 'confirm', action: { kind: 'safe_mode', id: d.id }, text: `Activate safe mode in ${a.room}? It uses one of the available safe modes, lasts 20,000 ticks, and only one room can have it at a time.` }; break;
-      case 'unclaim': form = { kind: 'confirm', action: { kind: 'unclaim', id: d.id }, text: `Unclaim ${a.room}? You lose the room and its controller level; your structures stay but stop working. This cannot be undone.`, typed: a.room }; break;
-    }
-    actionsKey = '';
-    renderActions();
-  });
-  on(actionsEl, 'submit', async (e: SubmitEvent) => {
-    e.preventDefault();
-    if (!form || !selected || busyAct) return;
-    const f = (k: string) => actionsEl.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-f="${k}"]`)?.value.trim() ?? '';
-    const { x, y } = selected;
-    if (form.kind === 'flag') await act({ kind: 'create_flag', x, y, name: f('name'), color: Number(f('color')), secondary: Number(f('secondary')) }, `Flag ${f('name')} placed`);
-    else if (form.kind === 'recolour') await act({ kind: 'change_flag_color', name: form.name, color: Number(f('color')), secondary: Number(f('secondary')) }, 'Flag colours changed');
-    else if (form.kind === 'build') {
-      const structure = f('structure');
-      await act({ kind: 'create_construction', x, y, structure, name: structure === 'spawn' ? f('name') || null : null }, `Construction site for a ${words(structure)} placed`);
-    } else if (form.kind === 'spawn') await act({ kind: 'place_spawn', x, y, name: f('name') }, 'Spawn placed: welcome to the room');
-    else if (form.kind === 'confirm') {
-      if (form.typed && f('typed').toUpperCase() !== form.typed.toUpperCase()) {
-        toast(`Type ${form.typed} to confirm`);
-        return;
-      }
-      await act(form.action, 'Sent; the game acts in the next tick');
-    }
-  });
+  const tile: Tile = { selected: () => selected, state: () => lastState, actor, toast, on };
+  const tools = tileTools(actionsEl, tile);
+  const memory = tileMemory(memEl, tile);
 
   on($('stage'), 'click', (e: MouseEvent) => {
     if (dragged) {
@@ -1423,79 +947,10 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     $('shard-dot').style.background = color ?? 'var(--muted, #8b929c)';
   }
   if (!opts.demoTerrain) await setProfile(opts.profile ?? null, opts.shard ?? null).catch(showError);
-  if (import.meta.env.DEV && !embedded && (await invoke<boolean>('dev_fishbowl_bench').catch(() => false))) bench();
-
-  // Debug builds with STILLSUIT_FISHBOWL_BENCH=1: measure idle fps and switches, print, quit.
-  async function bench() {
-    const report = (o: unknown) => invoke('dev_report', { line: JSON.stringify(o) });
-    const until = async (cond: () => boolean, ms: number) => {
-      const t = performance.now();
-      while (!cond() && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 100));
-    };
-    await until(() => !!shown && !waitingFirst, 60_000);
-    await new Promise((r) => setTimeout(r, 4000));
-    const st = await ipc.fishbowlStatus();
-    // Debug: every tiled or large sprite with its texture source, layer and blend mode, plus a snapshot.
-    const PIXI = (window as any).PIXI;
-    const seen: unknown[] = [];
-    const walk = (o: any, depth: number) => {
-      if (!o) return;
-      const tex = o.texture;
-      const src = tex?.baseTexture?.resource?.src ?? tex?.baseTexture?.resource?.url ?? tex?.baseTexture?.cacheId ?? '';
-      const tiled = o instanceof PIXI.TilingSprite;
-      if (tiled || (o instanceof PIXI.Sprite && o.width * o.scale.x >= 1000)) {
-        seen.push({ tiled, src: String(src).split('/').pop()?.slice(0, 60), w: Math.round(o.width), h: Math.round(o.height),
-          tex: tex ? `${tex.width}x${tex.height}` : null, tileScale: tiled ? `${o.tileScale.x.toFixed(2)}` : undefined,
-          layer: o.parentLayer?.__id, blend: o.blendMode, alpha: +o.alpha.toFixed(2), visible: o.visible, depth });
-      }
-      for (const c of o.children ?? []) walk(c, depth + 1);
-    };
-    walk(renderer.app.stage, 0);
-    await report({ event: 'sprites', list: seen });
-    try {
-      const dataUrl: string = await renderer.app.renderer.extract.base64(renderer.app.stage, 'image/png');
-      await report({ event: 'snapshot', bytes: dataUrl.length });
-      await invoke('dev_snapshot', { name: `room-${shown}`, dataUrl });
-    } catch (e) {
-      await report({ event: 'snapshot-failed', error: String(e) });
-    }
-    await report({ event: 'idle', room: shown, ...fps(), renderer: renderer.metrics?.fps, objects: renderer.metrics?.gameObjectCounter, ranking: st.ranking.slice(0, 6) });
-    const results: unknown[] = [];
-    for (const r of st.ranking.slice(0, 5)) {
-      if (r.room === shown) continue;
-      const visible = new Promise<number>((res) => (onVisible = res));
-      worstSince = { since: performance.now(), worst: 0 };
-      const t0 = performance.now();
-      await ipc.fishbowlPick(r.room);
-      const ms = await Promise.race([visible, new Promise<number>((res) => setTimeout(() => res(-1), 8000))]);
-      await new Promise((res) => setTimeout(res, 1500));
-      results.push({ room: r.room, pickToVisibleMs: ms === -1 ? 'timeout' : Math.round(performance.now() - t0 - 1500), revealMs: ms, worstFrameMs: Math.round(worstSince.worst), ...fps() });
-      worstSince = null;
-    }
-    await report({ event: 'switches', results });
-    // Navigation: picks paused the autopilot; step east and back west, read the map.
-    const before = await ipc.fishbowlStatus();
-    const east = await ipc.fishbowlStep('east').catch((e) => `error: ${e}`);
-    await until(() => shown === east && !waitingFirst, 8000);
-    const west = await ipc.fishbowlStep('west').catch((e) => `error: ${e}`);
-    await until(() => shown === west && !waitingFirst, 8000);
-    const map = await ipc.fishbowlMap(1).catch(() => [] as MapCell[]);
-    await report({
-      event: 'navigation', autopilotAfterPicks: before.autopilot, from: before.current, east, west, shown,
-      map: map.map((c) => `${c.room}${c.current ? '*' : ''}:${c.exists === false ? 'none' : c.own ? 'own' : c.owner ?? 'free'}${c.level ? c.level : ''}`),
-    });
-    await ipc.fishbowlAutopilot(true);
-    // Let the chooser work on its own for a while and record what it does.
-    const auto: { atS: number; room: string; reason: string }[] = [];
-    const t0 = performance.now();
-    const un = await listen<RoomChange>('fishbowl-room', (e) => auto.push({ atS: Math.round((performance.now() - t0) / 1000), room: e.payload.room, reason: e.payload.reason }));
-    await new Promise((r) => setTimeout(r, 70_000));
-    un();
-    await report({ event: 'auto', changes: auto });
-    await report({ event: 'hud', text: $('hud').innerText.replace(/\s+/g, ' ').slice(0, 300), error: $('error').textContent });
-    await invoke('dev_quit');
+  if (import.meta.env.DEV && !embedded && (await invoke<boolean>('dev_fishbowl_bench').catch(() => false))) {
+    const { bench } = await import('./bench');
+    bench({ ...frames, renderer, shown: () => shown, waiting: () => waitingFirst, onVisible: (f) => (onVisible = f), el: $ });
   }
-
 
   return {
     setProfile: (name: string, shard?: string | null) => setProfile(name, shard).catch((e) => { showError(e); }),

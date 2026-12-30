@@ -4499,6 +4499,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-specta",
+ "tempfile",
  "tokio",
  "tokio-tungstenite",
 ]

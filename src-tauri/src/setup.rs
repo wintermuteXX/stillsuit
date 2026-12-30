@@ -465,3 +465,49 @@ pub fn open_web_window(app: AppHandle, name: String, url: String) -> R<()> {
         .map_err(err)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sessions::{since, LoginOf, Since};
+
+    fn input(url: &str) -> ProfileInput {
+        ProfileInput {
+            kind: Kind::Mmo, url: url.into(), shard: Some(" shard3 ".into()), branch: None, auth: stillsuit_core::profile::Auth::Token, username: None,
+            compose_file: None, server: None, bot: None, code_dir: None, build_command: None,
+        }
+    }
+
+    // (Renaming is left out: it moves the login in the real keychain.)
+    #[test]
+    fn a_new_profile_never_replaces_another() {
+        let _dirs = crate::test_dirs();
+        assert!(first_run());
+        assert!(profile_save(None, "no spaces".into(), input("https://a.example")).is_err());
+        assert!(first_run(), "nothing written");
+        profile_save(None, " one ".into(), input("https://a.example/")).unwrap();
+        let one = load().unwrap().profiles["one"].clone();
+        assert_eq!((one.url.as_str(), one.shard.as_deref(), one.branch.as_str()), ("https://a.example", Some("shard3"), "default"), "tidied up");
+
+        let refused = profile_save(None, "one".into(), input("https://b.example")).unwrap_err();
+        assert!(refused.contains("a profile one exists already"), "{refused}");
+        profile_save(None, "two".into(), input("https://b.example")).unwrap();
+        assert!(profile_save(Some("two".into()), "one".into(), input("https://b.example")).is_err(), "nor by a new name");
+        let all = load().unwrap();
+        assert_eq!((all.profiles["one"].url.as_str(), all.profiles["two"].url.as_str()), ("https://a.example", "https://b.example"));
+    }
+
+    #[test]
+    fn what_became_of_a_profile() {
+        let _dirs = crate::test_dirs();
+        profile_save(None, "one".into(), input("https://a.example")).unwrap();
+        let then = LoginOf::new("one", &load().unwrap().profiles["one"]);
+        assert_eq!(since("one", &then), Since::Same);
+        // Another branch is no other login.
+        profile_save(Some("one".into()), "one".into(), ProfileInput { branch: Some("dev".into()), ..input("https://a.example") }).unwrap();
+        assert_eq!(since("one", &then), Since::Same);
+        profile_save(Some("one".into()), "one".into(), input("https://b.example")).unwrap();
+        assert_eq!(since("one", &then), Since::Changed);
+        assert_eq!(since("two", &then), Since::Gone);
+    }
+}

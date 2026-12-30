@@ -24,7 +24,6 @@ what was done when in [JOURNAL.md](JOURNAL.md).
 | `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `release-notes.mjs` (release text from the changelog), `app-smoke.sh` (start test of the real app), `guide-shots/run.sh` (the README's and the user guide's pictures). |
 | `docs` | The user guide, the CLI reference, voice rules, scenarios, and the guide's pictures. |
 | `scenarios`, `benchmarks`, `bots`, `links`, `rules`, `templates` | Data the app ships: scenario and benchmark definitions, the bot catalogue, checked links, the default voice rules. |
-| `prototype` | The step 0 room view prototype ([prototype/README.md](prototype/README.md)); not part of the app. |
 
 ## Building and running
 

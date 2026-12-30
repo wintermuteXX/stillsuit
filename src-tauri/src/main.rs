@@ -1250,6 +1250,24 @@ mod bindings {
     }
 }
 
+/// STILLSUIT's folders in a temporary place, one test at a time (they are found through the environment).
+#[cfg(test)]
+pub(crate) struct TestDirs {
+    pub config: tempfile::TempDir,
+    _data: tempfile::TempDir,
+    _alone: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+pub(crate) fn test_dirs() -> TestDirs {
+    static ALONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
+    let (config, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::env::set_var("STILLSUIT_CONFIG_DIR", config.path());
+    std::env::set_var("STILLSUIT_DATA_DIR", data.path());
+    TestDirs { config, _data: data, _alone: alone }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

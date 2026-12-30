@@ -166,7 +166,7 @@ mod tests {
         assert!(!HELD.lock().unwrap().contains(&server));
         assert_eq!(release_in(&notes, |_| Err(Error::Command("not running".into()))), 1, "tried again later");
         assert_eq!(release_in(&notes, ok), 0);
-        assert_eq!(*resumed.borrow(), [server.clone()]);
+        assert_eq!(*resumed.borrow(), std::slice::from_ref(&server));
         assert_eq!(release_in(&notes, ok), 0);
         assert_eq!(resumed.borrow().len(), 1, "once is enough");
 

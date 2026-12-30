@@ -77,7 +77,6 @@ On the first start a setup wizard asks what to connect: the local test server, a
 | Why things are the way they are | [DESIGN.md](DESIGN.md) |
 | What was done when | [JOURNAL.md](JOURNAL.md) |
 | Security problems | [SECURITY.md](SECURITY.md) |
-| The first room view prototype | [prototype/README.md](prototype/README.md) |
 
 ## Licence
 

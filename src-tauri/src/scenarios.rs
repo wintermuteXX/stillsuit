@@ -355,3 +355,32 @@ pub fn scenario_open_folder(app: AppHandle) -> R<()> {
 pub async fn speedrun_board() -> R<Vec<stillsuit_core::speedrun::BoardRun>> {
     stillsuit_core::speedrun::board().await.map_err(|e| e.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scenario_files_from_making_to_deleting() {
+        let dirs = crate::test_dirs();
+        let path = scenario_create("mine".into(), Some("tower-target".into()), None).unwrap();
+        assert!(scenario_create("mine".into(), None, None).unwrap_err().contains("exists already"));
+        let f = scenario_read(path.clone()).unwrap();
+        assert!(f.editable && f.file == "mine.toml" && f.code.iter().all(|(_, there)| *there), "its test code comes along: {:?}", f.code);
+        assert_eq!(scenario_check(f.text.clone()), None);
+        assert_eq!(scenario_save(f.file.clone(), f.text).unwrap(), None);
+        assert!(scenario_save(f.file.clone(), "name = 1".into()).unwrap().is_some(), "saved, and said what is wrong");
+
+        // The shipped ones are read, not changed.
+        let shipped = scenario::shipped_dir().join("smoke.toml");
+        assert!(!scenario_read(shipped.display().to_string()).unwrap().editable);
+        // Nothing beside the scenario folders is read, however the path is written.
+        let secret = dirs.config.path().join("profiles.toml");
+        std::fs::write(&secret, "").unwrap();
+        assert!(scenario_read(secret.display().to_string()).is_err());
+        assert!(scenario_read(scenario::own_dir().join("../profiles.toml").display().to_string()).is_err());
+
+        scenario_delete(f.file).unwrap();
+        assert!(scenario_read(path).is_err());
+    }
+}

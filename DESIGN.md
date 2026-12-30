@@ -312,8 +312,8 @@ downloaded on request into the data folder, Linux only.
 
 ## Prototype results (2026-11-29)
 
-Code in [`prototype/`](prototype/README.md). It shows `@screeps/renderer` 1.6.10 in a Tauri 2.12 window, with data from the
-local private server, and cycles through the most active rooms.
+Its code was removed after 0.4.6 (it is in the git history, folder `prototype/`). It showed `@screeps/renderer` 1.6.10 in a Tauri 2.12 window, with data from the
+local private server, and cycled through the most active rooms.
 
 - **Textures: no client files needed.** All 126 textures the metadata names ship as SVG/PNG in
   `@screeps/renderer-metadata/images`. Both packages are ISC-licensed, maintained by Screeps, and bundle PixiJS 7.
