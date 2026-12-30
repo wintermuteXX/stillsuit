@@ -3294,3 +3294,33 @@ were only found by reading and are still open, as is splitting the big files.
 - **`bots::remove`** only takes a bot's id, no path.
 - One reader for the room list (`shards.rs`) instead of four, one helper for the shard in a request (`with_shard`,
   `Session::room_objects`) instead of ten hand-built ones.
+
+## 2026-12-30: The rest of the review: ten findings and the refactoring
+
+The ten problems only found by reading are fixed, and the refactoring list is done.
+
+- **Changed profiles:** what runs for a profile keeps what its login rests on (server, shard, player, a count of keychain
+  changes; `sessions.rs`). A session is made anew when that differs; voice, room view and console are checked every 15 s
+  and start again or stop. The room view keeps a picked room. A new profile with a taken name is refused.
+- **Late answers:** `latest.ts` numbers the questions of a view; only the newest one's answer counts. Confirmations,
+  pending writes and open trades close when the profile or shard changes. Market answers are kept per player.
+- **Silent connections:** one loop (`socket::pump`) runs console, rooms and map: a ping after 30 s without a word, the
+  end after 60 s. The official server, the season and any private server have to answer pings for that, else they would
+  be left every minute: `servers_answer_a_ping` shows the first two do. The private test server was stopped meanwhile
+  and is unchecked; the library its websocket uses answers pings by itself as the standard demands.
+- **Monitor:** the wait between tries starts afresh after a connection of a minute or more; server down and up go to the
+  diary. The slow samples (GCL, storage) run beside the console's lines.
+- **Pause:** a run that holds the server paused leaves a locked note. If the program ends, quitting, the next run or the
+  next start (tried again every minute) lets the server go on. The command line does so on Ctrl+C.
+- **Errors of their own** for "unauthorized" and used-up limits (`Error::Unauthorized`, `Error::Limit`) instead of
+  comparing texts. The rankings took both for "not ranked".
+- **Split, behaviour as before:** `scenario.rs` → `scenario/` (format, expectations, files, reports, running); the command
+  line's `main.rs` → eight files; the room view → cards, tools, memory, ramparts, frame times, markup, bench; the world map
+  → drawing, pictures, room card, legend, ambient tour, names. Help texts and the reading commands of the command line
+  were compared with those from before the split: the same. Room view and map were tried with the demo data.
+- **Tests for the app layer:** profiles, what became of a profile, history averages, scenario files (nothing outside the
+  two folders is read), size limit of picked files. They work in temporary folders. Renaming a profile is not tested,
+  since it moves the login in the real keychain.
+- **`prototype/` removed;** its results stay in DESIGN.md, its code in the git history.
+- One `err()` in the app layer; errors of scenarios and local servers now reach the log, too.
+- Left as is: signing in holds the lock on all sessions, so one slow server delays the others.

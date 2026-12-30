@@ -433,4 +433,21 @@ mod tests {
         assert!(err.to_string().contains("did not answer"), "{err}");
         hold.abort();
     }
+
+    /// Whether real servers answer the question after silence; one that did not would be left every minute.
+    /// Signs nobody in. `STILLSUIT_LIVE_URLS=https://screeps.com,… cargo test -p stillsuit-core --lib servers_answer -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "talks to the servers in STILLSUIT_LIVE_URLS"]
+    async fn servers_answer_a_ping() {
+        let urls = std::env::var("STILLSUIT_LIVE_URLS").expect("STILLSUIT_LIVE_URLS: servers, separated by commas");
+        for base in urls.split(',') {
+            let (mut ws, _) = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(socket_url(base))).await.unwrap().unwrap();
+            for _ in 0..3 {
+                ws.send(Message::Ping(Default::default())).await.unwrap();
+                let pong = async { while !matches!(ws.next().await.unwrap().unwrap(), Message::Pong(_)) {} };
+                tokio::time::timeout(Duration::from_secs(10), pong).await.unwrap_or_else(|_| panic!("{base}: no answer to a ping"));
+            }
+            println!("{base}: answers pings");
+        }
+    }
 }

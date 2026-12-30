@@ -12,6 +12,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 - With more than 15 rooms on the official server, voice looks at them a little less often than every 30 seconds, to
   stay well within the server's limit.
+- The diary notes when a server stops answering and when it is back.
+- Adding a profile under a name that exists already is refused; before, it replaced the other profile.
 
 ### Fixed
 
@@ -26,6 +28,16 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   because of a single look the server did not answer.
 - World map: on private servers whose rooms all lie on one side of the centre, the owners of the outer rooms were
   missing.
+- A profile with a changed server, shard or login is used at once by everything: before, the console, voice, the room
+  view and the world map could go on as the old player until a restart.
+- Memory, Market, Rankings, Empire, Power creeps and Credits: after switching the profile or shard, a late answer of the one before no
+  longer shows up. Open confirmations and trades close with the switch. Orders and credits of two players on the
+  same server are kept apart.
+- Console, room view and world map notice within a minute when a connection has gone silent (standby, another network)
+  and connect again.
+- After a long good connection, voice connects again quickly, not after up to a minute.
+- Rankings: a used-up server limit or an ended login is shown as such, no longer as "not ranked".
+- Speedruns, scenarios and duels: when STILLSUIT ends while it holds the server paused, the server goes on again by itself.
 - Old benchmark and duel files no longer come back after you delete them. One you deleted before may come back once more.
 
 ## 0.4.6 — 2026-12-30
