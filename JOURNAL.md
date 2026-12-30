@@ -3243,3 +3243,14 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
 - `tests/live_login.rs` on the real test server: the first token was turned down after 69 s (ended ones are cleared every
   10 s) and the session went on with a new one. The test first asked `world-size`, which needs no login and so never
   refuses anything; it now asks `auth/me`.
+
+### Development app: huge section titles, empty room view
+
+- Seen after the merge, only in `tauri dev`: the server handed out the source of `Control.svelte` and `Fold.svelte` as
+  their CSS ("failed to load virtual css module"). Without its styles the room view has a height of 0.
+- **Cause:** the styles were asked for before the component was compiled; vite-plugin-svelte then has none, and vite
+  keeps the wrong answer until it ends. Reproduced by asking for the styles first: the same picture. That the webview
+  does so from its cache is likely, but not observed.
+- **Fix:** a small plugin in the vite config compiles the component first. Built apps have ready CSS files and never had
+  this.
+- The Requests tile's 856 at the start are the search for the rooms a private server has, once per start.
