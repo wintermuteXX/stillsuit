@@ -3327,3 +3327,21 @@ The ten problems only found by reading are fixed, and the refactoring list is do
 - After the push, Clippy failed on GitHub only: it runs the newest stable Rust (1.101), which has a new rule against
   `for n in 0..`; here it is 1.97.1. The one place, a made-up server in a room view test, is a plain `loop` now.
 - Control, Local server: the note on the engine's own version numbers is a tooltip of the version line (dotted underline).
+
+## 2026-12-30: Trying the finished packages before a release
+
+Issue 57 came twice because nobody starts what players install: development runs `tauri dev`, the start test in the CI a
+debug build, on Linux only. Two things now stand before a release; test versions (`-rc`) and a stand-in for the official
+server were left out for now.
+
+- **Package check:** the release build carries a small check of itself (`packageCheck.ts`, `STILLSUIT_PACKAGE_CHECK`):
+  every page, a picture through the app's own address scheme read back from a canvas (what the world map does), a map
+  room, the demo room. It has to be in the release itself, since only there are the real security rules and addresses.
+  It writes a file, as a Windows app has no output. `scripts/package-check.mjs` starts it with empty folders.
+- **Release workflow:** after the build, .deb (Ubuntu 26.04), AppImage (24.04), setup.exe, .msi and both .dmg are
+  installed on fresh machines and started. Run by hand it does the same for a branch and makes no release; before, that
+  would have made a draft release named after the branch. The .rpm is not tried.
+- **Checklist** in DEVELOPMENT.md for what needs the official server: a first start with empty folders.
+- The drawing of the demo room moved to `demoDraw.ts`; both start tests use it.
+- Tried on Linux with a real release .deb: passes. With the bugs of 0.4.4 and 0.4.5 put back in, it fails both times with
+  the very messages the player sent. The workflow itself (Windows, macOS) has not run yet.

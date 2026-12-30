@@ -2,7 +2,8 @@
 // when first needed and kept.
 import * as terrain from './terrain';
 
-const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/' : 'srv://localhost/';
+/** Where the app's own address scheme answers; Windows' web engine writes it differently. */
+export const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localhost/' : 'srv://localhost/';
 const PIC = `${SRV}map/`;
 /** No srv scheme in the browser mock. */
 export const BADGES = !(import.meta.env.DEV && location.search.includes('mock'));

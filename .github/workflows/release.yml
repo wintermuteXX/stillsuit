@@ -3,6 +3,10 @@
 # make the update visible to installed apps. The release text is the version's section of CHANGELOG.md
 # (scripts/release-notes.mjs); a tag whose section is missing or still "unreleased" stops here.
 #
+# Then every package is installed on a fresh machine and started once (job "try"): publish the draft only when all of
+# them are green. Started by hand (Actions → Release → Run workflow) it builds and tries the packages of that branch
+# and makes no release.
+#
 # Needs the repository secrets TAURI_SIGNING_PRIVATE_KEY (content of the private key file) and
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty if the key has no password).
 name: Release
@@ -41,12 +45,16 @@ jobs:
         include:
           - platform: ubuntu-22.04 # older glibc: the AppImage and .deb run on more distributions
             args: ''
+            packages: linux
           - platform: windows-latest
             args: ''
+            packages: windows
           - platform: macos-latest
             args: '--target aarch64-apple-darwin'
+            packages: macos-arm64
           - platform: macos-latest
             args: '--target x86_64-apple-darwin'
+            packages: macos-x64
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -91,10 +99,120 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
+          # No tag, no release: the packages are only built and tried.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: 'STILLSUIT ${{ github.ref_name }}'
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+
+      - name: Keep the packages for the try-out
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.packages }}
+          path: |
+            target/**/bundle/deb/*.deb
+            target/**/bundle/appimage/*.AppImage
+            target/**/bundle/nsis/*.exe
+            target/**/bundle/msi/*.msi
+            target/**/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 3
+
+  # What players get, on machines without our build tools: installed, started, checked (scripts/package-check.mjs).
+  # The .rpm is the one package nobody tries here.
+  try:
+    name: try ${{ matrix.package }} on ${{ matrix.platform }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: ubuntu-26.04, packages: linux, package: deb }
+          - { platform: ubuntu-24.04, packages: linux, package: AppImage }
+          - { platform: windows-latest, packages: windows, package: setup.exe }
+          - { platform: windows-latest, packages: windows, package: msi }
+          - { platform: macos-15, packages: macos-arm64, package: dmg }
+          - { platform: macos-15-intel, packages: macos-x64, package: dmg }
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-${{ matrix.packages }}
+          path: packages
+
+      # Each of these puts the installed program's path into $APP.
+      - name: Install the .deb
+        if: matrix.package == 'deb'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb "$(realpath "$(find packages -name '*.deb')")"
+          echo "APP=$(command -v stillsuit-app)" >> "$GITHUB_ENV"
+
+      - name: Prepare the AppImage
+        if: matrix.package == 'AppImage'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libfuse2t64
+          app="$(realpath "$(find packages -name '*.AppImage')")"
+          chmod +x "$app"
+          echo "APP=$app" >> "$GITHUB_ENV"
+
+      - name: Install with setup.exe
+        if: matrix.package == 'setup.exe'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem packages -Recurse -Filter *-setup.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup ended with $($p.ExitCode)" }
+          $app = (Get-ChildItem "$env:LOCALAPPDATA\STILLSUIT" -Recurse -Filter stillsuit-app.exe).FullName
+          if (-not $app) { throw 'nothing was installed' }
+          "APP=$app" >> $env:GITHUB_ENV
+
+      - name: Install the .msi
+        if: matrix.package == 'msi'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem packages -Recurse -Filter *.msi).FullName
+          $p = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec ended with $($p.ExitCode)" }
+          $app = (Get-ChildItem "$env:ProgramFiles\STILLSUIT" -Recurse -Filter stillsuit-app.exe).FullName
+          if (-not $app) { throw 'nothing was installed' }
+          "APP=$app" >> $env:GITHUB_ENV
+
+      - name: Install from the .dmg
+        if: matrix.package == 'dmg'
+        run: |
+          hdiutil attach "$(find packages -name '*.dmg')" -nobrowse -mountpoint /tmp/stillsuit-dmg
+          cp -R /tmp/stillsuit-dmg/STILLSUIT.app /Applications/
+          hdiutil detach /tmp/stillsuit-dmg
+          echo "APP=/Applications/STILLSUIT.app/Contents/MacOS/stillsuit-app" >> "$GITHUB_ENV"
+
+      - name: Start it and let it check itself
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node scripts/package-check.mjs "$APP" --out check
+          else
+            node scripts/package-check.mjs "$APP" --out check
+          fi
+
+      - name: Keep the report and the picture of the room
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: check-${{ matrix.package }}-${{ matrix.platform }}
+          path: check
+          if-no-files-found: ignore
+          retention-days: 14

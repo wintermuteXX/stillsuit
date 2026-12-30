@@ -312,6 +312,12 @@ export const commands = {
 	fishbowlConfigGet: (profile: string, options?: InvokeOptions) => __TAURI_INVOKE<FishbowlConfig_Serialize>("fishbowl_config_get", { profile }, options),
 	fishbowlConfigSave: (profile: string, config: FishbowlConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("fishbowl_config_save", { profile, config }, options),
 	fishbowlTerrain: (room: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("fishbowl_terrain", { room }, options),
+	packageCheckOn: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("package_check_on", undefined, options),
+	/**
+	 *  Writes what the check found (`steps`: JSON) and the picture of the demo room, and ends the app. A file, because
+	 *  a Windows app has no output to read. Refused in an app that was not started for the check.
+	 */
+	packageCheckDone: (ok: boolean, steps: string, picture: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("package_check_done", { ok, steps, picture }, options),
 };
 
 /* Types */

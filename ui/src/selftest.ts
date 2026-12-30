@@ -19,51 +19,12 @@ async function step<T>(name: string, fn: () => Promise<T>, summarise: (v: T) => 
   }
 }
 
+/** The demo room, drawn for real (demoDraw.ts); its picture goes to `$STILLSUIT_OUT`. */
 async function drawDemoRoom() {
-  const { emit } = await import('@tauri-apps/api/event');
-  const { mountRoomView } = await import('./fishbowl/roomView');
-  const { DEMO_ROOM, demoState, demoTerrain } = await import('./demoRoom');
-  const problems: string[] = [];
-  const onProblem = (e: PromiseRejectionEvent) => problems.push(String(e.reason));
-  window.addEventListener('unhandledrejection', onProblem);
-  const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;inset:0;z-index:1000;background:#000';
-  document.body.append(box);
-  try {
-    const view = await mountRoomView(box, { embedded: true, demoTerrain: demoTerrain() });
-    const renderer = (box as any).__renderer ?? (box.querySelector('.roomview') as any)?.__renderer;
-    const sprites = () => {
-      let all = 0;
-      let empty = 0;
-      const walk = (c: any) => {
-        if (c.texture && c.visible) c.texture.valid ? all++ : empty++;
-        c.children?.forEach(walk);
-      };
-      walk(renderer.app.stage);
-      return { all, empty };
-    };
-    await emit('fishbowl-room', { profile: '', room: DEMO_ROOM, reason: '' });
-    await sleep(1500);
-    const terrain = sprites();
-    for (let t = 1; t <= 3; t++) {
-      await emit('fishbowl-state', { room: DEMO_ROOM, objects: demoState(t), users: { u1: { _id: 'u1', username: 'stillsuit-test' }, u2: { _id: 'u2', username: 'Neighbour' } }, game_time: t, run_start: null, visual: '' });
-      await sleep(1000);
-    }
-    const room = sprites();
-    const picture = renderer.app.renderer.extract.canvas(renderer.app.stage).toDataURL('image/png');
-    await invoke('dev_snapshot', { name: 'demo-room', dataUrl: picture });
-    const error = box.querySelector('[data-rv=error]')?.textContent;
-    view.destroy();
-    if (error) problems.push(error);
-    const seen = { terrain, room, objects: demoState(1).length };
-    if (problems.length) throw new Error(`${[...new Set(problems)].join(' / ')} ${JSON.stringify(seen)}`);
-    // Every object is at least one sprite of its own.
-    if (room.all - terrain.all < seen.objects) throw new Error(`objects are missing: ${JSON.stringify(seen)}`);
-    return seen;
-  } finally {
-    window.removeEventListener('unhandledrejection', onProblem);
-    box.remove();
-  }
+  const { drawDemoRoom: draw } = await import('./demoDraw');
+  const { picture, ...seen } = await draw();
+  await invoke('dev_snapshot', { name: 'demo-room', dataUrl: picture });
+  return seen;
 }
 
 export async function maybeSelftest() {

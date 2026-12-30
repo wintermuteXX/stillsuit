@@ -705,6 +705,43 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
 /// Stands in for a player's badge the server did not give.
 const PLAIN_BADGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><circle cx="50" cy="50" r="50" fill="#555b63"/></svg>"##;
 
+// ---- check of a finished package (ui/src/packageCheck.ts, scripts/package-check.mjs); part of release builds ----
+
+/// The folder for the report, when the app was started for the package check.
+fn package_check_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("STILLSUIT_PACKAGE_CHECK").filter(|d| !d.is_empty()).map(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+fn package_check_on() -> bool {
+    package_check_dir().is_some()
+}
+
+/// Writes what the check found (`steps`: JSON) and the picture of the demo room, and ends the app. A file, because
+/// a Windows app has no output to read. Refused in an app that was not started for the check.
+#[tauri::command]
+#[specta::specta]
+fn package_check_done(app: AppHandle, ok: bool, steps: String, picture: String) -> CmdResult<()> {
+    let dir = package_check_dir().ok_or("not started for the package check")?;
+    let steps: serde_json::Value = serde_json::from_str(&steps).map_err(err)?;
+    let report = serde_json::json!({ "ok": ok, "version": app.package_info().version.to_string(), "os": stillsuit_core::diag::os_name(), "arch": std::env::consts::ARCH, "steps": steps });
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    if !picture.is_empty() {
+        std::fs::write(dir.join("room.png"), png_of(&picture)?).map_err(err)?;
+    }
+    std::fs::write(dir.join("report.json"), report.to_string()).map_err(err)?;
+    app.exit(if ok { 0 } else { 1 });
+    Ok(())
+}
+
+/// The bytes of a PNG data URL.
+fn png_of(data_url: &str) -> CmdResult<Vec<u8>> {
+    use base64::Engine;
+    let b64 = data_url.strip_prefix("data:image/png;base64,").ok_or("expected a PNG data URL")?;
+    base64::engine::general_purpose::STANDARD.decode(b64).map_err(err)
+}
+
 // ---- debug-only self-test hooks (STILLSUIT_SELFTEST=1); not compiled into release builds ----
 
 #[cfg(debug_assertions)]
@@ -726,10 +763,8 @@ fn dev_report(line: String) {
 #[tauri::command]
 #[specta::specta]
 fn dev_snapshot(name: String, data_url: String) -> CmdResult<String> {
-    use base64::Engine;
     let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
-    let b64 = data_url.strip_prefix("data:image/png;base64,").ok_or("expected a PNG data URL")?;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(err)?;
+    let bytes = png_of(&data_url)?;
     let dir = std::path::PathBuf::from(std::env::var("STILLSUIT_OUT").unwrap_or_else(|_| "out".into()));
     std::fs::create_dir_all(&dir).map_err(err)?;
     let path = dir.join(format!("{safe}.png"));
@@ -920,9 +955,10 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Debug builds started for a self-test or benchmark run next to a running STILLSUIT on purpose.
+/// Apps started for a self-test, a benchmark (debug builds) or the package check run next to a running STILLSUIT on
+/// purpose.
 fn test_run() -> bool {
-    cfg!(debug_assertions)
+    package_check_dir().is_some() || cfg!(debug_assertions)
         && ["STILLSUIT_SELFTEST", "STILLSUIT_BENCH_TEST", "STILLSUIT_FISHBOWL_BENCH", "STILLSUIT_ROOMS_TEST", "STILLSUIT_SETUP_TEST", "STILLSUIT_UPDATE_ENDPOINT"]
             .iter()
             .any(|v| std::env::var_os(v).is_some())
@@ -967,7 +1003,7 @@ fn main() {
             });
             // Release builds look for a new version once at start, quietly.
             #[cfg(not(debug_assertions))]
-            {
+            if !test_run() {
                 let handle = app.handle().clone();
                 async_runtime::spawn(async move { update::check_and_announce(&handle, true).await });
             }
@@ -1177,6 +1213,8 @@ macro_rules! handlers {
             fishbowl_config_get,
             fishbowl_config_save,
             fishbowl_terrain,
+            package_check_on,
+            package_check_done,
             $($extra)*
         ]
     };

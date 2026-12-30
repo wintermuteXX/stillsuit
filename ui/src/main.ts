@@ -33,6 +33,8 @@ async function boot() {
   // In development, and in builds made for the CI's start test (VITE_SELFTEST=1); the app's self-test commands
   // exist only in debug builds anyway.
   if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST === '1') (await import('./selftest')).maybeSelftest();
+  // Finished packages are started once before they are published (packageCheck.ts).
+  if (import.meta.env.PROD && (await ipc.packageCheckOn().catch(() => false))) (await import('./packageCheck')).packageCheck();
 }
 
 boot();

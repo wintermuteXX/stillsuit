@@ -21,7 +21,7 @@ what was done when in [JOURNAL.md](JOURNAL.md).
 | `crates/cli` | The `stillsuit` command line ([docs/CLI.md](docs/CLI.md)), a thin layer over the core. |
 | `src-tauri` | The desktop app: Tauri commands the UI calls, the console socket, the fishbowl (room view autopilot), history recording, the tray, updates. |
 | `ui/src` | The Svelte 5 UI; `ui/src/fishbowl` is the room view (`@screeps/renderer`). `mock.ts` is canned data for working without Tauri. |
-| `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `release-notes.mjs` (release text from the changelog), `app-smoke.sh` (start test of the real app), `guide-shots/run.sh` (the README's and the user guide's pictures). |
+| `scripts` | `gen-api.mjs` (the API tab's reference, made before each build), `gen-licenses.mjs` (third-party licences), `release-notes.mjs` (release text from the changelog), `app-smoke.sh` (start test of the real app), `package-check.mjs` (start test of a finished package), `guide-shots/run.sh` (the README's and the user guide's pictures). |
 | `docs` | The user guide, the CLI reference, voice rules, scenarios, and the guide's pictures. |
 | `scenarios`, `benchmarks`, `bots`, `links`, `rules`, `templates` | Data the app ships: scenario and benchmark definitions, the bot catalogue, checked links, the default voice rules. |
 
@@ -136,5 +136,41 @@ The README's room view is the demo room with its factory selected (`room.js` cli
 git tag v0.4.0 && git push origin main v0.4.0
 ```
 
-3. The Release workflow builds the installers for Linux, Windows and macOS into a draft release. Publish it;
-   installed apps then see the update.
+3. The Release workflow builds the installers for Linux, Windows and macOS into a draft release. Then it installs each
+   on a fresh machine and starts it once (jobs `try …`): every page, pictures through the app's own address scheme, a
+   room of the world map, a whole demo room. All of them have to be green; the picture of the room is kept with each.
+4. Go through the checklist below with the draft's package.
+5. Publish the draft; installed apps then see the update.
+
+The packages of a branch can be tried without a release: Actions → Release → Run workflow. On your own machine:
+`node scripts/package-check.mjs <path to the installed program>` (needs a display; a running STILLSUIT is left alone).
+
+### Checklist before publishing
+
+The automatic checks have no server and no login. These few minutes cover what they cannot see: a first start against
+the official server, with nothing kept from before. Every bug found by a player in 0.4.4 and 0.4.5 would have shown here.
+
+Quit STILLSUIT (tray → Quit; also `tauri dev`), load the draft's AppImage and start it with empty folders:
+
+```bash
+gh release download v0.4.0 --pattern '*.AppImage' --dir /tmp/stillsuit-try && chmod +x /tmp/stillsuit-try/*.AppImage
+```
+
+```bash
+STILLSUIT_CONFIG_DIR=/tmp/stillsuit-try/config STILLSUIT_DATA_DIR=/tmp/stillsuit-try/data /tmp/stillsuit-try/*.AppImage
+```
+
+Logins are kept in the system's keychain by profile name, also with empty folders: call the new profile `release-test`,
+never like one of your own.
+
+- [ ] The setup wizard comes up; a profile `release-test` for the official server can be made and signed in.
+- [ ] Settings → About shows the new version.
+- [ ] Control: the room view draws a room with terrain, buildings, creeps and badges, and moves on with the ticks.
+- [ ] Control: the console is live; `Game.time` gives an answer.
+- [ ] World map, first opening: terrain, owners and badges fill in, without a message about the server's limit.
+- [ ] World map: zoom in until creeps show, open a room, come back.
+- [ ] The "Requests" tile stays clearly under the limit while doing this.
+- [ ] Each other page once; switch to another shard once.
+- [ ] Settings → Diagnostics: no errors in the log.
+- [ ] Delete the profile `release-test` (this also removes its login), quit, delete `/tmp/stillsuit-try`.
+- [ ] After publishing: the installed app of the version before offers the update, and starts after it.
