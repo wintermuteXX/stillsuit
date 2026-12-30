@@ -52,7 +52,7 @@ jobs:
           - platform: macos-latest
             args: '--target aarch64-apple-darwin'
             packages: macos-arm64
-          - platform: macos-latest
+          - platform: macos-15-intel # its own kind of machine: Apple silicon ones are scarce at times
             args: '--target x86_64-apple-darwin'
             packages: macos-x64
     runs-on: ${{ matrix.platform }}
@@ -166,7 +166,8 @@ jobs:
         if: matrix.package == 'AppImage'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libfuse2t64
+          # What belongs to the graphics driver is never inside an AppImage; every desktop has it, this machine does not.
+          sudo apt-get install -y xvfb libfuse2t64 libegl1 libgl1 libgles2 libgbm1 libgl1-mesa-dri
           app="$(realpath "$(find packages -name '*.AppImage')")"
           chmod +x "$app"
           echo "APP=$app" >> "$GITHUB_ENV"
