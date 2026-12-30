@@ -139,6 +139,8 @@ git tag v0.4.0 && git push origin main v0.4.0
 3. The Release workflow builds the installers for Linux, Windows and macOS into a draft release. Then it installs each
    on a fresh machine and starts it once (jobs `try …`): every page, pictures through the app's own address scheme, a
    room of the world map, a whole demo room. All of them have to be green; the picture of the room is kept with each.
+   GitHub's Intel Macs cannot draw: the room view is not checked there, nor is the .rpm tried at all. At times GitHub has
+   no Mac free and gives a job up after 15 minutes ("not acquired by Runner"): use "Re-run failed jobs".
 4. Go through the checklist below with the draft's package.
 5. Publish the draft; installed apps then see the update.
 

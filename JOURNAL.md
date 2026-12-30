@@ -3356,3 +3356,5 @@ server were left out for now.
   itself (step "graphics"): where there is none at all, and only on that machine, the room view counts as not checked.
 - Fourth trial run: the package for Apple silicon passes, room view included. The Intel Mac gives out a WebGL context that
   is lost from the start; the check now takes that for none.
+- Fifth trial run: all six packages green. It is the first time STILLSUIT was seen to start on Windows and macOS. Not
+  covered: the room view on Intel Macs, the .rpm, and the warnings Windows and macOS show for downloaded, unsigned apps.
