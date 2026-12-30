@@ -160,14 +160,11 @@ pub fn load_records() -> Result<BTreeMap<String, DeployRecord>> {
 }
 
 fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-    }
-    std::fs::write(path, serde_json::to_string_pretty(value).expect("serialisable")).map_err(|e| Error::io(path, e))
+    crate::store::write_json_pretty(path, value)
 }
 
 fn save_record(profile: &str, record: &DeployRecord) -> Result<()> {
-    let mut all = load_records()?;
+    let mut all: BTreeMap<String, DeployRecord> = crate::store::read_json(&records_path());
     all.insert(profile.to_string(), record.clone());
     write_json(&records_path(), &all)
 }
@@ -184,8 +181,7 @@ fn code_path(profile: &str, at: u64) -> PathBuf {
 }
 
 fn load_history(profile: &str) -> Vec<DeployRecord> {
-    let text = std::fs::read_to_string(history_dir(profile).join("history.json"));
-    match text.ok().and_then(|t| serde_json::from_str(&t).ok()) {
+    match crate::store::read_json::<Option<Vec<DeployRecord>>>(&history_dir(profile).join("history.json")) {
         Some(h) => h,
         // From before the history: only the last upload is known.
         None => load_records().ok().and_then(|mut r| r.remove(profile)).into_iter().collect(),

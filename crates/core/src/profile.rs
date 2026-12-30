@@ -213,12 +213,9 @@ impl Profiles {
     }
 
     pub fn save_to(&self, path: &Path) -> Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-        }
         let text = toml::to_string_pretty(self)
             .map_err(|e| Error::Config { path: path.into(), message: e.to_string() })?;
-        std::fs::write(path, text).map_err(|e| Error::io(path, e))
+        crate::store::write(path, &text)
     }
 
     /// The named profile, else the default, else the only one.

@@ -982,7 +982,7 @@ fn mybot_cmd(action: MybotCmd) -> Result<ExitCode> {
     use stillsuit_core::mybots::{self, MyBot};
     match action {
         MybotCmd::List => {
-            let all = mybots::list();
+            let all = mybots::load()?;
             if all.is_empty() {
                 println!("no bots yet; stillsuit mybot add <name> <folder> [--build \"npm run build\"]");
             }

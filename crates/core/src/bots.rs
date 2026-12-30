@@ -457,6 +457,10 @@ pub async fn fetch(entry: &BotEntry, mut log: impl FnMut(&str) + Send) -> Result
 }
 
 pub fn remove(id: &str) -> Result<()> {
+    // Only a bot's own folder, whatever name comes in.
+    if !valid_id(id) {
+        return Err(Error::Command(format!("no bot {id:?}")));
+    }
     let d = bot_dir(id);
     if d.exists() {
         std::fs::remove_dir_all(&d).map_err(|e| Error::io(&d, e))?;
@@ -706,5 +710,12 @@ mod tests {
         assert!(matches!(&e.source, Source::Local { modules, .. } if modules == "dist"));
         assert!(detect("/definitely/not/here").await.is_err());
         assert!(detect("https://example.org/page").await.is_err());
+    }
+
+    #[test]
+    fn an_id_is_no_path() {
+        for id in ["", ".", "..", "../servers", "/", "A b"] {
+            assert!(!valid_id(id), "{id:?}");
+        }
     }
 }

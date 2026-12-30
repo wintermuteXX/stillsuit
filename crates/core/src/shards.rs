@@ -32,6 +32,37 @@ pub fn valid_color(c: &str) -> bool {
     c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
 }
 
+/// The room names in a part of the `/api/user/rooms` answer: a list (private servers), or one per shard (MMO and
+/// season), of which `shard` picks one and None takes all.
+fn names(part: &Value, shard: Option<&str>) -> Vec<String> {
+    let list = |v: &Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|r| r.as_str().map(String::from)).collect() };
+    match (part, shard) {
+        (Value::Object(o), Some(s)) => o.get(s).map(list).unwrap_or_default(),
+        (Value::Object(o), None) => o.values().flat_map(list).collect(),
+        _ => list(part),
+    }
+}
+
+/// The player's own rooms in the `/api/user/rooms` answer: private servers say `{rooms: […]}`, the MMO and the season
+/// `{shards: {shard3: […]}}`.
+pub fn own_rooms(v: &Value, shard: Option<&str>) -> Vec<String> {
+    names(if v["shards"].is_object() { &v["shards"] } else { &v["rooms"] }, shard)
+}
+
+/// The rooms the player reserves (`reservations`, in either form).
+pub fn reserved_rooms(v: &Value, shard: Option<&str>) -> Vec<String> {
+    names(&v["reservations"], shard)
+}
+
+/// The own rooms of every shard (MMO, season), or of the one world without a shard name. None if the answer has no
+/// rooms at all, which is not the same as a player without rooms.
+pub fn own_rooms_everywhere(v: &Value) -> Option<Vec<(Option<String>, Vec<String>)>> {
+    if let Some(shards) = v["shards"].as_object() {
+        return Some(shards.keys().map(|s| (Some(s.clone()), own_rooms(v, Some(s)))).collect());
+    }
+    v["rooms"].is_array().then(|| vec![(None, own_rooms(v, None))])
+}
+
 /// From `/api/auth/me` and `/api/user/rooms`: every shard either names, in name order. Empty when the rooms answer
 /// has no shards (a private server).
 pub fn parse(me: &Value, rooms: &Value, colors: &BTreeMap<String, String>) -> Vec<ShardUse> {

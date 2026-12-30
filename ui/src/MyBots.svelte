@@ -13,7 +13,13 @@
   let built = $state<{ bot: string; r: BuildResult } | null>(null);
 
   async function load() {
-    list = await mybots.list().catch(() => []);
+    try {
+      list = await mybots.list();
+    } catch (e) {
+      // E.g. a mistake in mybots.toml: say so instead of showing no bots.
+      list = [];
+      msg = { text: String(e), error: true };
+    }
   }
   load();
 

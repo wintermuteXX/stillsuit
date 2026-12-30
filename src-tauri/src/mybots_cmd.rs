@@ -34,9 +34,10 @@ pub struct MyBotView {
 #[tauri::command]
 
 #[specta::specta]
-pub fn mybots_list() -> Vec<MyBotView> {
+pub fn mybots_list() -> R<Vec<MyBotView>> {
     let profiles = Profiles::load().unwrap_or_default();
-    mybots::list()
+    Ok(mybots::load()
+        .map_err(err)?
         .into_iter()
         .map(|b| MyBotView {
             found: b.dir.is_dir(),
@@ -44,7 +45,7 @@ pub fn mybots_list() -> Vec<MyBotView> {
             profiles: profiles.profiles.iter().filter(|(_, p)| p.bot.as_deref() == Some(&b.name)).map(|(n, _)| n.clone()).collect(),
             bot: b,
         })
-        .collect()
+        .collect())
 }
 
 #[derive(Deserialize, specta::Type)]

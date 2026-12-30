@@ -33,10 +33,7 @@ pub fn valid_resource(r: &str) -> bool {
 
 /// GET through the cache; `fresh` asks again unless the last answer is under a minute old.
 async fn get(s: &Session, path: &str, fresh: bool) -> Result<Value> {
-    let path = match &s.shard {
-        Some(sh) => format!("{path}{}shard={sh}", if path.contains('?') { '&' } else { '?' }),
-        None => path.to_string(),
-    };
+    let path = crate::api::with_shard(path, s.shard.as_deref());
     let key = format!("{}{path}", s.api.base());
     if let Some((at, v)) = cache().lock().unwrap().get(&key) {
         let age = at.elapsed();
@@ -235,8 +232,7 @@ pub async fn terminal(s: &Session, room: &str) -> Result<Option<Terminal>> {
         return Err(Error::Profile(format!("no room {room}")));
     }
     let me = s.me().await?;
-    let q = s.shard.as_deref().map(|x| format!("&shard={x}")).unwrap_or_default();
-    Ok(parse_terminal(&s.get(&format!("/api/game/room-objects?room={room}{q}")).await?, &me.id))
+    Ok(parse_terminal(&s.room_objects(room).await?, &me.id))
 }
 
 #[cfg(test)]

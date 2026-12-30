@@ -240,20 +240,10 @@ pub async fn own_rooms(session: &Session, user_id: &str) -> Result<Vec<String>> 
     Ok(parse_own_rooms(&v, session.shard.as_deref()))
 }
 
-/// Private servers answer `{rooms: [...], reservations: [...]}`, the MMO `{shards: {shard3: [...]},
-/// reservations: {shard3: [...]}}`.
+/// Owned and reserved rooms in the `/api/user/rooms` answer (see [`crate::shards::own_rooms`]).
 pub fn parse_own_rooms(v: &Value, shard: Option<&str>) -> Vec<String> {
-    let list = |x: &Value| -> Vec<String> {
-        x.as_array().map(|a| a.iter().filter_map(|r| r.as_str().map(String::from)).collect()).unwrap_or_default()
-    };
-    let mut rooms = list(&v["rooms"]);
-    if v["reservations"].is_array() {
-        rooms.extend(list(&v["reservations"]));
-    }
-    if let Some(sh) = shard {
-        rooms.extend(list(&v["shards"][sh]));
-        rooms.extend(list(&v["reservations"][sh]));
-    }
+    let mut rooms = crate::shards::own_rooms(v, shard);
+    rooms.extend(crate::shards::reserved_rooms(v, shard));
     rooms.sort();
     rooms.dedup();
     rooms

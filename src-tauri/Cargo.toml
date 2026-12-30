@@ -8,6 +8,11 @@ publish.workspace = true
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[dev-dependencies]
+tauri = { version = "~2.12", features = ["test"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
+tokio-tungstenite = "0.26"
+
 [dependencies]
 stillsuit-core = { path = "../crates/core", features = ["specta"] }
 # Same minor as @tauri-apps/api (2.12.x); the CLI refuses mismatched minors.

@@ -6,6 +6,28 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Changed
+
+- With more than 15 rooms on the official server, voice looks at them a little less often than every 30 seconds, to
+  stay well within the server's limit.
+
+### Fixed
+
+- Official server and season: attacks, nukes, new room levels and gained or lost rooms are now noticed, on every shard.
+  Announcements, war reports, the rival radar and the diary got nothing of them there.
+- Room view: on another shard than the profile's own, a room was drawn with the wrong terrain.
+- Room view: when the live connection breaks off, the server is asked for the room meanwhile (this failed on the
+  official server), and the live connection comes back by itself. What died in between no longer stays on the map.
+- Bots: a mistake in `mybots.toml` is now shown. Before, no bots were listed, and saving one lost all the others.
+- Damaged files with the diary, history, rivals or deploys are kept beside the new one instead of being overwritten.
+- Scenarios: a check with `!=` no longer passes when its value could not be read. An `always` check no longer fails
+  because of a single look the server did not answer.
+- World map: on private servers whose rooms all lie on one side of the centre, the owners of the outer rooms were
+  missing.
+- Old benchmark and duel files no longer come back after you delete them. One you deleted before may come back once more.
+
 ## 0.4.6 — 2026-12-30
 
 ### Added

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{paths, Error, Result};
+use crate::{paths, Result};
 
 pub const FINE_FOR: i64 = 48 * 3600;
 pub const KEEP_FOR: i64 = 30 * 24 * 3600;
@@ -76,18 +76,11 @@ fn file(profile: &str) -> std::path::PathBuf {
 
 impl History {
     pub fn load(profile: &str) -> History {
-        std::fs::read_to_string(file(profile)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        crate::store::read_json(&file(profile))
     }
 
     pub fn save(&self, profile: &str) -> Result<()> {
-        let p = file(profile);
-        if let Some(dir) = p.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-        }
-        // Written next to it and renamed, so a crash never leaves half a file.
-        let tmp = p.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string(self).expect("json")).map_err(|e| Error::io(&tmp, e))?;
-        std::fs::rename(&tmp, &p).map_err(|e| Error::io(&p, e))
+        crate::store::write_json(&file(profile), self)
     }
 
     pub fn add(&mut self, metric: &str, at: i64, value: f64) {

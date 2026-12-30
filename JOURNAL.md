@@ -3266,3 +3266,31 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
   a shortage of these machines); only that build was run again and passed. 17 assets, latest.json with 0.4.6 for all
   eleven platform keys, each signed. Published as latest; the live updater file answers 0.4.6.
 - Issue 57 answered: fixed in 0.4.6, not yet tried against the official server, please confirm. It stays open until then.
+
+## 2026-12-30: Review of the whole project, the nine proven bugs fixed
+
+The core, the app layer and the UI were read for structure and logic (the CLI and some small modules only in part). Nine
+bugs were proven with throwaway tests, requests to the official server or by calculation; these are fixed here. Ten more
+were only found by reading and are still open, as is splitting the big files.
+
+- **No game events on the MMO and the season:** `watch.rs` read the room list as private servers send it (`rooms`), not
+  per shard (`shards`). All shards are watched now, each with its own fights, since room names repeat; events carry
+  `shard`, and the room view ignores those of a shard it does not show. An answer without any list is an error, not
+  "all rooms lost". Official servers: at most 30 requests a minute for this. The rooms are polled beside the console, so
+  its lines do not wait. Checked with `tests/live_watch.rs`: 8 rooms on the MMO, 2 on the season.
+- **Lost bots:** a mistake in `mybots.toml` counted as an empty file, and the next save wrote that. It is an error now,
+  shown in My bots, and nothing is written.
+- **`store.rs`, one way to keep files:** written beside and renamed; a damaged file STILLSUIT wrote itself is renamed to
+  `.damaged-<time>` and logged. Used by profiles, bots, diary, history, rivals, deploys, scenario answers and start rooms.
+  A damaged deploy record therefore no longer makes an upload look failed.
+- **Room view:** terrain by the shard on show; the fallback requests name the shard; the websocket is tried again for
+  good (2 s up to 60 s apart) while the server is asked, and the room starts empty with the new connection, so nothing
+  dead stays. A message comes only after 20 s without connection. A test plays this against a small made-up server.
+- **`!=` checks** held for a value that could not be read. Such values are marked and never hold; for `always` a failed
+  look is skipped, but the last one has to be there.
+- **World map:** private worlds are read to their edge (`mapBlocks.ts`). The limit of four blocks per view counts only
+  for official servers.
+- **Old tests:** benchmark and duel files are taken over once each, noted in `adopted-tests.json`.
+- **`bots::remove`** only takes a bot's id, no path.
+- One reader for the room list (`shards.rs`) instead of four, one helper for the shard in a request (`with_shard`,
+  `Session::room_objects`) instead of ten hand-built ones.

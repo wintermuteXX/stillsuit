@@ -101,8 +101,7 @@ pub async fn world_info(state: State<'_, AppState>, name: String, shard: Option<
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
     let s = s.on_shard(shard);
-    let q = s.shard.as_deref().map(|x| format!("?shard={x}")).unwrap_or_default();
-    let size = s.get(&format!("/api/game/world-size{q}")).await.map_err(err)?;
+    let size = s.get(&stillsuit_core::api::with_shard("/api/game/world-size", s.shard.as_deref())).await.map_err(err)?;
     let me = s.me().await.map_err(err)?;
     let rooms = s.get(&format!("/api/user/rooms?id={}", me.id)).await.map_err(err)?;
     Ok(WorldInfo {

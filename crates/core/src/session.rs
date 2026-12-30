@@ -182,6 +182,11 @@ impl Session {
         }
     }
 
+    /// A room's objects and the users they belong to, on the session's shard.
+    pub async fn room_objects(&self, room: &str) -> Result<Value> {
+        self.get(&crate::api::with_shard(&format!("/api/game/room-objects?room={room}"), self.shard.as_deref())).await
+    }
+
     pub async fn me(&self) -> Result<UserInfo> {
         parse_me(&self.get("/api/auth/me").await?).ok_or_else(|| Error::Api("unexpected /api/auth/me answer".into()))
     }

@@ -280,7 +280,18 @@ pub fn parse_expect(s: &str) -> Result<Expect> {
     Err(Error::Profile(format!("expect {s:?}: start with ==, !=, >=, <=, > or <")))
 }
 
+/// What a value starts with that could not be read, followed by why.
+const UNREAD: &str = "could not be read: ";
+
+fn unread(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| s.starts_with(UNREAD))
+}
+
+/// Whether a value is as expected. One that could not be read never is, not even for `!=`: nothing is known of it.
 pub fn holds(expect: &Expect, value: &Value) -> bool {
+    if unread(value) {
+        return false;
+    }
     match expect {
         Expect::Num(op, n) => {
             let Some(v) = value.as_f64().or_else(|| value.as_str().and_then(|s| s.parse().ok())) else {
@@ -531,22 +542,37 @@ fn toml_files(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Benchmark and duel files of before (`<config>/benchmarks`, `<config>/duels`) become scenarios in [`own_dir`],
-/// once: a file is written only when none of that name is there. The old files are left as they are (no longer
-/// read). Returns the files written.
+/// each once, also when it is deleted later (`<data>/adopted-tests.json` lists those done). The old files are left as
+/// they are. Returns the files written.
 pub fn adopt_legacy() -> Vec<PathBuf> {
     let specs: Vec<(String, String)> = crate::benchmark::legacy_specs()
         .into_iter()
         .map(|b| (b.name.clone(), b.to_scenario()))
         .chain(crate::duel::legacy_specs().into_iter().map(|d| (d.name.clone(), d.to_scenario())))
         .collect();
+    if specs.is_empty() {
+        return vec![];
+    }
+    let list = paths::data_dir().join("adopted-tests.json");
+    let mut done: std::collections::BTreeSet<String> = crate::store::read_json(&list);
+    let before = done.len();
     let mut written = Vec::new();
     for (name, text) in specs {
         let p = own_dir().join(format!("{name}.toml"));
-        if p.exists() || std::fs::create_dir_all(own_dir()).is_err() {
+        if done.contains(&name) {
             continue;
         }
-        if std::fs::write(&p, text).is_ok() {
+        if !p.exists() {
+            if crate::store::write(&p, &text).is_err() {
+                continue;
+            }
             written.push(p);
+        }
+        done.insert(name);
+    }
+    if done.len() != before {
+        if let Err(e) = crate::store::write_json(&list, &done) {
+            crate::diag::log("error", &format!("the old tests taken over: {e}"));
         }
     }
     written
@@ -1342,7 +1368,7 @@ pub(crate) async fn watch(
         let snapshot = events.lock().unwrap().clone();
         let mut values = Vec::new();
         for c in &sc.checks {
-            values.push(ctx.value(c, &snapshot).await.unwrap_or_else(|e| json!(format!("error: {e}"))));
+            values.push(ctx.value(c, &snapshot).await.unwrap_or_else(|e| json!(format!("{UNREAD}{e}"))));
         }
         let summary: Vec<String> = sc.checks.iter().zip(&values).map(|(c, v)| format!("{}={}", c.name, v)).collect();
         log(&format!("tick {tick}: {}", summary.join(", ")));
@@ -1396,7 +1422,8 @@ pub(crate) async fn watch(
     Ok(Watched { samples, last, specs, ended_by, winner, gcl })
 }
 
-/// The checks' results at the end of a run (`always` ones: the first sample where they broke, if any).
+/// The checks' results at the end of a run (`always` ones: the first sample where they broke, if any; a
+/// look that failed breaks nothing, but the last one has to be there).
 pub(crate) fn check_results(sc: &Scenario, samples: &[Sample], last: Vec<Value>, specs: &[Expect]) -> Vec<CheckResult> {
     sc.checks
         .iter()
@@ -1404,7 +1431,7 @@ pub(crate) fn check_results(sc: &Scenario, samples: &[Sample], last: Vec<Value>,
         .zip(last)
         .enumerate()
         .map(|(i, ((c, e), v))| {
-            let broken = c.always.then(|| samples.iter().find_map(|s: &Sample| s.values.get(i).filter(|v| !holds(e, v)).cloned())).flatten();
+            let broken = c.always.then(|| samples.iter().find_map(|s: &Sample| s.values.get(i).filter(|v| !unread(v) && !holds(e, v)).cloned())).flatten();
             match broken {
                 Some(bad) => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: false, value: bad },
                 None => CheckResult { name: c.name.clone(), expect: c.expect.clone(), ok: holds(e, &v), value: v },
@@ -1746,6 +1773,8 @@ mod editing_tests {
         assert!(!rcl6.shipped && rcl6.scenario.as_ref().unwrap().place == Place::Bench);
         assert!(old.join("rcl6.toml").exists());
         assert!(adopt_legacy().is_empty(), "only once");
+        delete_file("rcl6.toml").unwrap();
+        assert!(!list(&[]).iter().any(|l| l.path.ends_with("rcl6.toml")), "deleted is deleted");
         std::env::remove_var("STILLSUIT_CONFIG_DIR");
         std::env::remove_var("STILLSUIT_DATA_DIR");
     }
@@ -1821,6 +1850,8 @@ expect = "== 0"
         assert!(e("== 0", json!(0)));
         assert!(e(">= 3", json!(4)));
         assert!(!e("< 3", json!(3)));
+        assert!(!e("!= 2", json!(format!("{UNREAD}timed out"))), "nothing is known");
+        assert!(!e("!= lost", json!(format!("{UNREAD}timed out"))));
         assert!(e("!= 2", json!("error: x")), "non-numbers are not equal to a number");
         assert!(!e(">= 1", json!(null)));
         assert!(e("== W5N8", json!("W5N8")));

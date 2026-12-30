@@ -63,7 +63,7 @@ async fn start_rooms(api: &Api, sc: &Scenario) -> Result<Vec<String>> {
     let Some(want) = &sc.rooms else { return Ok(vec![]) };
     let key = format!("scenario:{}", sc.name);
     let path = benchmark::rooms_path();
-    let mut known: BTreeMap<String, String> = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut known: BTreeMap<String, String> = crate::store::read_json(&path);
     if let Some(v) = known.get(&key) {
         let rooms: Vec<String> = v.split(' ').map(String::from).collect();
         if rooms.len() == want.count as usize {
@@ -79,10 +79,7 @@ async fn start_rooms(api: &Api, sc: &Scenario) -> Result<Vec<String>> {
         ))
     })?;
     known.insert(key, rooms.join(" "));
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
-    }
-    std::fs::write(&path, serde_json::to_string_pretty(&known).expect("json")).map_err(|e| Error::io(&path, e))?;
+    crate::store::write_json_pretty(&path, &known)?;
     Ok(rooms)
 }
 

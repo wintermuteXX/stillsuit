@@ -38,24 +38,35 @@ pub fn path() -> PathBuf {
 }
 
 /// Your bots, by name. Code folders that profiles had before are taken over first (see [`adopt_from_profiles`]).
+/// None when the file has a mistake; [`load`] says which.
 pub fn list() -> Vec<MyBot> {
+    load().unwrap_or_else(|e| {
+        crate::diag::log("error", &e.to_string());
+        vec![]
+    })
+}
+
+/// As [`list`], or what is wrong with the file. Whoever writes the bots back starts here: an unreadable file taken
+/// for an empty one would lose them all.
+pub fn load() -> Result<Vec<MyBot>> {
     adopt_from_profiles();
     read()
 }
 
-fn read() -> Vec<MyBot> {
-    let mut v = std::fs::read_to_string(path()).ok().and_then(|t| toml::from_str::<File>(&t).ok()).map(|f| f.bots).unwrap_or_default();
+fn read() -> Result<Vec<MyBot>> {
+    let path = path();
+    let mut v = match std::fs::read_to_string(&path) {
+        Ok(t) => toml::from_str::<File>(&t).map_err(|e| Error::Config { path, message: e.to_string() })?.bots,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+        Err(e) => return Err(Error::io(path, e)),
+    };
     v.sort_by_key(|b| b.name.to_lowercase());
-    v
+    Ok(v)
 }
 
 fn write(bots: &[MyBot]) -> Result<()> {
-    let p = path();
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
-    }
     let text = toml::to_string(&File { bots: bots.to_vec() }).map_err(|e| Error::Command(e.to_string()))?;
-    std::fs::write(&p, text).map_err(|e| Error::io(&p, e))
+    crate::store::write(&path(), &text)
 }
 
 pub fn get(name: &str) -> Option<MyBot> {
@@ -70,7 +81,7 @@ pub fn save(original: Option<&str>, bot: MyBot) -> Result<()> {
     if bot.dir.as_os_str().is_empty() {
         return Err(Error::Profile("a bot needs its code folder".into()));
     }
-    let mut all = list();
+    let mut all = load()?;
     let old = original.unwrap_or(&bot.name).to_string();
     if old != bot.name && all.iter().any(|b| b.name == bot.name) {
         return Err(Error::Profile(format!("a bot {} exists already", bot.name)));
@@ -94,7 +105,7 @@ pub fn save(original: Option<&str>, bot: MyBot) -> Result<()> {
 
 /// Removes a bot (its folder is not touched); profiles that suggested it for deploy suggest none.
 pub fn remove(name: &str) -> Result<()> {
-    let mut all = list();
+    let mut all = load()?;
     let before = all.len();
     all.retain(|b| b.name != name);
     if all.len() == before {
@@ -136,7 +147,8 @@ pub fn adopt_from_profiles() {
     if !profiles.profiles.values().any(|p| p.code_dir.is_some()) {
         return;
     }
-    let mut bots = read();
+    // With a mistake in the file, the profiles keep their folders until it is put right.
+    let Ok(mut bots) = read() else { return };
     for p in profiles.profiles.values_mut() {
         let Some(dir) = p.code_dir.take() else { continue };
         let build = p.build_command.take();
@@ -344,6 +356,23 @@ mod tests {
         remove("renamed").unwrap();
         assert!(list().is_empty());
         assert_eq!(Profiles::load().unwrap().profiles["local"].bot, None);
+        std::env::remove_var("STILLSUIT_CONFIG_DIR");
+    }
+
+    #[test]
+    fn a_mistake_in_the_file_costs_no_bot() {
+        let cfg = tempfile::tempdir().unwrap();
+        let _env = crate::paths::TEST_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("STILLSUIT_CONFIG_DIR", cfg.path());
+        let text = "[[bot]]\nname = \"a\"\ndir = \"/a\"\n\n[[bot]]\nname = \"b\"\ndir = /b\n";
+        std::fs::write(path(), text).unwrap();
+        let e = save(None, MyBot { name: "c".into(), dir: "/c".into(), build: None }).unwrap_err().to_string();
+        assert!(e.contains("mybots.toml") && e.contains("line 7"), "{e}");
+        assert!(remove("a").is_err());
+        assert_eq!(std::fs::read_to_string(path()).unwrap(), text, "the file is as it was");
+        std::fs::write(path(), text.replace("/b\n", "\"/b\"\n")).unwrap();
+        save(None, MyBot { name: "c".into(), dir: "/c".into(), build: None }).unwrap();
+        assert_eq!(list().iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
         std::env::remove_var("STILLSUIT_CONFIG_DIR");
     }
 }

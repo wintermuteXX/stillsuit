@@ -272,8 +272,7 @@ pub async fn room_facts(s: &Session, room: &str) -> Result<RoomFacts> {
     if let Some(f) = facts_cache().lock().unwrap().get(&key) {
         return Ok(f.clone());
     }
-    let q = s.shard.as_deref().map(|x| format!("&shard={x}")).unwrap_or_default();
-    let f = parse_facts(&s.get(&format!("/api/game/room-objects?room={room}{q}")).await?);
+    let f = parse_facts(&s.room_objects(room).await?);
     facts_cache().lock().unwrap().insert(key, f.clone());
     Ok(f)
 }

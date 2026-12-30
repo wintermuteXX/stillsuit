@@ -109,7 +109,7 @@ fn values_path() -> std::path::PathBuf {
 }
 
 fn all_values() -> BTreeMap<String, BTreeMap<String, String>> {
-    std::fs::read_to_string(values_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    crate::store::read_json(&values_path())
 }
 
 /// What each question of a scenario starts with: the answer of the last run, else its default.
@@ -134,11 +134,7 @@ pub fn ask(sc: &Scenario, given: &BTreeMap<String, String>) -> Result<(Scenario,
     }
     let mut all = all_values();
     all.insert(sc.name.clone(), values.clone());
-    let path = values_path();
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).map_err(|e| Error::io(d, e))?;
-    }
-    std::fs::write(&path, serde_json::to_string_pretty(&all).expect("json")).map_err(|e| Error::io(&path, e))?;
+    crate::store::write_json_pretty(&values_path(), &all)?;
     Ok((filled(sc, &values), values))
 }
 

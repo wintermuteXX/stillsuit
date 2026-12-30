@@ -6,6 +6,14 @@ use serde_json::Value;
 
 use crate::{ratelimit, Error, Result};
 
+/// The path aimed at a shard (MMO and season; private servers have none): `shard=…` added to its query.
+pub fn with_shard(path: &str, shard: Option<&str>) -> String {
+    match shard {
+        Some(s) => format!("{path}{}shard={s}", if path.contains('?') { '&' } else { '?' }),
+        None => path.to_string(),
+    }
+}
+
 #[derive(Clone)]
 pub struct Api {
     base: String,
@@ -114,10 +122,7 @@ impl Api {
 
     /// Encoded terrain of a room (2500 digits; bit 1 wall, bit 2 swamp). Public on all servers.
     pub async fn room_terrain(&self, room: &str, shard: Option<&str>) -> Result<String> {
-        let mut path = format!("/api/game/room-terrain?room={room}&encoded=1");
-        if let Some(s) = shard {
-            path += &format!("&shard={s}");
-        }
+        let path = with_shard(&format!("/api/game/room-terrain?room={room}&encoded=1"), shard);
         let v = self.get(&path, None).await?;
         v["terrain"][0]["terrain"].as_str().map(String::from).ok_or_else(|| Error::Api(format!("no terrain for {room}")))
     }

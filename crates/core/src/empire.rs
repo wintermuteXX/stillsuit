@@ -54,17 +54,7 @@ pub struct Empire {
     pub problems: Vec<(String, String)>,
 }
 
-/// The player's rooms from the `/api/user/rooms` answer, for a shard (MMO) or all (private server).
-pub fn own_rooms(v: &Value, shard: Option<&str>) -> Vec<String> {
-    let list = |a: &Value| a.as_array().map(|a| a.iter().filter_map(|r| r.as_str().map(String::from)).collect::<Vec<_>>()).unwrap_or_default();
-    if let Some(shards) = v["shards"].as_object() {
-        return match shard {
-            Some(s) => list(&shards.get(s).cloned().unwrap_or(Value::Null)),
-            None => shards.values().flat_map(list).collect(),
-        };
-    }
-    list(&v["rooms"])
-}
+pub use crate::shards::own_rooms;
 
 fn sum_store(o: &Value) -> u64 {
     o["store"].as_object().map(|s| s.values().filter_map(Value::as_u64).sum()).unwrap_or(0)
@@ -180,12 +170,11 @@ async fn terrain(session: &Session, room: &str) -> String {
 /// All own rooms of the session's player on its shard.
 pub async fn load(session: &Session) -> Result<Empire> {
     let me = session.me().await?.id;
-    let shard_q = session.shard.as_deref().map(|s| format!("&shard={s}")).unwrap_or_default();
     let rooms = own_rooms(&session.get(&format!("/api/user/rooms?id={me}")).await?, session.shard.as_deref());
-    let game_time = session.get(&format!("/api/game/time?{}", shard_q.trim_start_matches('&'))).await.ok().and_then(|v| v["time"].as_u64());
+    let game_time = session.get(&crate::api::with_shard("/api/game/time", session.shard.as_deref())).await.ok().and_then(|v| v["time"].as_u64());
     let mut out = Empire { shard: session.shard.clone(), game_time, ..Default::default() };
     for room in rooms {
-        match session.get(&format!("/api/game/room-objects?room={room}{shard_q}")).await {
+        match session.room_objects(&room).await {
             Ok(v) => {
                 let objects = v["objects"].as_array().cloned().unwrap_or_default();
                 let mut summary = summarize(&room, &objects, &me, game_time);

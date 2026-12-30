@@ -147,7 +147,7 @@ pub async fn load(s: &Session) -> Result<PowerView> {
     let mut v = view(me["power"].as_f64().unwrap_or(0.0), parse_list(&list));
     let shards: std::collections::BTreeSet<String> = v.creeps.iter().filter_map(|c| c.shard.clone()).collect();
     for shard in shards.into_iter().filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric())) {
-        if let Ok(t) = s.get(&format!("/api/game/time?shard={shard}")).await {
+        if let Ok(t) = s.get(&crate::api::with_shard("/api/game/time", Some(&shard))).await {
             if let Some(t) = t["time"].as_i64() {
                 v.game_times.insert(shard, t);
             }

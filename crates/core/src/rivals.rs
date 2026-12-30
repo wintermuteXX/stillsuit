@@ -42,18 +42,11 @@ fn file(profile: &str) -> PathBuf {
 
 impl Rivals {
     pub fn load(profile: &str) -> Rivals {
-        std::fs::read(file(profile)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        crate::store::read_json(&file(profile))
     }
 
     pub fn save(&self, profile: &str) -> Result<()> {
-        let p = file(profile);
-        if let Some(dir) = p.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| crate::Error::io(dir, e))?;
-        }
-        // Written next to it and renamed, so a crash never leaves half a file.
-        let tmp = p.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string(self).expect("json")).map_err(|e| crate::Error::io(&tmp, e))?;
-        std::fs::rename(&tmp, &p).map_err(|e| crate::Error::io(&p, e))
+        crate::store::write_json(&file(profile), self)
     }
 
     fn entry(&mut self, name: &str, now: i64) -> &mut Rival {

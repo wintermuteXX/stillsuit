@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use stillsuit_core::{
     api::Api,
-    events::Event,
+    events::{Event, Source},
     fishbowl::{declared_rooms, discover_rooms, own_rooms, score_room, BoostMatcher, Chooser, Decision, FishbowlConfig, Preset, RoomState, ScanMemo, Scored},
     profile::{valid_room_name, Auth, Kind, Profile, Profiles},
     rooms::{self, Dir},
@@ -19,19 +19,24 @@ use stillsuit_core::{
     session::Session,
     socket::{self, RoomFrame},
 };
-use tauri::{async_runtime::JoinHandle, AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{async_runtime::JoinHandle, AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::{mpsc, Mutex};
 
 const SCAN_EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_secs(1);
 const POLL_EVERY_MMO: Duration = Duration::from_secs(3);
-/// A private server that gave no answer this many times in a row: the room view signs in anew (see `feed_loop`).
-const LOST_AFTER: u32 = 5;
+/// A private server without any answer for this long: the room view signs in anew (see `feed_loop`).
+const LOST_AFTER: Duration = Duration::from_secs(45);
+/// Servers close connections now and then: only one that stays away this long is worth a message.
+const TELL_AFTER: Duration = Duration::from_secs(20);
+/// The longest wait between two tries to get the live connection back.
+const RECONNECT_MAX: Duration = Duration::from_secs(60);
 /// The map asks the server for room owners at most this often per area.
 const MAP_STATS_EVERY: Duration = Duration::from_secs(60);
 
 struct Running {
     profile: String,
+    url: String,
     /// The shard shown (MMO).
     shard: Option<String>,
     kind: Kind,
@@ -48,6 +53,9 @@ pub struct RoomOwner {
     pub own: bool,
 }
 
+/// Server, shard and room.
+type TerrainKey = (String, Option<String>, String);
+
 pub struct Fishbowl {
     running: Mutex<Option<Running>>,
     /// Held while starting, so that of two starts at once the later one replaces the earlier one.
@@ -59,7 +67,8 @@ pub struct Fishbowl {
     player: StdMutex<Option<String>>,
     /// Last `map-stats` answer (centre and radius, when, answer): the MMO allows few of these per hour.
     map_stats: StdMutex<Option<(String, i32, std::time::Instant, Value)>>,
-    terrain: StdMutex<HashMap<String, String>>,
+    /// By server, shard and room: rooms have the same names on every shard.
+    terrain: StdMutex<HashMap<TerrainKey, String>>,
     config: Arc<StdMutex<FishbowlConfig>>,
     matcher: StdMutex<BoostMatcher>,
     /// Rooms the bot declared with the `rooms` event.
@@ -215,8 +224,13 @@ impl Fishbowl {
 
     /// An event of `profile` (from the monitor): boosts by kind and console rules, and declared rooms.
     pub async fn on_event(&self, profile: &str, ev: &Event) {
-        if self.running.lock().await.as_ref().map(|r| r.profile.as_str()) != Some(profile) {
-            return;
+        {
+            let r = self.running.lock().await;
+            let Some(r) = r.as_ref().filter(|r| r.profile == profile) else { return };
+            // The rooms of another shard have the same names, but are not on show here.
+            if ev.fields.get("shard").is_some_and(|s| ev.source == Source::Game && r.shard.as_ref() != Some(s)) {
+                return;
+            }
         }
         let boosts = self.matcher.lock().unwrap().matches(ev);
         let now = Instant::now();
@@ -327,17 +341,21 @@ impl Fishbowl {
     }
 
     pub async fn terrain(&self, room: &str) -> Result<String, String> {
-        if let Some(t) = self.terrain.lock().unwrap().get(room) {
+        // The server and shard on show, which need not be the ones the profile starts with.
+        let shown = self.running.lock().await.as_ref().map(|r| (r.url.clone(), r.shard.clone()));
+        let (url, shard) = match shown {
+            Some(s) => s,
+            None => {
+                let (_, p) = Profiles::load().and_then(|all| all.resolve(None).map(|(n, p)| (n, p.clone()))).map_err(|e| e.to_string())?;
+                (p.url, p.shard)
+            }
+        };
+        let key = (url, shard, room.to_string());
+        if let Some(t) = self.terrain.lock().unwrap().get(&key) {
             return Ok(t.clone());
         }
-        let profiles = Profiles::load().map_err(|e| e.to_string())?;
-        let profile = {
-            let r = self.running.lock().await;
-            let name = r.as_ref().map(|r| r.profile.clone());
-            profiles.resolve(name.as_deref()).map_err(|e| e.to_string())?.1.clone()
-        };
-        let t = Api::new(&profile.url).room_terrain(room, profile.shard.as_deref()).await.map_err(|e| e.to_string())?;
-        self.terrain.lock().unwrap().insert(room.to_string(), t.clone());
+        let t = Api::new(&key.0).room_terrain(room, key.1.as_deref()).await.map_err(|e| e.to_string())?;
+        self.terrain.lock().unwrap().insert(key, t.clone());
         Ok(t)
     }
 
@@ -398,7 +416,7 @@ impl Fishbowl {
             owners: self.owners.clone(),
         }));
         let feed = tauri::async_runtime::spawn(feed_loop(app.clone(), name.clone(), profile.clone(), session.clone(), self.chooser.clone(), picks_rx));
-        *self.running.lock().await = Some(Running { profile: name.clone(), shard: profile.shard.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
+        *self.running.lock().await = Some(Running { profile: name.clone(), url: profile.url.clone(), shard: profile.shard.clone(), kind: profile.kind, picks: picks_tx, session, tasks: vec![scan, feed] });
         Ok(name)
     }
 }
@@ -446,16 +464,9 @@ async fn scan_loop(cx: ScanCtx) {
             let results = futures_util::future::join_all(chunk.iter().map(|room| {
                 let api = &api;
                 let session = cx.session.clone();
-                let shard = cx.profile.shard.clone();
                 async move {
                     let v = match &session {
-                        Some(s) => {
-                            let mut path = format!("/api/game/room-objects?room={room}");
-                            if let Some(sh) = &shard {
-                                path += &format!("&shard={sh}");
-                            }
-                            s.get(&path).await
-                        }
+                        Some(s) => s.room_objects(room).await,
                         None => api.room_objects(room).await,
                     };
                     (room.clone(), v)
@@ -509,8 +520,22 @@ async fn room_socket(profile: &Profile, s: &Session) -> stillsuit_core::Result<s
     socket::connect_rooms(&profile.url, &s.token().await?, profile.shard.as_deref()).await
 }
 
-async fn feed_loop(
-    app: AppHandle,
+/// Tries to get the live connection back, for as long as it takes.
+async fn reconnect(profile: Profile, session: Arc<Session>) -> socket::RoomStream {
+    let mut wait = Duration::from_secs(2);
+    loop {
+        tokio::time::sleep(wait).await;
+        if let Ok(stream) = room_socket(&profile, &session).await {
+            return stream;
+        }
+        wait = (wait * 2).min(RECONNECT_MAX);
+    }
+}
+
+/// Follows the room on show: over the websocket, and by asking the server while there is none. The websocket is tried
+/// again all the while.
+async fn feed_loop<R: Runtime>(
+    app: AppHandle<R>,
     name: String,
     profile: Profile,
     session: Option<Arc<Session>>,
@@ -518,26 +543,40 @@ async fn feed_loop(
     mut picks: mpsc::Receiver<String>,
 ) {
     let api = Api::new(&profile.url);
+    // Dropped with this loop, so a stopped room view does not go on trying.
+    type Reconnect = std::pin::Pin<Box<dyn std::future::Future<Output = socket::RoomStream> + Send>>;
+    let retry = || session.clone().map(|s| Box::pin(reconnect(profile.clone(), s)) as Reconnect);
+    let every = if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY };
+    let tell = |why: &str| {
+        let _ = app.emit("fishbowl-error", format!("No live connection ({why}); asking the server every {} s until it is back", every.as_secs()));
+    };
+    let mut again: Option<Reconnect> = None;
+    // Why the connection went, and when, until that was told.
+    let mut untold: Option<(String, Instant)> = None;
+    let mut told = false;
     let mut feed = match &session {
         Some(s) => match room_socket(&profile, s).await {
             Ok(stream) => Feed::Socket(stream),
             Err(e) => {
-                let every = if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY }.as_secs();
-                let _ = app.emit("fishbowl-error", format!("No live connection ({e}); asking the server every {every} s instead"));
+                tell(&e.to_string());
+                told = true;
+                again = retry();
                 Feed::Poll
             }
         },
         None => Feed::Poll,
     };
     let mut state: Option<RoomState> = None;
-    let mut failed = 0;
+    let mut silent_since: Option<Instant> = None;
     let mut decide = tokio::time::interval(Duration::from_secs(1));
     // Polling the official servers (their websocket did not answer): every few seconds, a tick there takes as long.
-    let mut poll = tokio::time::interval(if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY });
+    let mut poll = tokio::time::interval(every);
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     enum Step {
         Decide(Option<Decision>),
         Frame(Option<RoomFrame>),
+        Back(socket::RoomStream),
         Poll,
     }
 
@@ -555,10 +594,22 @@ async fn feed_loop(
                     Feed::Poll => std::future::pending().await,
                 }
             } => Step::Frame(frame),
+            stream = async {
+                match &mut again {
+                    Some(r) => r.await,
+                    None => std::future::pending().await,
+                }
+            } => Step::Back(stream),
             _ = poll.tick(), if polling => Step::Poll,
         };
         let decision = match step {
-            Step::Decide(d) => d,
+            Step::Decide(d) => {
+                if let Some((why, _)) = untold.take_if(|(_, since)| since.elapsed() >= TELL_AFTER) {
+                    tell(&why);
+                    told = true;
+                }
+                d
+            }
             Step::Frame(Some(RoomFrame::Data { room, data })) => {
                 if let Some(st) = state.as_mut().filter(|s| s.room == room) {
                     st.apply(&data);
@@ -571,45 +622,54 @@ async fn feed_loop(
                     Some(RoomFrame::Disconnected { reason }) => reason,
                     _ => "closed".into(),
                 };
-                // Reconnect (the MMO closes idle sockets and has no polling fallback); poll only on private servers.
                 feed = Feed::Poll;
-                if let Some(s) = &session {
-                    for attempt in 0..5u64 {
-                        tokio::time::sleep(Duration::from_secs(2 + attempt * 3)).await;
-                        if let Ok(mut stream) = room_socket(&profile, s).await {
-                            if let Some(st) = &state {
-                                let _ = stream.watch(&st.room).await;
-                            }
-                            feed = Feed::Socket(stream);
-                            break;
-                        }
+                again = retry();
+                untold = Some((reason, Instant::now()));
+                None
+            }
+            Step::Back(mut stream) => {
+                again = None;
+                let watched = match &mut state {
+                    Some(st) => {
+                        // The first frame has everything there is now. What went while the connection was away is not in
+                        // it, so nothing old may stay.
+                        *st = RoomState::new(&st.room);
+                        stream.watch(&st.room).await.is_ok()
                     }
-                }
-                if matches!(feed, Feed::Poll) {
-                    let _ = app.emit("fishbowl-error", format!("websocket closed ({reason}); {}", if profile.kind == Kind::Mmo { "could not reconnect" } else { "polling" }));
+                    None => true,
+                };
+                if watched {
+                    feed = Feed::Socket(stream);
+                    untold = None;
+                    silent_since = None;
+                    if std::mem::take(&mut told) {
+                        let _ = app.emit("fishbowl-error", "");
+                    }
+                } else {
+                    again = retry();
                 }
                 None
             }
             Step::Poll => {
                 if let Some(st) = state.as_mut() {
-                    let path = format!("/api/game/room-objects?room={}", st.room);
                     let v = match &session {
-                        Some(s) => s.get(&path).await,
+                        Some(s) => s.room_objects(&st.room).await,
                         None => api.room_objects(&st.room).await,
                     };
                     if v.is_ok() {
-                        failed = 0;
+                        silent_since = None;
                     } else if session.is_some() && profile.kind != Kind::Mmo {
-                        // Stopped, or started again since: its logins last a minute, so this one is no good any more.
-                        // The window starts the room view anew, and keeps trying while the server is down.
-                        failed += 1;
-                        if failed >= LOST_AFTER {
+                        // Stopped for longer, maybe with another world since. The window starts the room view anew, and
+                        // keeps trying while the server is down.
+                        if silent_since.get_or_insert_with(Instant::now).elapsed() >= LOST_AFTER {
                             app.state::<Fishbowl>().stop().await;
                             let _ = app.emit("fishbowl-lost", &name);
                             return;
                         }
                     }
                     if let Ok(v) = v {
+                        // An answer has neither the bot's drawings nor the game time: those of the connection are old.
+                        *st = RoomState::new(&st.room);
                         st.objects = v["objects"]
                             .as_array()
                             .map(|a| a.iter().filter_map(|o| Some((o["_id"].as_str()?.to_string(), o.clone()))).collect())
@@ -626,6 +686,8 @@ async fn feed_loop(
             if let Feed::Socket(s) = &mut feed {
                 if s.watch(&d.room).await.is_err() {
                     feed = Feed::Poll;
+                    again = retry();
+                    untold = Some(("closed".into(), Instant::now()));
                 }
             }
             let _ = app.emit("fishbowl-room", RoomChange { profile: name.clone(), room: d.room, reason: d.reason });
@@ -636,7 +698,7 @@ async fn feed_loop(
     }
 }
 
-fn emit_state(app: &AppHandle, profile: &str, st: &RoomState) {
+fn emit_state<R: Runtime>(app: &AppHandle<R>, profile: &str, st: &RoomState) {
     let _ = app.emit_to(
         "fishbowl",
         "fishbowl-state",
@@ -664,4 +726,105 @@ pub fn open_window(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(300.0, 300.0)
         .build()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::{SinkExt, StreamExt};
+    use stillsuit_core::secrets::{profile_key, MemoryStore, SecretStore};
+    use tauri::Listener;
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::{TcpListener, TcpStream},
+    };
+    use tokio_tungstenite::tungstenite::Message;
+
+    /// A server with one room, over the websocket and by request; it refuses requests without a shard, as the MMO does.
+    /// The first connection ends after its first frame, with creeps a and b there; later only b is left.
+    async fn server(listener: TcpListener, asked: Arc<StdMutex<Vec<String>>>) {
+        for n in 0.. {
+            let (mut tcp, _) = listener.accept().await.unwrap();
+            let asked = asked.clone();
+            tokio::spawn(async move {
+                let mut head = [0u8; 2048];
+                let len = tcp.peek(&mut head).await.unwrap();
+                let head = String::from_utf8_lossy(&head[..len]).to_string();
+                let path = head.split(' ').nth(1).unwrap_or_default().to_string();
+                if path.starts_with("/socket") {
+                    socket(tcp, n == 0).await;
+                    return;
+                }
+                let body = if path.contains("shard=shard1") {
+                    json!({ "ok": 1, "objects": [creep("b")], "users": {} })
+                } else {
+                    json!({ "error": "invalid shard" })
+                }
+                .to_string();
+                asked.lock().unwrap().push(path);
+                let _ = tcp.read(&mut [0u8; 4096]).await;
+                let _ = tcp.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+            });
+        }
+    }
+
+    fn creep(id: &str) -> Value {
+        json!({ "_id": id, "type": "creep", "x": 1, "y": 1 })
+    }
+
+    async fn socket(tcp: TcpStream, first: bool) {
+        let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+        while let Some(Ok(m)) = ws.next().await {
+            let text = m.to_string();
+            if text.starts_with("auth") {
+                ws.send(Message::text("auth ok x")).await.unwrap();
+            } else if let Some(channel) = text.strip_prefix("subscribe ") {
+                let objects = if first { json!({ "a": creep("a"), "b": creep("b") }) } else { json!({ "b": creep("b") }) };
+                ws.send(Message::text(json!([channel, { "gameTime": if first { 1 } else { 9 }, "objects": objects }]).to_string())).await.unwrap();
+                if first {
+                    return;
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_lost_connection_comes_back_without_the_dead() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let asked = Arc::new(StdMutex::new(vec![]));
+        tokio::spawn(server(listener, asked.clone()));
+        let profile = Profile { kind: Kind::Mmo, url, shard: Some("shard1".into()), auth: Auth::Token, ..Profile::local_default() };
+        let secrets = MemoryStore::default();
+        secrets.set(&profile_key("p", "token"), "t").unwrap();
+        let session = Arc::new(Session::open("p", &profile, &secrets).await.unwrap());
+
+        let app = tauri::test::mock_app();
+        let (tx, mut states) = mpsc::unbounded_channel::<Value>();
+        app.listen_any("fishbowl-state", move |e| {
+            let _ = tx.send(serde_json::from_str(e.payload()).unwrap());
+        });
+        let (picks, picked) = mpsc::channel(8);
+        tokio::spawn(feed_loop(app.handle().clone(), "p".into(), profile, Some(session), Arc::new(StdMutex::new(Chooser::default())), picked));
+        picks.send("W1N1".into()).await.unwrap();
+
+        let mut next = async || {
+            let s = tokio::time::timeout(Duration::from_secs(20), states.recv()).await.expect("a room state").unwrap();
+            let ids: Vec<String> = s["objects"].as_array().unwrap().iter().map(|o| o["_id"].as_str().unwrap().to_string()).collect();
+            (s["game_time"].as_u64(), ids)
+        };
+        assert_eq!(next().await, (Some(1), vec!["a".to_string(), "b".to_string()]));
+        // Meanwhile the server is asked, with the shard, until the connection is back: with it the game time.
+        let mut polled = 0;
+        loop {
+            let (time, ids) = next().await;
+            assert_eq!(ids, ["b"], "what died in between is gone");
+            if time == Some(9) {
+                break;
+            }
+            polled += 1;
+        }
+        assert!(polled > 0, "the server was asked meanwhile");
+        assert!(asked.lock().unwrap().iter().all(|p| p.contains("room=W1N1&shard=shard1")), "{asked:?}");
+    }
 }

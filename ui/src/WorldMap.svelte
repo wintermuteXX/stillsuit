@@ -2,6 +2,7 @@
   import { commands as ipc } from './bindings';
   import { listen } from '@tauri-apps/api/event';
   import * as terrain from './terrain';
+  import { BLOCK, blockInWorld, reachOf } from './mapBlocks';
   import { drawRoom, type Obj } from './roomDraw';
   import { Heat, heatColor, level as heatLevel } from './heat';
   import * as amb from './ambient';
@@ -38,7 +39,6 @@
 
   let { onshow }: { onshow?: (profile: string, room: string, shard: string | null) => void } = $props();
 
-  const BLOCK = 20;
   /** Owners are read only when the view covers at most this many blocks. */
   const MAX_BLOCKS = 4;
   /** Terrain pictures only when at most this many rooms are in view. */
@@ -186,9 +186,12 @@
   }
   const inWorld = (x: number, y: number) =>
     !!info &&
-    (mmo
-      ? x >= -info.width / 2 && x < info.width / 2 && y >= -info.height / 2 && y < info.height / 2
-      : x >= -info.width && x < info.width && y >= -info.height && y < info.height);
+    x >= -reachOf(info.width, mmo) &&
+    x < reachOf(info.width, mmo) &&
+    y >= -reachOf(info.height, mmo) &&
+    y < reachOf(info.height, mmo);
+  /** The most blocks read for one view: only the official server counts map requests. */
+  const maxBlocks = () => (mmo ? MAX_BLOCKS : 64);
 
   // Close enough that the view spans at most 2 × 2 blocks, so the owners are read right away.
   const near = () => Math.min(MAX_SIZE, Math.max(24, Math.ceil(Math.max(w, h) / BLOCK) + 1));
@@ -452,9 +455,7 @@
     const out: [number, number][] = [];
     for (let by = Math.floor(v.y0 / BLOCK); by <= Math.floor((v.y1 - 1) / BLOCK); by++)
       for (let bx = Math.floor(v.x0 / BLOCK); bx <= Math.floor((v.x1 - 1) / BLOCK); bx++) {
-        const x = bx * BLOCK;
-        const y = by * BLOCK;
-        if (info && x + BLOCK > -info.width / 2 && x < info.width / 2 && y + BLOCK > -info.height / 2 && y < info.height / 2) out.push([bx, by]);
+        if (info && blockInWorld(bx, reachOf(info.width, mmo)) && blockInWorld(by, reachOf(info.height, mmo))) out.push([bx, by]);
       }
     return out;
   };
@@ -465,7 +466,7 @@
     cy;
     w;
     h;
-    return !!info && blocksInView().length > MAX_BLOCKS;
+    return !!info && blocksInView().length > maxBlocks();
   });
   /** When the oldest owners in view were read. */
   const oldest = $derived.by(() => {
@@ -476,7 +477,7 @@
   async function fetchBlocks(fresh = false) {
     if (!info || !profile) return;
     const list = blocksInView();
-    if (list.length > MAX_BLOCKS) return;
+    if (list.length > maxBlocks()) return;
     const mine = run;
     const asked = pending;
     const name = profile;

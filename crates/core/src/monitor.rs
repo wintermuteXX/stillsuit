@@ -32,7 +32,7 @@ fn remember(profile: &str, watcher: &RoomWatcher, events: &[Event]) {
     let now = unix_now();
     if let Some(rooms) = watcher.last() {
         let mut rivals = crate::rivals::Rivals::load(profile);
-        if rivals.observe(rooms, events, now) {
+        if rivals.observe(&rooms, events, now) {
             let _ = rivals.save(profile);
         }
     }
@@ -91,11 +91,17 @@ async fn connect_and_follow(
     *server_up = Some(true);
     let me = session.me().await?;
     let mut stream = socket::connect(&profile.url, &session.token().await?, &me.id).await?;
-    let mut watcher = RoomWatcher::new(&me.id);
     let _ = tx.send(status(format!("watching {name} as {}", me.username))).await;
 
-    let mut poll = tokio::time::interval(room_poll);
-    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    // Beside each other: looking at many rooms takes a while, and console lines must not wait for it.
+    tokio::select! {
+        r = follow_console(&mut stream, tx) => r,
+        _ = watch_rooms(name, &session, RoomWatcher::new(&me.id), tx, room_poll) => Ok(()),
+    }
+}
+
+/// The console lines until the connection ends (an error) or the receiver is dropped.
+async fn follow_console(stream: &mut socket::ConsoleStream, tx: &mpsc::Sender<Event>) -> crate::Result<()> {
     loop {
         tokio::select! {
             ev = stream.events.recv() => {
@@ -112,20 +118,27 @@ async fn connect_and_follow(
                     }
                 }
             }
-            _ = poll.tick() => {
-                match watcher.poll(&session).await {
-                    Ok(events) => {
-                        remember(name, &watcher, &events);
-                        for e in events {
-                            if tx.send(e).await.is_err() {
-                                return Ok(());
-                            }
-                        }
-                    }
-                    Err(e) => { let _ = tx.send(status(format!("room poll: {e}"))).await; }
-                }
-            }
             _ = tx.closed() => return Ok(()),
         }
+    }
+}
+
+/// Looks at the owned rooms again and again until the receiver is dropped.
+async fn watch_rooms(name: &str, session: &Session, mut watcher: RoomWatcher, tx: &mpsc::Sender<Event>, every: Duration) {
+    let official = reqwest::Url::parse(session.api.base()).is_ok_and(|u| u.host_str().is_some_and(crate::ratelimit::is_official));
+    loop {
+        let events = match watcher.poll(session).await {
+            Ok(events) => {
+                remember(name, &watcher, &events);
+                events
+            }
+            Err(e) => vec![status(format!("room poll: {e}"))],
+        };
+        for e in events {
+            if tx.send(e).await.is_err() {
+                return;
+            }
+        }
+        tokio::time::sleep(watcher.pause(every, official)).await;
     }
 }

@@ -54,6 +54,7 @@ pub mod snapshots;
 pub mod ui_prefs;
 pub mod socket;
 pub mod speedrun;
+pub mod store;
 pub mod voice;
 pub mod watch;
 pub mod worldmap;
