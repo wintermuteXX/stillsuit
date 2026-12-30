@@ -203,7 +203,7 @@ pub async fn world_live(app: AppHandle, state: State<'_, AppState>, live: State<
     let same = matches!(&*cur, Some(c) if c.profile == name && c.shard == s.shard);
     if !same {
         *cur = None;
-        let (ctl, mut rx) = livemap::connect(&p.url, &s.token, s.shard.as_deref()).await.map_err(err)?;
+        let (ctl, mut rx) = livemap::connect(&p.url, &s.token().await.map_err(err)?, s.shard.as_deref()).await.map_err(err)?;
         let states = RoomStates::default();
         let (app2, who, shard2, states2) = (app.clone(), name.clone(), s.shard.clone(), states.clone());
         tauri::async_runtime::spawn(async move {

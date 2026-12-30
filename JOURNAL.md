@@ -3231,3 +3231,15 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
 - **Bug (own, before the commit):** the message came ten seconds late, since every progress step started its wait anew.
 - **Badges:** two requests for the same one, waiting in the queue, both asked the server; the second now looks on disk.
 - `tests/live_mapcache.rs` against the seasonal server: one request, the second read from the cache, the reset clears.
+
+### "server: unauthorized" on the world map of the test server
+
+- **Cause:** a private server's token lasts 60 seconds from the login; the server's `authlib` lengthens only longer ones.
+  The app kept its session, and only the status line (every 10 s) signed in again on a refusal. Every other request in
+  the gap failed.
+- **Fix in `session.rs`, for all requests:** a session with a password signs in again when its token is turned down and
+  repeats the request; many at once sign in once. The MMO's own tokens last and are not touched. Websockets get a new
+  token if theirs is older than 40 s; so far the room view could not reconnect on a private server, for the same reason.
+- `tests/live_login.rs` on the real test server: the first token was turned down after 69 s (ended ones are cleared every
+  10 s) and the session went on with a new one. The test first asked `world-size`, which needs no login and so never
+  refuses anything; it now asks `auth/me`.

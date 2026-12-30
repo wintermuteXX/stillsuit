@@ -1,4 +1,12 @@
 //! A signed-in connection to one profile's server: token from the keychain, user info, console commands.
+//!
+//! A private server's login token lasts one minute from the login, however much it is used (the server's `authlib`), so
+//! a session with a password signs in again by itself when the server turns its token down.
+
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -12,8 +20,21 @@ use crate::{
 
 pub struct Session {
     pub api: Api,
-    pub token: String,
     pub shard: Option<String>,
+    /// Shared with the same login on other shards ([`Session::on_shard`]).
+    login: Arc<Login>,
+}
+
+/// For a connection that lasts (websocket), a token older than this is not used any more.
+const TOKEN_AGE: Duration = Duration::from_secs(40);
+
+struct Login {
+    /// Username and password to sign in again; none for a token made by the player (MMO), which lasts.
+    password: Option<(String, String)>,
+    /// The present token and when it was given. Held while signing in, so many requests at once sign in only once.
+    token: tokio::sync::Mutex<(String, Instant)>,
+    /// Stays the same for the life of the session, while the token changes.
+    id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -76,10 +97,15 @@ pub fn parse_me(v: &Value) -> Option<UserInfo> {
     })
 }
 
+fn unauthorized(e: &Error) -> bool {
+    matches!(e, Error::Api(m) if m == "unauthorized")
+}
+
 impl Session {
     /// Signs in with the profile's stored password or token.
     pub async fn open(name: &str, profile: &Profile, secrets: &dyn SecretStore) -> Result<Session> {
         let api = Api::new(&profile.url);
+        let mut password = None;
         let token = match profile.auth {
             Auth::None => {
                 return Err(Error::Profile(format!(
@@ -90,13 +116,17 @@ impl Session {
                 let pw = secrets
                     .get(&secrets::profile_key(name, "password"))?
                     .ok_or_else(|| Error::Secret(format!("no password stored; stillsuit profile login {name}")))?;
-                api.signin(profile.username.as_deref().unwrap_or_default(), &pw).await?
+                let user = profile.username.clone().unwrap_or_default();
+                let token = api.signin(&user, &pw).await?;
+                password = Some((user, pw));
+                token
             }
             Auth::Token => secrets
                 .get(&secrets::profile_key(name, "token"))?
                 .ok_or_else(|| Error::Secret(format!("no token stored; stillsuit profile login {name}")))?,
         };
-        let mut session = Session { api, token, shard: profile.shard.clone() };
+        let login = Login { password, id: token.clone(), token: tokio::sync::Mutex::new((token, Instant::now())) };
+        let mut session = Session { api, shard: profile.shard.clone(), login: Arc::new(login) };
         // An MMO profile without a start shard: the one with the most rooms.
         if profile.kind == Kind::Mmo && session.shard.is_none() {
             session.shard = crate::shards::start(&crate::shards::detect(&session, &profile.shard_colors).await?);
@@ -106,15 +136,50 @@ impl Session {
 
     /// The same login, aimed at another shard (`None`: the session's own).
     pub fn on_shard(&self, shard: Option<String>) -> Session {
-        Session { api: self.api.clone(), token: self.token.clone(), shard: shard.or_else(|| self.shard.clone()) }
+        Session { api: self.api.clone(), shard: shard.or_else(|| self.shard.clone()), login: self.login.clone() }
+    }
+
+    /// Tells one login from another (for answers kept per player); not a token to use.
+    pub fn id(&self) -> &str {
+        &self.login.id
+    }
+
+    /// A token to open a websocket with: a new one if the present one may be about to end.
+    pub async fn token(&self) -> Result<String> {
+        let (token, at) = self.login.token.lock().await.clone();
+        if self.login.password.is_none() || at.elapsed() < TOKEN_AGE {
+            return Ok(token);
+        }
+        self.renew(&token).await
+    }
+
+    /// Signs in again after the server turned `old` down, unless another request did so already.
+    async fn renew(&self, old: &str) -> Result<String> {
+        let mut now = self.login.token.lock().await;
+        if now.0 == old {
+            let Some((user, password)) = &self.login.password else {
+                return Err(Error::Api("unauthorized".into()));
+            };
+            *now = (self.api.signin(user, password).await?, Instant::now());
+        }
+        Ok(now.0.clone())
     }
 
     pub async fn get(&self, path: &str) -> Result<Value> {
-        self.api.get_authed(path, &self.token).await
+        let token = self.login.token.lock().await.0.clone();
+        match self.api.get_authed(path, &token).await {
+            Err(e) if unauthorized(&e) && self.login.password.is_some() => self.api.get_authed(path, &self.renew(&token).await?).await,
+            r => r,
+        }
     }
 
     pub async fn post(&self, path: &str, body: &Value) -> Result<Value> {
-        self.api.post_authed(path, &self.token, body).await
+        let token = self.login.token.lock().await.0.clone();
+        match self.api.post_authed(path, &token, body).await {
+            // Turned down before the server did anything: safe to send again.
+            Err(e) if unauthorized(&e) && self.login.password.is_some() => self.api.post_authed(path, &self.renew(&token).await?, body).await,
+            r => r,
+        }
     }
 
     pub async fn me(&self) -> Result<UserInfo> {
@@ -134,6 +199,90 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{
+        atomic::{AtomicU32, Ordering},
+        Mutex,
+    };
+
+    /// A server that takes only the newest token it gave: `t1`, `t2`, … Returns its address, the number of the token
+    /// it takes (raise it to end a login) and what it was asked.
+    fn login_server() -> (String, Arc<AtomicU32>, Arc<Mutex<Vec<String>>>) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (valid, seen) = (Arc::new(AtomicU32::new(0)), Arc::new(Mutex::new(Vec::new())));
+        let (v, log) = (valid.clone(), seen.clone());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let (mut path, mut token, mut length) = (String::new(), String::new(), 0);
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok_and(|n| n > 0) && line.trim() != "" {
+                    if path.is_empty() {
+                        path = line.split_whitespace().nth(1).unwrap_or("").to_string();
+                    } else if let Some((k, val)) = line.split_once(':') {
+                        match k.to_ascii_lowercase().as_str() {
+                            "x-token" => token = val.trim().to_string(),
+                            "content-length" => length = val.trim().parse().unwrap(),
+                            _ => {}
+                        }
+                    }
+                    line.clear();
+                }
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                log.lock().unwrap().push(path.clone());
+                let (status, body) = if path == "/api/auth/signin" {
+                    ("200 OK", format!(r#"{{"ok":1,"token":"t{}"}}"#, v.fetch_add(1, Ordering::SeqCst) + 1))
+                } else if token == format!("t{}", v.load(Ordering::SeqCst)) {
+                    ("200 OK", r#"{"ok":1}"#.to_string())
+                } else {
+                    ("401 Unauthorized", r#"{"error":"unauthorized"}"#.to_string())
+                };
+                let _ = write!(&stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (base, valid, seen)
+    }
+
+    fn session(base: &str, password: bool) -> Session {
+        let login = Login { password: password.then(|| ("me".into(), "pw".into())), token: tokio::sync::Mutex::new(("t0".into(), Instant::now())), id: "t0".into() };
+        Session { api: Api::new(base), shard: None, login: Arc::new(login) }
+    }
+
+    #[tokio::test]
+    async fn an_ended_login_is_renewed() {
+        let (base, valid, seen) = login_server();
+        let signins = || seen.lock().unwrap().iter().filter(|p| *p == "/api/auth/signin").count();
+        let s = session(&base, true);
+        s.get("/api/a").await.unwrap();
+        assert_eq!(signins(), 0, "still good");
+        valid.fetch_add(1, Ordering::SeqCst);
+        s.get("/api/a").await.unwrap();
+        assert_eq!(signins(), 1);
+        // The same login on another shard has the new token too.
+        s.on_shard(Some("shard1".into())).post("/api/b", &serde_json::json!({})).await.unwrap();
+        assert_eq!(signins(), 1);
+        // Many at once sign in once.
+        valid.fetch_add(1, Ordering::SeqCst);
+        let all = futures_util::future::join_all((0..10).map(|_| s.get("/api/a"))).await;
+        assert!(all.iter().all(|r| r.is_ok()), "{all:?}");
+        assert_eq!(signins(), 2);
+        assert_eq!(s.id(), "t0", "the same session");
+        valid.fetch_add(1, Ordering::SeqCst);
+        s.post("/api/b", &serde_json::json!({})).await.unwrap();
+        assert_eq!(signins(), 3);
+        assert_eq!(s.token().await.unwrap(), format!("t{}", valid.load(Ordering::SeqCst)));
+    }
+
+    #[tokio::test]
+    async fn a_players_own_token_is_not_renewed() {
+        let (base, valid, seen) = login_server();
+        let s = session(&base, false);
+        valid.fetch_add(1, Ordering::SeqCst);
+        assert!(unauthorized(&s.get("/api/a").await.unwrap_err()));
+        assert_eq!(*seen.lock().unwrap(), ["/api/a"], "asked once, no login tried");
+    }
 
     #[test]
     fn gcl_levels() {

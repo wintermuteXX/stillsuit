@@ -104,8 +104,8 @@ pub async fn load(s: &Session, interval: u32, stat: &str, fresh: bool) -> Result
     if !valid_interval(interval) || !valid_stat(stat) {
         return Err(Error::Profile(format!("no such statistic: {stat} over {interval} minutes")));
     }
-    // Per player: the token is part of the key (kept in memory only).
-    let key = format!("{}|{}|{interval}|{stat}", s.api.base(), s.token);
+    // Per player: the login is part of the key (kept in memory only).
+    let key = format!("{}|{}|{interval}|{stat}", s.api.base(), s.id());
     if let Some((at, o)) = cache().lock().unwrap().get(&key) {
         let age = at.elapsed();
         if age < KEEP && (!fresh || age < Duration::from_secs(60)) {

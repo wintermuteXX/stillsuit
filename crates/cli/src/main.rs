@@ -428,7 +428,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             let (name, p) = profiles.resolve(profile.as_deref())?;
             let session = Session::open(&name, p, &Keyring).await?;
             let me = session.me().await?;
-            let mut stream = socket::connect(&p.url, &session.token, &me.id).await?;
+            let mut stream = socket::connect(&p.url, &session.token().await?, &me.id).await?;
             // Without an end: a hundred years (u64::MAX overflows the clock).
             let wait = seconds.unwrap_or(if expression.is_some() { 10 } else { 100 * 365 * 24 * 3600 });
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(wait);
@@ -608,7 +608,7 @@ async fn run(cli: Cli) -> Result<ExitCode> {
             let profiles = Profiles::load()?;
             let (name, p) = profiles.resolve(profile.as_deref())?;
             let session = Session::open(&name, p, &Keyring).await?;
-            let mut stream = socket::connect_rooms(&p.url, &session.token, p.shard.as_deref()).await?;
+            let mut stream = socket::connect_rooms(&p.url, &session.token().await?, p.shard.as_deref()).await?;
             stream.watch(&room).await?;
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(seconds);
             while let Ok(Some(frame)) = tokio::time::timeout_at(deadline, stream.frames.recv()).await {

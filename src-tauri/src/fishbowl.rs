@@ -504,6 +504,11 @@ enum Feed {
     Poll,
 }
 
+/// The rooms' websocket, with a token that is still good (a private server's ends after a minute).
+async fn room_socket(profile: &Profile, s: &Session) -> stillsuit_core::Result<socket::RoomStream> {
+    socket::connect_rooms(&profile.url, &s.token().await?, profile.shard.as_deref()).await
+}
+
 async fn feed_loop(
     app: AppHandle,
     name: String,
@@ -514,7 +519,7 @@ async fn feed_loop(
 ) {
     let api = Api::new(&profile.url);
     let mut feed = match &session {
-        Some(s) => match socket::connect_rooms(&profile.url, &s.token, profile.shard.as_deref()).await {
+        Some(s) => match room_socket(&profile, s).await {
             Ok(stream) => Feed::Socket(stream),
             Err(e) => {
                 let every = if profile.kind == Kind::Mmo { POLL_EVERY_MMO } else { POLL_EVERY }.as_secs();
@@ -571,7 +576,7 @@ async fn feed_loop(
                 if let Some(s) = &session {
                     for attempt in 0..5u64 {
                         tokio::time::sleep(Duration::from_secs(2 + attempt * 3)).await;
-                        if let Ok(mut stream) = socket::connect_rooms(&profile.url, &s.token, profile.shard.as_deref()).await {
+                        if let Ok(mut stream) = room_socket(&profile, s).await {
                             if let Some(st) = &state {
                                 let _ = stream.watch(&st.room).await;
                             }

@@ -90,7 +90,7 @@ async fn connect_and_follow(
     }
     *server_up = Some(true);
     let me = session.me().await?;
-    let mut stream = socket::connect(&profile.url, &session.token, &me.id).await?;
+    let mut stream = socket::connect(&profile.url, &session.token().await?, &me.id).await?;
     let mut watcher = RoomWatcher::new(&me.id);
     let _ = tx.send(status(format!("watching {name} as {}", me.username))).await;
 

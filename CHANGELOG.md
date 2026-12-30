@@ -28,6 +28,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Fixed
 
+- Private and local servers: "server: unauthorized" on the world map and elsewhere. These servers end a login after a
+  minute; STILLSUIT now signs in again by itself.
 - Room view: it still did not start in the installed app on Linux and macOS ("Failed to load tauri://assets/…").
 
 ## 0.4.5 — 2026-12-29

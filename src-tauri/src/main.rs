@@ -406,7 +406,7 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
     let (name, p) = profile(Some(&name))?;
     let sess = session(&state, &name, &p, true).await?;
     let me = sess.me().await.map_err(err)?;
-    let mut stream = socket::connect(&p.url, &sess.token, &me.id).await.map_err(err)?;
+    let mut stream = socket::connect(&p.url, &sess.token().await.map_err(err)?, &me.id).await.map_err(err)?;
     let profile_name = name.clone();
     let handle = async_runtime::spawn(async move {
         // While connected, the History tab's values are recorded too (see history.rs).

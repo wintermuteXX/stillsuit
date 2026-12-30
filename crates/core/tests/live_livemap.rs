@@ -46,7 +46,7 @@ async fn follows_rooms() {
     }
     list.truncate(want);
 
-    let (mut ctl, mut rx) = livemap::connect(&p.url, &s.token, shard.as_deref()).await.unwrap();
+    let (mut ctl, mut rx) = livemap::connect(&p.url, &s.token().await.unwrap(), shard.as_deref()).await.unwrap();
     let detail = std::env::var("STILLSUIT_LIVE_DETAIL").is_ok();
     if detail {
         ctl.detail(&list, want).await.unwrap();
