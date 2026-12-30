@@ -37,8 +37,11 @@ const images = import.meta.glob('../../../node_modules/@screeps/renderer-metadat
   query: '?url',
   import: 'default',
 }) as Record<string, string>;
+// With the whole address: from a bare `/assets/x.svg` PixiJS makes `tauri://assets/x.svg` in the installed app on Linux
+// and macOS (it knows hosts only in http addresses), and the room view does not start.
 const resourceMap: Record<string, string> = {};
-for (const [path, url] of Object.entries(images)) resourceMap[path.split('/').pop()!.replace(/\.(svg|png)$/, '')] = url;
+for (const [path, url] of Object.entries(images))
+  resourceMap[path.split('/').pop()!.replace(/\.(svg|png)$/, '')] = new URL(url, location.href).href;
 
 const VIEW_BOX = 5000; // 50 cells * CELL_SIZE
 /** A failed start (e.g. the server is down) is tried again after this long (ms). */
@@ -126,6 +129,8 @@ export type RoomViewOptions = {
   menuHost?: HTMLElement;
   /** Told the room, shard, player and selected tile whenever they change (console placeholders). */
   onContext?: (c: ViewContext) => void;
+  /** The start test (selftest.ts): this terrain and the rooms sent as events, no profile and no server. */
+  demoTerrain?: string;
 };
 
 /** `shard`: the MMO shard to show (none: the one it shows, or the profile's start shard). */
@@ -453,7 +458,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const before = shown;
     shown = room;
     waitingFirst = true;
-    const [terrain] = await Promise.all([ipc.fishbowlTerrain(room), new Promise((r) => setTimeout(r, 220))]);
+    const [terrain] = await Promise.all([opts.demoTerrain ?? ipc.fishbowlTerrain(room), new Promise((r) => setTimeout(r, 220))]);
     if (shown !== room) return;
     // Another room: the whole of it again (a zoom on a spot of the last room says nothing about this one). Done
     // under the veil, so the old room does not jump first.
@@ -1349,6 +1354,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     opts.menuHost.append(hudEl);
   }
   if (import.meta.env.DEV && !embedded) (window as any).__renderer = renderer;
+  if (opts.demoTerrain) (root as any).__renderer = renderer;
   unlisteners.push(
     await listen<RoomChange>('fishbowl-room', (e) => switchTo(e.payload.room, e.payload.reason).catch(showError)),
     await listen<RoomUpdate>('fishbowl-state', (e) => onState(e.payload)),
@@ -1416,7 +1422,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const color = (await shardColors.get(profile)!)[shard];
     $('shard-dot').style.background = color ?? 'var(--muted, #8b929c)';
   }
-  await setProfile(opts.profile ?? null, opts.shard ?? null).catch(showError);
+  if (!opts.demoTerrain) await setProfile(opts.profile ?? null, opts.shard ?? null).catch(showError);
   if (import.meta.env.DEV && !embedded && (await invoke<boolean>('dev_fishbowl_bench').catch(() => false))) bench();
 
   // Debug builds with STILLSUIT_FISHBOWL_BENCH=1: measure idle fps and switches, print, quit.

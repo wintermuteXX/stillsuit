@@ -6,6 +6,12 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Fixed
+
+- Room view: it still did not start in the installed app on Linux and macOS ("Failed to load tauri://assets/…").
+
 ## 0.4.5 — 2026-12-29
 
 ### Fixed

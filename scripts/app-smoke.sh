@@ -8,6 +8,7 @@ bin="${1:-target/debug/stillsuit-app}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 export STILLSUIT_SELFTEST=1 STILLSUIT_BENCH_TEST=1 STILLSUIT_CONFIG_DIR="$tmp/config" STILLSUIT_DATA_DIR="$tmp/data"
+export STILLSUIT_OUT="${STILLSUIT_OUT:-$tmp/out}" # the picture of the demo room
 log="$tmp/app.log"
 # The self-test quits the app at its end; the timeout is only for a hang.
 timeout 180 "$bin" >"$log" 2>&1 || true
@@ -33,6 +34,7 @@ expect bench_server_status ok
 expect api_examples ok
 expect links_list ok
 expect "room view without eval" ok
+expect "room view draws a room" ok
 expect "bot_detect folder" refused
 expect "open_url refuses non-https" refused
 grep -q '"step":"header"' "$log" || { echo "MISSING: header"; fail=1; }

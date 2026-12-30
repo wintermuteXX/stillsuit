@@ -3190,3 +3190,15 @@ Looked for more of issue 57's kind: things `tauri dev` from a terminal hides.
   Windows part of `proc.rs` compiles. 17 assets, latest.json with 0.4.5 for all eleven platform keys, each signed.
   Published as latest; the live updater file answers 0.4.5.
 - Issues 57 and 58 answered: fixed in 0.4.5, not yet tried in the field, please confirm. Both stay open until then.
+
+## 2026-12-30: Issue 57 again: the room view's pictures
+
+- schealex confirmed 58 and closed it. In 0.4.5 the room view got one step further and stopped at the pictures:
+  "Failed to load tauri://assets/berserk-….svg".
+- **Bug:** PixiJS makes a full address of `/assets/x.svg` itself and knows hosts only in http addresses; of
+  `tauri://localhost` (Linux, macOS) it drops `localhost`. Windows has `http://tauri.localhost` and is not affected.
+  The pictures now go in with their whole address.
+- **Why it was missed:** the check in a browser ran over http, and the start test only made the library's shader part.
+  The start test now mounts the room view in the real app, draws the demo room, counts what is on the stage and saves
+  a picture of it. With the bug still in, it failed with the tester's very message; with the fix it passes.
+- Also: without a server the room view gets the plain badge too, instead of a "not found".

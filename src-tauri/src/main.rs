@@ -657,6 +657,9 @@ fn badge_scheme(app: &AppHandle, request: tauri::http::Request<Vec<u8>>, respond
             None => (fishbowl_host, rest),
         };
         let Some(host) = host else {
+            if !many {
+                return responder.respond(reply(200, "image/svg+xml", PLAIN_BADGE.to_vec()));
+            }
             return responder.respond(reply(404, "text/plain", b"not found".to_vec()));
         };
         if !name_ok(user) {
