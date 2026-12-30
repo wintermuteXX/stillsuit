@@ -3358,3 +3358,8 @@ server were left out for now.
   is lost from the start; the check now takes that for none.
 - Fifth trial run: all six packages green. It is the first time STILLSUIT was seen to start on Windows and macOS. Not
   covered: the room view on Intel Macs, the .rpm, and the warnings Windows and macOS show for downloaded, unsigned apps.
+
+## 2026-12-30: 0.4.7
+
+- Release 0.4.7: the fixes from the code review, the quieter engine note, and the first release whose packages are started
+  on Linux, Windows and macOS before it is published. The state of `main` was tested by hand in the running app before.

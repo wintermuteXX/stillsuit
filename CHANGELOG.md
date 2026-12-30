@@ -6,7 +6,7 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
-## unreleased
+## 0.4.7 — 2026-12-30
 
 ### Changed
 
@@ -32,8 +32,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   missing.
 - A profile with a changed server, shard or login is used at once by everything: before, the console, voice, the room
   view and the world map could go on as the old player until a restart.
-- Memory, Market, Rankings, Empire, Power creeps and Credits: after switching the profile or shard, a late answer of the one before no
-  longer shows up. Open confirmations and trades close with the switch. Orders and credits of two players on the
+- Memory, Market, Rankings, Empire, Power creeps and Credits: after switching the profile or shard, a late answer of the
+  one before no longer shows up. Open confirmations and trades close with the switch. Orders and credits of two players on the
   same server are kept apart.
 - Console, room view and world map notice within a minute when a connection has gone silent (standby, another network)
   and connect again.
