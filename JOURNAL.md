@@ -3421,3 +3421,5 @@ server were left out for now.
 
 - Release 0.4.8: switching the code branch, the Room View tab with its widgets, powers of power creeps, factory level, and
   release notes at the version. Tried by hand in the running app before.
+- All packages built, and all six started on GitHub's machines (dmg on both Macs, setup.exe, msi, deb, AppImage) at the first try;
+  published. Issue 57 is closed: schealex confirmed the fix.
