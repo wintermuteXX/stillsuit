@@ -3374,3 +3374,4 @@ server were left out for now.
   is; a line says when the two differ. Making and deleting branches is left out: only switching was wanted.
 - Checked: the demo (cancel, switch, refusal by the server, another profile) and the calls against the private server's
   source. Not yet tried against a real server.
+- Later the same day: switching works on the MMO, tried in the real app.
