@@ -100,6 +100,15 @@ describe('tile cards', () => {
     }
     expect(more({ type: 'resource', resourceType: 'O', amount: 7 }).store).toEqual([{ res: 'O', amount: 7 }]);
   });
+  it('shows the level of a factory and how long it is operated', () => {
+    const f = (o: object) => more({ type: 'factory', user: 'u1', ...o }).rows.filter((r) => r[0] === 'Level' || r[0] === 'Operated');
+    expect(f({})).toEqual([['Level', 'none']]);
+    expect(f({ level: 3 })).toEqual([['Level', '3'], ['Operated', 'no']]);
+    // Servers send the effects as a list or by number.
+    expect(f({ level: 3, effects: [{ power: 19, level: 3, endTime: 1412 }] })).toEqual([['Level', '3'], ['Operated', '412 ticks left']]);
+    expect(f({ level: 3, effects: { 0: { power: 19, level: 3, endTime: 1412 } } })).toContainEqual(['Operated', '412 ticks left']);
+    expect(f({ level: 3, effects: [{ power: 19, level: 3, endTime: 900 }, { power: 2, endTime: 2000 }] })).toContainEqual(['Operated', 'no']);
+  });
   it('says where portals lead, what ruins were, and what others hold', () => {
     expect(more({ type: 'portal', destination: { room: 'W10N10', shard: 'shard2' } }).rows).toContainEqual(['Leads to', 'shard2 · W10N10']);
     expect(more({ type: 'portal', destination: { room: 'W20N20', x: 5, y: 6 } }).rows).toContainEqual(['Leads to', 'W20N20 (5, 6)']);

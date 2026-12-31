@@ -10,6 +10,8 @@ const LEVEL_POINTS = [0, 200, 45_000, 135_000, 405_000, 1_215_000, 3_645_000, 10
 /** Creep personalities: off (null), or on with the bot's own texts if it has any. */
 export type Persona = { texts: Texts | null } | null;
 
+const PWR_OPERATE_FACTORY = 19;
+
 export type Obj = { _id: string; type: string; x: number; y: number; [k: string]: any };
 export type Users = Record<string, { username?: string; [k: string]: unknown }>;
 export type Row = [label: string, value: string];
@@ -243,6 +245,16 @@ export function describe(o: Obj, users: Users, gameTime: number | null, persona:
       if (o.launchRoomName) rows.push(['From', String(o.launchRoomName)]);
       const l = until(o.landTime);
       if (l != null) rows.push(['Lands in', ticks(l)]);
+      break;
+    }
+    case 'factory': {
+      // The level comes from the first Operate factory and stays for good; goods of that level need the power at work.
+      rows.push(['Level', o.level ? String(o.level) : 'none']);
+      if (o.level) {
+        const ends = Object.values((o.effects ?? {}) as Record<string, { power?: number; endTime?: number }>).find((e) => e?.power === PWR_OPERATE_FACTORY)?.endTime;
+        const left = until(ends) ?? 0;
+        rows.push(['Operated', left > 0 ? `${ticks(left)} left` : 'no']);
+      }
       break;
     }
     case 'observer':

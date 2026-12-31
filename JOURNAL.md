@@ -3384,3 +3384,10 @@ server were left out for now.
   scrolled to, also from the separate room view window (`open_power_creep`, event `open-power-creep`, like the Memory
   link). By name, which is unique per player. Only for the player's own: the tab lists no others.
 - Checked in the demo: own and foreign power creep, one already open, one the server does not list. Not yet in the real app.
+
+## 2026-12-31: factory level in the room view
+
+- The card of a factory shows **Level** ("none" before the first Operate factory) and, with a level, **Operated**: the ticks
+  the power still works, or "no". The server sent both all along; the card left them out. Read from the server's source:
+  the level stays for good, but goods of that level are only made while the power works.
+- Checked with unit tests; not yet on a real factory with a level.

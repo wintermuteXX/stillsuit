@@ -14,6 +14,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   server (for all shards) and on private servers. It asks first, and says when Deploy uploads to a branch that is not
   the active one.
 - Room view: a click on one of your power creeps offers **Show powers**, which opens it in the Power creeps tab.
+- Room view: a factory shows its level, and how long a power creep's Operate factory still works on it (goods of its level
+  can only be made meanwhile).
 
 ### Changed
 

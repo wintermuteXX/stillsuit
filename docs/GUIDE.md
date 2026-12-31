@@ -426,6 +426,7 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   shows as boxes with counts ("work 3", boosted ones with a thicker frame and ★), or, with the small button beside
   it, as the official client draws it: a circle per part in its order, a boosted part with a thick ring, a
   destroyed one hollow.
+  A factory shows its level and how long Operate factory still works on it (it makes goods of its level only meanwhile).
   One of your power creeps has **Show powers**, which shows it in the Power creeps tab, marked.
   A clicked creep is followed while it moves. `Esc` closes the panel.
 - **Creep personalities:** every creep has a character on its card, made up from its id and body (the same creep
