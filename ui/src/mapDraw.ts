@@ -1,11 +1,15 @@
-// Draws the world map on its canvas: terrain, owners, minerals or traffic, and what the live rooms hold.
+// Draws the world map on its canvas: terrain, owners, minerals, ways between rooms, traffic, and what the live rooms hold; each part
+// only when it is switched on (mapLayers.ts).
 import { Heat, heatColor, level as heatLevel } from './heat';
+import { partOf, type Shows } from './mapLayers';
 import type { MapPictures } from './mapPictures';
-import { DETAIL_ROOM_SIZE, DETAIL_SIZE, INVADER, INVADER_RED, LIVE_SIZE, nameOf, parseRoom, type Info, type Layer, type Layers, type MapRoom } from './mapView';
+import { DETAIL_ROOM_SIZE, DETAIL_SIZE, INVADER, INVADER_RED, LIVE_SIZE, nameOf, parseRoom, type Info, type Layers, type MapRoom } from './mapView';
 import { drawRoom, type Obj } from './roomDraw';
 
 /** Terrain pictures only when at most this many rooms are in view. */
 const MAX_TERRAIN = 1600;
+/** Pixels per room from which the ways between rooms show: smaller, the strokes would only be noise. */
+const EXIT_SIZE = 18;
 /** The live map's fixed keys (every other key is a user id) and their colours. */
 export const LIVE_COLOR: Record<string, string> = { w: '#5a606a', r: '#9aa0a8', s: '#ffe56d', m: '#e8e8e8', c: '#ffffff', k: '#9b1c1c', p: '#7be0ff', pb: '#f41f33' };
 /** NPC user ids: Invader and Source Keeper. */
@@ -20,7 +24,9 @@ export type MapPicture = {
   /** The canvas in CSS pixels, the room coordinate at its centre, and pixels per room. */
   w: number; h: number; cx: number; cy: number; size: number;
   info: Info;
-  layer: Layer;
+  shows: Shows;
+  /** The rooms of the player searched for: they stand out, the rest is darker. */
+  found: { rooms: Set<string>; color: string } | null;
   rooms: Map<string, MapRoom>;
   /** The newest map of each room followed live, and the objects of those followed in full. */
   live: Map<string, Layers>;
@@ -77,7 +83,7 @@ function drawHeat(ctx: CanvasRenderingContext2D, heat: Heat, size: number, room:
 }
 
 /** A room's live map over its square at X, Y. */
-function drawLive(ctx: CanvasRenderingContext2D, size: number, X: number, Y: number, layers: Layers, userColor: (id: string | undefined) => string) {
+function drawLive(ctx: CanvasRenderingContext2D, size: number, X: number, Y: number, layers: Layers, shows: Shows, userColor: (id: string | undefined) => string) {
   const t = size / 50;
   const cell = (key: string, inset: number) => {
     const cells = layers[key];
@@ -94,13 +100,15 @@ function drawLive(ctx: CanvasRenderingContext2D, size: number, X: number, Y: num
     }
     ctx.fill();
   };
-  cell('w', 0);
-  ctx.globalAlpha = 0.6;
-  cell('r', t * 0.3);
-  ctx.globalAlpha = 1;
-  for (const k of ['k', 'pb', 'p']) cell(k, t * 0.1);
-  for (const k of ['s', 'm']) if (layers[k]) dot(layers[k], LIVE_COLOR[k], Math.max(1.5, t * 0.45));
-  if (layers.c) {
+  if (shows.roads) {
+    cell('w', 0);
+    ctx.globalAlpha = 0.6;
+    cell('r', t * 0.3);
+    ctx.globalAlpha = 1;
+  }
+  if (shows.places) for (const k of ['k', 'pb', 'p']) cell(k, t * 0.1);
+  for (const [k, on] of [['s', shows.sources], ['m', shows.minerals]] as const) if (on && layers[k]) dot(layers[k], LIVE_COLOR[k], Math.max(1.5, t * 0.45));
+  if (shows.places && layers.c) {
     ctx.strokeStyle = LIVE_COLOR.c;
     ctx.lineWidth = Math.max(1, t * 0.15);
     for (const [x, y] of layers.c) {
@@ -109,6 +117,7 @@ function drawLive(ctx: CanvasRenderingContext2D, size: number, X: number, Y: num
       ctx.stroke();
     }
   }
+  if (!shows.units) return;
   // Players last: a dot per tile of their creeps and structures, a dark rim to stand out on any ground.
   for (const [k, cells] of Object.entries(layers)) {
     if (k in LIVE_COLOR) continue;
@@ -117,13 +126,77 @@ function drawLive(ctx: CanvasRenderingContext2D, size: number, X: number, Y: num
   }
 }
 
+/** A stroke over the border of every two rooms with a way between them: one in the middle from afar, else at each opening. */
+function drawExits(ctx: CanvasRenderingContext2D, m: MapPicture, v: ReturnType<typeof viewOf>, px: (x: number) => number, py: (y: number) => number) {
+  const { size } = m;
+  const close = size >= LIVE_SIZE;
+  const t = size / 50;
+  const reach = close ? Math.max(4, 1.6 * t) : Math.max(2, size * 0.13);
+  const there = (x: number, y: number) => m.inWorld(x, y) && m.rooms.get(nameOf(x, y))?.exists !== false;
+  ctx.beginPath();
+  for (let y = v.y0 - 1; y < v.y1; y++)
+    for (let x = v.x0 - 1; x < v.x1; x++) {
+      if (!there(x, y)) continue;
+      const ways = m.pictures.exits(nameOf(x, y));
+      if (!ways) continue;
+      if (ways.east.length && there(x + 1, y))
+        for (const i of close ? ways.east : [25]) {
+          ctx.moveTo(px(x + 1) - reach, py(y) + i * t);
+          ctx.lineTo(px(x + 1) + reach, py(y) + i * t);
+        }
+      if (ways.south.length && there(x, y + 1))
+        for (const i of close ? ways.south : [25]) {
+          ctx.moveTo(px(x) + i * t, py(y + 1) - reach);
+          ctx.lineTo(px(x) + i * t, py(y + 1) + reach);
+        }
+    }
+  ctx.lineCap = 'round';
+  // A dark rim, so the stroke shows on any player's colour.
+  const wide = Math.min(4, Math.max(1.2, size * 0.04));
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = wide + 1.5;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(205,212,222,0.6)';
+  ctx.lineWidth = wide;
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+
+/** Darkens all but the rooms searched for and frames those; from afar they are at least 10 px. */
+function drawFound(ctx: CanvasRenderingContext2D, m: MapPicture, px: (x: number) => number, py: (y: number) => number) {
+  if (!m.found) return;
+  const { size } = m;
+  const at = [...m.found.rooms].map(parseRoom).filter((p) => p != null);
+  ctx.beginPath();
+  ctx.rect(0, 0, m.w, m.h);
+  for (const p of at) ctx.rect(px(p.x), py(p.y), size, size);
+  ctx.fillStyle = 'rgba(8,9,11,0.55)';
+  ctx.fill('evenodd');
+  const side = Math.max(10, size);
+  for (const p of at) {
+    const X = px(p.x) + (size - side) / 2;
+    const Y = py(p.y) + (size - side) / 2;
+    // From afar, or where the owners are not read yet, in the player's colour.
+    if (size < 24 || !m.rooms.has(nameOf(p.x, p.y))) {
+      ctx.globalAlpha = size < 24 ? 1 : 0.5;
+      ctx.fillStyle = m.found.color;
+      ctx.fillRect(X, Y, side, side);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = size < 24 ? 1.5 : 3;
+    ctx.strokeRect(X, Y, side, side);
+  }
+}
+
 export function drawMap(ctx: CanvasRenderingContext2D, dpr: number, m: MapPicture) {
-  const { w, h, cx, cy, size, info, layer, rooms, live, details, heat, pictures, inWorld, ownerColor, userColor } = m;
+  const { w, h, cx, cy, size, info, shows, rooms, live, details, heat, pictures, inWorld, ownerColor, userColor } = m;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#0d0e10';
   ctx.fillRect(0, 0, w, h);
   const v = viewOf(m);
-  const showPics = (v.x1 - v.x0) * (v.y1 - v.y0) <= MAX_TERRAIN;
+  const few = (v.x1 - v.x0) * (v.y1 - v.y0) <= MAX_TERRAIN;
+  const showPics = shows.terrain && few;
   // Pixels per tile of the drawn rooms: a few fixed steps, so zooming does not draw them again at every step.
   const scale = [8, 12, 16, 24, 32].find((t) => t * 50 >= size * dpr) ?? 32;
   const heatMax = heat.maxTotal();
@@ -138,7 +211,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, dpr: number, m: MapPictur
       const X = px(x);
       const Y = py(y);
       if (r && !r.exists) continue;
-      const drawn = size >= DETAIL_SIZE ? pictures.close(room, scale) : null;
+      const drawn = shows.terrain && size >= DETAIL_SIZE ? pictures.close(room, scale) : null;
       const img = showPics && !drawn ? pictures.terrain(room) : null;
       if (drawn) ctx.drawImage(drawn, X, Y, size, size);
       else if (img) ctx.drawImage(img, X, Y, size, size);
@@ -148,37 +221,32 @@ export function drawMap(ctx: CanvasRenderingContext2D, dpr: number, m: MapPictur
         ctx.fillRect(X, Y, size, size);
       }
       const owner = r?.owner ?? (own.has(room) ? info.username : null);
-      if (layer === 'minerals') {
-        if (r?.mineral) {
-          ctx.globalAlpha = 0.12 + 0.12 * (r.density ?? 1);
-          ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
-          ctx.fillRect(X, Y, size, size);
-          ctx.globalAlpha = 1;
-          if (size >= 14) {
-            ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
-            ctx.font = `700 ${Math.min(18, size / 2.4)}px system-ui, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(r.mineral, X + size / 2, Y + size / 2);
-          }
-        }
-        if (owner && size >= 8) {
-          ctx.strokeStyle = owner === info.username ? '#fff' : ownerColor(owner);
-          ctx.lineWidth = 1.5;
-          if ((r?.level ?? 1) === 0) ctx.setLineDash([3, 3]);
-          ctx.strokeRect(X + 1, Y + 1, size - 2, size - 2);
-          ctx.setLineDash([]);
-        }
-        continue;
-      }
-      if (owner) {
-        const col = ownerColor(owner);
-        const reserved = (r?.level ?? 1) === 0;
-        // Faint when the room is live: its contents tell more than the colour.
-        ctx.globalAlpha = (reserved ? 0.22 : 0.5) * (details.has(room) && size >= DETAIL_ROOM_SIZE ? 0.12 : live.has(room) ? 0.35 : 1);
-        ctx.fillStyle = col;
+      const lm = live.get(room);
+      const objs = size >= DETAIL_ROOM_SIZE ? details.get(room) : undefined;
+      const mineral = r?.mineral ? MINERAL_COLOR[r.mineral] ?? '#fff' : null;
+      if (shows.mineralColors && mineral) {
+        ctx.globalAlpha = (0.12 + 0.12 * (r?.density ?? 1)) * (objs ? 0.25 : lm ? 0.5 : 1);
+        ctx.fillStyle = mineral;
         ctx.fillRect(X, Y, size, size);
         ctx.globalAlpha = 1;
+        if (size >= 14 && !lm) {
+          ctx.fillStyle = mineral;
+          ctx.font = `700 ${Math.min(18, size / 2.4)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(r!.mineral!, X + size / 2, Y + size / 2);
+        }
+      }
+      const reserved = (r?.level ?? 1) === 0;
+      if (owner && shows.owners) {
+        const col = ownerColor(owner);
+        if (!shows.mineralColors) {
+          // Faint when the room is live: its contents tell more than the colour.
+          ctx.globalAlpha = (reserved ? 0.22 : 0.5) * (objs ? 0.12 : lm ? 0.35 : 1);
+          ctx.fillStyle = col;
+          ctx.fillRect(X, Y, size, size);
+          ctx.globalAlpha = 1;
+        }
         if (size >= 8) {
           // Your rooms get a white frame: another player's colour may come close to the shard's.
           ctx.strokeStyle = owner === info.username ? '#fff' : col;
@@ -187,44 +255,53 @@ export function drawMap(ctx: CanvasRenderingContext2D, dpr: number, m: MapPictur
           ctx.strokeRect(X + 1, Y + 1, size - 2, size - 2);
           ctx.setLineDash([]);
         }
-        if (!reserved && r?.level && size >= 22 && !live.has(room)) {
-          ctx.fillStyle = '#fff';
-          ctx.font = `600 ${Math.min(16, size / 3)}px system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(r.level), X + size / 2, Y + size / 2);
-        }
-        // The player's badge in the corner when the rooms are big enough.
-        if (size >= 48) {
-          const b = owner === INVADER ? null : pictures.badge(owner);
-          // A third of the room from afar, never more than 40 px close up, where it would hide the room.
-          const bs = Math.round(Math.min(size / 3.2, 40));
-          if (b) ctx.drawImage(b, X + 4, Y + 4, bs, bs);
-        }
-      } else if (r && (r.novice || r.respawn)) {
+      } else if (!owner && shows.zones && r && (r.novice || r.respawn)) {
         ctx.globalAlpha = 0.18;
         ctx.fillStyle = r.novice ? '#4cc38a' : '#64b5f6';
         ctx.fillRect(X, Y, size, size);
         ctx.globalAlpha = 1;
       }
-      const lm = live.get(room);
-      const objs = size >= DETAIL_ROOM_SIZE ? details.get(room) : undefined;
+      // The mineral's letter has the middle when the map is coloured by mineral.
+      if (owner && shows.levels && !shows.mineralColors && r?.level && size >= 22 && !lm) {
+        ctx.fillStyle = '#fff';
+        ctx.font = `600 ${Math.min(16, size / 3)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(r.level), X + size / 2, Y + size / 2);
+      }
+      // The player's badge in the corner when the rooms are big enough.
+      if (owner && owner !== INVADER && shows.badges && size >= 48) {
+        const b = pictures.badge(owner);
+        // A third of the room from afar, never more than 40 px close up, where it would hide the room.
+        const bs = Math.round(Math.min(size / 3.2, 40));
+        if (b) ctx.drawImage(b, X + 4, Y + 4, bs, bs);
+      }
       if (objs) {
         const creepsAt = lm ? Object.fromEntries(Object.entries(lm).filter(([k]) => !(k in LIVE_COLOR))) : undefined;
-        drawRoom({ ctx, X, Y, t: size / 50, color: userColor }, objs, creepsAt);
-      } else if (lm) drawLive(ctx, size, X, Y, lm, userColor);
-      if (r?.mineral && size >= 48 && !lm) {
-        ctx.fillStyle = MINERAL_COLOR[r.mineral] ?? '#fff';
+        drawRoom({ ctx, X, Y, t: size / 50, color: userColor }, objs, creepsAt, (type) => shows[partOf(type)]);
+      } else if (lm) drawLive(ctx, size, X, Y, lm, shows, userColor);
+      if (shows.traffic) drawHeat(ctx, heat, size, room, X, Y, heatMax);
+      if (shows.minerals && !shows.mineralColors && mineral && size >= 48 && !lm) {
+        ctx.fillStyle = mineral;
         ctx.font = `700 ${Math.round(size / 6)}px system-ui, sans-serif`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(r.mineral, X + size - 4, Y + size - 3);
+        ctx.fillText(r!.mineral!, X + size - 4, Y + size - 3);
       }
-      if (layer === 'traffic') drawHeat(ctx, heat, size, room, X, Y, heatMax);
+      if (shows.names && size >= 44) {
+        ctx.font = `600 ${Math.min(13, size / 5).toFixed(1)}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.strokeText(room, X + 4, Y + size - 3);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillText(room, X + 4, Y + size - 3);
+      }
     }
   }
   // Room lines when big enough (the highways are tinted above).
-  if (size >= 14) {
+  if (shows.grid && size >= 14) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(255,255,255,0.05)';
     ctx.beginPath();
@@ -238,6 +315,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, dpr: number, m: MapPictur
     }
     ctx.stroke();
   }
+  if (shows.exits && size >= EXIT_SIZE && few) drawExits(ctx, m, v, px, py);
+  drawFound(ctx, m, px, py);
   // The map is dark in both themes: the highlight's shade for dark surfaces.
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent-dark').trim() || '#f0b43c';
   for (const [room, color] of [[m.hover, 'rgba(255,255,255,0.8)'], [m.picked, accent]] as const) {

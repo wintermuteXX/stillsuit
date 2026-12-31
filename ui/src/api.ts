@@ -8,6 +8,7 @@ export type ProfileView = B.ProfileView_Serialize;
 
 export type UserInfo = B.UserInfo_Serialize;
 
+export type Player = B.Player_Serialize;
 export type Status = B.Status_Serialize;
 export type RequestUsage = B.Usage_Serialize;
 

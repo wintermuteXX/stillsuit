@@ -253,7 +253,7 @@ pub(crate) mod tests {
         (base, valid, seen)
     }
 
-    fn session(base: &str, password: bool) -> Session {
+    pub(crate) fn session(base: &str, password: bool) -> Session {
         let login = Login { password: password.then(|| ("me".into(), "pw".into())), token: tokio::sync::Mutex::new(("t0".into(), Instant::now())), id: "t0".into() };
         Session { api: Api::new(base), shard: None, login: Arc::new(login) }
     }

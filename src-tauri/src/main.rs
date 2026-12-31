@@ -1168,6 +1168,8 @@ macro_rules! handlers {
             world::world_reset,
             world::world_room,
             world::world_ranks,
+            world::world_players,
+            world::world_player,
             world::world_live,
             world::rivals_get,
             world::diary_get,

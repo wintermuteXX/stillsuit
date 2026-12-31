@@ -191,15 +191,31 @@ The shard or server of the chosen profile as a map (the MMO, the seasonal server
 private or local server you are logged in to):
 the terrain, who owns or reserves each room (your rooms in the shard's colour with a white
 frame, every other player in a colour of their own, invaders in red, reserved rooms dashed), controller levels, novice and respawn
-zones. Drag to move, zoom with the wheel or the buttons, type a room into "Go to room" or jump back with "Your
+zones. Drag to move, zoom with the wheel or the buttons, or jump back with "Your
 rooms". Hover a room to see its owner, level, zone and sign; a click keeps the card open with a button that shows the
 room in the room view (× lets go). A double click opens the room in the room view at once.
+
+**Find a player or room** at the top: a room name goes there; a player's name shows all their rooms. While you type,
+players on the part of the map read so far are suggested; any other name is asked from the server, so it finds everybody
+(the whole name then, upper or lower case). The map moves to have all the player's rooms on this shard in view, frames
+them and darkens the rest, and a card lists them, with the rooms on other shards and a way there if you play on that
+shard. A click on the owner in a room's card does the same.
+
+**Layers** switches every part of the map on and off:
+- **Players:** owners, player badges, room levels, novice and respawn zones.
+- **Rooms:** connections (a small stroke between two rooms you can walk between; close in, one at every exit),
+  minerals, colour by mineral (whole rooms in their mineral's colour, stronger when denser, owners as frames only), room
+  names.
+- **Live, when zoomed in:** sources (the yellow dots), creeps and structures, roads and walls, controllers with portals
+  and keepers, traffic.
+- **Background:** terrain, room borders.
+
+The choice is kept; **Reset** goes back to the usual one.
 
 The card also tells what the map does not: the kind of room (highway, source keeper room, sector centre), how many
 sources it has and its mineral with the density, and the owner's badge and place on this season's World and Power
 boards. Sources and ranks are asked for the room in the card only, once. Zoomed in far, the rooms show the owner's
-badge and the mineral letter. With **Minerals** at the top the map is coloured by mineral instead (a stronger colour
-is a denser mineral) and owners are only frames.
+badge and the mineral letter.
 
 Owners are read once, not live: the MMO allows only 60 map requests an hour, so they are read for the part you look
 at when you are zoomed in, in blocks of 20 × 20 rooms, and kept on disk for 12 hours (other servers: 15 minutes, in
@@ -220,7 +236,7 @@ Zoomed in, the map goes live, step by step (a "Live" badge says how many rooms):
   On the MMO the server sends full rooms only now and then when many are followed; creeps still move every tick,
   their body ring may lag behind.
 
-One more layer at the top: **Traffic** colours the tiles creeps walked on, from rarely (blue) to often (red),
+**Traffic** (under Layers) colours the tiles creeps walked on, from rarely (blue) to often (red),
 counted while the rooms are live since the map was opened: leave the map on your rooms for a while to see the
 paths. The terrain pictures
 come from screeps.com and are kept on disk; on other servers STILLSUIT draws them from the server's own terrain

@@ -152,6 +152,24 @@ pub async fn world_ranks(state: State<'_, AppState>, name: String, username: Str
     stillsuit_core::worldmap::ranks(&s, &username).await.map_err(err)
 }
 
+/// The players on the part of the map read so far, for the map's search.
+#[tauri::command]
+#[specta::specta]
+pub async fn world_players(name: String, shard: Option<String>) -> CmdResult<Vec<stillsuit_core::players::KnownPlayer>> {
+    let (_, p) = profile(Some(&name))?;
+    let read = tauri::async_runtime::spawn_blocking(move || stillsuit_core::players::known(&stillsuit_core::worldmap::kept_blocks(&p.url, shard.as_deref())));
+    read.await.map_err(err)
+}
+
+/// A player by name with their rooms on every shard, asked from the server; none if nobody is called so.
+#[tauri::command]
+#[specta::specta]
+pub async fn world_player(state: State<'_, AppState>, name: String, username: String) -> CmdResult<Option<stillsuit_core::players::Player>> {
+    let (name, p) = profile(Some(&name))?;
+    let s = session(&state, &name, &p, false).await?;
+    stillsuit_core::players::find(&s, &username).await.map_err(err)
+}
+
 // ---- the live map ----
 
 type RoomStates = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, stillsuit_core::fishbowl::RoomState>>>;

@@ -7,20 +7,30 @@ export const SRV = navigator.userAgent.includes('Windows') ? 'http://srv.localho
 const PIC = `${SRV}map/`;
 /** No srv scheme in the browser mock. */
 export const BADGES = !(import.meta.env.DEV && location.search.includes('mock'));
+/** How many pictures are read back at the same time for the exits. */
+const READING = 24;
 /** The most pixels kept in drawn rooms (about 4 bytes each). */
 const DETAIL_BUDGET = 24_000_000;
 
 export type MapPictures = ReturnType<typeof mapPictures>;
 
 /**
- * `where`: whose map it is. `redraw`: called when a picture came. `counted`: told of every picture asked for, for the
+ * `where`: whose map it is. `redrawNow`: called when pictures came, once a frame. `counted`: told of every picture asked for, for the
  * messages over the map.
  */
 export function mapPictures(
   where: () => { profile: string; shard: string | null },
-  redraw: () => void,
+  redrawNow: () => void,
   counted: (what: 'terrain' | 'badges', img: HTMLImageElement) => void,
 ) {
+  // Pictures come by the hundred: one drawing for all that came since the last frame.
+  let due = 0;
+  const redraw = () => {
+    due ||= requestAnimationFrame(() => {
+      due = 0;
+      redrawNow();
+    });
+  };
   const keyOf = (room: string) => `${where().profile}|${where().shard ?? ''}|${room}`;
   /** Resets so far; in the addresses, so the web engine does not give its own copies. */
   let resets = 0;
@@ -49,6 +59,7 @@ export function mapPictures(
   // Terrain per tile, read back from the picture once (a picture loaded for reading: crossOrigin, so the canvas may
   // read it; the picture on the map is left as it is). The mock has no pictures: made-up terrain there.
   const grids = new Map<string, Uint8Array | 'loading' | 'failed'>();
+  let reading = 0;
   function grid(room: string): Uint8Array | null {
     if (!where().profile) return null;
     const key = keyOf(room);
@@ -61,23 +72,45 @@ export function mapPictures(
       return d;
     }
     grids.set(key, 'loading');
+    reading++;
+    const mine = resets;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      reading--;
+      if (mine !== resets) return redraw();
       try {
         const c = document.createElement('canvas');
         c.width = c.height = 150;
         const x = c.getContext('2d', { willReadFrequently: true })!;
         x.drawImage(img, 0, 0, 150, 150);
         grids.set(key, terrain.decode(x.getImageData(0, 0, 150, 150).data));
-        redraw();
       } catch {
         grids.set(key, 'failed');
       }
+      redraw();
     };
-    img.onerror = () => grids.set(key, 'failed');
+    img.onerror = () => {
+      reading--;
+      if (mine === resets) grids.set(key, 'failed');
+      redraw();
+    };
     img.src = terrainUrl(room);
     return null;
+  }
+  const ways = new Map<string, terrain.Exits>();
+  /** Where a room is open to the east and south; none until its terrain is read, a few rooms at a time. */
+  function exits(room: string): terrain.Exits | null {
+    const key = keyOf(room);
+    const known = ways.get(key);
+    if (known) return known;
+    // Only once the picture itself is there, so it is not fetched twice.
+    if (!grids.has(key) && (reading >= READING || (BADGES && !pic(room)))) return null;
+    const tiles = grid(room);
+    if (!tiles) return null;
+    const found = terrain.exits(tiles);
+    ways.set(key, found);
+    return found;
   }
   /** Rooms drawn at a scale, newest last; the oldest go when they hold more than DETAIL_BUDGET pixels. */
   const painted = new Map<string, HTMLCanvasElement>();
@@ -128,6 +161,7 @@ export function mapPictures(
 
   return {
     terrain: pic,
+    exits,
     /** The room drawn tile by tile with `t` pixels per tile; none until its terrain is read (and it is its turn). */
     close: (room: string, t: number) => {
       const tiles = grid(room);
@@ -144,10 +178,14 @@ export function mapPictures(
       resets++;
       pics.clear();
       grids.clear();
+      ways.clear();
       painted.clear();
       paintedPx = 0;
       badgePics.clear();
     },
-    stop: () => cancelAnimationFrame(paintMore),
+    stop: () => {
+      cancelAnimationFrame(paintMore);
+      cancelAnimationFrame(due);
+    },
   };
 }

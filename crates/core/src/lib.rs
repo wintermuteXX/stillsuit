@@ -37,6 +37,7 @@ pub mod pause;
 pub mod personalities;
 pub mod piper;
 pub mod placeholders;
+pub mod players;
 pub mod results;
 pub mod rooms;
 pub mod rules;

@@ -3,18 +3,24 @@
   import { listen } from '@tauri-apps/api/event';
   import { ambientTour } from './ambientTour.svelte';
   import { ask } from './ask';
+  import type { Player } from './api';
   import { commands as ipc } from './bindings';
   import { Heat } from './heat';
   import { BLOCK, blockInWorld, reachOf } from './mapBlocks';
   import { drawMap, LIVE_COLOR, NPC, playerColor, viewOf } from './mapDraw';
+  import { readShows, type Shows } from './mapLayers';
+  import MapLayers from './MapLayers.svelte';
   import MapLegend from './MapLegend.svelte';
   import { BADGES, mapPictures } from './mapPictures';
+  import { frame, type Known } from './mapSearch';
+  import MapSearch from './MapSearch.svelte';
   import { ago, Batch, isLimit, limitText, steps } from './mapStatus';
-  import { DETAIL_ROOM_SIZE, DETAIL_ROOMS, LIVE_ROOMS, LIVE_SIZE, MAX_SIZE, MIN_SIZE, nameOf, parseRoom, type Info, type Layer, type Layers, type MapRoom } from './mapView';
+  import { DETAIL_ROOM_SIZE, DETAIL_ROOMS, INVADER, LIVE_ROOMS, LIVE_SIZE, MAX_SIZE, MIN_SIZE, nameOf, parseRoom, type Info, type Layers, type MapRoom } from './mapView';
+  import PlayerCard from './PlayerCard.svelte';
   import RoomCard from './RoomCard.svelte';
   import type { Obj } from './roomDraw';
   import { RoomFacts } from './roomFacts.svelte';
-  import { scope, current, target, colorOf } from './scope.svelte';
+  import { scope, current, target, colorOf, inUse } from './scope.svelte';
 
   // The world map of a shard or server: terrain from the official map pictures (MMO) or drawn from the server's own
   // (others), who owns or reserves a room, novice and
@@ -106,10 +112,9 @@
     return () => clearInterval(t);
   });
   const facts = new RoomFacts();
-  /** What the map shows besides terrain: owners, minerals or traffic. */
-  const LKEY = 'stillsuit.worldmap.layer';
-  const LAYERS: Layer[] = ['owners', 'minerals', 'traffic'];
-  let layer = $state<Layer>(LAYERS.find((l) => l === localStorage.getItem(LKEY)) ?? 'owners');
+  /** The parts of the map switched on; the older key is of versions that showed one layer at a time. */
+  const LKEY = 'stillsuit.worldmap.shows';
+  let shows = $state.raw<Shows>(readShows(localStorage.getItem(LKEY), localStorage.getItem('stillsuit.worldmap.layer')));
 
   // Traffic: where creeps went while the rooms were live (heat.ts), kept for the session.
   const heat = new Heat();
@@ -123,7 +128,70 @@
   let h = $state(600);
   let hover = $state<{ room: string; x: number; y: number } | null>(null);
   let picked = $state<string | null>(null);
-  let goto = $state('');
+
+  // ---- the search ----
+  let known = $state.raw<Known[]>([]);
+  let asking = $state(false);
+  /** What a search came to when it found nobody or failed. */
+  let nobody = $state('');
+  /** The player searched for, and on which profile. */
+  let found = $state.raw<{ profile: string; player: Player } | null>(null);
+  const foundRooms = $derived.by(() => {
+    const p = found?.player.places.find((p) => p.shard === (info?.shard ?? null));
+    return p ? [...p.owned, ...p.reserved] : [];
+  });
+  async function readKnown() {
+    const mine = run;
+    try {
+      const got = await ipc.worldPlayers(profile, shard);
+      if (mine === run) known = got;
+    } catch {
+      // Only suggestions: the server can still be asked.
+    }
+  }
+  /** Read when the search is first used, then again whenever more of the map was read. */
+  let knownWanted = $state(false);
+  $effect(() => {
+    version;
+    if (knownWanted && info) untrack(readKnown);
+  });
+  let search = 0;
+  async function findPlayer(name: string) {
+    const mine = ++search;
+    const who = profile;
+    asking = true;
+    nobody = '';
+    try {
+      const player = await ipc.worldPlayer(who, name);
+      if (mine !== search || who !== profile) return;
+      if (!player) {
+        found = null;
+        nobody = `Nobody is called ${name} on this server.`;
+        return;
+      }
+      // The server lists no rooms for the invaders; the map knows some.
+      if (player.name === INVADER) await readKnown();
+      if (mine !== search) return;
+      const npc = player.name === INVADER ? known.find((k) => k.name === INVADER) : undefined;
+      found = { profile: who, player: npc ? { ...player, places: [{ shard: info?.shard ?? null, owned: npc.owned, reserved: npc.reserved }] } : player };
+      picked = null;
+      showFound();
+    } catch (e) {
+      if (mine === search && who === profile) nobody = `Could not look for ${name}: ${e}`;
+    } finally {
+      if (mine === search) asking = false;
+    }
+  }
+  /** Moves so that all rooms of the player searched for are in view. */
+  function showFound() {
+    // The player's card covers the left of the map: the rooms go beside it.
+    const card = w > 700 ? 270 : 0;
+    const v = frame(foundRooms, w - card, h, 60, MIN_SIZE);
+    if (!v) return;
+    ({ cx, cy, size } = v);
+    cx -= card / 2 / size;
+    want();
+  }
 
   const inWorld = (x: number, y: number) =>
     !!info &&
@@ -146,6 +214,7 @@
     pending = new Set();
     rooms.clear();
     facts.clear();
+    known = [];
     for (const b of [blockBatch, terrainBatch, badgeBatch]) b.clear();
     publish();
   }
@@ -183,6 +252,11 @@
     liveIds.clear();
     liveSent = '';
     liveError = '';
+    // Another shard of the same profile: the player searched for stays.
+    if (found?.profile !== profile) found = null;
+    search++;
+    asking = false;
+    nobody = '';
     if (!profile) return;
     const mine = run;
     try {
@@ -204,6 +278,7 @@
         cy = 0;
         size = Math.max(MIN_SIZE, Math.min(near(), Math.floor(Math.min(w, h) / (2 * Math.max(got.width, got.height) + 2))));
       }
+      showFound();
       draw();
       want();
     } catch (e) {
@@ -401,7 +476,7 @@
       canvas.height = Math.round(h * dpr);
     }
     pictures.newFrame();
-    drawMap(ctx, dpr, { w, h, cx, cy, size, info, layer, rooms, live, details, heat, hover: hover?.room ?? null, picked, pictures, inWorld, ownerColor, userColor: liveUserColor });
+    drawMap(ctx, dpr, { w, h, cx, cy, size, info, shows, found: found && !tour.on ? { rooms: new Set(foundRooms), color: ownerColor(found.player.name) } : null, rooms, live, details, heat, hover: hover?.room ?? null, picked, pictures, inWorld, ownerColor, userColor: liveUserColor });
   }
   $effect(() => {
     version;
@@ -412,7 +487,9 @@
     h;
     hover;
     picked;
-    layer;
+    shows;
+    foundRooms;
+    tour.on;
     untrack(draw);
   });
 
@@ -476,13 +553,10 @@
     size = Math.max(MIN_SIZE, Math.min(MAX_SIZE, size * f));
     want();
   }
-  function go() {
-    const p = parseRoom(goto);
-    if (!p) {
-      error = `${goto} is not a room name`;
-      return;
-    }
-    error = '';
+  function go(room: string) {
+    const p = parseRoom(room);
+    if (!p) return;
+    nobody = '';
     cx = p.x + 0.5;
     cy = p.y + 0.5;
     size = Math.max(size, 30);
@@ -543,7 +617,7 @@
     version;
     return shown ? rooms.get(shown) : undefined;
   });
-  $effect(() => localStorage.setItem(LKEY, layer));
+  $effect(() => localStorage.setItem(LKEY, JSON.stringify(shows)));
 
 </script>
 
@@ -551,21 +625,14 @@
   <div class="head">
     <h2>World map</h2>
     {#if info?.shard}<span class="shard"><i class="sdot" style:background={colorOf(info.shard)}></i>{info.shard}</span>{/if}
-    <form class="go" onsubmit={(e) => { e.preventDefault(); go(); }}>
-      <input bind:value={goto} placeholder="Go to room, e.g. W7N7" aria-label="Go to room" />
-      <button type="submit">Go</button>
-    </form>
+    <MapSearch {known} busy={asking} disabled={!info} onopen={() => (knownWanted = true)} onroom={go} onplayer={findPlayer} />
     <div class="zoom" role="group" aria-label="Zoom">
       <button onclick={() => zoom(1 / 1.5)} aria-label="Zoom out">−</button>
       <button onclick={() => zoom(1.5)} aria-label="Zoom in">+</button>
     </div>
     <button onclick={home} disabled={!info?.own.length}>Your rooms</button>
     <button onclick={startAmbient} disabled={!info} title="Fullscreen camera tour over your rooms and where things happen; Esc ends it">Ambient</button>
-    <div class="layers" role="radiogroup" aria-label="Show">
-      <button role="radio" aria-checked={layer === 'owners'} class:on={layer === 'owners'} onclick={() => (layer = 'owners')}>Owners</button>
-      <button role="radio" aria-checked={layer === 'minerals'} class:on={layer === 'minerals'} onclick={() => (layer = 'minerals')}>Minerals</button>
-      <button role="radio" aria-checked={layer === 'traffic'} class:on={layer === 'traffic'} onclick={() => (layer = 'traffic')} title="Where creeps went while the rooms were live">Traffic</button>
-    </div>
+    <MapLayers {shows} onchange={(s) => (shows = s)} />
     <button onclick={refresh} disabled={!info || tooFar || loading > 0}>{loading ? 'Loading…' : 'Refresh'}</button>
     <button onclick={resetCache} disabled={!info || resetting} title="Forget everything kept for this map and ask the server again, as on the first start">Cache Reset</button>
     {#if oldest != null && !tour.on}<span class="muted small">Owners read {ago(Date.now() - oldest)}</span>{/if}
@@ -574,6 +641,7 @@
     <p class="muted">The world map needs a login: pick a profile with one in the sidebar, or log in under Settings → Profiles.</p>
   {/if}
   {#if error && !limited}<p class="fail small">{error}</p>{/if}
+  {#if nobody}<p class="fail small" role="status">{nobody}</p>{/if}
 
   <div class="stage" bind:this={box}>
     <canvas bind:this={canvas} style:width="{w}px" style:height="{h}px"
@@ -612,11 +680,15 @@
       <div class="clock">{tour.clock}</div>
       <div class="hint" class:on={tour.hint}>Ambient mode · Esc to leave</div>
     {/if}
+    {#if found && info && !tour.on}
+      <PlayerCard player={found.player} shard={info.shard} shards={inUse().map((s) => s.name)} badgeUrl={BADGES ? pictures.badgeUrl : null} color={ownerColor(found.player.name)}
+        onroom={go} onall={showFound} onshard={(s) => (scope.shard = s)} onclose={() => (found = null)} />
+    {/if}
     {#if shown && info && !tour.on}
-      <RoomCard room={shown} {detail} {info} {profile} {facts} {tooFar} pinned={!!picked} badgeUrl={BADGES ? pictures.badgeUrl : null} {ownerColor} onclose={() => (picked = null)} {onshow} />
+      <RoomCard room={shown} {detail} {info} {profile} {facts} {tooFar} pinned={!!picked} badgeUrl={BADGES ? pictures.badgeUrl : null} {ownerColor} onclose={() => (picked = null)} {onshow} onplayer={findPlayer} />
     {/if}
   </div>
-  <MapLegend {layer} {mmo} {mine} />
+  <MapLegend {shows} {mmo} {mine} />
 </div>
 
 <style>
@@ -625,8 +697,6 @@
   h2 { font-size: 18px; margin: 0; }
   .shard { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
   .sdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-  .go { display: flex; gap: 4px; }
-  .go input { width: 170px; font-family: var(--mono); }
   .zoom { display: flex; gap: 2px; }
   .zoom button { width: 30px; }
   .small { font-size: 12.5px; }
@@ -649,9 +719,6 @@
   .track.unknown i { animation: wait 1.4s ease-in-out infinite alternate; }
   @keyframes wait { from { opacity: 0.25; } to { opacity: 0.9; } }
   @media (prefers-reduced-motion: reduce) { .track.unknown i { animation: none; } .track i { transition: none; } }
-  .layers { display: flex; gap: 2px; }
-  .layers button { padding: 3px 10px; }
-  .layers button.on { border-color: var(--accent); color: var(--accent); }
   /* Ambient mode: the map over the whole window (the window itself goes fullscreen), nothing else. */
   .world.ambient { position: fixed; inset: 0; z-index: 1000; background: #0d0e10; gap: 0; }
   .world.ambient .head, .world.ambient :global(.legend), .world.ambient > p { display: none; }

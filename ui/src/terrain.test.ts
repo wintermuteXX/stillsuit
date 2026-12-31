@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, corners, decode, demo, EXIT, PLAIN, SWAMP, WALL } from './terrain';
+import { classify, corners, decode, demo, EXIT, exits, PLAIN, SWAMP, WALL } from './terrain';
 
 describe('terrain from map pictures', () => {
   it('reads the official and the drawn colours', () => {
@@ -45,4 +45,13 @@ describe('terrain from map pictures', () => {
     expect(t.length).toBe(2500);
     expect(demo('W1N4')).toEqual(t);
   });
+});
+
+it('where a room is open to the east and south', () => {
+  const t = new Uint8Array(2500).fill(WALL);
+  for (let y = 10; y < 20; y++) t[y * 50 + 49] = EXIT;
+  for (let y = 40; y < 42; y++) t[y * 50 + 49] = PLAIN;
+  for (let x = 0; x < 4; x++) t[49 * 50 + x] = SWAMP;
+  expect(exits(t)).toEqual({ east: [15, 41], south: [2] });
+  expect(exits(new Uint8Array(2500))).toEqual({ east: [25], south: [25] });
 });

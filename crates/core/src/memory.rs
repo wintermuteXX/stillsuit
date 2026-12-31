@@ -15,7 +15,7 @@ use crate::{session::Session, Error, Result};
 
 pub const SEGMENT_MAX: usize = 100 * 1024;
 
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),

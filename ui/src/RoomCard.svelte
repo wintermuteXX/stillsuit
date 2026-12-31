@@ -4,7 +4,7 @@
   import type { RoomFacts } from './roomFacts.svelte';
 
   // The card of the world map: what is known of the room under the mouse, or of the clicked one (`pinned`).
-  let { room, detail, info, profile, facts, tooFar, pinned, badgeUrl, ownerColor, onclose, onshow }: {
+  let { room, detail, info, profile, facts, tooFar, pinned, badgeUrl, ownerColor, onclose, onshow, onplayer }: {
     room: string;
     /** None while the map has not read the room yet. */
     detail: MapRoom | undefined;
@@ -18,6 +18,8 @@
     badgeUrl: ((user: string) => string) | null;
     ownerColor: (name: string) => string;
     onclose: () => void;
+    /** Find all rooms of a player. */
+    onplayer: (name: string) => void;
     onshow?: (profile: string, room: string, shard: string | null) => void;
   } = $props();
 
@@ -50,7 +52,7 @@
         <div class="owner">
           {#if badgeUrl && detail.owner !== INVADER}<img class="badge" src={badgeUrl(detail.owner)} alt="" width="30" height="30" />{:else}<i class="sdot big" style:background={ownerColor(detail.owner)}></i>{/if}
           <div>
-            <p><b>{detail.owner}</b>{detail.owner === info.username ? ' (you)' : ''} · {detail.level ? `RCL ${detail.level}` : 'reserved'}</p>
+            <p>{#if pinned}<button class="who" title="Show all rooms of {detail.owner}" onclick={() => onplayer(detail!.owner!)}>{detail.owner}</button>{:else}<b>{detail.owner}</b>{/if}{detail.owner === info.username ? ' (you)' : ''} · {detail.level ? `RCL ${detail.level}` : 'reserved'}</p>
             {#if detail.owner === INVADER}
               <p class="small invader">NPC: a stronghold or invader core</p>
             {:else if rank && rank !== 'failed'}
@@ -89,6 +91,8 @@
   .top b { font-size: 15px; color: var(--accent); }
   .x { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
   .mono { font-family: var(--mono); }
+  .who { background: none; border: none; padding: 0; font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .who:hover { color: var(--accent); }
   .zone.novice { color: #4cc38a; }
   .zone.respawn { color: #64b5f6; }
   .kind { margin-left: auto; margin-right: 6px; font-size: 11.5px; }

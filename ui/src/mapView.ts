@@ -8,8 +8,6 @@ export type MapRoom = {
 export type Facts = { sources: number; controller: boolean; keeper_lairs: number; portals: number };
 export type Ranks = { season: string; world: number | null; power: number | null };
 export type Info = { shard: string | null; width: number; height: number; username: string; user_id: string; own: string[] };
-/** What shows besides terrain. */
-export type Layer = 'owners' | 'minerals' | 'traffic';
 /** User id (or a fixed key, see mapDraw.ts) → the tiles it is on. */
 export type Layers = Record<string, [number, number][]>;
 

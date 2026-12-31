@@ -35,6 +35,27 @@ export function decode(rgba: Uint8ClampedArray | Uint8Array, side = 150): Uint8A
   return out;
 }
 
+/** A room's way out to the east and to the south: the middle of each opening in that edge, in tiles. */
+export type Exits = { east: number[]; south: number[] };
+
+/** Both rooms at a border have the same openings (checked on 1,371 official pairs), so east and south tell them all. */
+export function exits(t: Uint8Array): Exits {
+  const side = (tile: (i: number) => number) => {
+    const out: number[] = [];
+    let from = -1;
+    for (let i = 0; i <= 50; i++) {
+      const open = i < 50 && tile(i) !== WALL;
+      if (open && from < 0) from = i;
+      if (!open && from >= 0) {
+        out.push((from + i) / 2);
+        from = -1;
+      }
+    }
+    return out;
+  };
+  return { east: side((i) => t[i * 50 + 49]), south: side((i) => t[49 * 50 + i]) };
+}
+
 export const COLORS = {
   plain: '#2a2d32',
   exit: '#33373d',

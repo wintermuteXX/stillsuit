@@ -3423,3 +3423,24 @@ server were left out for now.
   release notes at the version. Tried by hand in the running app before.
 - All packages built, and all six started on GitHub's machines (dmg on both Macs, setup.exe, msi, deb, AppImage) at the first try;
   published. Issue 57 is closed: schealex confirmed the fix.
+
+## 2026-12-31: world map, player search and layers
+
+- **Search** (`MapSearch.svelte`, `mapSearch.ts`, core `players.rs`): suggestions come from the map blocks kept on disk (MMO)
+  or in memory, any other name from `GET /api/user/find?username=` and `GET /api/user/rooms?id=` (owned and reserved rooms of all
+  shards). Tried without a login on the MMO: case does not matter, and for a name nobody has it answers
+  `TypeError: Cannot read properties of null (reading 'steam')` instead of "user not found"; both count as nobody. For the
+  invaders the server lists no rooms: there the map's own are taken.
+- The result stands out on the map (framed, the rest darker) and in `PlayerCard.svelte`. "Go there" only for shards the
+  player has rooms or CPU on, as the shard picked holds for the whole app.
+- **Layers** (`mapLayers.ts`, `MapLayers.svelte`): 15 switches instead of one of three views, kept per computer; the old choice
+  is taken over. In live rooms objects are hidden while drawing, not left out before: otherwise a hidden controller's tile
+  counted as a creep.
+- **Connections:** read from the terrain pictures the map has anyway (openings in the east and south edge), so no request.
+  Checked on 1,371 pairs of neighbouring official pictures (shard3 and season): both sides always agree. Shown from 18 px a
+  room; at most 24 pictures are read back at once.
+- Pictures that arrive together now cause one drawing per frame, not one each.
+- Sources are known only for live rooms (the map statistics do not have them), so their dots show when zoomed in, as before.
+- Bugs found while trying it in the demo: the menu left the window on the left; the card covered found rooms; the
+  suggestions stayed at what was read when the field was entered.
+- Checked: core 221, app 9, vitest 92, Clippy, svelte-check; by hand in the demo. Not yet against the real MMO with a login.

@@ -242,6 +242,16 @@ pub async fn block(s: &Session, bx: i32, by: i32, fresh: bool) -> Result<MapBloc
     Ok(out)
 }
 
+/// Every block kept for a shard's map, however old: from the disk (official servers), else from memory.
+pub fn kept_blocks(base: &str, shard: Option<&str>) -> Vec<MapBlock> {
+    if !official(base) {
+        let start = key_start(base, shard);
+        return cache().lock().unwrap().iter().filter(|(k, _)| k.starts_with(&start)).map(|(_, b)| b.clone()).collect();
+    }
+    let files = std::fs::read_dir(block_dir(base, shard)).into_iter().flatten().flatten();
+    files.filter_map(|f| read_block(&f.path())).collect()
+}
+
 /// What the map does not tell about a room, from its objects.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

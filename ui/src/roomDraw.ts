@@ -318,21 +318,24 @@ function one(c: Ctx, o: Obj) {
 /**
  * Draws a room's objects. `creepsAt`: the map channel's newer tiles of each user, when there are any; the creeps are
  * then drawn there (with the body of the creep the full channel last saw on that tile), not where the full channel,
- * which a busy server sends less often, last saw them.
+ * which a busy server sends less often, last saw them. `shown`: which kinds are drawn at all; the hidden ones still
+ * tell that a tile holds no creep.
  */
-export function drawRoom(c: Ctx, objects: Obj[], creepsAt?: Record<string, [number, number][]>) {
+export function drawRoom(c: Ctx, objects: Obj[], creepsAt?: Record<string, [number, number][]>, shown: (type: string) => boolean = () => true) {
+  const draw = (o: Obj) => { if (shown(o.type)) one(c, o); };
   const roadList = objects.filter((o) => o.type === 'road');
-  if (roadList.length) roads(c, roadList);
-  for (const o of objects) if (o.type === 'constructedWall') one(c, o);
+  if (roadList.length && shown('road')) roads(c, roadList);
+  for (const o of objects) if (o.type === 'constructedWall') draw(o);
   const rest = objects.filter((o) => !GROUND.has(o.type) && !MOBILE.has(o.type));
   // Ground things first, then structures, ramparts over them, creeps on top.
-  for (const o of rest) if (o.type !== 'rampart') one(c, o);
-  for (const o of rest) if (o.type === 'rampart') one(c, o);
+  for (const o of rest) if (o.type !== 'rampart') draw(o);
+  for (const o of rest) if (o.type === 'rampart') draw(o);
   if (!creepsAt) {
-    for (const o of objects) if (MOBILE.has(o.type)) one(c, o);
+    for (const o of objects) if (MOBILE.has(o.type)) draw(o);
     return;
   }
-  for (const o of objects) if (o.type === 'powerCreep') one(c, o);
+  for (const o of objects) if (o.type === 'powerCreep') draw(o);
+  if (!shown('creep')) return;
   // A user's tiles minus where their structures stand are their creeps.
   const built = new Set([...rest, ...objects.filter((o) => o.type === 'powerCreep')].filter((o) => o.user).map((o) => `${o.user}|${o.x},${o.y}`));
   const bodies = new Map(objects.filter((o) => o.type === 'creep').map((o) => [`${o.user}|${o.x},${o.y}`, o.body]));

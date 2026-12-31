@@ -6,6 +6,21 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Added
+
+- World map: **Find a player or room** finds any player of the server by name and shows all their rooms, on other shards
+  too. A click on the owner in a room's card does the same.
+- World map: **Layers** switches every part of the map on and off: owners, badges, levels, zones, minerals, sources,
+  creeps and structures, roads and walls, controllers and portals, traffic, terrain and borders.
+- World map: strokes between rooms show where you can walk from one to the next; room names can be shown.
+
+### Changed
+
+- World map: Minerals and Traffic are no longer views of their own but can be combined with everything else, under
+  Layers (the old Minerals view is **Colour by mineral**).
+
 ## 0.4.8 — 2026-12-31
 
 ### Added

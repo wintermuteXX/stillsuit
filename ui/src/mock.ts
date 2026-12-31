@@ -707,7 +707,7 @@ export function installMock() {
         case 'world_info':
           // A local server: one sector, W0–W10 and N0–N10 (its world-size says 12 × 12).
           if ((args as { name: string }).name !== 'mmo') return { shard: null, width: 12, height: 12, username: 'me', user_id: 'u1', own: ['W1N4'] };
-          return { shard: 'shard3', width: 122, height: 122, username: 'stillsuit-test', user_id: 'u1', own: ['W1N4', 'W7N7'] };
+          return { shard: (args as { shard: string | null }).shard ?? 'shard3', width: 122, height: 122, username: 'stillsuit-test', user_id: 'u1', own: ['W1N4', 'W7N7'] };
         case 'world_block': {
           // Made-up owners: a few players in clusters, some reservations, a novice zone, signs.
           const { bx, by, name: prof } = args as { bx: number; by: number; name: string };
@@ -746,6 +746,20 @@ export function installMock() {
           const b = m ? Number(m[2]) % 10 : 0;
           const keeper = a >= 4 && a <= 6 && b >= 4 && b <= 6 && !(a === 5 && b === 5);
           return { sources: keeper ? 3 : (a + b) % 3 === 0 ? 1 : 2, controller: !keeper, keeper_lairs: keeper ? 4 : 0, portals: a === 5 && b === 5 ? 3 : 0 };
+        }
+        case 'world_players':
+          return ['Tekra', 'Vexoxra', 'Lunzor', 'Quaqua', 'Mivex', 'Invader'].map((name, i) => ({ name, owned: Array.from({ length: 9 - i }, (_, n) => `W${n + 1}N${i + 1}`), reserved: i ? [`E${i}N3`] : [] }));
+        case 'world_player': {
+          // Anybody known has rooms; "nobody" is not there; the other names have rooms on another shard only.
+          const { name: prof, username } = args as { name: string; username: string };
+          await new Promise((r) => setTimeout(r, 400));
+          const low = username.toLowerCase();
+          if (low === 'nobody') return null;
+          if (low === 'invader') return { name: 'Invader', gcl: null, places: [] };
+          if (low === 'busy') throw '/api/user/find: the server\'s limit is used up; allowed again at 14:05:09';
+          if (prof !== 'mmo') return { name: username, gcl: 4, places: [{ shard: null, owned: ['W3N7', 'W4N7'], reserved: ['W5N8'] }] };
+          const elsewhere = [{ shard: 'shard1', owned: ['E5S5', 'E6S5'], reserved: [] }, { shard: 'shard2', owned: ['W40N12'], reserved: [] }];
+          return { name: username, gcl: 27, places: low.startsWith('x') ? elsewhere : [...elsewhere.slice(0, 1), { shard: 'shard3', owned: ['W3N2', 'W4N2', 'W8N14', 'E3N6'], reserved: ['W5N2'] }] };
         }
         case 'world_ranks': {
           const { username } = args as { username: string };

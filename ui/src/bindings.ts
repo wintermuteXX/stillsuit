@@ -206,6 +206,10 @@ export const commands = {
 	worldRoom: (name: string, shard: string | null, room: string, options?: InvokeOptions) => __TAURI_INVOKE<RoomFacts>("world_room", { name, shard, room }, options),
 	/**  A player's World and Power rank this season (kept 5 minutes). */
 	worldRanks: (name: string, username: string, options?: InvokeOptions) => __TAURI_INVOKE<Ranks_Serialize>("world_ranks", { name, username }, options),
+	/**  The players on the part of the map read so far, for the map's search. */
+	worldPlayers: (name: string, shard: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KnownPlayer[]>("world_players", { name, shard }, options),
+	/**  A player by name with their rooms on every shard, asked from the server; none if nobody is called so. */
+	worldPlayer: (name: string, username: string, options?: InvokeOptions) => __TAURI_INVOKE<Player_Serialize | null>("world_player", { name, username }, options),
 	/**
 	 *  Follows these rooms live (`roomMap2`, at most 256) and `detail` of them in full (at most 36); their maps come as
 	 *  `world-live` events, the full ones as `world-room`. No rooms: closes.
@@ -1089,6 +1093,13 @@ export type Kind =
 /**  The official MMO. */
 "mmo";
 
+/**  A player on the part of the map read so far. */
+export type KnownPlayer = {
+	name: string,
+	owned: string[],
+	reserved: string[],
+};
+
 /**  The newest server release, and the engine: the one that release comes with, and the newest engine published. */
 export type Latest = Latest_Serialize | Latest_Deserialize;
 
@@ -1532,6 +1543,41 @@ export type Played = {
 	label: string,
 	/**  Git commit of your bot (`+` when changed), or the catalogue bot's version. */
 	version: string,
+};
+
+export type Player = Player_Serialize | Player_Deserialize;
+
+/**  A player's rooms on one shard (none: a server without shards). */
+export type PlayerRooms = PlayerRooms_Serialize | PlayerRooms_Deserialize;
+
+/**  A player's rooms on one shard (none: a server without shards). */
+export type PlayerRooms_Deserialize = {
+	shard?: string | null,
+	owned: string[],
+	reserved: string[],
+};
+
+/**  A player's rooms on one shard (none: a server without shards). */
+export type PlayerRooms_Serialize = {
+	shard: string | null,
+	owned: string[],
+	reserved: string[],
+};
+
+export type Player_Deserialize = {
+	/**  As the server writes it. */
+	name: string,
+	gcl?: number | null,
+	/**  Only the shards with rooms. */
+	places: PlayerRooms_Deserialize[],
+};
+
+export type Player_Serialize = {
+	/**  As the server writes it. */
+	name: string,
+	gcl: number | null,
+	/**  Only the shards with rooms. */
+	places: PlayerRooms_Serialize[],
 };
 
 export type Power = {
