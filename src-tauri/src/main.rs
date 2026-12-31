@@ -1155,6 +1155,8 @@ macro_rules! handlers {
             mybots_cmd::bot_deploy,
             mybots_cmd::deploy_history,
             mybots_cmd::deploy_back,
+            mybots_cmd::branches_list,
+            mybots_cmd::branch_activate,
             setup::pick_folder,
             setup::pick_file,
             setup::open_url,

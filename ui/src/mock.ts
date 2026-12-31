@@ -165,6 +165,8 @@ const mockSnapshots = new Map<string, { name: string; created: number; bytes: nu
 
 let mockStop = false;
 const mockBack: unknown[] = [];
+/** The active code branch per profile, once switched. */
+const mockBranch: Record<string, string> = { mmo: 'main' };
 function mockScenarioList() {
   return [
             { name: 'smoke', kind: 'scenario', runs: 1, rooms: [], rooms_chosen: true, about: 'Deploy and run 60 ticks without code errors', path: '/x/smoke.toml', ticks: 60, needs_bot: true, deploy: true, restore: false, editable: true, shipped: false, mods: null, speedrun: false, ranked: false, goal: null, asks: [], error: null, last: { scenario: 'smoke', profile: 'local', started: now - 120, git: { commit: 'c09a182', subject: 'fix', dirty: false }, played: { key: `mine:${mockBots[0]?.name ?? 'mybot'}`, label: mockBots[0]?.name ?? 'mybot', version: 'c09a182' }, ticks_run: 64, seconds: 52, ended_by: 'ticks', ok: true, checks: [], events: [], error: null, runs: [], value: null, better: 'lower', duel: null, opponent: null } },
@@ -954,6 +956,13 @@ export function installMock() {
         case 'bot_deploy':
           await new Promise((r) => setTimeout(r, 600));
           return { branch: 'default', at: now, bytes: 48213, modules: ['main', 'utils'], bot: 'mybot c09a182' };
+        case 'branches_list':
+          return ['default', 'dev', 'main'].map((b) => ({ name: b, active: b === (mockBranch[(args as { name: string }).name] ?? 'default') }));
+        case 'branch_activate': {
+          const a = args as { name: string; branch: string };
+          mockBranch[a.name] = a.branch;
+          return null;
+        }
         case 'deploy_history': {
           const rec = (ago: number, bot: string, subject: string | null, kept: boolean, more = {}) => ({ kept, record: { branch: 'default', at: now - ago, bytes: 48213, modules: ['main', 'utils'], bot, git: subject ? { commit: 'c09a182', subject, dirty: false } : null, ...more } });
           return (args as { profile: string }).profile === 'local' ? [...mockBack,

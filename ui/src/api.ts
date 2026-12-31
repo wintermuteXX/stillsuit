@@ -85,6 +85,15 @@ export const mybots = {
   back: (profile: string, at: number) => ipc.deployBack(profile, at),
 };
 
+export type CodeBranch = B.CodeBranch;
+
+export const branches = {
+  /** The player's code branches; `active`: the world runs it. */
+  list: (profile: string) => ipc.branchesList(profile),
+  /** Lets the world run this branch, on all shards; ask first. */
+  activate: (profile: string, branch: string) => ipc.branchActivate(profile, branch),
+};
+
 export type ProfileDetail = B.ProfileDetail_Serialize;
 
 export type LocalSetup = B.LocalSetup;

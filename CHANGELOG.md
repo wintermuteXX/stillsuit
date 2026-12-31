@@ -6,6 +6,14 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Added
+
+- Control: **Code branch** shows which of your code branches the world runs and switches to another one, on the official
+  server (for all shards) and on private servers. It asks first, and says when Deploy uploads to a branch that is not
+  the active one.
+
 ## 0.4.7 — 2026-12-30
 
 ### Changed

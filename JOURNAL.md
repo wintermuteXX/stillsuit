@@ -3363,3 +3363,14 @@ server were left out for now.
 
 - Release 0.4.7: the fixes from the code review, the quieter engine note, and the first release whose packages are started
   on Linux, Windows and macOS before it is published. The state of `main` was tested by hand in the running app before.
+
+## 2026-12-31: switching the code branch
+
+- **Control → Code branch:** the player's branches with the active one, and a switch that asks first. It uses the official
+  client's calls (`/api/user/branches`, `/api/user/set-active-branch`, core `branches.rs`), so it works on the MMO and on
+  private servers alike.
+- Decisions: shown for every profile with a login; the list is read once per profile and again on return to the window
+  (at most once a minute), as it may be switched elsewhere. The profile's own branch, where Deploy uploads to, stays as it
+  is; a line says when the two differ. Making and deleting branches is left out: only switching was wanted.
+- Checked: the demo (cancel, switch, refusal by the server, another profile) and the calls against the private server's
+  source. Not yet tried against a real server.

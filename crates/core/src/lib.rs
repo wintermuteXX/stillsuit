@@ -9,6 +9,7 @@ pub mod bench_run;
 pub mod benchmark;
 pub mod api;
 pub mod bots;
+pub mod branches;
 pub mod console_cmds;
 pub mod deploy;
 pub mod diag;

@@ -100,7 +100,7 @@ from the tray menu. STILLSUIT runs only once: starting it again brings the runni
 
 The start page: STILLSUIT's version at the top right (an update shows below it); the server's state and tick time, the requests
 to it, GCL and CPU on top (point at one for more); the room view with the live console below it; on
-the right the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
+the right the code branch, the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's
 console. A room link in your bot's console output (and a room in Market or Settings → Rooms) shows that room in the
 room view right here, not in a window of its own (⧉ opens that); a link to a creep or structure, as bots write it
@@ -112,6 +112,11 @@ a second). At its right is the server's limit that is closest to its end, e.g. `
 server allows 60 of these map requests an hour. Point at the tile for what was asked, every limit and when it starts
 afresh. It also says when requests under a limit came from another program with the same login. Counting costs no
 request of its own.
+
+**Code branch:** the branch of your code the world runs, among those your account has on this server. Pick another and
+press **Switch…**: after you confirm, your rooms run its code from the next tick on; on the official server that goes for
+all shards. This is the same switch as in the official client. Deploy (Bots tab) always uploads to the branch set in the profile
+(Settings → Profiles); when that is not the active one, a line here says so.
 
 **Private server version:** pointing at the Server tile shows which version of the server package (`screeps`) a private server
 runs (the server says it, or, for a local server, STILLSUIT reads it in the container: screepsmod-admin-utils leaves it

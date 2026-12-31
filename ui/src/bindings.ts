@@ -182,6 +182,10 @@ export const commands = {
 	deployHistory: (profile: string, options?: InvokeOptions) => __TAURI_INVOKE<PastDeploy_Serialize[]>("deploy_history", { profile }, options),
 	/**  Uploads the code of an earlier deploy (`at`) to the profile's branch again; the UI asks first. */
 	deployBack: (profile: string, at: number, options?: InvokeOptions) => __TAURI_INVOKE<DeployRecord_Serialize>("deploy_back", { profile, at }, options),
+	/**  The code branches of the profile's player, with the one the world runs. */
+	branchesList: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<CodeBranch[]>("branches_list", { name }, options),
+	/**  Lets the world run another code branch (all shards); the UI asks first. */
+	branchActivate: (name: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("branch_activate", { name, branch }, options),
 	pickFolder: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_folder", { title }, options),
 	pickFile: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_file", { title }, options),
 	/**  Opens an https link in the system browser (help pages such as the Steam key or token page). */
@@ -512,6 +516,12 @@ export type Check_Serialize = {
 	level: Level,
 	detail: string,
 	fix?: string,
+};
+
+export type CodeBranch = {
+	name: string,
+	/**  The world runs this one. */
+	active: boolean,
 };
 
 export type Command = Command_Serialize | Command_Deserialize;

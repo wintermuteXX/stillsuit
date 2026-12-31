@@ -5,6 +5,7 @@
   import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
   import { api, isNewer, type UpdateInfo, type ProfileView, type Status } from './api';
+  import CodeBranches from './CodeBranches.svelte';
   import Console from './Console.svelte';
   import Fold from './Fold.svelte';
   import StatusTiles from './StatusTiles.svelte';
@@ -269,6 +270,8 @@
           {/if}
         </Fold>
       {/if}
+
+      {#if current?.login}<CodeBranches {current} reachable={status?.reachable ?? null} />{/if}
 
       <!-- The room view's menu (moved here by the room view, so it never covers the room). -->
       <div class="menu-box" class:shown={viewUp}>

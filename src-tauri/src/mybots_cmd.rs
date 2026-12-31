@@ -4,15 +4,16 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use stillsuit_core::{
+    branches::{self, CodeBranch},
     deploy::{self, DeployRecord, GitInfo, PastDeploy},
     mybots::{self, BotRef, MyBot},
     profile::Profiles,
     secrets::Keyring,
     session::Session,
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, State};
 
-use crate::{err, CmdResult as R};
+use crate::{err, AppState, CmdResult as R};
 
 #[derive(Serialize, specta::Type)]
 pub struct MyBotView {
@@ -120,4 +121,24 @@ pub async fn deploy_back(profile: String, at: u64) -> R<DeployRecord> {
     let r = deploy::back(&name, p, &session, at, |_| {}).await.map_err(err)?;
     stillsuit_core::diag::log("info", &format!("went back to {} on {name} (branch {})", r.bot.as_deref().unwrap_or("earlier code"), r.branch));
     Ok(r)
+}
+
+/// The code branches of the profile's player, with the one the world runs.
+#[tauri::command]
+#[specta::specta]
+pub async fn branches_list(state: State<'_, AppState>, name: String) -> R<Vec<CodeBranch>> {
+    let (name, p) = crate::profile(Some(&name))?;
+    let s = crate::session(&state, &name, &p, false).await?;
+    branches::list(&s).await.map_err(err)
+}
+
+/// Lets the world run another code branch (all shards); the UI asks first.
+#[tauri::command]
+#[specta::specta]
+pub async fn branch_activate(state: State<'_, AppState>, name: String, branch: String) -> R<()> {
+    let (name, p) = crate::profile(Some(&name))?;
+    let s = crate::session(&state, &name, &p, false).await?;
+    branches::set_active(&s, &branch).await.map_err(err)?;
+    stillsuit_core::diag::log("info", &format!("{name}: the world now runs branch {branch}"));
+    Ok(())
 }
