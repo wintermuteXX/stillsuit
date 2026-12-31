@@ -134,7 +134,8 @@ impl MapBlock {
     }
 }
 
-fn official(base: &str) -> bool {
+/// Whether an address is one of the official servers.
+pub fn official(base: &str) -> bool {
     reqwest::Url::parse(base).ok().and_then(|u| u.host_str().map(crate::ratelimit::is_official)).unwrap_or(false)
 }
 

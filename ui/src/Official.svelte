@@ -3,6 +3,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { scope, current, multi, colorOf } from './scope.svelte';
   import LineChart from './LineChart.svelte';
+  import { LINE_COLORS as ROOM_COLORS } from './chart';
 
   // The statistics the official server keeps per room (the game client's Overview): one stat over an hour, a day or
   // a week, per room, plus the totals of every stat. The server keeps them whether STILLSUIT runs or not. Answers are
@@ -21,8 +22,7 @@
     { id: 'creepsLost', label: 'Creeps lost' },
     { id: 'powerProcessed', label: 'Power processed' },
   ];
-  const ROOM_COLORS = ['#ffd54f', '#64b5f6', '#4cc38a', '#e57373', '#b39ddb', '#f0b43c', '#4dd0e1', '#a1887f'];
-  const MAX_LINES = 8;
+  const MAX_LINES = ROOM_COLORS.length;
 
   type Series = { shard: string; room: string; points: [number, number][]; total: number };
   type Overview = { interval: number; stat: string; totals: Record<string, number>; series: Series[]; shards: string[] };
@@ -124,7 +124,7 @@
       <div class="charts">
         <section>
           <h3>{stat.label} per {interval.step}, all rooms{scope.shard ? ` · ${scope.shard}` : ''}<span class="muted now">{k(sum)} in all</span></h3>
-          <LineChart points={all} color="var(--accent)" from={span.from} to={span.to} format={k} gap={interval.id * 60 * 3} />
+          <LineChart points={all} color="var(--accent)" from={span.from} to={span.to} format={k} gap={interval.id * 60 * 3} zero />
         </section>
         {#if perRoom}
         <section>
@@ -138,6 +138,7 @@
             to={span.to}
             format={k}
             gap={interval.id * 60 * 3}
+            zero
           />
           <div class="legend">{#each top as s (s.shard + s.room)}<span><i style:background={colorFor(s)}></i>{s.room}</span>{/each}</div>
         </section>

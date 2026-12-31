@@ -384,6 +384,21 @@ fn history_get(recorder: State<'_, history::Recorder>, name: String, metrics: Ve
     recorder.since(&name, &metrics, since)
 }
 
+/// What was recorded per room since `since`: by `<room>/<value>`, on the MMO `<room>/<value>@<shard>`.
+#[tauri::command]
+#[specta::specta]
+fn history_rooms(recorder: State<'_, history::Recorder>, name: String, since: i64) -> std::collections::BTreeMap<String, Vec<(i64, f64)>> {
+    recorder.rooms_since(&name, since)
+}
+
+/// What the diary noted since `since`, to mark it in the charts.
+#[tauri::command]
+#[specta::specta]
+fn history_events(name: String, since: i64) -> CmdResult<Vec<stillsuit_core::diary::DiaryEntry>> {
+    let (name, _) = profile(Some(&name))?;
+    Ok(stillsuit_core::diary::Diary::load(&name).since(since))
+}
+
 // ---- console ----
 
 #[derive(Clone, Serialize, specta::Type)]
@@ -423,9 +438,10 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
         // them takes many requests, and the lines must not wait for it.
         let slow = async {
             let mut every = tokio::time::interval(history::SLOW_EVERY);
+            let mut before = history::Before::default();
             loop {
                 every.tick().await;
-                history::sample_slow(&recorder, &profile_name, &sess).await;
+                history::sample_slow(&recorder, &profile_name, &sess, &mut before).await;
             }
         };
         tokio::select! {
@@ -1183,6 +1199,8 @@ macro_rules! handlers {
             world::shards_get,
             world::shard_color_set,
             history_get,
+            history_rooms,
+            history_events,
             diag_get,
             diag_log,
             market::market_overview,

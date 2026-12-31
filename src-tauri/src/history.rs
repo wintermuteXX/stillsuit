@@ -1,5 +1,5 @@
 //! Records values over time while the Room View tab's console is connected: CPU and memory from the live connection
-//! (averaged per minute), and every few minutes GCL and the rooms' storage (one empire summary). Stored per profile
+//! (averaged per minute), and every few minutes GCL, credits and the own rooms, each on its own too (one empire summary). Stored per profile
 //! by `stillsuit_core::history`, read by the History tab.
 
 use std::{
@@ -51,7 +51,11 @@ pub struct Recorder {
 impl Recorder {
     fn with<T>(&self, profile: &str, f: impl FnOnce(&mut Rec) -> T) -> T {
         let mut all = self.profiles.lock().unwrap();
-        let rec = all.entry(profile.to_string()).or_insert_with(|| Rec { history: History::load(profile), ..Default::default() });
+        let rec = all.entry(profile.to_string()).or_insert_with(|| {
+            let mut history = History::load(profile);
+            history.forget(now());
+            Rec { history, ..Default::default() }
+        });
         let out = f(rec);
         let t = now();
         if t - rec.saved >= SAVE_EVERY {
@@ -91,6 +95,23 @@ impl Recorder {
         self.with(profile, |r| r.history.add(metric, t, value));
     }
 
+    /// Values with their own times, of each metric those newer than what is kept.
+    fn add_newer(&self, profile: &str, values: BTreeMap<String, BTreeMap<i64, f64>>) {
+        self.with(profile, |r| {
+            for (name, points) in values {
+                let last = r.history.last(&name).unwrap_or(0);
+                for (t, v) in points.range(last + 1..) {
+                    r.history.add(&name, *t, *v);
+                }
+            }
+        });
+    }
+
+    /// What is kept per room (see `History::rooms_since`).
+    pub fn rooms_since(&self, profile: &str, since: i64) -> BTreeMap<String, Vec<(i64, f64)>> {
+        self.with(profile, |r| r.history.rooms_since(since))
+    }
+
     pub fn since(&self, profile: &str, metrics: &[String], since: i64) -> BTreeMap<String, Vec<(i64, f64)>> {
         self.with(profile, |r| r.history.since(metrics, since))
     }
@@ -103,11 +124,90 @@ impl Recorder {
     }
 }
 
-/// GCL and the rooms' storage, sampled every few minutes by the console task.
-pub async fn sample_slow(recorder: &Recorder, profile: &str, session: &stillsuit_core::session::Session) {
+/// The most ticks between two looks at a room from which a rate is told; longer, and the average says little.
+const MOST_TICKS: u64 = 5_000;
+
+/// What the last look saw, to tell rates from the next.
+#[derive(Default)]
+pub struct Before {
+    /// Per shard: when, and the game time.
+    ticks: HashMap<Option<String>, (i64, u64)>,
+    /// Per shard and room: the controller's level and points.
+    points: HashMap<(Option<String>, String), (u32, f64)>,
+}
+
+/// The values of one shard at one look, by metric (without the shard): of the rooms together and of each
+/// (`W1N1/creeps`).
+fn values_of(e: &stillsuit_core::empire::Empire, before: &mut Before, at: i64) -> Vec<(String, f64)> {
+    let mut out: Vec<(String, f64)> = Vec::new();
+    let ticks = e.game_time.and_then(|t| {
+        let (at0, t0) = before.ticks.insert(e.shard.clone(), (at, t))?;
+        let n = t.checked_sub(t0).filter(|n| (1..=MOST_TICKS).contains(n))?;
+        Some((n as f64, (at - at0) as f64))
+    });
+    if let Some((n, secs)) = ticks {
+        out.push(("tick".into(), secs / n));
+    }
+    let mut upgrade = None;
+    for r in &e.rooms {
+        let mut room = |name: &str, v: f64| out.push((format!("{}/{name}", r.room), v));
+        room("level", r.level as f64);
+        room("creeps", r.own_creeps as f64);
+        if let Some(p) = r.progress {
+            room("progress", p * 100.0);
+        }
+        if let Some(s) = r.storage_energy {
+            room("storage", s as f64);
+        }
+        if r.spawns > 0 {
+            room("spawning", r.spawning.len() as f64 * 100.0 / r.spawns as f64);
+        }
+        let key = (e.shard.clone(), r.room.clone());
+        let Some(points) = r.points() else {
+            before.points.remove(&key);
+            continue;
+        };
+        let was = before.points.insert(key, (r.level, points));
+        if let (Some(was), Some((n, _))) = (was, ticks) {
+            if let Some(up) = stillsuit_core::empire::upgraded(was, (r.level, points)) {
+                room("upgrade", up / n);
+                *upgrade.get_or_insert(0.0) += up / n;
+            }
+        }
+    }
+    if let Some(up) = upgrade {
+        out.push(("upgrade".into(), up));
+    }
+    out
+}
+
+/// Energy harvested per hour, by metric with its shard and by time: each room's and all together. The server's
+/// newest value may still be growing, so only those that ended are taken.
+fn harvest_of(o: &stillsuit_core::overview::Overview, now: i64) -> BTreeMap<String, BTreeMap<i64, f64>> {
+    let per_hour = 60.0 / o.interval as f64;
+    let mut out: BTreeMap<String, BTreeMap<i64, f64>> = BTreeMap::new();
+    for s in &o.series {
+        for (t, v) in s.points.iter().filter(|(t, _)| *t <= now) {
+            let shard = Some(s.shard.as_str());
+            for name in ["harvest".to_string(), metric("harvest", shard), metric(&format!("{}/harvest", s.room), shard)] {
+                *out.entry(name).or_default().entry(*t).or_default() += v * per_hour;
+            }
+        }
+    }
+    out
+}
+
+/// GCL, credits and what the rooms tell, sampled every few minutes by the console task.
+pub async fn sample_slow(recorder: &Recorder, profile: &str, session: &stillsuit_core::session::Session, before: &mut Before) {
     if let Ok(me) = session.me().await {
         if let (Some(level), Some(progress)) = (me.gcl_level, me.gcl_progress) {
             recorder.add(profile, "gcl", level as f64 + progress);
+        }
+        if let (Some(level), Some(progress)) = (me.gpl_level, me.gpl_progress) {
+            recorder.add(profile, "gpl", level as f64 + progress);
+        }
+        if let Some(credits) = me.credits {
+            recorder.add(profile, "credits", credits);
         }
     }
     // All shards together, and on the MMO each shard on its own (`storage_energy@shard3`).
@@ -129,12 +229,60 @@ pub async fn sample_slow(recorder: &Recorder, profile: &str, session: &stillsuit
                 recorder.add(profile, &metric(name, e.shard.as_deref()), v);
             }
         }
+        for e in &parts {
+            for (name, v) in values_of(e, before, now()) {
+                recorder.add(profile, &metric(&name, e.shard.as_deref()), v);
+            }
+        }
+    }
+    // Harvested energy only the official servers tell; their answer covers the last hour.
+    if stillsuit_core::worldmap::official(session.api.base()) {
+        if let Ok(o) = stillsuit_core::overview::load(session, 8, "energyHarvested", false).await {
+            recorder.add_newer(profile, harvest_of(&o, now()));
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stillsuit_core::{empire, overview};
+
+    #[test]
+    fn rates_need_two_looks() {
+        let look = |time, progress| empire::Empire {
+            shard: Some("shard3".into()),
+            game_time: Some(time),
+            rooms: vec![empire::RoomSummary { room: "W1N1".into(), level: 2, progress: Some(progress), spawns: 2, spawning: vec!["a".into()], own_creeps: 4, ..Default::default() }],
+            ..Default::default()
+        };
+        let mut before = Before::default();
+        let get = |v: &[(String, f64)], k: &str| v.iter().find(|(n, _)| n == k).map(|(_, v)| *v);
+        let first = values_of(&look(1000, 0.1), &mut before, 0);
+        assert_eq!((get(&first, "W1N1/spawning"), get(&first, "W1N1/progress")), (Some(50.0), Some(10.0)));
+        assert_eq!((get(&first, "tick"), get(&first, "W1N1/upgrade"), get(&first, "W1N1/storage")), (None, None, None));
+        // 100 ticks in 300 s, 0.1 of level 2's 45 000 points.
+        let second = values_of(&look(1100, 0.2), &mut before, 300);
+        assert_eq!(get(&second, "tick"), Some(3.0));
+        assert!((get(&second, "W1N1/upgrade").unwrap() - 45.0).abs() < 1e-6);
+        assert!((get(&second, "upgrade").unwrap() - 45.0).abs() < 1e-6);
+        // After a long break no rate.
+        assert_eq!(get(&values_of(&look(90_000, 0.9), &mut before, 200_000), "upgrade"), None);
+    }
+
+    #[test]
+    fn harvest_per_hour_once() {
+        let series = |shard: &str, room: &str, v: f64| overview::Series { shard: shard.into(), room: room.into(), points: vec![(480, v), (960, v), (1440, v)], total: 0.0 };
+        let o = overview::Overview { interval: 8, stat: String::new(), totals: Default::default(), series: vec![series("shard3", "W1N1", 80.0), series("shard2", "W1N1", 8.0)], shards: vec![] };
+        let h = harvest_of(&o, 1000);
+        assert_eq!(h["harvest"], [(480, 660.0), (960, 660.0)].into(), "the one still growing waits");
+        assert_eq!(h["W1N1/harvest@shard2"][&480], 60.0);
+        let r = Recorder::default();
+        r.add_newer("p-harvest", harvest_of(&o, 1000));
+        r.add_newer("p-harvest", harvest_of(&o, 2000));
+        assert_eq!(r.since("p-harvest", &["harvest@shard3".into()], 0)["harvest@shard3"].len(), 3, "each value once");
+        assert_eq!(r.rooms_since("p-harvest", 0).len(), 2);
+    }
 
     #[test]
     fn cpu_is_kept_as_the_average_of_a_minute() {

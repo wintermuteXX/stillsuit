@@ -3464,3 +3464,19 @@ server were left out for now.
 - Release 0.4.9: the world map's search, layers, connections, and icons for minerals and sources. The user tried the map on
   the MMO before; it looked good there.
 - All packages built, and all six started on GitHub's machines at the first try; published.
+
+## 2027-01-01: Stats after the user's bot dashboard
+
+- The user's bot (screeps-ts) has its own dashboard with nicer charts, fed by points the bot writes to memory segments.
+  Taken over: how the charts read, not the look, and nothing from the bot: STILLSUIT must work for any bot.
+- What the server tells without a bot: rooms' objects (level, progress, storage, creeps, spawns), GCL, GPL, credits,
+  CPU, game time, and on the official servers harvested energy per room (`/api/user/overview`, 8-minute values).
+  What it does not: the CPU bucket, harvest on private servers, a bot's own operations and errors.
+- Recorder: per room `W1N1/<value>@<shard>` in the same history file; upgrades and tick length are rates between two looks
+  (none after more than 5,000 ticks); harvest values are taken once each, when their 8 minutes are over. No request
+  more than before except the overview, once per 5 minutes. Metrics of rooms lost over 30 days ago are dropped on load.
+- Charts stay plain SVG, no library: round steps, monotone curves (they never swing past a value), list under the
+  mouse, drag to zoom (all charts of the view together), event marks. `ui/src/chart.ts` has the arithmetic with tests.
+- Spawns are busy or not at each look, so the chart shows the average of the hour before, from half an hour on.
+- Level marks come from the recorded levels, the others from the diary (needs voice to watch the profile).
+- Tried in the demo only; the recorder has not run against a real server yet.

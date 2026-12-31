@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::{paths, session::Session, Result};
 
 /// Control points from one level to the next (CONTROLLER_LEVELS).
+/// Points a controller needs for the next level, by level.
 const LEVEL_POINTS: [f64; 8] = [0.0, 200.0, 45_000.0, 135_000.0, 405_000.0, 1_215_000.0, 3_645_000.0, 10_935_000.0];
 /// Warn when the controller would downgrade within this many ticks.
 pub const DOWNGRADE_WARN: i64 = 5_000;
@@ -58,6 +59,23 @@ pub use crate::shards::own_rooms;
 
 fn sum_store(o: &Value) -> u64 {
     o["store"].as_object().map(|s| s.values().filter_map(Value::as_u64).sum()).unwrap_or(0)
+}
+
+impl RoomSummary {
+    /// Points in the current level; none at level 8, where the game keeps no progress.
+    pub fn points(&self) -> Option<f64> {
+        Some(self.progress? * LEVEL_POINTS.get(self.level as usize)?)
+    }
+}
+
+/// Points spent on a controller between two looks at it (level and points then and now), also across a level-up;
+/// none when the level fell or jumped, as nobody can tell then.
+pub fn upgraded(before: (u32, f64), now: (u32, f64)) -> Option<f64> {
+    match now.0.checked_sub(before.0)? {
+        0 => Some((now.1 - before.1).max(0.0)),
+        1 => Some((LEVEL_POINTS.get(before.0 as usize)? - before.1).max(0.0) + now.1),
+        _ => None,
+    }
 }
 
 fn capacity(o: &Value) -> Option<u64> {
@@ -213,6 +231,17 @@ mod tests {
         assert_eq!(own_rooms(&mmo, Some("shard3")), vec!["W5N8", "W6N8"]);
         assert_eq!(own_rooms(&mmo, None).len(), 3);
         assert_eq!(own_rooms(&json!({"rooms": ["W1N4"]}), None), vec!["W1N4"]);
+    }
+
+    #[test]
+    fn upgraded_between_two_looks() {
+        assert_eq!(upgraded((3, 100.0), (3, 350.0)), Some(250.0));
+        assert_eq!(upgraded((2, 44_000.0), (3, 500.0)), Some(1500.0), "across a level-up");
+        assert_eq!(upgraded((3, 100.0), (2, 100.0)), None, "downgraded");
+        assert_eq!(upgraded((1, 0.0), (4, 5.0)), None);
+        let s = RoomSummary { level: 5, progress: Some(0.5), ..Default::default() };
+        assert_eq!(s.points(), Some(607_500.0));
+        assert_eq!(RoomSummary { level: 8, ..Default::default() }.points(), None);
     }
 
     #[test]

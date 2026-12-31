@@ -827,6 +827,41 @@ export function installMock() {
           const stats = Array.from({ length: 14 }, (_, i) => ({ date: new Date(Date.now() - (13 - i) * 86400e3).toISOString().slice(0, 10), transactions: 50 + i * 3, volume: 200000 + 20000 * Math.sin(i), avgPrice: +(base * (1 + 0.1 * Math.sin(i / 2))).toFixed(3) }));
           return { orders, stats };
         }
+        case 'history_events': {
+          const now = Math.floor(Date.now() / 1000);
+          const e = (ago: number, kind: string, room: string, text: string) => ({ at: now - ago * 3600, kind, room, text, owner: null, level: null, theirs: null, ours: null });
+          return [e(75, 'room-gained', 'W2N4', 'room W2N4 gained'), e(29, 'attack', 'W7N7', '2 hostile creeps in W7N7 (Invader)'), e(9, 'attack', 'W1N4', '4 hostile creeps in W1N4 (Vexoxra)'), e(8.95, 'attack', 'W7N7', '1 hostile creeps in W7N7 (Vexoxra)')]
+            .filter((x) => x.at >= (args as { since: number }).since);
+        }
+        case 'history_rooms': {
+          // Made-up rooms, one of which reached a level 5 hours ago; harvest only on the official server.
+          const a = args as { name: string; since: number };
+          const end = Math.floor(Date.now() / 1000);
+          const mmo = a.name === 'mmo';
+          const out: Record<string, [number, number][]> = {};
+          const list: [string, string, number][] = mmo ? [['W1N4', 'shard3', 8], ['W7N7', 'shard3', 6], ['W2N4', 'shard3', 4], ['E11S8', 'shard3', 7], ['E3N2', 'shard1', 5]] : [['W1N4', '', 6], ['W2N4', '', 3]];
+          list.forEach(([room, shard, level], i) => {
+            const put = (name: string, f: (t: number, day: number) => number) => {
+              const pts: [number, number][] = [];
+              for (let t = Math.max(a.since, end - 30 * 86400); t <= end; t += end - t > 48 * 3600 ? 3600 : 300) {
+                if (t > end - 20 * 3600 && t < end - 14 * 3600) continue;
+                pts.push([t, Math.max(0, f(t, Math.sin((t / 86400) * 2 * Math.PI + i)))]);
+              }
+              out[`${room}/${name}${shard ? `@${shard}` : ''}`] = pts;
+            };
+            const up = end - 5 * 3600;
+            put('level', (t) => (i === 1 && t < up ? level - 1 : level));
+            put('creeps', (_, d) => Math.round(12 + level + 4 * d));
+            if (level > 3) put('storage', (_, d) => level * 60_000 + 40_000 * d);
+            put('spawning', (t, d) => (t < end - 48 * 3600 ? 40 + 8 * i + 12 * d : Math.random() < 0.4 + 0.08 * i ? 100 : 0));
+            if (mmo) put('harvest', (_, d) => 9000 + 900 * i + 1100 * d + 600 * Math.random());
+            if (level < 8) {
+              put('progress', (t) => (i === 1 ? (t < up ? 100 - (up - t) / 30000 : (t - up) / 3600) : 20 + 10 * i + (t - end) / 90000));
+              put('upgrade', (_, d) => 14 + 3 * i + 3 * d + 2 * Math.random());
+            }
+          });
+          return out;
+        }
         case 'history_get': {
           // Made-up curves over 30 days with a gap (the app was closed for a while).
           const a = args as { metrics: string[]; since: number };
@@ -840,7 +875,9 @@ export function installMock() {
               const [base, shard] = m.split('@');
               const f = shard === 'shard1' ? 0.25 : shard === 'shard3' ? 0.75 : 1;
               const raw = base === 'cpu' ? 14 + 3 * day + Math.random() : base === 'memory' ? 820 + 40 * day : base === 'gcl' ? 12 + (t - (end - 30 * 86400)) / (30 * 86400) * 0.9
-                : base === 'storage_energy' ? 600000 + 150000 * day : base === 'storage_used' ? 1700000 + 100000 * day : base === 'creeps' ? 120 + Math.round(10 * day) : 8;
+                : base === 'storage_energy' ? 600000 + 150000 * day : base === 'storage_used' ? 1700000 + 100000 * day : base === 'creeps' ? 120 + Math.round(10 * day)
+                : base === 'gpl' ? 3 + (t - (end - 30 * 86400)) / (30 * 86400) * 0.6 : base === 'credits' ? 4.2e6 + (t - (end - 30 * 86400)) * 1.4 + 2e5 * day : base === 'harvest' ? 52000 + 6000 * day + 3000 * Math.random()
+                : base === 'upgrade' ? 61 + 9 * day + 5 * Math.random() : base === 'tick' ? (3.4 + 0.4 * day + 0.2 * Math.random()) / f : 8;
               const v = base === 'gcl' ? raw : raw * f;
               pts.push([t, v]);
             }

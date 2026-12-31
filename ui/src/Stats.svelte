@@ -3,15 +3,16 @@
   import Official from './Official.svelte';
   import Recorded from './Recorded.svelte';
 
-  // Two kinds of numbers: what screeps.com keeps per room (the game's Overview), and what STILLSUIT records while it
-  // runs (CPU, memory, GCL, storage). The part last looked at is kept; profiles without the server's stats (local
-  // servers) open on the recorded part.
-  type Part = 'official' | 'recorded';
+  // What STILLSUIT records while it runs, all rooms together or each on its own, and what screeps.com keeps per room
+  // (the game's Overview). The part last looked at is kept; profiles without the server's stats (local servers) open
+  // on the recorded part.
+  type Part = 'overview' | 'rooms' | 'official';
+  const PARTS: Part[] = ['overview', 'rooms', 'official'];
   const KEY = 'stillsuit.stats.part';
   const mmo = $derived(current()?.kind === 'mmo');
   const season = $derived(/\/season\/?$/.test(current()?.url ?? ''));
-  let picked = $state<Part>((localStorage.getItem(KEY) as Part) || 'official');
-  const part = $derived<Part>(mmo ? picked : 'recorded');
+  let picked = $state<Part>(PARTS.find((p) => p === localStorage.getItem(KEY)) ?? 'overview');
+  const part = $derived<Part>(picked === 'official' && !mmo ? 'overview' : picked);
   function pick(p: Part) {
     picked = p;
     localStorage.setItem(KEY, p);
@@ -23,12 +24,13 @@
     <h2>Stats</h2>
     <span class="muted small">{scope.profile}{multi() ? ` · ${scope.shard || 'all shards'}` : ''}</span>
     <div class="parts" role="tablist" aria-label="Kind of stats">
+      <button role="tab" aria-selected={part === 'overview'} class:active={part === 'overview'} title="All rooms together, recorded by STILLSUIT" onclick={() => pick('overview')}>Overview</button>
+      <button role="tab" aria-selected={part === 'rooms'} class:active={part === 'rooms'} title="Room by room, recorded by STILLSUIT" onclick={() => pick('rooms')}>Rooms</button>
       <button role="tab" aria-selected={part === 'official'} class:active={part === 'official'} disabled={!mmo}
         title={mmo ? 'What the official server keeps per room' : 'The official MMO only'} onclick={() => pick('official')}>{season ? 'Season' : 'Screeps.com'}</button>
-      <button role="tab" aria-selected={part === 'recorded'} class:active={part === 'recorded'} onclick={() => pick('recorded')}>Recorded by STILLSUIT</button>
     </div>
   </div>
-  {#if part === 'official'}<Official />{:else}<Recorded />{/if}
+  {#if part === 'official'}<Official />{:else}<Recorded {part} />{/if}
 </div>
 
 <style>

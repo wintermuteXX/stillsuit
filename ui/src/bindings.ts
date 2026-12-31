@@ -242,6 +242,10 @@ export const commands = {
 	shardColorSet: (name: string, shard: string, color: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("shard_color_set", { name, shard, color }, options),
 	/**  Recorded values of a profile since `since` (unix seconds), per metric. */
 	historyGet: (name: string, metrics: string[], since: number, options?: InvokeOptions) => __TAURI_INVOKE<{ [key in string]: ([number, number])[] }>("history_get", { name, metrics, since }, options),
+	/**  What was recorded per room since `since`: by `<room>/<value>`, on the MMO `<room>/<value>@<shard>`. */
+	historyRooms: (name: string, since: number, options?: InvokeOptions) => __TAURI_INVOKE<{ [key in string]: ([number, number])[] }>("history_rooms", { name, since }, options),
+	/**  What the diary noted since `since`, to mark it in the charts. */
+	historyEvents: (name: string, since: number, options?: InvokeOptions) => __TAURI_INVOKE<DiaryEntry_Serialize[]>("history_events", { name, since }, options),
 	/**  Version, system, folders, profiles (no secrets) and the last log lines, also as text for a bug report. */
 	diagGet: (options?: InvokeOptions) => __TAURI_INVOKE<DiagView_Serialize>("diag_get", undefined, options),
 	/**  A problem the UI noticed (an uncaught error), for the log file. */

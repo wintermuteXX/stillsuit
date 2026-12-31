@@ -255,15 +255,26 @@ in the corner. Esc ends it.
 
 ![Stats](images/stats.png)
 
-Two parts, switched at the top:
+Three parts, switched at the top:
 
+- **Overview:** all rooms together. Tiles show the values now and how they changed; below are charts of CPU, harvested
+  energy, storage, controller upgrades, GCL, GPL, credits, creeps, rooms, memory and the length of a tick, per shard on
+  the MMO.
+- **Rooms:** every room on its own. The table can be sorted by a click on a column; a click on a room shows it in the
+  charts below (up to 8 rooms).
 - **Screeps.com:** the statistics the official server keeps per room, as in the game's Overview: energy harvested,
   energy to controllers, on creeps and on construction, creeps produced and lost, power processed. Over 1 hour, 24
   hours or 7 days. The tiles show the totals; click one to see it per room as a chart and a table. These numbers exist
   also for the time STILLSUIT was not running. MMO only; kept 5 minutes, Refresh asks again.
-- **Recorded by STILLSUIT:** CPU, memory, GCL and storage over time, per shard. STILLSUIT records them while it runs
-  with the Room View tab's console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded
-  while STILLSUIT is closed.
+
+Overview and Rooms are recorded by STILLSUIT, for any bot: it needs nothing from your code. It records while it runs with
+the Room View tab's console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded while
+STILLSUIT is closed (the charts show a gap), except harvested energy, of which the server still has the last hour. That
+one comes from the official servers only.
+
+Drag over a part of a chart to zoom in, in all charts at once; double-click to go back. **Events** marks attacks (⚔),
+nukes (☢), gained (⚑) and lost (✖) rooms and new room levels (▲). Levels are always noted, the others while voice
+watches the profile.
 
 ### Memory
 

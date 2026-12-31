@@ -6,6 +6,22 @@ What changed in each version of STILLSUIT, for people who use it. The day-by-day
 The section of a version becomes the text of its release and of the update notice in the app, so write it for
 players, not for developers. Before tagging, replace "unreleased" with the date.
 
+## unreleased
+
+### Added
+
+- Stats: **Rooms** shows every room on its own: a table with level, harvest, upgrades, storage, progress, creeps and
+  busy spawns, and charts of the rooms you pick (up to 8).
+- Stats: tiles with the values now and how they changed, and new charts: harvested energy (official servers),
+  controller upgrades, GPL, credits and seconds per tick.
+- Stats: attacks, nukes, gained and lost rooms and new room levels are marked in the charts.
+
+### Changed
+
+- All charts have round steps, soft lines and a list of all values under the mouse. In Stats, drag to zoom into a part;
+  all charts follow. Double-click goes back.
+- Stats opens on the values STILLSUIT recorded, now called **Overview**; **Screeps.com** is still there.
+
 ## 0.4.9 — 2026-12-31
 
 ### Added

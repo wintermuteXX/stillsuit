@@ -87,6 +87,25 @@ impl History {
         self.series.entry(metric.to_string()).or_default().add(at, value);
     }
 
+    /// The time of the newest value of a metric.
+    pub fn last(&self, metric: &str) -> Option<i64> {
+        let s = self.series.get(metric)?;
+        s.fine.last().map(|p| p.0).or_else(|| s.hourly.last().map(|h| h.0))
+    }
+
+    /// Drops what is too old in every metric, also in those nothing is added to any more (rooms lost long ago).
+    pub fn forget(&mut self, now: i64) {
+        self.series.retain(|_, s| {
+            s.compact(now);
+            !s.fine.is_empty() || !s.hourly.is_empty()
+        });
+    }
+
+    /// The metrics kept per room (`W1N1/energy`, on the MMO `W1N1/energy@shard3`) with their values since `since`.
+    pub fn rooms_since(&self, since: i64) -> BTreeMap<String, Vec<(i64, f64)>> {
+        self.series.iter().filter(|(k, _)| k.contains('/')).map(|(k, s)| (k.clone(), s.since(since))).filter(|(_, v)| !v.is_empty()).collect()
+    }
+
     pub fn since(&self, metrics: &[String], since: i64) -> BTreeMap<String, Vec<(i64, f64)>> {
         metrics.iter().map(|m| (m.clone(), self.series.get(m).map(|s| s.since(since)).unwrap_or_default())).collect()
     }
@@ -113,6 +132,21 @@ mod tests {
         assert!(s.hourly.iter().all(|h| h.0 >= now), "older than 30 days is gone");
         s.add(now, f64::NAN);
         assert!(s.fine.iter().all(|(_, v)| v.is_finite()));
+    }
+
+    #[test]
+    fn rooms_and_forgetting() {
+        let mut h = History::default();
+        let now = 1_000_000 * HOUR;
+        h.add("cpu", now, 1.0);
+        h.add("W1N1/creeps@shard3", now, 7.0);
+        h.add("W9N9/creeps", now - 40 * 24 * HOUR, 3.0);
+        assert_eq!(h.last("cpu"), Some(now));
+        assert_eq!(h.last("nothing"), None);
+        h.forget(now);
+        assert_eq!(h.series.keys().collect::<Vec<_>>(), vec!["W1N1/creeps@shard3", "cpu"]);
+        assert_eq!(h.rooms_since(0), [("W1N1/creeps@shard3".to_string(), vec![(now, 7.0)])].into());
+        assert!(h.rooms_since(now + 1).is_empty());
     }
 
     #[test]
