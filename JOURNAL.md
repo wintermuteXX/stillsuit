@@ -3444,3 +3444,17 @@ server were left out for now.
 - Bugs found while trying it in the demo: the menu left the window on the left; the card covered found rooms; the
   suggestions stayed at what was read when the field was entered.
 - Checked: core 221, app 9, vitest 92, Clippy, svelte-check; by hand in the demo. Not yet against the real MMO with a login.
+
+## 2026-12-31: world map, icons for minerals and sources
+
+- After the user tried the layers in the app: **Room levels** and **Room borders** seemed to do nothing. Levels were left out in
+  live rooms, and on a large window the map starts live; now they move to the top right corner there. The borders were 5 % white,
+  lost on real terrain; now up to 24 %, fainter from afar.
+- **Minerals** are an icon (letter in a ring) from 28 px a room, in live rooms too; colouring whole rooms by mineral is gone,
+  as it was hard to read.
+- **Sources** as an icon with their number. The map statistics do not have them, so rooms not yet known are followed for a moment on
+  `roomMap2` (at most 256 at once, the middle of the view first, 12 s at most, only while no room is live) and the count is
+  kept in `sources.json` beside the map pictures; Cache Reset forgets it. On the official servers the names tell highways (none), keeper rooms
+  and sector centres (three). Not on disk for other servers: their worlds can be replaced.
+- The demo now has terrain from afar as well: without it the pale borders had not been noticed.
+- Not yet against the real MMO: the reading of the source counts from afar.

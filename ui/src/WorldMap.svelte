@@ -7,7 +7,7 @@
   import { commands as ipc } from './bindings';
   import { Heat } from './heat';
   import { BLOCK, blockInWorld, reachOf } from './mapBlocks';
-  import { drawMap, LIVE_COLOR, NPC, playerColor, viewOf } from './mapDraw';
+  import { drawMap, ICON_SIZE, LIVE_COLOR, NPC, playerColor, viewOf } from './mapDraw';
   import { readShows, type Shows } from './mapLayers';
   import MapLayers from './MapLayers.svelte';
   import MapLegend from './MapLegend.svelte';
@@ -20,6 +20,7 @@
   import RoomCard from './RoomCard.svelte';
   import type { Obj } from './roomDraw';
   import { RoomFacts } from './roomFacts.svelte';
+  import { fromTheMiddle, PATIENCE, SourceCounts } from './sourceCounts';
   import { scope, current, target, colorOf, inUse } from './scope.svelte';
 
   // The world map of a shard or server: terrain from the official map pictures (MMO) or drawn from the server's own
@@ -112,6 +113,33 @@
     return () => clearInterval(t);
   });
   const facts = new RoomFacts();
+
+  // ---- sources ----
+  let sources = new SourceCounts(false, () => {});
+  /** The rooms followed only until they told their sources; empty when there are none or rooms are live. */
+  let counting = new Set<string>();
+  let countTimer: ReturnType<typeof setTimeout> | undefined;
+  function startSources() {
+    sources.flush();
+    clearTimeout(countTimer);
+    counting.clear();
+    const [name, sh] = [profile, shard];
+    const mine = (sources = new SourceCounts(mmo, (found) => ipc.worldSourcesKeep(name, sh, found).catch(() => {})));
+    if (!name) return;
+    ipc.worldSources(name, sh).then((kept) => {
+      if (mine !== sources) return;
+      mine.kept(kept);
+      draw();
+    }, () => {});
+  }
+  /** This batch is done or took too long: the next one, if the view needs more. */
+  function batchDone() {
+    clearTimeout(countTimer);
+    sources.giveUp([...counting]);
+    sources.flush();
+    counting = new Set();
+    liveSync();
+  }
   /** The parts of the map switched on; the older key is of versions that showed one layer at a time. */
   const LKEY = 'stillsuit.worldmap.shows';
   let shows = $state.raw<Shows>(readShows(localStorage.getItem(LKEY), localStorage.getItem('stillsuit.worldmap.layer')));
@@ -215,6 +243,7 @@
     rooms.clear();
     facts.clear();
     known = [];
+    startSources();
     for (const b of [blockBatch, terrainBatch, badgeBatch]) b.clear();
     publish();
   }
@@ -335,9 +364,17 @@
     if (!profile) return;
     const list = liveWanted();
     const detail = detailWanted(list);
-    const key = list.join(',') + '|' + detail.join(',');
+    // No room is live: the connection is free to ask the rooms in view for their sources.
+    const ask = !list.length && info && shows.sources && size >= ICON_SIZE
+      ? sources.next(fromTheMiddle(view()).filter((r) => { const p = parseRoom(r)!; return inWorld(p.x, p.y) && rooms.get(r)?.exists !== false; }), LIVE_ROOMS)
+      : [];
+    const key = [...list, ...ask].join(',') + '|' + detail.join(',');
     if (key === liveSent) return;
     liveSent = key;
+    clearTimeout(countTimer);
+    counting = new Set(ask);
+    if (ask.length) countTimer = setTimeout(batchDone, PATIENCE);
+    else sources.flush();
     detailSent = detail;
     for (const r of [...live.keys()])
       if (!list.includes(r)) {
@@ -347,7 +384,7 @@
     for (const r of [...details.keys()]) if (!detail.includes(r)) details.delete(r);
     liveCount = list.length;
     try {
-      await ipc.worldLive(profile, shard, list, detail);
+      await ipc.worldLive(profile, shard, list.length ? list : ask, detail);
       liveError = '';
     } catch (e) {
       liveError = String(e);
@@ -364,6 +401,13 @@
       return;
     }
     if (!ev.room || !ev.map || !liveSent.split('|')[0].split(',').includes(ev.room)) return;
+    sources.learn(ev.room, ev.map.layers.s?.length ?? 0);
+    if (!liveFrame) liveFrame = requestAnimationFrame(() => { liveFrame = 0; draw(); });
+    if (counting.size) {
+      counting.delete(ev.room);
+      if (!counting.size) batchDone();
+      return;
+    }
     live.set(ev.room, ev.map.layers);
     const tiles: number[] = [];
     for (const [k, cells] of Object.entries(ev.map.layers)) if (!(k in LIVE_COLOR)) for (const [x, y] of cells) tiles.push(y * 50 + x);
@@ -377,7 +421,6 @@
         if (!(k in LIVE_COLOR) && !(k in NPC) && k !== info?.user_id && cells.length > n) [best, n] = [k, cells.length];
       if (best) liveIds.set(best, owner);
     }
-    if (!liveFrame) liveFrame = requestAnimationFrame(() => { liveFrame = 0; draw(); });
   });
   const unlistenRoom = listen<LiveObjects>('world-room', (e) => {
     const ev = e.payload;
@@ -476,7 +519,7 @@
       canvas.height = Math.round(h * dpr);
     }
     pictures.newFrame();
-    drawMap(ctx, dpr, { w, h, cx, cy, size, info, shows, found: found && !tour.on ? { rooms: new Set(foundRooms), color: ownerColor(found.player.name) } : null, rooms, live, details, heat, hover: hover?.room ?? null, picked, pictures, inWorld, ownerColor, userColor: liveUserColor });
+    drawMap(ctx, dpr, { w, h, cx, cy, size, info, shows, found: found && !tour.on ? { rooms: new Set(foundRooms), color: ownerColor(found.player.name) } : null, rooms, live, details, heat, sourcesOf: (r) => sources.of(r), hover: hover?.room ?? null, picked, pictures, inWorld, ownerColor, userColor: liveUserColor });
   }
   $effect(() => {
     version;
@@ -605,6 +648,8 @@
     ro?.disconnect();
     clearTimeout(wantTimer);
     cancelAnimationFrame(liveFrame);
+    clearTimeout(countTimer);
+    sources.flush();
     pictures.stop();
     unlisten.then((f) => f());
     unlistenRoom.then((f) => f());
@@ -616,6 +661,9 @@
   const detail = $derived.by(() => {
     version;
     return shown ? rooms.get(shown) : undefined;
+  });
+  $effect(() => {
+    if (shows.sources) untrack(want);
   });
   $effect(() => localStorage.setItem(LKEY, JSON.stringify(shows)));
 

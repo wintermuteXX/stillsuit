@@ -152,6 +152,22 @@ pub async fn world_ranks(state: State<'_, AppState>, name: String, username: Str
     stillsuit_core::worldmap::ranks(&s, &username).await.map_err(err)
 }
 
+/// How many sources the rooms of the map have, as far as kept (official servers only).
+#[tauri::command]
+#[specta::specta]
+pub async fn world_sources(name: String, shard: Option<String>) -> CmdResult<std::collections::BTreeMap<String, u8>> {
+    let (_, p) = profile(Some(&name))?;
+    Ok(stillsuit_core::worldmap::sources(&p.url, shard.as_deref()).await)
+}
+
+/// Keeps how many sources these rooms have, as the live map told.
+#[tauri::command]
+#[specta::specta]
+pub async fn world_sources_keep(name: String, shard: Option<String>, found: std::collections::BTreeMap<String, u8>) -> CmdResult<()> {
+    let (_, p) = profile(Some(&name))?;
+    stillsuit_core::worldmap::keep_sources(&p.url, shard.as_deref(), &found).await.map_err(err)
+}
+
 /// The players on the part of the map read so far, for the map's search.
 #[tauri::command]
 #[specta::specta]

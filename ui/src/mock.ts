@@ -81,7 +81,8 @@ function demoLiveMap(room: string, tick: number): Record<string, [number, number
   const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
   const pos = (): [number, number] => [2 + Math.floor(rnd() * 46), 2 + Math.floor(rnd() * 46)];
   const own = room === 'W1N4' || room === 'W7N7';
-  const out: Record<string, [number, number][]> = { s: [pos(), pos()], m: [pos()], c: [pos()], w: [], r: [] };
+  const one = seed % 3 === 0;
+  const out: Record<string, [number, number][]> = { s: one ? [pos()] : [pos(), pos()], m: [pos()], c: [pos()], w: [], r: [] };
   const [hx, hy] = out.c[0];
   for (let i = -6; i <= 6; i++) out.r.push([Math.max(1, Math.min(48, hx + i)), hy], [hx, Math.max(1, Math.min(48, hy + i))]);
   for (let i = 0; i < 12; i++) out.w.push([10 + i, 40]);
@@ -747,6 +748,10 @@ export function installMock() {
           const keeper = a >= 4 && a <= 6 && b >= 4 && b <= 6 && !(a === 5 && b === 5);
           return { sources: keeper ? 3 : (a + b) % 3 === 0 ? 1 : 2, controller: !keeper, keeper_lairs: keeper ? 4 : 0, portals: a === 5 && b === 5 ? 3 : 0 };
         }
+        case 'world_sources':
+          return {};
+        case 'world_sources_keep':
+          return null;
         case 'world_players':
           return ['Tekra', 'Vexoxra', 'Lunzor', 'Quaqua', 'Mivex', 'Invader'].map((name, i) => ({ name, owned: Array.from({ length: 9 - i }, (_, n) => `W${n + 1}N${i + 1}`), reserved: i ? [`E${i}N3`] : [] }));
         case 'world_player': {

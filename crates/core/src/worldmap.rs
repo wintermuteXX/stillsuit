@@ -324,6 +324,47 @@ pub(crate) fn source_folder(base: &str) -> String {
     clean[clean.len().saturating_sub(60)..].to_string()
 }
 
+/// Beside the map pictures, so a season's map has counts of its own and a reset forgets them too. None on servers
+/// that can start a new world.
+async fn sources_file(base: &str, shard: Option<&str>) -> Option<PathBuf> {
+    let shard = shard.filter(|s| valid_shard(s) && official(base))?;
+    Some(terrain_file(&map_source(base).await, shard, "x").with_file_name("sources.json"))
+}
+
+type Counts = std::collections::BTreeMap<String, u8>;
+
+fn read_counts(file: &Path) -> Counts {
+    std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// Adds to the counts in a file; written beside it first, so a crash cannot leave half a file.
+fn add_counts(file: &Path, found: &Counts) -> Result<()> {
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = read_counts(file);
+    all.extend(found.iter().filter(|(room, n)| crate::profile::valid_room_name(room) && (1..=20).contains(*n)).map(|(r, n)| (r.clone(), *n)));
+    let fail = |e: std::io::Error| Error::Api(format!("{}: {e}", file.display()));
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(fail)?;
+    }
+    let new = file.with_extension("json.new");
+    std::fs::write(&new, serde_json::to_vec(&all).map_err(|e| Error::Api(e.to_string()))?).map_err(fail)?;
+    std::fs::rename(&new, file).map_err(fail)
+}
+
+/// How many sources the rooms of a shard have, as far as kept (official servers; sources never change).
+pub async fn sources(base: &str, shard: Option<&str>) -> Counts {
+    sources_file(base, shard).await.map(|f| read_counts(&f)).unwrap_or_default()
+}
+
+/// Keeps how many sources these rooms have.
+pub async fn keep_sources(base: &str, shard: Option<&str>, found: &Counts) -> Result<()> {
+    match sources_file(base, shard).await {
+        Some(f) => add_counts(&f, found),
+        None => Ok(()),
+    }
+}
+
 /// The address of a server's map pictures when it names one (`map-url-replace` in `/api/version`, as the seasonal
 /// server does: each season has a map of its own), without the trailing `/`.
 pub fn parse_map_url(version: &Value) -> Option<String> {
@@ -566,6 +607,26 @@ mod tests {
         assert_eq!(read_block(&file), None, "not a whole block");
         remove_dir(dir.path()).unwrap();
         remove_dir(dir.path()).expect("nothing there is fine");
+    }
+
+    #[test]
+    fn source_counts_on_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("map/shard3/sources.json");
+        assert!(read_counts(&file).is_empty());
+        let of = |l: &[(&str, u8)]| l.iter().map(|(r, n)| (r.to_string(), *n)).collect::<Counts>();
+        add_counts(&file, &of(&[("W1N1", 2), ("../x", 1), ("W2N1", 0), ("W3N1", 200)])).unwrap();
+        add_counts(&file, &of(&[("W4N1", 1)])).unwrap();
+        assert_eq!(read_counts(&file), of(&[("W1N1", 2), ("W4N1", 1)]));
+        std::fs::write(&file, "{half").unwrap();
+        assert!(read_counts(&file).is_empty(), "damaged: read again from the server");
+    }
+
+    #[tokio::test]
+    async fn source_counts_only_of_official_worlds() {
+        assert_eq!(sources_file("http://127.0.0.1:1", Some("shard0")).await, None);
+        assert_eq!(sources_file("https://screeps.com", None).await, None);
+        assert_eq!(sources_file("https://screeps.com", Some("../x")).await, None);
     }
 
     #[test]

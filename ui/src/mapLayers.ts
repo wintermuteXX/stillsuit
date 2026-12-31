@@ -2,7 +2,7 @@
 
 export type Part =
   | 'owners' | 'badges' | 'levels' | 'zones'
-  | 'minerals' | 'mineralColors' | 'sources' | 'exits' | 'names'
+  | 'minerals' | 'sources' | 'exits' | 'names'
   | 'units' | 'roads' | 'places' | 'traffic'
   | 'terrain' | 'grid';
 export type Shows = Record<Part, boolean>;
@@ -11,17 +11,16 @@ export const GROUPS: { title: string; parts: { part: Part; label: string; hint: 
   { title: 'Players', parts: [
     { part: 'owners', label: 'Owners', hint: 'Rooms in the colour of who owns or reserves them' },
     { part: 'badges', label: 'Player badges', hint: 'In the corner of the room, when zoomed in' },
-    { part: 'levels', label: 'Room levels', hint: 'The controller level in the middle of the room' },
+    { part: 'levels', label: 'Room levels', hint: 'The controller level: in the middle of the room, zoomed in at the top right' },
     { part: 'zones', label: 'Novice and respawn zones', hint: 'Green and blue rooms without an owner' },
   ] },
   { title: 'Rooms', parts: [
     { part: 'exits', label: 'Connections', hint: 'A stroke between two rooms you can walk between' },
-    { part: 'minerals', label: 'Minerals', hint: 'The letter in the corner, when zoomed in; the mineral itself in live rooms' },
-    { part: 'mineralColors', label: 'Colour by mineral', hint: 'Whole rooms in the colour of their mineral, stronger when denser; owners are only frames' },
+    { part: 'sources', label: 'Sources', hint: 'How many the room has, in the bottom left corner; in live rooms also the yellow dots' },
+    { part: 'minerals', label: 'Minerals', hint: "The mineral's letter in the bottom right corner" },
     { part: 'names', label: 'Room names', hint: 'When zoomed in' },
   ] },
   { title: 'Live, when zoomed in', parts: [
-    { part: 'sources', label: 'Sources', hint: 'The yellow dots' },
     { part: 'units', label: 'Creeps and structures', hint: "Dots in their player's colour, close in every one in its shape" },
     { part: 'roads', label: 'Roads and walls', hint: 'Built walls, not the terrain' },
     { part: 'places', label: 'Controllers, portals, keepers', hint: 'Also power banks, deposits and invader cores' },
@@ -35,7 +34,7 @@ export const GROUPS: { title: string; parts: { part: Part; label: string; hint: 
 
 export const DEFAULT_SHOWS: Shows = {
   owners: true, badges: true, levels: true, zones: true,
-  exits: true, minerals: true, mineralColors: false, names: false,
+  exits: true, minerals: true, names: false,
   sources: true, units: true, roads: true, places: true, traffic: false,
   terrain: true, grid: true,
 };
@@ -55,7 +54,6 @@ export function readShows(saved: string | null, old: string | null): Shows {
   } catch {
     // Not readable: the usual ones.
   }
-  if (old === 'minerals') out.mineralColors = true;
   if (old === 'traffic') out.traffic = true;
   return out;
 }

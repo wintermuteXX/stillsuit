@@ -1,6 +1,6 @@
 <script lang="ts">
   import { heatColor } from './heat';
-  import { LIVE_COLOR, MINERAL_COLOR } from './mapDraw';
+  import { LIVE_COLOR } from './mapDraw';
   import type { Shows } from './mapLayers';
   import { INVADER_RED } from './mapView';
 
@@ -20,10 +20,7 @@
     <span><i style:background="#64b5f6" style:opacity="0.4"></i>respawn zone</span>
   {/if}
   {#if shows.exits}<span><i class="way"></i>way to the next room</span>{/if}
-  {#if shows.sources}<span><i class="round" style:background={LIVE_COLOR.s}></i>source</span>{/if}
-  {#if shows.mineralColors}
-    <span class="minerals">{#each Object.entries(MINERAL_COLOR) as [m, c] (m)}<b style:color={c}>{m}</b>{/each} stronger colour: denser mineral</span>
-  {/if}
+  {#if shows.sources}<span><i class="round" style:background={LIVE_COLOR.s}></i>sources</span>{/if}
   {#if shows.traffic}
     <span><i style:background="linear-gradient(90deg, {heatColor(0)}, {heatColor(0.5)}, {heatColor(1)})"></i>traffic, rarely → often: counted while the rooms are live, since the map was opened</span>
   {/if}
@@ -38,6 +35,5 @@
   .legend i.dashed { border: 1px dashed var(--muted); }
   .legend i.round { border-radius: 50%; }
   .legend i.way { height: 3px; width: 13px; vertical-align: 3px; background: #c9ccd1; }
-  .minerals { display: inline-flex; gap: 5px; }
   .legend i.mine { box-shadow: inset 0 0 0 1.5px #fff; }
 </style>

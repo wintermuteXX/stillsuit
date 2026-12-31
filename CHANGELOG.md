@@ -14,12 +14,14 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   too. A click on the owner in a room's card does the same.
 - World map: **Layers** switches every part of the map on and off: owners, badges, levels, zones, minerals, sources,
   creeps and structures, roads and walls, controllers and portals, traffic, terrain and borders.
+- World map: every room shows how many sources it has, as a yellow icon with the number.
 - World map: strokes between rooms show where you can walk from one to the next; room names can be shown.
 
 ### Changed
 
-- World map: Minerals and Traffic are no longer views of their own but can be combined with everything else, under
-  Layers (the old Minerals view is **Colour by mineral**).
+- World map: a room's mineral shows as an icon at every zoom from which there is room for it. The Minerals view, which
+  coloured whole rooms, is gone. Traffic is under Layers and can be combined with everything else.
+- World map: the room level also shows in live rooms, and the room borders are easier to see.
 
 ## 0.4.8 — 2026-12-31
 

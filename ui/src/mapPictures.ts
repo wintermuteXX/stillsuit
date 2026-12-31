@@ -40,9 +40,23 @@ export function mapPictures(
     return `${shard ? `${PIC}${profile}/${shard}` : `${SRV}lmap/${profile}`}/${room}.png${again()}`;
   };
   const pics = new Map<string, HTMLImageElement | 'failed'>();
+  // The browser mock: made-up rooms, drawn as small as the pictures, a few in each frame.
+  const demoPics = new Map<string, HTMLCanvasElement>();
+  function demoPic(room: string): HTMLCanvasElement | null {
+    const c = demoPics.get(room);
+    if (c || paintBudget <= 0) {
+      if (!c) redraw();
+      return c ?? null;
+    }
+    paintBudget--;
+    const made = terrain.paint(terrain.demo(room), 3);
+    demoPics.set(room, made);
+    return made;
+  }
   // The MMO has official pictures per shard; other servers draw them from their own terrain (lmap).
-  function pic(room: string): HTMLImageElement | null {
-    if (!where().profile || !BADGES) return null;
+  function pic(room: string): HTMLImageElement | HTMLCanvasElement | null {
+    if (!where().profile) return null;
+    if (!BADGES) return demoPic(room);
     const key = keyOf(room);
     const p = pics.get(key);
     if (p === 'failed') return null;

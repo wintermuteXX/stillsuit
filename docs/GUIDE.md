@@ -204,18 +204,21 @@ shard. A click on the owner in a room's card does the same.
 **Layers** switches every part of the map on and off:
 - **Players:** owners, player badges, room levels, novice and respawn zones.
 - **Rooms:** connections (a small stroke between two rooms you can walk between; close in, one at every exit),
-  minerals, colour by mineral (whole rooms in their mineral's colour, stronger when denser, owners as frames only), room
-  names.
-- **Live, when zoomed in:** sources (the yellow dots), creeps and structures, roads and walls, controllers with portals
+  sources (how many, on a yellow icon in the bottom left corner), minerals (an icon with the letter in the bottom right
+  corner), room names.
+- **Live, when zoomed in:** creeps and structures, roads and walls, controllers with portals
   and keepers, traffic.
 - **Background:** terrain, room borders.
 
 The choice is kept; **Reset** goes back to the usual one.
 
+The numbers of sources come in by and by the first time you look at a part of the map: they are read over the live
+connection, not with map requests, and kept on disk (other servers: until the map starts over).
+
 The card also tells what the map does not: the kind of room (highway, source keeper room, sector centre), how many
 sources it has and its mineral with the density, and the owner's badge and place on this season's World and Power
-boards. Sources and ranks are asked for the room in the card only, once. Zoomed in far, the rooms show the owner's
-badge and the mineral letter.
+boards. Sources and ranks are asked for the room in the card only, once. Zoomed in, the rooms show the owner's
+badge; the room level then moves from the middle to the top right corner.
 
 Owners are read once, not live: the MMO allows only 60 map requests an hour, so they are read for the part you look
 at when you are zoomed in, in blocks of 20 × 20 rooms, and kept on disk for 12 hours (other servers: 15 minutes, in

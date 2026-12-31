@@ -9,7 +9,7 @@ test('what was kept', () => {
   expect(readShows(null, null)).toEqual(DEFAULT_SHOWS);
   expect(isDefault(readShows('{broken', 'owners'))).toBe(true);
   // From the versions with one layer at a time.
-  expect(readShows(null, 'minerals')).toEqual({ ...DEFAULT_SHOWS, mineralColors: true });
+  expect(readShows(null, 'minerals')).toEqual(DEFAULT_SHOWS);
   expect(readShows(null, 'traffic')).toEqual({ ...DEFAULT_SHOWS, traffic: true });
   // What is kept wins; parts it does not know yet are as usual, strange values are left out.
   expect(readShows('{"badges":false,"sources":"no","other":true}', 'traffic')).toEqual({ ...DEFAULT_SHOWS, badges: false });

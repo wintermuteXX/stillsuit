@@ -206,6 +206,10 @@ export const commands = {
 	worldRoom: (name: string, shard: string | null, room: string, options?: InvokeOptions) => __TAURI_INVOKE<RoomFacts>("world_room", { name, shard, room }, options),
 	/**  A player's World and Power rank this season (kept 5 minutes). */
 	worldRanks: (name: string, username: string, options?: InvokeOptions) => __TAURI_INVOKE<Ranks_Serialize>("world_ranks", { name, username }, options),
+	/**  How many sources the rooms of the map have, as far as kept (official servers only). */
+	worldSources: (name: string, shard: string | null, options?: InvokeOptions) => __TAURI_INVOKE<{ [key in string]: number }>("world_sources", { name, shard }, options),
+	/**  Keeps how many sources these rooms have, as the live map told. */
+	worldSourcesKeep: (name: string, shard: string | null, found: { [key in string]: number }, options?: InvokeOptions) => __TAURI_INVOKE<null>("world_sources_keep", { name, shard, found }, options),
 	/**  The players on the part of the map read so far, for the map's search. */
 	worldPlayers: (name: string, shard: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KnownPlayer[]>("world_players", { name, shard }, options),
 	/**  A player by name with their rooms on every shard, asked from the server; none if nobody is called so. */
