@@ -3463,3 +3463,4 @@ server were left out for now.
 
 - Release 0.4.9: the world map's search, layers, connections, and icons for minerals and sources. The user tried the map on
   the MMO before; it looked good there.
+- All packages built, and all six started on GitHub's machines at the first try; published.
