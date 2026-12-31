@@ -3408,3 +3408,11 @@ server were left out for now.
   towards the middle of the window.
 - Checked in the demo (1024 and 1600 wide): adding, order, views, limits of the tick field, nothing chosen, reset. Not yet
   against the real MMO.
+
+## 2026-12-31: release notes at the version
+
+- Pointing at the version at the top right of the Room View tab shows its release notes: the version's section of
+  CHANGELOG.md, which is the text of the release too. It is built into the app, so it needs no request and works offline
+  (`releaseNotes.ts`, `VersionNotes.svelte`). The box can be entered and scrolled; it also opens with the keyboard.
+- `tauri dev` shows the notes of the last version, as new entries stand under "unreleased" until the next one.
+- A test makes sure that the version being built has notes. Checked in the demo with the short 0.1.0 and the long 0.4.7.

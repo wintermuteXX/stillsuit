@@ -98,7 +98,7 @@ from the tray menu. STILLSUIT runs only once: starting it again brings the runni
 
 ### Room View
 
-The start page: STILLSUIT's version at the top right (an update shows below it); the server's state and tick time, the requests
+The start page: STILLSUIT's version at the top right (point at it for what is new in it; an update shows below it); the server's state and tick time, the requests
 to it, GCL and CPU on top (point at one for more); the room view with the live console below it; on
 the right the code branch, the room view's menu, the room data of a clicked tile, the local server's start and stop and voice output
 (each section folds away at its title). Type JavaScript into the console to run it on your account, as in the game's

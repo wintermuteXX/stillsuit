@@ -10,6 +10,7 @@
   import Fold from './Fold.svelte';
   import StatusTiles from './StatusTiles.svelte';
   import { DEFAULT_WIDGETS } from './statusTiles';
+  import VersionNotes from './VersionNotes.svelte';
   import Voice from './Voice.svelte';
   import WidgetEditor from './WidgetEditor.svelte';
   import { scope, loadProfiles } from './scope.svelte';
@@ -223,7 +224,7 @@
     {#if loadError}<span class="fail">{loadError}</span>{/if}
     <span class="grow"></span>
     <button class="small edit" class:on={editing} aria-expanded={editing} onclick={() => (editing = !editing)} title="Choose what the row below shows">{editing ? 'Done' : 'Widgets…'}</button>
-    {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
+    {#if version}<VersionNotes {version} />{/if}
   </header>
 
   {#if update}
@@ -312,7 +313,6 @@
   .top { display: flex; align-items: center; gap: 12px; }
   .profile-name { font-size: 15px; }
   .grow { flex: 1; }
-  .version { font: 12px var(--mono); color: var(--muted); }
   .edit { padding: 2px 10px; }
   .edit.on { border-color: var(--accent); color: var(--accent); }
   .update { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
