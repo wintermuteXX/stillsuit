@@ -3458,3 +3458,8 @@ server were left out for now.
   and sector centres (three). Not on disk for other servers: their worlds can be replaced.
 - The demo now has terrain from afar as well: without it the pale borders had not been noticed.
 - Not yet against the real MMO: the reading of the source counts from afar.
+
+## 2026-12-31: 0.4.9
+
+- Release 0.4.9: the world map's search, layers, connections, and icons for minerals and sources. The user tried the map on
+  the MMO before; it looked good there.
