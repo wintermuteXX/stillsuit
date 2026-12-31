@@ -23,6 +23,8 @@ export type Card = {
   store?: Held[];
   /** A made-up character (creeps) or last words (tombstones): see personality.ts. */
   bio?: { line: string; says?: string };
+  /** A power creep: its name (one per player) and its player, for the link to its powers. */
+  powerCreep?: { name: string; user: string };
 };
 
 // Full names for the icons' tooltips. Compounds follow the game's naming; commodities are their id in words.
@@ -282,7 +284,8 @@ export function describe(o: Obj, users: Users, gameTime: number | null, persona:
   const label = dropped
     ? `Dropped ${resourceName(String(o.resourceType ?? 'energy')).toLowerCase()}`
     : o.type === 'creep' || o.type === 'powerCreep' || o.type === 'spawn' ? o.name ?? title(o.type) : title(o.type);
-  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, parts, store, more, bio: character };
+  return { title: label, kind: o.type === 'creep' || o.type === 'spawn' || o.type === 'powerCreep' ? title(o.type) : '', rows, body, parts, store, more, bio: character,
+    ...(o.type === 'powerCreep' && o.name && o.user ? { powerCreep: { name: String(o.name), user: String(o.user) } } : {}) };
 }
 
 /** Topmost first, as the client lists them: creeps, then structures, then the rest. */

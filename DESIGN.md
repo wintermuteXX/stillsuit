@@ -87,7 +87,7 @@ The core does not depend on the UI: it is tested without a window, and the CLI w
 - **Profiles:** local server, other private servers, MMO shards. Each holds the URL, auth and the code branch.
 - **Control window:** status tiles (server, tick, GCL, CPU), the room view with the live console below
   it, start and stop for the server.
-- **Tabs in the control window:** Control, Scenarios, Highscores, Bots, Links, API, the user's own tabs (web pages),
+- **Tabs in the control window:** Room View, Scenarios, Highscores, Bots, Links, API, the user's own tabs (web pages),
   and Settings with Profiles, Rooms (room view and fishbowl settings) and Tabs (hide Links and API, own tabs; stored
   in `<config>/ui.toml`). The fishbowl window stays separate so it can sit on a second screen.
 - **Setup in the app** (planned): a first-start wizard and a profile panel, so nobody needs the terminal:

@@ -274,6 +274,11 @@ export const commands = {
 	memoryKinds: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("memory_kinds", { name }, options),
 	/**  Shows a memory path in the Memory tab of the main window (from the room view, also its own window). */
 	openMemory: (name: string, shard: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_memory", { name, shard, path }, options),
+	/**
+	 *  Shows one of the player's power creeps in the Power creeps tab of the main window (from the room view, also its own
+	 *  window).
+	 */
+	openPowerCreep: (name: string, creep: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_power_creep", { name, creep }, options),
 	/**  An older page of the credit history (page 0 comes with the overview). Each page is one market request. */
 	marketMoney: (name: string, page: number, options?: InvokeOptions) => __TAURI_INVOKE<MoneyPage>("market_money", { name, page }, options),
 	/**

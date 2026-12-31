@@ -197,7 +197,7 @@
       waitTimer = setTimeout(() => {
         unlisten?.();
         unlisten = undefined;
-        answer = { text: 'Sent. The game’s answer shows in the console (Control tab), as “[STILLSUIT market] …”.', ok: true };
+        answer = { text: 'Sent. The game’s answer shows in the console (Room View tab), as “[STILLSUIT market] …”.', ok: true };
         ondone();
       }, 15_000);
     } catch (e) {

@@ -14,11 +14,13 @@ export const scope = $state({
   error: '',
   /** A memory path to show in the Memory tab (from the room view); taken by the Memory tab. */
   jump: null as { profile: string; shard: string | null; path: string } | null,
-  /** What the Control tab's room view shows and has selected (the console's placeholders). */
+  /** A power creep to show in the Power creeps tab (from the room view); taken by that tab. */
+  powerCreep: null as string | null,
+  /** What the Room View tab's room view shows and has selected (the console's placeholders). */
   view: null as ViewContext | null,
-  /** Whether the picked profile's server answers (null: not known yet); kept by the Control tab's status. */
+  /** Whether the picked profile's server answers (null: not known yet); kept by the Room View tab's status. */
   reachable: null as boolean | null,
-  /** An object to select in the Control tab's room view once its room shows (a console link); taken by Control. */
+  /** An object to select in the Room View tab's room view once its room shows (a console link); taken by that tab. */
   select: null as { room: string; id: string } | null,
 });
 
@@ -79,7 +81,7 @@ export async function loadShards() {
 }
 
 /**
- * Shows a room in this window's room view (the Control tab), for links anywhere in the main window: the console's
+ * Shows a room in this window's room view (the Room View tab), for links anywhere in the main window: the console's
  * room links, Market deals, Settings → Rooms. The Shell puts its own in; a separate room view window opens only from
  * its own buttons (⧉, "Open room view").
  */

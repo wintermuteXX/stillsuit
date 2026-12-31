@@ -108,6 +108,16 @@ pub fn open_memory(app: AppHandle, name: String, shard: Option<String>, path: St
     Ok(())
 }
 
+/// Shows one of the player's power creeps in the Power creeps tab of the main window (from the room view, also its own
+/// window).
+#[tauri::command]
+#[specta::specta]
+pub fn open_power_creep(app: AppHandle, name: String, creep: String) -> CmdResult<()> {
+    app.emit("open-power-creep", serde_json::json!({ "profile": name, "creep": creep })).map_err(err)?;
+    show_main(&app);
+    Ok(())
+}
+
 /// Sets a memory path, or deletes it when `value` is absent. Acts in the player's next tick.
 #[tauri::command]
 #[specta::specta]

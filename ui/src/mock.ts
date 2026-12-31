@@ -559,6 +559,11 @@ export function installMock() {
           setTimeout(() => emit('open-memory', { profile: a.name, shard: a.shard, path: a.path }), 50);
           return null;
         }
+        case 'open_power_creep': {
+          const a = args as { name: string; creep: string };
+          setTimeout(() => emit('open-power-creep', { profile: a.name, creep: a.creep }), 50);
+          return null;
+        }
         case 'world_status':
           return 'normal';
         case 'flag_name':

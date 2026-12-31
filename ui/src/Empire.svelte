@@ -6,7 +6,7 @@
   import Chronicle from './Chronicle.svelte';
 
   // All own rooms at a glance. Rooms with warnings come first. Refreshed every minute while the tab is open (one
-  // request per room plus two); a click on a room shows it in the room view of the Control tab.
+  // request per room plus two); a click on a room shows it in the room view of the Room View tab.
   type Room = {
     room: string; level: number; progress: number | null; downgrade_in: number | null; safe_mode_for: number | null;
     energy: number; energy_capacity: number; storage_energy: number | null; storage_used: number | null; storage_capacity: number | null;

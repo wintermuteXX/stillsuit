@@ -69,7 +69,7 @@
 
   <ColorChoices group={CARDS} title="Room data: Tools and Memory" look="card" colourful="Tools brown, Memory green"
     labels={{ tools: 'Tools', memory: 'Memory' }}
-    intro="The panel of a clicked tile (Control → Room data, and the room view window) lists what is there, then Tools and Memory. In a colour of their own they are easier to find." />
+    intro="The panel of a clicked tile (Room View → Room data, and the room view window) lists what is there, then Tools and Memory. In a colour of their own they are easier to find." />
 
   <ColorChoices group={TAGS} title="Shipped scenarios" look="tag" colourful="violet"
     labels={{ shipped: 'shipped' }}

@@ -96,7 +96,7 @@ from the tray menu. STILLSUIT runs only once: starting it again brings the runni
 
 ## A tour of the tabs
 
-### Control
+### Room View
 
 The start page: STILLSUIT's version at the top right (an update shows below it); the server's state and tick time, the requests
 to it, GCL and CPU on top (point at one for more); the room view with the live console below it; on
@@ -162,7 +162,7 @@ Below the rooms:
 - **Rival radar:** everyone whose creeps turned up in your rooms: for how long, in how many rooms, the most at once,
   and the fights with their losses and yours. The one seen most is your *nemesis*.
 
-Both are filled by the monitor that runs while voice watches the profile (Control → Voice), from its room checks
+Both are filled by the monitor that runs while voice watches the profile (Room View → Voice), from its room checks
 every 30 s; they are kept per profile in the data folder (`diary/`, `rivals/`; the diary keeps 60 days).
 
 ### Power creeps
@@ -172,7 +172,8 @@ every 30 s; they are kept per profile in the data folder (`diary/`, `rivals/`; t
 Your global power level (GPL) with its progress, how many levels your power creeps use and how many are free, and each
 power creep: class, level, its powers with their levels, where it is (shard and room, a click shows the room) and how
 long it lives, or that it is not spawned and when it can spawn again, and a pending delete. It is for looking:
-creating, upgrading, renaming and deleting stay with the game.
+creating, upgrading, renaming and deleting stay with the game. **Show powers** on a power creep clicked in the room view
+comes here.
 
 ### World map
 
@@ -234,7 +235,7 @@ Two parts, switched at the top:
   hours or 7 days. The tiles show the totals; click one to see it per room as a chart and a table. These numbers exist
   also for the time STILLSUIT was not running. MMO only; kept 5 minutes, Refresh asks again.
 - **Recorded by STILLSUIT:** CPU, memory, GCL and storage over time, per shard. STILLSUIT records them while it runs
-  with the Control tab's console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded
+  with the Room View tab's console connected to the profile: 48 hours in detail, 30 days in all. Nothing is recorded
   while STILLSUIT is closed.
 
 ### Memory
@@ -410,8 +411,8 @@ reference, offline, with search (`/`) and the official examples.
 ## The room view
 
 The room view shows a room live, drawn as in the game's client, with your bot's RoomVisuals on top. It sits in the
-Control tab and also opens as a window of its own (⧉ in its menu, the tray menu, or `F` in the Control tab), for a
-second screen. Its menu (in the Control tab in the sidebar) has the room with ➜ to jump to another one and ☆ to
+Room View tab and also opens as a window of its own (⧉ in its menu, the tray menu, or `F` in the Room View tab), for a
+second screen. Its menu (in the Room View tab in the sidebar) has the room with ➜ to jump to another one and ☆ to
 bookmark it, then three groups: **Fishbowl** (on/off and what it looks for: balanced, combat, empire, growth, tour or
 your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visuals, fps).
 
@@ -425,6 +426,7 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
   shows as boxes with counts ("work 3", boosted ones with a thicker frame and ★), or, with the small button beside
   it, as the official client draws it: a circle per part in its order, a boosted part with a thick ring, a
   destroyed one hollow.
+  One of your power creeps has **Show powers**, which shows it in the Power creeps tab, marked.
   A clicked creep is followed while it moves. `Esc` closes the panel.
 - **Creep personalities:** every creep has a character on its card, made up from its id and body (the same creep
   always the same one): "A curious worker who writes poems about the controller", and what it would say. A
@@ -445,8 +447,8 @@ your own weights), **Navigation** (Jump to, Map, Lock) and **View** (zoom, Visua
 - **Run tick:** while a speedrun, scenario or duel started in the app plays on the server shown, the menu shows the run's
   own tick (as in its log and the highscores) beside the server's game tick, which goes on from run to run.
 
-In the Control tab, click into the room view first so it gets the keys. Every key also has a button in the view's
-menu: in the Control tab in the sidebar on the right ("Room view"), in the room view window at the top left.
+In the Room View tab, click into the room view first so it gets the keys. Every key also has a button in the view's
+menu: in the Room View tab in the sidebar on the right ("Room view"), in the room view window at the top left.
 
 Your bot can steer the fishbowl and speak through STILLSUIT with console lines like
 `console.log('@stillsuit ' + JSON.stringify({ type: 'focus', room: 'W7N7', weight: 250 }))`; see the
@@ -456,7 +458,7 @@ Your bot can steer the fishbowl and speak through STILLSUIT with console lines l
 
 STILLSUIT can speak important events: attacks, nukes, a new room level, a lost room, console errors, the server
 going down, and what your bot asks it to say. During a fight in one of your rooms a *war correspondent* reports
-every half minute or so: the attackers' forces, who fell, and the result when it is over. Switch it on or off, test or mute it in the Control tab's Voice
+every half minute or so: the attackers' forces, who fell, and the result when it is over. Switch it on or off, test or mute it in the Room View tab's Voice
 section: **Off** ends watching (no more notices), the speaker button (🔊/🔇, also *Mute voice* in the tray menu) only silences it, so the
 notices still come and are listed, marked *muted*. Which events are spoken is set in voice rules, edited in **Settings → Voice**: the voice and its speed, quiet hours (only urgent rules
 speak then), and the rules themselves. Each rule says on which event (and/or which console line, as a pattern) it
@@ -473,7 +475,7 @@ downloaded. Each voice shows its licence.
 
 ## Updates
 
-STILLSUIT looks for new versions on its releases page. When there is one, the Control tab says so and shows what is
+STILLSUIT looks for new versions on its releases page. When there is one, the Room View tab says so and shows what is
 new; "Install and restart" installs it, "Later" puts it off. Updates are signed: the app installs only
 updates signed with the project's key.
 

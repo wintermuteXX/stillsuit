@@ -87,7 +87,7 @@ pub fn save_in(dir: &std::path::Path, cmds: &[Command]) -> Result<()> {
     let text = toml::to_string(&CommandFile { commands: cmds.to_vec() }).map_err(|e| Error::Profile(e.to_string()))?;
     std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
     let p = dir.join("commands.toml");
-    std::fs::write(&p, format!("# Your own console commands (STILLSUIT, Control tab → console → Commands).\n\n{text}")).map_err(|e| Error::io(&p, e))
+    std::fs::write(&p, format!("# Your own console commands (STILLSUIT, Room View tab → console → Commands).\n\n{text}")).map_err(|e| Error::io(&p, e))
 }
 
 pub fn save(cmds: &[Command]) -> Result<()> {

@@ -1,7 +1,7 @@
 // Placeholders in console commands, filled in when a command runs: the room view's room, the shard, the player, and
 // what is on the tile selected in the room view.
 
-/** What the room view shows and has selected (set by the room view in the Control tab). */
+/** What the room view shows and has selected (set by the room view in the Room View tab). */
 export type ViewContext = {
   room: string;
   shard: string | null;

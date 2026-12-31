@@ -1,6 +1,6 @@
 # Voice rules and bot messages
 
-STILLSUIT can speak important events, in the app (Control tab) and with `stillsuit watch`. Voice rules say which
+STILLSUIT can speak important events, in the app (Room View tab) and with `stillsuit watch`. Voice rules say which
 events are spoken and how.
 
 ## What can be spoken

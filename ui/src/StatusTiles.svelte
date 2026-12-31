@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Control tab's top row: server, requests, GCL, CPU. Pointing at a tile (or focusing it) shows the rest.
+  // The Room View tab's top row: server, requests, GCL, CPU. Pointing at a tile (or focusing it) shows the rest.
   import { onDestroy, untrack } from 'svelte';
   import { api, type ProfileView, type RequestUsage, type Status } from './api';
   import { target } from './scope.svelte';

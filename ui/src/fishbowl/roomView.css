@@ -211,7 +211,7 @@
 .rv-info .rv-mem-card { display: flex; flex-direction: column; gap: 5px; }
 .rv-info .rv-mem-card h4 { margin-bottom: 0; }
 .rv-info .rv-mem-head, .rv-info .rv-mem-path { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.rv-info .rv-mem-head button, .rv-info .rv-mem-path button { font-size: 11.5px; padding: 2px 7px; }
+.rv-info .powers, .rv-info .rv-mem-head button, .rv-info .rv-mem-path button { font-size: 11.5px; padding: 2px 7px; }
 .rv-info .rv-mem-path code { color: var(--rv-muted); font-size: 11px; overflow-wrap: anywhere; }
 .rv-info pre.rv-mem { margin: 0; max-height: 220px; overflow: auto; font-size: 11px; line-height: 1.35; padding: 5px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.25); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rv-info .rv-mem-path { flex-wrap: wrap; }

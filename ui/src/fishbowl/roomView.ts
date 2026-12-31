@@ -1,6 +1,6 @@
 import { commands as ipc, type FishbowlStatus_Serialize, type Preset } from '../bindings';
 // The room view: shows the room the Rust chooser picks, with @screeps/renderer. Mounted twice in the app: in the
-// Control tab (embedded) and as the full room view window (`fishbowl.html`, standalone). Both follow the same
+// Room View tab (embedded) and as the full room view window (`fishbowl.html`, standalone). Both follow the same
 // chooser in Rust, so they show the same room.
 // Order matters: the renderer bundle sets window.PIXI, which the metadata bundle needs.
 import '@screeps/renderer';
@@ -55,7 +55,7 @@ const BADGE_URL =
   : navigator.userAgent.includes('Windows') ? 'http://srv.localhost/badge/%1.svg' : 'srv://localhost/badge/%1.svg';
 
 export type RoomViewOptions = {
-  /** In the Control tab: sized by its box, keys only while it has focus, ⛶ opens the room view window. */
+  /** In the Room View tab: sized by its box, keys only while it has focus, ⛶ opens the room view window. */
   embedded?: boolean;
   /** Embedded: the profile whose rooms to show (the chooser is started for it if it runs for another one). */
   profile?: string;
@@ -63,7 +63,7 @@ export type RoomViewOptions = {
   shard?: string | null;
   /** Embedded: what ⛶ does. */
   onPopOut?: () => void;
-  /** Embedded: where the panel for a clicked tile goes (e.g. the Control tab's sidebar) instead of over the room. */
+  /** Embedded: where the panel for a clicked tile goes (e.g. the Room View tab's sidebar) instead of over the room. */
   infoHost?: HTMLElement;
   /** Embedded: where the menu (room name, jump to, fishbowl, zoom, …) goes instead of over the room's corner. */
   menuHost?: HTMLElement;
@@ -266,7 +266,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   resized.observe(root);
   cleanups.push(() => resized.disconnect());
 
-  // Embedded, the Control tab may be hidden behind another tab: no drawing then.
+  // Embedded, the Room View tab may be hidden behind another tab: no drawing then.
   if (embedded) {
     const seen = new IntersectionObserver(([e]) => {
       const app = renderer?.app;
@@ -496,7 +496,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const ground = v & 1 ? 'wall' : v & 2 ? 'swamp' : 'plain';
     const cards = lastState ? cardsAt(lastState.objects as any, lastState.users as any, lastState.game_time, x, y, showBios ? { texts: botTexts } : null) : [];
     const html = `<header><b>${esc(shown)} · ${x}, ${y}</b><span class="muted">${ground}</span><button class="close" title="Close (Esc)" aria-label="Close">×</button></header>
-      ${cards.length ? cards.map((c) => cardHtml(c, bodyCircles)).join('') : '<p class="muted">Nothing here.</p>'}`;
+      ${cards.length ? cards.map((c) => cardHtml(c, bodyCircles, st?.player ?? null)).join('') : '<p class="muted">Nothing here.</p>'}`;
     if (html !== lastInfoHtml) {
       // Every tick brings new numbers. If only text changed, patch the text, so the elements (and a hover tooltip
       // or an open "More") stay; otherwise rebuild the panel.
@@ -604,6 +604,8 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
     const target = e.target as Element;
     if (target.closest('.close')) select(null);
     if (target.closest('[data-bodystyle]')) toggleBodyStyle();
+    const powers = target.closest<HTMLElement>('[data-powers]')?.dataset.powers;
+    if (powers && st?.profile) ipc.openPowerCreep(st.profile, powers).catch((err) => toast(String(err)));
     const id = target.closest('dd.id');
     if (id?.textContent) copy(id.textContent.trim());
   });
@@ -784,7 +786,7 @@ export async function mountRoomView(root: HTMLElement, opts: RoomViewOptions = {
   $('visbtn').setAttribute('aria-pressed', String(showVisuals));
   $('biobtn').addEventListener('click', toggleBios);
   $('biobtn').setAttribute('aria-pressed', String(showBios));
-  // The room view window and the Control tab share the choice.
+  // The room view window and the Room View tab share the choice.
   const onStorage = (e: StorageEvent) => {
     if (e.key !== 'stillsuit.personalities') return;
     showBios = e.newValue !== 'off';

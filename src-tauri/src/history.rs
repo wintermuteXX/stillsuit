@@ -1,4 +1,4 @@
-//! Records values over time while the Control tab's console is connected: CPU and memory from the live connection
+//! Records values over time while the Room View tab's console is connected: CPU and memory from the live connection
 //! (averaged per minute), and every few minutes GCL and the rooms' storage (one empire summary). Stored per profile
 //! by `stillsuit_core::history`, read by the History tab.
 

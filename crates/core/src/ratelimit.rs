@@ -4,7 +4,7 @@
 //!   answer counts the same);
 //! - in all, at most `PACE` requests a minute to the official server (it allows 120); more wait for a free slot.
 //!
-//! Beside that, every request is counted for the Control tab's status line ([`usage`]), private servers included.
+//! Beside that, every request is counted for the Room View tab's status line ([`usage`]), private servers included.
 //!
 //! The state is shared by every `Api` in the process (there are several, one per use) and keyed by host.
 

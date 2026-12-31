@@ -14,7 +14,7 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
 
 ![The world map](docs/images/world-map.png)
 
-![The room view in the Control tab, with a factory selected](docs/images/room-view.png)
+![The room view in the Room View tab, with a factory selected](docs/images/room-view.png)
 
 ## What it does
 
@@ -27,7 +27,7 @@ and macOS. Which file to take: [Install](#install). Once installed, STILLSUIT of
 - **Speedrun, Scenario, Duel:** how fast bots reach a room level (compared worldwide), test situations on the local
   server, and two bots against each other, each with its highscores by bot and version.
 - **Bots:** open-source bots to fetch for scenarios and benchmarks; they only ever run inside the local server.
-- **Control:** status tiles, the live console, starting, stopping and updating the local server.
+- **Room View:** status tiles, the live console, starting, stopping and updating the local server.
 - **Empire** and **Power creeps:** all your rooms and power creeps across the shards at a glance.
 - **World map:** who owns which room, minerals, player badges, sources, ranks; double-click opens the room.
 - **Stats:** the official server's statistics per room, and what STILLSUIT records over time (CPU, memory, GCL,

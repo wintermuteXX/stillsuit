@@ -167,8 +167,8 @@ never like one of your own.
 
 - [ ] The setup wizard comes up; a profile `release-test` for the official server can be made and signed in.
 - [ ] Settings → About shows the new version.
-- [ ] Control: the room view draws a room with terrain, buildings, creeps and badges, and moves on with the ticks.
-- [ ] Control: the console is live; `Game.time` gives an answer.
+- [ ] Room View: the room view draws a room with terrain, buildings, creeps and badges, and moves on with the ticks.
+- [ ] Room View: the console is live; `Game.time` gives an answer.
 - [ ] World map, first opening: terrain, owners and badges fill in, without a message about the server's limit.
 - [ ] World map: zoom in until creeps show, open a room, come back.
 - [ ] The "Requests" tile stays clearly under the limit while doing this.

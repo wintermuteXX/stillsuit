@@ -1,6 +1,6 @@
 <script lang="ts">
   import { commands as ipc } from './bindings';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { latest } from './latest';
   import { scope, current, colorOf } from './scope.svelte';
 
@@ -45,9 +45,24 @@
       asked.drop();
       loading = false;
       view = null;
+      picked = '';
       load();
     });
   });
+
+  // One to show, clicked in the room view: marked and scrolled to once the list is there.
+  let picked = $state('');
+  $effect(() => {
+    const name = scope.powerCreep;
+    if (!name || !view) return;
+    untrack(async () => {
+      scope.powerCreep = null;
+      picked = name;
+      await tick();
+      grid?.querySelector('.picked')?.scrollIntoView({ block: 'nearest' });
+    });
+  });
+  let grid = $state<HTMLDivElement>();
 
   // With one shard picked in the sidebar, power creeps on other shards are dimmed (not spawned ones are everywhere).
   const shown = $derived((view?.creeps ?? []).map((c) => ({ c, dim: !!scope.shard && !!c.shard && c.shard !== scope.shard })));
@@ -100,12 +115,13 @@
     {#if !view.creeps.length}
       <p class="muted">No power creeps yet{view.level ? `; with ${free} free level${free === 1 ? '' : 's'} you can create one in the game.` : '. They need a global power level of 1, which comes from processing power.'}</p>
     {/if}
-    <div class="grid">
+    {#if picked && !view.creeps.some((c) => c.name === picked)}<p class="warn small">{picked} is not among the power creeps the server lists.</p>{/if}
+    <div class="grid" bind:this={grid}>
       {#each shown as { c, dim } (c.id)}
         {@const left = ttl(c)}
         {@const cool = until(c.spawn_cooldown)}
         {@const del = until(c.delete_time)}
-        <section class="creep" class:dim class:deleting={!!del}>
+        <section class="creep" class:dim class:picked={c.name === picked} class:deleting={!!del}>
           <div class="top">
             <span class="name">{c.name}</span>
             <span class="muted small">{cap(c.class)} · level {c.level}</span>
@@ -164,6 +180,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
   .creep { display: flex; flex-direction: column; gap: 6px; }
   .creep.dim { opacity: 0.5; }
+  .creep.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); opacity: 1; }
   .creep.deleting { border-color: var(--warn); }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .name { font: 600 16px var(--mono); color: var(--accent); overflow-wrap: anywhere; }

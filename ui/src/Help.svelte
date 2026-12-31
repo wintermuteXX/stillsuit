@@ -15,7 +15,7 @@
       ],
     },
     {
-      title: 'Room view (every key also has a button in its menu; click into the view first in the Control tab)',
+      title: 'Room view (every key also has a button in its menu; click into the view first in the Room View tab)',
       keys: [
         { keys: ['←', '↑', '→', '↓'], what: 'move to the neighbour room' },
         { keys: ['G'], what: 'jump to a room: type its name' },
@@ -24,7 +24,7 @@
         { keys: ['L'], what: 'lock: stay in this room' },
         { keys: ['B'], what: 'bookmark this room' },
         { keys: ['V'], what: "your bot's RoomVisuals on or off" },
-        { keys: ['F'], what: 'fullscreen (room view window) or open the room view window (Control tab)' },
+        { keys: ['F'], what: 'fullscreen (room view window) or open the room view window (Room View tab)' },
         { keys: ['D'], what: 'frame rate' },
         { keys: ['S'], what: 'room view window: back to the STILLSUIT window (leaves fullscreen)' },
         { keys: ['+', '−', '0'], what: 'zoom in, out, whole room; also the mouse wheel; drag to move while zoomed' },
@@ -48,7 +48,7 @@
   ];
 
   const TABS: { id: string; label: string; text: string }[] = [
-    { id: 'control', label: 'Control', text: 'Status of the chosen profile, the room view with the live console below, and in the sidebar the menu of the room view, starting and stopping the local server and voice output (each section folds away at its title). A click on a tile in the room view shows what is there in the sidebar, what you can do there, and the memory of your objects (on request). Commands next to the console input: your history (↑ ↓), saved and shipped commands, and placeholders like <room> or <creep> that fill in the room view.' },
+    { id: 'control', label: 'Room View', text: 'Status of the chosen profile, the room view with the live console below, and in the sidebar the menu of the room view, starting and stopping the local server and voice output (each section folds away at its title). A click on a tile in the room view shows what is there in the sidebar, what you can do there, and the memory of your objects (on request). Commands next to the console input: your history (↑ ↓), saved and shipped commands, and placeholders like <room> or <creep> that fill in the room view.' },
     { id: 'empire', label: 'Empire', text: 'All your rooms at a glance with a sketch, level, energy, storage and warnings; rooms with warnings come first. A click shows the room in the room view.' },
     { id: 'power', label: 'Power creeps', text: 'Your global power level, the levels used and free, and each power creep with its class, level, powers, where it is, time to live and spawn cooldown. To look at; the game does the rest.' },
     { id: 'world', label: 'World map', text: 'The MMO shard as a map: terrain, who owns or reserves each room, novice and respawn zones and signs. Drag, zoom with the wheel; hover a room for its details, click to keep them (× lets go); a double click opens it in the room view. The card also shows sources, mineral, the owner’s badge and rank; Minerals colours the map by mineral. Owners are read when zoomed in and kept 15 minutes (the server allows few map requests).' },

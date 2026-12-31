@@ -1,5 +1,6 @@
 // What the tile panel says about objects, and the names and order of resources.
 import { describe, expect, it } from 'vitest';
+import { cardHtml } from './cards';
 import { cardsAt, describe as card, groupStore, n, resourceName } from './objectInfo';
 
 describe('numbers and names', () => {
@@ -110,5 +111,11 @@ describe('tile cards', () => {
     expect(more({ type: 'observer', observeRoom: 'W3N3' }).rows).toContainEqual(['Observing', 'W3N3']);
     const pc = more({ type: 'powerCreep', name: 'Op', className: 'operator', level: 3, user: 'u1', powers: {}, spawnCooldownTime: null });
     expect(pc.rows).toContainEqual(['Class', 'Operator']);
+    // Only the player's own link to the Power creeps tab.
+    expect(pc.powerCreep).toEqual({ name: 'Op', user: 'u1' });
+    expect(cardHtml(pc, false, 'u1')).toContain('data-powers="Op"');
+    expect(cardHtml(pc, false, 'u2')).not.toContain('data-powers');
+    expect(cardHtml(pc, false)).not.toContain('data-powers');
+    expect(cardHtml(more({ type: 'creep', name: 'c', user: 'u1' }), false, 'u1')).not.toContain('data-powers');
   });
 });

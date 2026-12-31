@@ -1,4 +1,4 @@
-// The numbers behind the Control tab's status tiles (StatusTiles.svelte).
+// The numbers behind the Room View tab's status tiles (StatusTiles.svelte).
 
 /** Shorter bars would jump too much on fast local servers. */
 const MIN_BAR = 1000;

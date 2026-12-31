@@ -4,7 +4,7 @@
   import { scope, current, inUse, multi, colorOf } from './scope.svelte';
   import LineChart from './LineChart.svelte';
 
-  // Values recorded while STILLSUIT runs with the Control tab's console connected to a profile: CPU and memory per
+  // Values recorded while STILLSUIT runs with the Room View tab's console connected to a profile: CPU and memory per
   // minute, GCL and storage every 5 minutes. Recent days in detail, older ones as hourly averages, 30 days in all.
   const RANGES = [
     { id: '6h', label: '6 h', secs: 6 * 3600 },
@@ -82,12 +82,12 @@
     </div>
   </div>
   <p class="small muted">
-    Recorded while STILLSUIT runs and the Control tab's console is connected to the profile: CPU and memory every minute,
+    Recorded while STILLSUIT runs and the Room View tab's console is connected to the profile: CPU and memory every minute,
     GCL and storage every 5 minutes. The last 48 hours in detail, older days as hourly averages, 30 days in all.
   </p>
   {#if error}<p class="fail small">{error}</p>{/if}
   {#if !profile}<p class="muted">Recorded stats need a profile with a login (pick one in the sidebar; Settings → Profiles).</p>
-  {:else if empty}<p class="muted">Nothing recorded for {profile} in this range yet. Open the Control tab with this profile and let it run.</p>{/if}
+  {:else if empty}<p class="muted">Nothing recorded for {profile} in this range yet. Open the Room View tab with this profile and let it run.</p>{/if}
 
   <div class="charts">
     {#each CHARTS as c (c.id)}

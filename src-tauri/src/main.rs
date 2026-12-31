@@ -1040,7 +1040,7 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "fishbowl" {
                     // Closing the room view window really closes it, but the chooser keeps running: the room view in
-                    // the Control tab follows it too.
+                    // the Room View tab follows it too.
                     return;
                 }
                 api.prevent_close();
@@ -1191,6 +1191,7 @@ macro_rules! handlers {
             memory::object_memory,
             memory::memory_kinds,
             memory::open_memory,
+            memory::open_power_creep,
             market::market_money,
             market::rankings_get,
             market::rankings_page,

@@ -3375,3 +3375,12 @@ server were left out for now.
 - Checked: the demo (cancel, switch, refusal by the server, another profile) and the calls against the private server's
   source. Not yet tried against a real server.
 - Later the same day: switching works on the MMO, tried in the real app.
+
+## 2026-12-31: Control is called Room View, a power creep links to its powers
+
+- **Tab "Control" renamed to "Room View"** in the menu, settings, help, notes and guide. Its id stays `control` (and the
+  file `Control.svelte`), so saved choices such as hidden tabs keep working. Older changelog and journal entries stay.
+- **Show powers:** the card of a clicked power creep has a button that opens the Power creeps tab with that one marked and
+  scrolled to, also from the separate room view window (`open_power_creep`, event `open-power-creep`, like the Memory
+  link). By name, which is unique per player. Only for the player's own: the tab lists no others.
+- Checked in the demo: own and foreign power creep, one already open, one the server does not list. Not yet in the real app.

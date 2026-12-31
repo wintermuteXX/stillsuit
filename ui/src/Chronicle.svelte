@@ -4,7 +4,7 @@
   import { tell, type Day, type Entry, type Values } from './diary';
 
   // The Empire tab's lower part: the diary (a few sentences per day) and the rival radar (who keeps turning up in
-  // your rooms). Both are filled by the background monitor, which runs while voice watches the profile (Control →
+  // your rooms). Both are filled by the background monitor, which runs while voice watches the profile (Room View →
   // Voice); without it they only keep what was noted before.
   type Rival = {
     name: string; sightings: number; rooms: string[]; most: number; fights: number; theirs_lost: number; ours_lost: number;
@@ -74,9 +74,9 @@
     <h3>Diary</h3>
     {#if error}<p class="fail small">{error}</p>{/if}
     {#if !days.length}
-      <p class="muted small">Nothing noted yet. The diary fills while voice watches this profile (Control → Voice): rooms gained and lost, new levels, attacks and how the fights ended, with the day's GCL, storage and CPU from the History tab.</p>
+      <p class="muted small">Nothing noted yet. The diary fills while voice watches this profile (Room View → Voice): rooms gained and lost, new levels, attacks and how the fights ended, with the day's GCL, storage and CPU from the History tab.</p>
     {:else if !watching}
-      <p class="muted small">Voice does not watch this profile now (Control → Voice), so nothing new is noted.</p>
+      <p class="muted small">Voice does not watch this profile now (Room View → Voice), so nothing new is noted.</p>
     {/if}
     {#each days as d (d.key)}
       <article class:quiet={d.quiet}>

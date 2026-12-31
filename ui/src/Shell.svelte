@@ -31,7 +31,7 @@
   // Lab is for local test servers: shown only when there is a local profile.
   type Group = 'live' | 'data' | 'lab' | 'ref';
   const FIXED: { id: string; label: string; group: Group }[] = [
-    { id: 'control', label: 'Control', group: 'live' },
+    { id: 'control', label: 'Room View', group: 'live' },
     { id: 'empire', label: 'Empire', group: 'live' },
     { id: 'power', label: 'Power creeps', group: 'live' },
     { id: 'world', label: 'World map', group: 'live' },
@@ -89,7 +89,7 @@
     await loadScope();
   }
 
-  /** After any profile change: tell the Control tab and reload our own list (and the shards: colours may change). */
+  /** After any profile change: tell the Room View tab and reload our own list (and the shards: colours may change). */
   async function changed() {
     await loadProfiles();
     await loadShards();
@@ -119,7 +119,7 @@
     await showRoom(profile, room);
   }
 
-  /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to Control. */
+  /** From the Empire tab: follow the profile in the room view if it does not already, show the room, go to the Room View tab. */
   async function showRoom(profile: string, room: string, shard: string | null = null) {
     await fishbowl.follow(profile, shard).catch(() => {});
     await fishbowl.pick(room).catch(() => {});
@@ -137,6 +137,13 @@
   listen<{ profile: string; shard: string | null; path: string }>('open-memory', async (e) => {
     await jumpToMemory(e.payload);
     if (TABS.some((t) => t.id === 'memory')) tab = 'memory';
+  }).catch(() => {});
+
+  // From the room view (also its own window): a power creep whose powers to show in the Power creeps tab.
+  listen<{ profile: string; creep: string }>('open-power-creep', async (e) => {
+    if (scope.profile !== e.payload.profile) await pickProfile(e.payload.profile);
+    scope.powerCreep = e.payload.creep;
+    if (TABS.some((t) => t.id === 'power')) tab = 'power';
   }).catch(() => {});
 
   let help = $state(false);
@@ -202,7 +209,7 @@
   <div class="main">
   {#if stripe}<div class="stripe" style:background={stripe} title="Acting on {scope.shard}"></div>{/if}
   <div class="content">
-    <!-- Control stays mounted so its console and status keep running while another tab is open. -->
+    <!-- The Room View tab (Control.svelte) stays mounted so its console and status keep running while another tab is open. -->
     <div class="pane" hidden={tab !== 'control'}><Control /></div>
     {#if tab === 'speedrun'}
       <div class="pane">

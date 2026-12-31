@@ -22,7 +22,7 @@ body:
       label: Where in the app
       multiple: true
       options:
-        - Control, room view, console
+        - Room View, console
         - Empire
         - History, Memory, Market, Rankings
         - Scenarios, Highscores, Bots (local servers)
