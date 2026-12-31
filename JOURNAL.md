@@ -3416,3 +3416,8 @@ server were left out for now.
   (`releaseNotes.ts`, `VersionNotes.svelte`). The box can be entered and scrolled; it also opens with the keyboard.
 - `tauri dev` shows the notes of the last version, as new entries stand under "unreleased" until the next one.
 - A test makes sure that the version being built has notes. Checked in the demo with the short 0.1.0 and the long 0.4.7.
+
+## 2026-12-31: 0.4.8
+
+- Release 0.4.8: switching the code branch, the Room View tab with its widgets, powers of power creeps, factory level, and
+  release notes at the version. Tried by hand in the running app before.
