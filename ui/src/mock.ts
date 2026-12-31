@@ -198,7 +198,7 @@ export function installMock() {
         case 'status':
           return {
             reachable: true, error: null, protocol: 14, users: 3, package_version: (args as { name: string }).name === 'mmo' ? null : mockServer.version, mods: ['screepsmod-auth', 'screepsmod-admin-utils'], tick_ms: 723.5,
-            user: { id: 'abc', username: 'stillsuit-test', cpu: 100, cpu_shards: (args as { name: string }).name === 'mmo' ? { shard0: 20, shard3: 80 } : {}, gcl_level: 3, gcl_progress: 0.42, gcl_points: 8_970_000, gcl_missing: 5_090_000, gpl_level: 2, gpl_progress: 0.3, credits: 1_234_567 }, login_error: null,
+            user: { id: 'abc', username: 'stillsuit-test', cpu: 100, cpu_shards: (args as { name: string }).name === 'mmo' ? { shard0: 20, shard3: 80 } : {}, gcl_level: 3, gcl_progress: 0.42, gcl_points: 8_970_000, gcl_missing: 5_090_000, gpl_level: 2, gpl_progress: 0.3, credits: 1_234_567, resources: (args as { name: string }).name === 'mmo' ? { pixel: 1530, cpuUnlock: 2, accessKey: 4 } : {} }, login_error: null,
           };
         case 'request_usage': {
           // The status every 10 seconds, and now and then the world map.
@@ -325,7 +325,7 @@ export function installMock() {
               n++;
               const shard = n % 3 ? 'shard3' : 'shard1';
               emit('console', { profile: 'mmo', event: { kind: 'log', shard, lines: [`[${shard}] tick ${58312100 + n} · <a href="#!/room/${shard}/W1N1">W1N1</a> cpu ${(n % 7) + 9}`] } });
-              emit('console', { profile: 'mmo', event: { kind: 'cpu', shard, cpu: shard === 'shard3' ? 14.2 : 0.4, memory: 30720 } });
+              emit('console', { profile: 'mmo', event: { kind: 'cpu', shard, cpu: shard === 'shard3' ? 14.2 + 4 * Math.sin(Date.now() / 7000) + 2 * Math.random() : 0.4, memory: 30720 + (Math.floor(Date.now() / 1000) % 90) * 20 } });
             }, 900);
             return 'stillsuit-test';
           }

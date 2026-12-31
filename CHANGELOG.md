@@ -13,6 +13,9 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Room View: **Code branch** shows which of your code branches the world runs and switches to another one, on the official
   server (for all shards) and on private servers. It asks first, and says when Deploy uploads to a branch that is not
   the active one.
+- Room View: choose what the row on top shows. **Widgets…** at the top right adds, removes and orders them. New ones: GPL,
+  credits (with the change since the start), and pixels, CPU unlocks and access keys. CPU and memory are separate now and
+  show the last tick, the average or a graph of the last 2 to 1000 ticks; you can have several of them.
 - Room view: a click on one of your power creeps offers **Show powers**, which opens it in the Power creeps tab.
 - Room view: a factory shows its level, and how long a power creep's Operate factory still works on it (goods of its level
   can only be made meanwhile).

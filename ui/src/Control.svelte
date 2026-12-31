@@ -4,13 +4,30 @@
   import { getVersion } from '@tauri-apps/api/app';
   import type { RoomView } from './fishbowl/roomView';
   import { listen } from '@tauri-apps/api/event';
-  import { api, isNewer, type UpdateInfo, type ProfileView, type Status } from './api';
+  import { api, isNewer, ui, type UiPrefs, type UpdateInfo, type ProfileView, type Status, type Widget } from './api';
   import CodeBranches from './CodeBranches.svelte';
   import Console from './Console.svelte';
   import Fold from './Fold.svelte';
   import StatusTiles from './StatusTiles.svelte';
+  import { DEFAULT_WIDGETS } from './statusTiles';
   import Voice from './Voice.svelte';
+  import WidgetEditor from './WidgetEditor.svelte';
   import { scope, loadProfiles } from './scope.svelte';
+
+  let { prefs, onprefs }: { prefs: UiPrefs; onprefs: (p: UiPrefs) => void } = $props();
+  const widgets = $derived(prefs.widgets ?? DEFAULT_WIDGETS);
+  let editing = $state(false);
+  /** Shown and saved at once; null: back to the usual ones. */
+  async function setWidgets(l: Widget[] | null) {
+    const { widgets: _, ...rest } = $state.snapshot(prefs);
+    const next: UiPrefs = l ? { ...rest, widgets: l } : rest;
+    onprefs(next);
+    try {
+      await ui.save(next);
+    } catch (e) {
+      message = { text: `Could not save the widgets: ${e}`, error: true };
+    }
+  }
 
   // The profile and shard are picked in the sidebar (scope).
   const profiles = $derived<ProfileView[]>(scope.profiles);
@@ -205,6 +222,7 @@
     </span>
     {#if loadError}<span class="fail">{loadError}</span>{/if}
     <span class="grow"></span>
+    <button class="small edit" class:on={editing} aria-expanded={editing} onclick={() => (editing = !editing)} title="Choose what the row below shows">{editing ? 'Done' : 'Widgets…'}</button>
     {#if version}<span class="version" title="STILLSUIT version">v{version}</span>{/if}
   </header>
 
@@ -220,7 +238,8 @@
     </div>
   {/if}
 
-  <StatusTiles {status} {current} {cpu} {latest} {outdated} />
+  {#if editing}<WidgetEditor {widgets} usual={!prefs.widgets} onchange={setWidgets} />{/if}
+  {#if widgets.length}<StatusTiles {widgets} {status} {current} {cpu} {latest} {outdated} />{/if}
 
   <main>
     <div class="left">
@@ -294,6 +313,8 @@
   .profile-name { font-size: 15px; }
   .grow { flex: 1; }
   .version { font: 12px var(--mono); color: var(--muted); }
+  .edit { padding: 2px 10px; }
+  .edit.on { border-color: var(--accent); color: var(--accent); }
   .update { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
   .update .notes { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { font-size: 12px; color: var(--muted); }

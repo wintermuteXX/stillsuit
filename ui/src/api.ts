@@ -158,6 +158,7 @@ export type BenchServer = B.BenchServerView;
 
 export type CustomTab = B.CustomTab;
 export type UiPrefs = B.UiPrefs_Serialize;
+export type Widget = B.Widget_Serialize;
 export type UiPrefsView = B.UiPrefsView_Serialize;
 
 export const ui = {

@@ -107,8 +107,16 @@ room view right here, not in a window of its own (⧉ opens that); a link to a c
 for the official client, also selects it (a creep is followed). A click on a tile in the room view shows what is
 there in the sidebar. More in [The room view](#the-room-view).
 
+**Widgets:** the row on top is yours to arrange. **Widgets…** at the top right opens the choice: ← → change the order, ✕
+removes one, **Add** brings more, **Reset** goes back to the usual ones; everything shows and is saved at once (in
+`ui.toml`, part of the settings export). There are Server, Requests, GCL, GPL, Credits, Pixels & keys (pixels, CPU
+unlocks and access keys; official server only), CPU and Memory. CPU and Memory show the last tick (**now**), the
+**average** or a **graph** of as many ticks as you say (2 to 1000), and can be there several times, e.g. the CPU now and
+a graph beside it. They count from when the profile (or shard) was picked, so a long average or graph takes a while to fill. In
+the CPU graph a dashed line marks your limit once you come near it.
+
 **Requests:** the tile counts what STILLSUIT asks the server; one bar is one tick (or several, if they are shorter than
-a second). At its right is the server's limit that is closest to its end, e.g. `map-stats 9 of 60 left`: the official
+a second). At its right is the server's limit that is closest to its end, e.g. `map-stats 9/60 left`: the official
 server allows 60 of these map requests an hour. Point at the tile for what was asked, every limit and when it starts
 afresh. It also says when requests under a limit came from another program with the same login. Counting costs no
 request of its own.

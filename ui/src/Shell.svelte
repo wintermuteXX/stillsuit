@@ -210,7 +210,7 @@
   {#if stripe}<div class="stripe" style:background={stripe} title="Acting on {scope.shard}"></div>{/if}
   <div class="content">
     <!-- The Room View tab (Control.svelte) stays mounted so its console and status keep running while another tab is open. -->
-    <div class="pane" hidden={tab !== 'control'}><Control /></div>
+    <div class="pane" hidden={tab !== 'control'}><Control {prefs} onprefs={(p) => (prefs = p)} /></div>
     {#if tab === 'speedrun'}
       <div class="pane">
         <TestPage label="Speedrun">

@@ -59,6 +59,8 @@ pub struct UserInfo {
     /// Progress to the next GPL level, 0..1.
     pub gpl_progress: Option<f64>,
     pub credits: Option<f64>,
+    /// What belongs to the account, not to a room (MMO): `pixel`, `cpuUnlock`, `accessKey`.
+    pub resources: std::collections::BTreeMap<String, f64>,
 }
 
 /// GCL level from control points (Screeps formula: points for level L = (L-1)^2.4 * 1e6).
@@ -78,6 +80,10 @@ pub fn gpl_level(points: f64) -> (u32, f64) {
     (level as u32, ((points - base) / (next - base)).clamp(0.0, 1.0))
 }
 
+fn numbers(v: &Value) -> std::collections::BTreeMap<String, f64> {
+    v.as_object().map(|o| o.iter().filter_map(|(k, n)| Some((k.clone(), n.as_f64()?))).collect()).unwrap_or_default()
+}
+
 pub fn parse_me(v: &Value) -> Option<UserInfo> {
     let points = v["gcl"].as_f64();
     let gcl = points.map(gcl_level);
@@ -86,7 +92,7 @@ pub fn parse_me(v: &Value) -> Option<UserInfo> {
         id: v["_id"].as_str()?.to_string(),
         username: v["username"].as_str()?.to_string(),
         cpu: v["cpu"].as_f64(),
-        cpu_shards: v["cpuShard"].as_object().map(|o| o.iter().filter_map(|(k, n)| Some((k.clone(), n.as_f64()?))).collect()).unwrap_or_default(),
+        cpu_shards: numbers(&v["cpuShard"]),
         gcl_level: gcl.map(|g| g.0),
         gcl_progress: gcl.map(|g| g.1),
         gcl_points: points,
@@ -94,6 +100,7 @@ pub fn parse_me(v: &Value) -> Option<UserInfo> {
         gpl_level: gpl.map(|g| g.0),
         gpl_progress: gpl.map(|g| g.1),
         credits: v["money"].as_f64(),
+        resources: numbers(&v["resources"]),
     })
 }
 
@@ -299,11 +306,12 @@ pub(crate) mod tests {
 
     #[test]
     fn me_answer() {
-        let v = serde_json::json!({"_id":"abc","username":"x","cpu":100,"gcl":1500000,"cpuShard":{"shard0":20,"shard3":80}});
+        let v = serde_json::json!({"_id":"abc","username":"x","cpu":100,"gcl":1500000,"cpuShard":{"shard0":20,"shard3":80},"resources":{"pixel":1200,"accessKey":3,"cpuUnlock":null}});
         let u = parse_me(&v).unwrap();
         assert_eq!(u.gcl_level, Some(2));
         assert_eq!(u.cpu, Some(100.0));
         assert_eq!(u.cpu_shards["shard3"], 80.0);
+        assert_eq!((u.resources["pixel"], u.resources["accessKey"], u.resources.get("cpuUnlock")), (1200.0, 3.0, None));
         // Level 3 starts at 5.278e6 points.
         assert_eq!(u.gcl_missing.map(|m| m.round()), Some(3_778_032.0));
         assert_eq!((u.gpl_level, u.credits), (None, None), "not every server tells");

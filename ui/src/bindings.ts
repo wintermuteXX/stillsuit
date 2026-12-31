@@ -2623,11 +2623,15 @@ export type UiPrefsView_Serialize = {
 export type UiPrefs_Deserialize = {
 	hidden?: string[],
 	tabs?: CustomTab[],
+	/**  The widgets in their order; none: the usual ones (an empty list shows none). */
+	widgets?: Widget_Deserialize[] | null,
 };
 
 export type UiPrefs_Serialize = {
 	hidden: string[],
 	tabs: CustomTab[],
+	/**  The widgets in their order; none: the usual ones (an empty list shows none). */
+	widgets?: Widget_Serialize[],
 };
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
@@ -2699,6 +2703,8 @@ export type UserInfo_Deserialize = {
 	/**  Progress to the next GPL level, 0..1. */
 	gpl_progress?: number | null,
 	credits?: number | null,
+	/**  What belongs to the account, not to a room (MMO): `pixel`, `cpuUnlock`, `accessKey`. */
+	resources: { [key in string]: number },
 };
 
 export type UserInfo_Serialize = {
@@ -2721,6 +2727,8 @@ export type UserInfo_Serialize = {
 	/**  Progress to the next GPL level, 0..1. */
 	gpl_progress: number | null,
 	credits: number | null,
+	/**  What belongs to the account, not to a room (MMO): `pixel`, `cpuUnlock`, `accessKey`. */
+	resources: { [key in string]: number },
 };
 
 export type Utterance = Utterance_Serialize | Utterance_Deserialize;
@@ -2809,6 +2817,31 @@ export type Weights_Serialize = {
 	structures: number,
 	/**  Multiplies event boosts. */
 	events: number,
+};
+
+/**  A widget on top of the Room View tab. */
+export type Widget = Widget_Serialize | Widget_Deserialize;
+
+export type WidgetKind = "server" | "requests" | "gcl" | "gpl" | "credits" | 
+/**  Pixels, CPU unlocks and access keys. */
+"items" | "cpu" | "memory";
+
+export type WidgetView = "now" | "average" | "graph";
+
+/**  A widget on top of the Room View tab. */
+export type Widget_Deserialize = {
+	kind: WidgetKind,
+	/**  CPU and memory only: the last value, the average or a graph of the last `ticks`. */
+	view?: WidgetView,
+	ticks?: number,
+};
+
+/**  A widget on top of the Room View tab. */
+export type Widget_Serialize = {
+	kind: WidgetKind,
+	/**  CPU and memory only: the last value, the average or a graph of the last `ticks`. */
+	view: WidgetView,
+	ticks: number,
 };
 
 export type WorldInfo = WorldInfo_Serialize | WorldInfo_Deserialize;

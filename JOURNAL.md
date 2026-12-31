@@ -3391,3 +3391,20 @@ server were left out for now.
   the power still works, or "no". The server sent both all along; the card left them out. Read from the server's source:
   the level stays for good, but goods of that level are only made while the power works.
 - Checked with unit tests; not yet on a real factory with a level.
+
+## 2026-12-31: widgets on top of the Room View tab
+
+- **The row on top is a choice now:** kinds, order and view are in `ui.toml` (`[[widgets]]`; missing: the usual ones, an empty
+  list: none), edited in place with **Widgets…** (`WidgetEditor.svelte`), each change saved at once. One choice for all
+  profiles.
+- **New widgets:** GPL, credits with the change since the profile was picked, pixels/CPU unlocks/access keys. All of them come with
+  `/api/auth/me`, which the status asks anyway: no further request. The names of the three (`resources`) are from the types
+  of the community's screeps-api package; private servers do not send them.
+- **CPU and memory are two tiles**, each as now, average or graph over 2 to 1000 ticks, and possible more than once. The
+  values are those of the live console since the profile was picked, kept in the window's memory only. The CPU graph starts at 0;
+  the memory graph spans its lowest to highest value, as memory hardly moves against its size.
+- **Layout:** a grid with as many columns as fit. First as a flex row, where a wrapped tile was stretched over the whole
+  width; now the usual five fill one row even in the smallest window, and the tiles are flatter. The box with the details opens
+  towards the middle of the window.
+- Checked in the demo (1024 and 1600 wide): adding, order, views, limits of the tick field, nothing chosen, reset. Not yet
+  against the real MMO.
