@@ -25,6 +25,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Stats opens on the values STILLSUIT recorded, now called **Overview**; **Screeps.com** is still there.
 - API: classes, methods, properties, constants and types have a quiet colour each, and the notes about the sources are
   three short lines.
+- Market: average prices in the list are whole numbers in full, so a longer number is a higher price; the exact price is
+  in the tooltip.
 
 ### Fixed
 

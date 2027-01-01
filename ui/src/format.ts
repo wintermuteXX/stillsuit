@@ -9,3 +9,6 @@ export const full = (v: number, digits = 0) => v.toLocaleString(undefined, { min
 
 /** A market price: always three decimals. */
 export const price = (v: number) => full(v, 3);
+
+/** A price for a list: no decimals and no k or M, so that a longer number is a higher price. */
+export const wholePrice = (v: number) => (v > 0 && v < 1 ? '<1' : full(v));

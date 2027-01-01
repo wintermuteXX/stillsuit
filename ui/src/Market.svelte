@@ -6,7 +6,7 @@
   import LineChart from './LineChart.svelte';
   import Credits from './Credits.svelte';
   import Trade, { type Action } from './Trade.svelte';
-  import { short as n, price } from './format';
+  import { short as n, price, wholePrice } from './format';
   import { latest } from './latest';
 
   // The market: what is traded, one resource's prices and orders, your orders and credits; and trading by hand (a
@@ -180,7 +180,7 @@
               {#if e.selling != null && e.buying != null}
                 <span class="counts"><span class="sell" title="Sell orders">{e.selling}</span> / <span class="buy" title="Buy orders">{e.buying}</span></span>
               {:else if e.avg_price != null}
-                <span class="counts" title="Average price">⌀ {e.avg_price >= 1000 ? n(e.avg_price) : e.avg_price.toFixed(2)}</span>
+                <span class="counts" title={`Average price: ${price(e.avg_price)}`}>⌀ {wholePrice(e.avg_price)}</span>
               {/if}
             </button>
           {/each}

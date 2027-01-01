@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { full, price, short } from './format';
+import { full, price, short, wholePrice } from './format';
 
 describe('number formats', () => {
   it('shortens large numbers', () => {
@@ -12,5 +12,12 @@ describe('number formats', () => {
   it('writes prices and tables in full', () => {
     expect(price(1.5)).toBe((1.5).toLocaleString(undefined, { minimumFractionDigits: 3 }));
     expect(full(1234.5, 1)).toBe((1234.5).toLocaleString(undefined, { minimumFractionDigits: 1 }));
+  });
+  it('writes list prices without decimals, never shortened', () => {
+    expect(wholePrice(79.34)).toBe('79');
+    expect(wholePrice(1608.2)).toBe((1608).toLocaleString());
+    expect(wholePrice(42391.1)).toBe((42391).toLocaleString());
+    expect(wholePrice(0.4)).toBe('<1');
+    expect(wholePrice(0)).toBe('0');
   });
 });

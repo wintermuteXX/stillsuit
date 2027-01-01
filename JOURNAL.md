@@ -3502,3 +3502,9 @@ server were left out for now.
 - An entry without its own section opens its class's; where there is none either, the page says so.
 - Look: a small coloured mark per kind (list, title, members), the word stays; the sources as three lines (Reference,
   Examples with a green, grey or red dot, Loaded with Reload).
+
+## 2027-01-01: Market, average prices as whole numbers
+
+- The list mixed two decimals below 1,000, a thousands separator above and "k" from 10,000, so 1.608 (1,608 credits) looked
+  cheaper than 79.34. Now `wholePrice`: no decimals, no "k"; below 1 credit "<1". The tooltip has the exact price; orders and
+  history keep their three decimals.
