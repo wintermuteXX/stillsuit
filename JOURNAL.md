@@ -3490,3 +3490,4 @@ server were left out for now.
   be their choice. Turned on, it asks at once.
 - Shards' buckets do not add up: with all shards the tile shows the lowest and names the shard.
 - Demo and tests only; not yet asked against a real server.
+- Confirmed by the user on a real server: the bucket is recorded. Their bot runs without its dashboard and stats history now.
