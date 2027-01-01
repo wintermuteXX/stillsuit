@@ -272,6 +272,11 @@ the Room View tab's console connected to the profile: 48 hours in detail, 30 day
 STILLSUIT is closed (the charts show a gap), except harvested energy, of which the server still has the last hour. That
 one comes from the official servers only.
 
+The **CPU bucket** is in no server's data. Turn on **Record the CPU bucket** at the bottom of Overview, and STILLSUIT asks
+the game's console for `Game.cpu.bucket` every 5 minutes, on the MMO on each shard where you have rooms. It only reads
+and costs your bot next to no CPU. The answers are hidden in STILLSUIT's console; other clients show them. It is off
+until you turn it on, for each profile. With all shards shown, the tile names the shard whose bucket is lowest.
+
 Drag over a part of a chart to zoom in, in all charts at once; double-click to go back. **Events** marks attacks (⚔),
 nukes (☢), gained (⚑) and lost (✖) rooms and new room levels (▲). Levels are always noted, the others while voice
 watches the profile.

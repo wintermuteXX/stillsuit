@@ -14,6 +14,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   busy spawns, and charts of the rooms you pick (up to 8).
 - Stats: tiles with the values now and how they changed, and new charts: harvested energy (official servers),
   controller upgrades, GPL, credits and seconds per tick.
+- Stats: **Record the CPU bucket** (off at first). No server tells the bucket, so STILLSUIT asks the game's console for
+  it every 5 minutes; that works with any bot.
 - Stats: attacks, nukes, gained and lost rooms and new room levels are marked in the charts.
 
 ### Changed

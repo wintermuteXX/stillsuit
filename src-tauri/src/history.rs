@@ -124,6 +124,40 @@ impl Recorder {
     }
 }
 
+/// What our question for the bucket answers with, before the number.
+const BUCKET_MARK: &str = "@stillsuit-bucket ";
+
+/// Asks the game for the CPU bucket, on the MMO on each shard with rooms. No server API has it, but the game's
+/// console tells: the answer comes back over the console (see [`take_bucket`]). It only reads.
+pub async fn ask_bucket(session: &stillsuit_core::session::Session) {
+    let expression = format!("'{BUCKET_MARK}'+Game.cpu.bucket");
+    let Ok(shards) = stillsuit_core::shards::detect(session, &Default::default()).await else { return };
+    if shards.is_empty() {
+        let _ = session.console(&expression).await;
+    }
+    for s in shards.iter().filter(|s| s.rooms > 0) {
+        let _ = session.on_shard(Some(s.name.clone())).console(&expression).await;
+    }
+}
+
+/// Takes the answers to [`ask_bucket`] out of a console event and passes them on (shard, bucket); none when nothing
+/// else was in it.
+pub fn take_bucket(event: stillsuit_core::socket::SocketEvent, mut found: impl FnMut(Option<&str>, f64)) -> Option<stillsuit_core::socket::SocketEvent> {
+    use stillsuit_core::socket::SocketEvent;
+    let SocketEvent::Result { shard, mut lines } = event else { return Some(event) };
+    let had = lines.len();
+    lines.retain(|l| match l.strip_prefix(BUCKET_MARK) {
+        Some(v) => {
+            if let Some(v) = v.trim().parse::<f64>().ok().filter(|v| v.is_finite()) {
+                found(shard.as_deref(), v);
+            }
+            false
+        }
+        None => true,
+    });
+    (had == 0 || !lines.is_empty()).then_some(SocketEvent::Result { shard, lines })
+}
+
 /// The most ticks between two looks at a room from which a rate is told; longer, and the average says little.
 const MOST_TICKS: u64 = 5_000;
 
@@ -247,6 +281,21 @@ pub async fn sample_slow(recorder: &Recorder, profile: &str, session: &stillsuit
 mod tests {
     use super::*;
     use stillsuit_core::{empire, overview};
+
+    #[test]
+    fn only_our_answers_are_taken() {
+        use stillsuit_core::socket::SocketEvent::{Log, Result};
+        let mut got = Vec::new();
+        let mut take = |e| take_bucket(e, |s, v| got.push((s.map(String::from), v)));
+        let shard = Some("shard3".to_string());
+        let mixed = Result { shard: shard.clone(), lines: vec!["OK".into(), "@stillsuit-bucket 9500".into()] };
+        assert_eq!(take(mixed), Some(Result { shard: shard.clone(), lines: vec!["OK".into()] }));
+        assert_eq!(take(Result { shard: None, lines: vec!["@stillsuit-bucket 42".into()] }), None);
+        assert_eq!(take(Result { shard: None, lines: vec!["@stillsuit-bucket undefined".into()] }), None, "hidden, but no value");
+        let log = Log { shard: None, lines: vec!["@stillsuit-bucket 1".into()] };
+        assert_eq!(take(log.clone()), Some(log), "what a bot logs is its own");
+        assert_eq!(got, vec![(shard, 9500.0), (None, 42.0)]);
+    }
 
     #[test]
     fn rates_need_two_looks() {

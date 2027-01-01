@@ -132,6 +132,8 @@ struct ProfileView {
     /// A local server STILLSUIT runs itself (its own compose file in the data folder).
     managed: bool,
     is_default: bool,
+    /// Asks the game's console for the CPU bucket (see `history::ask_bucket`).
+    record_bucket: bool,
 }
 
 #[tauri::command]
@@ -152,6 +154,7 @@ fn profiles() -> CmdResult<Vec<ProfileView>> {
             local: p.kind == Kind::Local,
             managed: p.is_managed(),
             is_default: all.default.as_deref() == Some(name),
+            record_bucket: p.record_bucket,
         })
         .collect())
 }
@@ -399,6 +402,22 @@ fn history_events(name: String, since: i64) -> CmdResult<Vec<stillsuit_core::dia
     Ok(stillsuit_core::diary::Diary::load(&name).since(since))
 }
 
+/// Turns the recording of the CPU bucket on or off; on, it is asked for at once when the console is connected.
+#[tauri::command]
+#[specta::specta]
+async fn bucket_record(state: State<'_, AppState>, name: String, on: bool) -> CmdResult<()> {
+    let mut all = Profiles::load().map_err(err)?;
+    let p = all.profiles.get_mut(&name).ok_or_else(|| format!("no profile {name}"))?;
+    p.record_bucket = on;
+    let p = p.clone();
+    all.save().map_err(err)?;
+    let connected = state.console_of.lock().unwrap().as_ref().is_some_and(|(n, _)| *n == name);
+    if on && connected {
+        history::ask_bucket(&*session(&state, &name, &p, false).await?).await;
+    }
+    Ok(())
+}
+
 // ---- console ----
 
 #[derive(Clone, Serialize, specta::Type)]
@@ -428,6 +447,8 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
                         let _ = app.emit("bot-event", BotEvent { profile: profile_name.clone(), event: e });
                     }
                 }
+                // The answers to our own question for the bucket are recorded, not shown.
+                let Some(event) = history::take_bucket(event, |shard, v| recorder.add(&profile_name, &history::metric("bucket", shard), v)) else { continue };
                 if let SocketEvent::Cpu { shard, cpu, memory } = &event {
                     recorder.cpu(&profile_name, shard.as_deref(), *cpu, *memory);
                 }
@@ -442,6 +463,10 @@ async fn console_start(app: AppHandle, state: State<'_, AppState>, name: String)
             loop {
                 every.tick().await;
                 history::sample_slow(&recorder, &profile_name, &sess, &mut before).await;
+                // Read anew each time: the user may have switched it meanwhile.
+                if profile(Some(&profile_name)).is_ok_and(|(_, p)| p.record_bucket) {
+                    history::ask_bucket(&sess).await;
+                }
             }
         };
         tokio::select! {
@@ -1201,6 +1226,7 @@ macro_rules! handlers {
             history_get,
             history_rooms,
             history_events,
+            bucket_record,
             diag_get,
             diag_log,
             market::market_overview,

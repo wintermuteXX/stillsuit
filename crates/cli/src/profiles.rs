@@ -50,6 +50,7 @@ pub async fn profile_cmd(action: ProfileCmd) -> Result<ExitCode> {
                 url: a.url.trim_end_matches('/').to_string(),
                 shard: a.shard,
                 shard_colors: Default::default(),
+                record_bucket: false,
                 branch: a.branch,
                 auth: match a.auth {
                     AuthArg::None => Auth::None,

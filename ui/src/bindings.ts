@@ -246,6 +246,8 @@ export const commands = {
 	historyRooms: (name: string, since: number, options?: InvokeOptions) => __TAURI_INVOKE<{ [key in string]: ([number, number])[] }>("history_rooms", { name, since }, options),
 	/**  What the diary noted since `since`, to mark it in the charts. */
 	historyEvents: (name: string, since: number, options?: InvokeOptions) => __TAURI_INVOKE<DiaryEntry_Serialize[]>("history_events", { name, since }, options),
+	/**  Turns the recording of the CPU bucket on or off; on, it is asked for at once when the console is connected. */
+	bucketRecord: (name: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("bucket_record", { name, on }, options),
 	/**  Version, system, folders, profiles (no secrets) and the last log lines, also as text for a bug report. */
 	diagGet: (options?: InvokeOptions) => __TAURI_INVOKE<DiagView_Serialize>("diag_get", undefined, options),
 	/**  A problem the UI noticed (an uncaught error), for the log file. */
@@ -1767,6 +1769,8 @@ export type ProfileView_Deserialize = {
 	/**  A local server STILLSUIT runs itself (its own compose file in the data folder). */
 	managed: boolean,
 	is_default: boolean,
+	/**  Asks the game's console for the CPU bucket (see `history::ask_bucket`). */
+	record_bucket: boolean,
 };
 
 export type ProfileView_Serialize = {
@@ -1780,6 +1784,8 @@ export type ProfileView_Serialize = {
 	/**  A local server STILLSUIT runs itself (its own compose file in the data folder). */
 	managed: boolean,
 	is_default: boolean,
+	/**  Asks the game's console for the CPU bucket (see `history::ask_bucket`). */
+	record_bucket: boolean,
 };
 
 export type Profile_Deserialize = {
@@ -1792,6 +1798,11 @@ export type Profile_Deserialize = {
 	shard?: string | null,
 	/**  A colour per shard (`#rrggbb`), as the user picked it; shards without one get one from the palette. */
 	shard_colors?: { [key in string]: string },
+	/**
+	 *  Ask the game's console for the CPU bucket every few minutes (no server API has it), to record it. Off unless
+	 *  the user turns it on: it sends commands on their behalf.
+	 */
+	record_bucket?: boolean,
 	branch?: string,
 	auth?: Auth,
 	username?: string | null,
@@ -1820,6 +1831,11 @@ export type Profile_Serialize = {
 	shard?: string,
 	/**  A colour per shard (`#rrggbb`), as the user picked it; shards without one get one from the palette. */
 	shard_colors?: { [key in string]: string },
+	/**
+	 *  Ask the game's console for the CPU bucket every few minutes (no server API has it), to record it. Off unless
+	 *  the user turns it on: it sends commands on their behalf.
+	 */
+	record_bucket?: boolean,
 	branch: string,
 	auth: Auth,
 	username?: string,

@@ -46,6 +46,10 @@ pub struct Profile {
     /// A colour per shard (`#rrggbb`), as the user picked it; shards without one get one from the palette.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub shard_colors: BTreeMap<String, String>,
+    /// Ask the game's console for the CPU bucket every few minutes (no server API has it), to record it. Off unless
+    /// the user turns it on: it sends commands on their behalf.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub record_bucket: bool,
     #[serde(default = "default_branch")]
     pub branch: String,
     #[serde(default)]
@@ -81,6 +85,7 @@ impl Profile {
             url: "http://127.0.0.1:21025".into(),
             shard: None,
             shard_colors: BTreeMap::new(),
+            record_bucket: false,
             branch: default_branch(),
             auth: Auth::None,
             username: None,
@@ -285,6 +290,7 @@ mod tests {
                 url: "https://screeps.com".into(),
                 shard: Some("shard3".into()),
                 shard_colors: BTreeMap::from([("shard3".into(), "#5aa9e6".into())]),
+                record_bucket: true,
                 branch: "main".into(),
                 auth: Auth::Token,
                 code_dir: Some("/home/me/bot/dist".into()),

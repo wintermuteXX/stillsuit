@@ -99,6 +99,8 @@ function demoLiveMap(room: string, tick: number): Record<string, [number, number
   if (rnd() < 0.15) out['2'] = [pos(), pos()];
   return out;
 }
+// Whether the CPU bucket is recorded, by profile.
+const bucketMock: Record<string, boolean> = { local: false, mmo: true };
 const voiceMock: { profile: string | null; muted: boolean } = { profile: 'local', muted: false };
 // Own console commands, kept while the page is open.
 const ownCmdsMock: { name: string; code: string; about?: string }[] = [{ name: 'Bucket', code: 'Game.cpu.bucket' }];
@@ -193,8 +195,8 @@ export function installMock() {
       switch (cmd) {
         case 'profiles':
           return [
-            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, managed: true, is_default: true },
-            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, managed: false, is_default: false },
+            { name: 'local', kind: 'local', url: 'http://127.0.0.1:21025', shard: null, branch: 'default', login: true, local: true, managed: true, is_default: true, record_bucket: bucketMock.local },
+            { name: 'mmo', kind: 'mmo', url: 'https://screeps.com', shard: 'shard3', branch: 'main', login: true, local: false, managed: false, is_default: false, record_bucket: bucketMock.mmo },
           ];
         case 'status':
           return {
@@ -827,6 +829,11 @@ export function installMock() {
           const stats = Array.from({ length: 14 }, (_, i) => ({ date: new Date(Date.now() - (13 - i) * 86400e3).toISOString().slice(0, 10), transactions: 50 + i * 3, volume: 200000 + 20000 * Math.sin(i), avgPrice: +(base * (1 + 0.1 * Math.sin(i / 2))).toFixed(3) }));
           return { orders, stats };
         }
+        case 'bucket_record': {
+          const a = args as { name: string; on: boolean };
+          bucketMock[a.name] = a.on;
+          return null;
+        }
         case 'history_events': {
           const now = Math.floor(Date.now() / 1000);
           const e = (ago: number, kind: string, room: string, text: string) => ({ at: now - ago * 3600, kind, room, text, owner: null, level: null, theirs: null, ours: null });
@@ -864,11 +871,13 @@ export function installMock() {
         }
         case 'history_get': {
           // Made-up curves over 30 days with a gap (the app was closed for a while).
-          const a = args as { metrics: string[]; since: number };
+          const a = args as { name: string; metrics: string[]; since: number };
           const end = Math.floor(Date.now() / 1000);
           const out: Record<string, [number, number][]> = {};
           for (const m of a.metrics) {
             const pts: [number, number][] = [];
+            // The bucket: none for all shards together, and none where it is not asked for.
+            if (m === 'bucket' || (m === 'tick' && a.name === 'mmo') || (m.startsWith('bucket') && !bucketMock.mmo)) continue;
             for (let t = Math.max(a.since, end - 30 * 86400); t <= end; t += end - t > 48 * 3600 ? 3600 : 300) {
               if (t > end - 20 * 3600 && t < end - 14 * 3600) continue;
               const day = Math.sin(t / 86400 * 2 * Math.PI);
@@ -878,7 +887,7 @@ export function installMock() {
                 : base === 'storage_energy' ? 600000 + 150000 * day : base === 'storage_used' ? 1700000 + 100000 * day : base === 'creeps' ? 120 + Math.round(10 * day)
                 : base === 'gpl' ? 3 + (t - (end - 30 * 86400)) / (30 * 86400) * 0.6 : base === 'credits' ? 4.2e6 + (t - (end - 30 * 86400)) * 1.4 + 2e5 * day : base === 'harvest' ? 52000 + 6000 * day + 3000 * Math.random()
                 : base === 'upgrade' ? 61 + 9 * day + 5 * Math.random() : base === 'tick' ? (3.4 + 0.4 * day + 0.2 * Math.random()) / f : 8;
-              const v = base === 'gcl' ? raw : raw * f;
+              const v = base === 'bucket' ? (shard === 'shard3' ? Math.min(10000, 8300 + 2600 * day) : 10000) : base === 'gcl' ? raw : raw * f;
               pts.push([t, v]);
             }
             out[m] = pts;

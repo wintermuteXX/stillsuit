@@ -1,7 +1,7 @@
 <script lang="ts">
   import { commands as ipc } from './bindings';
   import { onDestroy, untrack } from 'svelte';
-  import { scope, current, inUse, multi, colorOf } from './scope.svelte';
+  import { scope, current, inUse, multi, colorOf, loadProfiles } from './scope.svelte';
   import LineChart from './LineChart.svelte';
 
   import { byRoom, levelUps, MARKS, type Marker, type Point } from './chart';
@@ -17,6 +17,7 @@
   const CHARTS = [
     { id: 'harvest', label: 'Energy harvested per hour', tile: 'Energy / h', format: k, color: '#ffd54f', zero: true },
     { id: 'cpu', label: 'CPU used per tick', tile: 'CPU / tick', format: one, color: 'var(--accent)', average: true },
+    { id: 'bucket', label: 'CPU bucket', tile: 'Bucket', format: (v: number) => v.toFixed(0), color: '#4dd0e1', zero: true, lowest: true },
     { id: 'storage_energy', label: 'Energy in storages', tile: 'Storage energy', format: k, color: '#e0a800' },
     { id: 'upgrade', label: 'Controller upgrades per tick', tile: 'Upgrade / tick', format: one, color: '#4cc38a', zero: true, average: true },
     { id: 'gcl', label: 'GCL (level and progress)', tile: 'GCL', format: (v: number) => v.toFixed(2), color: '#b39ddb' },
@@ -93,14 +94,35 @@
   }
   /** A tile: the value now (jumpy ones as the average of the last hour) and how it changed over the range. */
   function tile(c: (typeof CHARTS)[number]) {
-    const p = last(lines(c)).filter(([t]) => t >= span.from && t <= span.to);
+    const l = lines(c);
+    // The shards' buckets do not add up: the one lowest now is the one to know.
+    const low = c.lowest && !l.points.length && l.extra.length > 1
+      ? l.extra.reduce((a, b) => ((b.points.at(-1)?.[1] ?? Infinity) < (a.points.at(-1)?.[1] ?? Infinity) ? b : a)) : null;
+    const p = (low?.points ?? last(l)).filter(([t]) => t >= span.from && t <= span.to);
     if (!p.length) return null;
     const end = p[p.length - 1];
     const mean = (l: Point[]) => l.reduce((a, [, v]) => a + v, 0) / l.length;
     const v = c.average ? mean(p.filter(([t]) => t > end[0] - 3600)) : end[1];
     const was = c.average ? mean(p.filter(([t]) => t < p[0][0] + 3600)) : p[0][1];
     const change = c.format(Math.abs(v - was));
-    return { v: c.format(v), change: change === c.format(0) ? '' : `${v > was ? '+' : '−'}${change}` };
+    // Values no one adds up over the shards say whose they are.
+    const of = low ?? (!l.points.length && l.extra.length > 1 ? l.extra.find((e) => e.points.length) : null);
+    return { name: of ? `${c.tile} · ${of.name}` : c.tile, v: c.format(v), change: change === c.format(0) ? '' : `${v > was ? '+' : '−'}${change}` };
+  }
+  let switching = $state(false);
+  async function recordBucket(on: boolean) {
+    switching = true;
+    try {
+      await ipc.bucketRecord(profile, on);
+      await loadProfiles();
+      // The answer takes a tick or two.
+      if (on) setTimeout(load, 8000);
+      error = '';
+    } catch (e) {
+      error = String(e);
+    } finally {
+      switching = false;
+    }
   }
   const has = (l: Line) => l.points.length > 0 || l.extra.some((e) => e.points.length > 0);
   const last = (l: Line) => (l.points.length ? l.points : (l.extra.find((e) => e.points.length)?.points ?? []));
@@ -122,7 +144,7 @@
     <div class="tiles">
       {#each CHARTS.filter((c) => c.tile) as c (c.id)}
         {@const t = tile(c)}
-        {#if t}<div class="tile"><span class="tl">{c.tile}</span><span class="tv">{t.v}</span><span class="ts muted">{t.change ? `${t.change} in ${view.zoom ? 'this part' : range.label}` : 'unchanged'}</span></div>{/if}
+        {#if t}<div class="tile"><span class="tl">{t.name}</span><span class="tv">{t.v}</span><span class="ts muted">{t.change ? `${t.change} in ${view.zoom ? 'this part' : range.label}` : 'unchanged'}</span></div>{/if}
       {/each}
     </div>
     <div class="charts">
@@ -131,7 +153,7 @@
         {#if has(l)}
           {@const pts = last(l)}
           <section>
-            <h3>{c.label}{#if pts.length}<span class="muted now">{' '}now {c.format(pts[pts.length - 1][1])}</span>{/if}</h3>
+            <h3>{c.label}{#if pts.length && (l.points.length || l.extra.length < 2)}<span class="muted now">{' '}now {c.format(pts[pts.length - 1][1])}</span>{/if}</h3>
             <LineChart points={l.points} name={l.name} extra={l.extra} from={span.from} to={span.to} format={c.format} color={l.color} zero={c.zero}
               gap={c.id === 'harvest' ? Math.max(gap, 1500) : gap} {markers} onzoom={(z) => (view.zoom = z)} />
             {#if l.extra.length}
@@ -141,6 +163,11 @@
         {/if}
       {/each}
     </div>
+  {/if}
+  {#if profile && part === 'overview'}
+    <label class="small ask"><input type="checkbox" checked={!!current()?.record_bucket} disabled={switching} onchange={(e) => recordBucket(e.currentTarget.checked)} />
+      <span>Record the CPU bucket <span class="muted">– no server tells it, so STILLSUIT asks the game's console for <code>Game.cpu.bucket</code> every 5 minutes{multi() ? ', on each shard with rooms' : ''}.
+        It only reads, costs your bot next to no CPU and is hidden in this console; the official client shows it.</span></span></label>
   {/if}
   <p class="small muted">
     Recorded while STILLSUIT runs and the Room View tab's console is connected to the profile: CPU and memory every minute,
@@ -152,6 +179,7 @@
 <style>
   .recorded { display: flex; flex-direction: column; gap: 10px; }
   .small { font-size: 12.5px; margin: 0; }
+  .ask { display: flex; gap: 6px; align-items: baseline; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; }
   .tile { display: flex; flex-direction: column; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .tl { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }

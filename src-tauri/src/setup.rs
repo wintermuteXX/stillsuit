@@ -102,12 +102,15 @@ pub fn profile_save(original: Option<String>, name: String, input: ProfileInput)
         return Err(taken(&name));
     }
     // Shard colours are set apart (Settings → Profiles → Shards) and kept here.
-    let shard_colors = all.profiles.get(original.as_deref().unwrap_or(&name)).map(|p| p.shard_colors.clone()).unwrap_or_default();
+    let before = all.profiles.get(original.as_deref().unwrap_or(&name));
+    let shard_colors = before.map(|p| p.shard_colors.clone()).unwrap_or_default();
+    let record_bucket = before.is_some_and(|p| p.record_bucket);
     let p = Profile {
         kind: input.kind,
         url: input.url.trim().trim_end_matches('/').to_string(),
         shard: some(input.shard),
         shard_colors,
+        record_bucket,
         branch: some(input.branch).unwrap_or_else(|| "default".into()),
         auth: input.auth,
         username: some(input.username),

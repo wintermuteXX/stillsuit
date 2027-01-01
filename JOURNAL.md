@@ -3480,3 +3480,13 @@ server were left out for now.
 - Spawns are busy or not at each look, so the chart shows the average of the hour before, from half an hour on.
 - Level marks come from the recorded levels, the others from the diary (needs voice to watch the profile).
 - Tried in the demo only; the recorder has not run against a real server yet.
+
+## 2027-01-01: CPU bucket, asked from the game
+
+- No server API has the bucket, but the game's console can be asked: `history::ask_bucket` runs
+  `'@stillsuit-bucket '+Game.cpu.bucket` every 5 minutes, per shard with rooms; `take_bucket` takes the answers out of the
+  console's results before they reach the UI and records them (`bucket@<shard>`). Only results count, not what a bot logs.
+- Off by default and per profile (`record_bucket` in the profile): it sends commands on the player's behalf, which must
+  be their choice. Turned on, it asks at once.
+- Shards' buckets do not add up: with all shards the tile shows the lowest and names the shard.
+- Demo and tests only; not yet asked against a real server.
