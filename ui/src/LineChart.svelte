@@ -16,6 +16,8 @@
     from,
     to,
     format = (v: number) => v.toFixed(1),
+    /** The labels at the side, where they are shorter than the values under the mouse. */
+    axis = format,
     gap = 900,
     color = 'var(--accent)',
     name = '',
@@ -25,7 +27,7 @@
     markers = [],
     onzoom,
   }: {
-    points: Point[]; from: number; to: number; format?: (v: number) => string; gap?: number; color?: string; name?: string; extra?: Series[];
+    points: Point[]; from: number; to: number; format?: (v: number) => string; axis?: (v: number) => string; gap?: number; color?: string; name?: string; extra?: Series[];
     /** The value axis starts at 0. */
     zero?: boolean; height?: number; markers?: Marker[]; onzoom?: (r: Range | null) => void;
   } = $props();
@@ -45,7 +47,7 @@
   const range = $derived(valueRange(all.flatMap((s) => s.points.map((p) => p[1])), zero));
   const ticks = $derived(niceTicks(range.lo, range.hi));
   // Room on the left for the longest value label, above for the events' signs.
-  const PAD = $derived({ l: Math.max(36, 6.6 * Math.max(...ticks.map((v) => format(v).length)) + 12), r: 10, t: markers.length ? 20 : 8, b: 20 });
+  const PAD = $derived({ l: Math.max(36, 6.6 * Math.max(...ticks.map((v) => axis(v).length)) + 12), r: 10, t: markers.length ? 20 : 8, b: 20 });
   const x = $derived((t: number) => PAD.l + ((t - from) / Math.max(1, to - from)) * (W - PAD.l - PAD.r));
   const y = $derived((v: number) => PAD.t + (1 - (v - range.lo) / (range.hi - range.lo)) * (H - PAD.t - PAD.b));
   const timeAt = (px: number) => from + ((px - PAD.l) / (W - PAD.l - PAD.r)) * (to - from);
@@ -62,7 +64,7 @@
   const groups = $derived(groupMarkers(markers.filter((m) => m.t >= from && m.t <= to), x));
 
   /** Twice the same label (small ranges in a coarse format) says nothing: once is enough. */
-  const labels = $derived(ticks.map((v, i) => ({ v, text: i && format(ticks[i - 1]) === format(v) ? '' : format(v) })));
+  const labels = $derived(ticks.map((v, i) => ({ v, text: i && axis(ticks[i - 1]) === axis(v) ? '' : axis(v) })));
   const days = $derived(to - from > 2 * 86400);
   const timeLabel = (t: number) => {
     const d = new Date(t * 1000);

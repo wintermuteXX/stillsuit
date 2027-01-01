@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { full, price, short, wholePrice } from './format';
+import { full, price, priceDigits, short, wholePrice } from './format';
 
 describe('number formats', () => {
   it('shortens large numbers', () => {
@@ -19,5 +19,12 @@ describe('number formats', () => {
     expect(wholePrice(42391.1)).toBe((42391).toLocaleString());
     expect(wholePrice(0.4)).toBe('<1');
     expect(wholePrice(0)).toBe('0');
+  });
+  it('gives a price axis decimals only where its values need them', () => {
+    expect(priceDigits([330, 410.5])).toBe(0);
+    expect(priceDigits([33.1, 41])).toBe(1); // steps of 2.5
+    expect(priceDigits([36.2, 38.9])).toBe(0);
+    expect(priceDigits([0.5, 0.55])).toBe(2);
+    expect(priceDigits([0.501, 0.503])).toBe(3);
   });
 });

@@ -6,7 +6,7 @@
   import LineChart from './LineChart.svelte';
   import Credits from './Credits.svelte';
   import Trade, { type Action } from './Trade.svelte';
-  import { short as n, price, wholePrice } from './format';
+  import { short as n, full, price, priceDigits, wholePrice } from './format';
   import { latest } from './latest';
 
   // The market: what is traded, one resource's prices and orders, your orders and credits; and trading by hand (a
@@ -127,6 +127,9 @@
   const days = $derived(
     [...(detail?.stats ?? [])].map((s) => ({ ...s, t: Math.floor(Date.parse(`${s.date}T12:00:00Z`) / 1000) })).filter((s) => !isNaN(s.t)).sort((a, b) => a.t - b.t),
   );
+  // Whole prices, but not where a resource is so cheap that its orders would all look the same.
+  const cheap = $derived(Math.min(sells[0]?.price ?? Infinity, buys[0]?.price ?? Infinity) < 10);
+  const axisDigits = $derived(priceDigits(days.map((d) => d.avgPrice)));
   const span = $derived(days.length ? { from: days[0].t - 43200, to: days[days.length - 1].t + 43200 } : null);
 </script>
 
@@ -204,7 +207,7 @@
           {#if span && days.length > 1}
             <div class="charts">
               <section><h4>Average price per day</h4>
-                <LineChart points={days.map((d) => [d.t, d.avgPrice] as [number, number])} from={span.from} to={span.to} format={(v) => price(v)} gap={2 * 86400 + 60} /></section>
+                <LineChart points={days.map((d) => [d.t, d.avgPrice] as [number, number])} from={span.from} to={span.to} format={(v) => price(v)} axis={(v) => full(v, axisDigits)} gap={2 * 86400 + 60} /></section>
               <section><h4>Volume per day</h4>
                 <LineChart points={days.map((d) => [d.t, d.volume] as [number, number])} from={span.from} to={span.to} format={(v) => n(v)} gap={2 * 86400 + 60} color="#64b5f6" /></section>
             </div>
@@ -217,7 +220,7 @@
                   <thead><tr><th class="num">Price</th><th class="num">Amount</th><th>Room</th><th></th></tr></thead>
                   <tbody>
                     {#each book.list.slice(0, 50) as o (o._id)}
-                      <tr class:mine={myIds.has(o._id)}><td class="num">{price(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td>
+                      <tr class:mine={myIds.has(o._id)}><td class="num" title={`Price: ${price(o.price)}`}>{cheap ? price(o.price) : wholePrice(o.price)}</td><td class="num">{n(o.remainingAmount)}</td><td class="mono">{o.roomName ?? '—'}{myIds.has(o._id) ? ' · yours' : ''}</td>
                         <td class="acts">{#if !myIds.has(o._id)}<button class="act {book.cls}" onclick={() => open({ kind: 'deal', order: { ...o, resourceType: o.resourceType ?? resource!, shard: shard ?? undefined } })}>{book.cls === 'sell' ? 'Buy' : 'Sell'}</button>{/if}</td></tr>
                     {:else}<tr><td colspan="4" class="muted">none</td></tr>{/each}
                   </tbody>

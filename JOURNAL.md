@@ -3508,3 +3508,10 @@ server were left out for now.
 - The list mixed two decimals below 1,000, a thousands separator above and "k" from 10,000, so 1.608 (1,608 credits) looked
   cheaper than 79.34. Now `wholePrice`: no decimals, no "k"; below 1 credit "<1". The tooltip has the exact price; orders and
   history keep their three decimals.
+
+## 2027-01-01: Market, whole prices in orders and the chart
+
+- Sell and buy orders show whole prices with the exact one in the tooltip; where the best order is under 10 credits they
+  keep three decimals, as all orders would look the same. Your orders, the trade form and money history stay exact.
+- Average price per day: whole numbers at the side (`axis` in `LineChart`), decimals only where the axis' own steps
+  need them (2.5 would read 3); under the mouse the exact price. Volume keeps its "k".

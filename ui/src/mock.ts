@@ -822,7 +822,7 @@ export function installMock() {
         }
         case 'market_resource': {
           const r = (args as { resource: string }).resource;
-          const base = r === 'energy' ? 1.1 : r === 'pixel' ? 4500 : 0.5;
+          const base = r === 'energy' ? 36.8 : r === 'battery' ? 374.7 : r === 'XGHO2' ? 10924 : r === 'pixel' ? 4500 : 0.5;
           // As the official server: a resource's order book has no resourceType per order.
           const orders = Array.from({ length: 30 }, (_, i) => ({ _id: `o${i}`, type: i % 2 ? 'buy' : 'sell', price: +(base * (i % 2 ? 0.9 - i / 200 : 1.05 + i / 150)).toFixed(3), remainingAmount: 1000 * (i + 3), roomName: `W${i}N${i % 7}` }));
           if (r === 'O') orders[0]._id = 'm1';
