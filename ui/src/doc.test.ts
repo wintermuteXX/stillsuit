@@ -1,5 +1,6 @@
 // The API tab's descriptions: Markdown tables (with continued rows) and code fences.
 import { describe, expect, it } from 'vitest';
+import ref from './generated/api-ref.json';
 import { blocks, highlight } from './doc';
 
 describe('API descriptions', () => {
@@ -15,5 +16,17 @@ describe('API descriptions', () => {
     const html = highlight('const a = "<b>";');
     expect(html).toContain('hljs-keyword');
     expect(html).not.toContain('<b>');
+  });
+});
+
+describe('links to the official docs', () => {
+  const anchor = (name: string) => ref.entries.find((e) => e.n === name)?.a;
+  it('follow the docs where the types use another name', () => {
+    expect(anchor('Creep.moveTo')).toBe('Creep.moveTo');
+    expect(anchor('GameMap')).toBe('Game-map');
+    expect(anchor('GameMap.getRoomStatus')).toBe('Game.map.getRoomStatus');
+    expect(anchor('Market.deal')).toBe('Game.market.deal');
+    expect(anchor('CPU.getUsed')).toBe('Game.cpu.getUsed');
+    expect(anchor('CostMatrix.set')).toBe('PathFinder.CostMatrix.set');
   });
 });

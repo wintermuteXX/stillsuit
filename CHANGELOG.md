@@ -23,6 +23,13 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - All charts have round steps, soft lines and a list of all values under the mouse. In Stats, drag to zoom into a part;
   all charts follow. Double-click goes back.
 - Stats opens on the values STILLSUIT recorded, now called **Overview**; **Screeps.com** is still there.
+- API: classes, methods, properties, constants and types have a quiet colour each, and the notes about the sources are
+  three short lines.
+
+### Fixed
+
+- API: **Official docs** was missing for the map, the market, the CPU, shards, terrain, cost matrices and spawning. It now
+  opens the exact method, and their examples are shown.
 
 ## 0.4.9 — 2026-12-31
 

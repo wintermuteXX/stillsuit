@@ -3491,3 +3491,14 @@ server were left out for now.
 - Shards' buckets do not add up: with all shards the tile shows the lowest and names the shard.
 - Demo and tests only; not yet asked against a real server.
 - Confirmed by the user on a real server: the bucket is recorded. Their bot runs without its dashboard and stats history now.
+
+## 2027-01-01: API tab, links to the docs and a calmer look
+
+- Bug: no "Official docs" button for `GameMap`, `Market`, `CPU` and others. Two causes: the types name these classes
+  differently from the docs (`Game.map`), and `scripts/api-anchors.json` had no name with two dots
+  (`Game.map.describeExits`). Fix: the list read again from the docs page (729 names, only names), and `DOCS_NAMES` in
+  `scripts/gen-api.mjs` maps the classes; the build fails when a mapped section is not in the list. 820 instead of 745
+  entries have their own section, and the examples of these methods are found now too.
+- An entry without its own section opens its class's; where there is none either, the page says so.
+- Look: a small coloured mark per kind (list, title, members), the word stays; the sources as three lines (Reference,
+  Examples with a green, grey or red dot, Loaded with Reload).

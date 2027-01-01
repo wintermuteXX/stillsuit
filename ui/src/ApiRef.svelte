@@ -51,6 +51,10 @@
   const examples = $derived((selected?.a && ex?.examples[selected.a]) || []);
 
   const byName = $derived(new Map((ref?.entries ?? []).map((e) => [e.n, e])));
+  // The entry's own section in the official docs, or its class's.
+  const docsAnchor = $derived(selected?.a ?? (selected?.p ? byName.get(selected.p)?.a : null) ?? null);
+  const kindName = (k: Kind) => (k === 'interface' ? 'class' : k);
+  const loaded = (at: number) => (Date.now() / 1000 - at < 60 ? 'just now' : ago(at));
 
   function rank(e: Entry, needle: string): number {
     const n = e.n.toLowerCase();
@@ -97,6 +101,8 @@
 
 <svelte:window onkeydown={onKey} />
 
+{#snippet badge(k: Kind)}<span class="kind k-{k}">{kindName(k)}</span>{/snippet}
+
 <div class="api">
   <div class="list">
     <input bind:this={input} type="search" bind:value={q} placeholder="Search the API ( / )" aria-label="Search the API" />
@@ -113,7 +119,7 @@
       {#each results as e (e.n)}
         <li>
           <button class:sel={selected?.n === e.n} onclick={() => select(e)}>
-            <span class="name" class:dep={e.dep}>{e.n}</span><span class="kind">{e.k}</span>
+            <span class="name" class:dep={e.dep}>{e.n}</span>{@render badge(e.k)}
           </button>
         </li>
       {/each}
@@ -125,10 +131,12 @@
     {#if selected}
       <div class="head">
         <h2>{selected.n}</h2>
-        <span class="kind">{selected.k}</span>
+        {@render badge(selected.k)}
         {#if selected.dep}<span class="depmark">deprecated</span>{/if}
         <span class="grow"></span>
-        {#if selected.a}<button onclick={() => openExternal(`${ref?.docs}#${selected!.a}`)}>Official docs ↗</button>{/if}
+        {#if docsAnchor}
+          <button class="docs" title={`Opens ${ref?.docs}#${docsAnchor} in your browser`} onclick={() => openExternal(`${ref?.docs}#${docsAnchor}`)}>Official docs ↗</button>
+        {:else}<span class="muted small" title="This name exists only in the type definitions">Not in the official docs</span>{/if}
       </div>
       {#if selected.p}
         <p class="small">Member of <button class="link" onclick={() => select(byName.get(selected!.p!))}>{selected.p}</button></p>
@@ -156,19 +164,29 @@
           {#each members as m (m.n)}
             <li>
               <button class="link" class:dep={m.dep} onclick={() => select(m)}>{m.n.slice(selected.n.length + 1)}</button>
-              <span class="muted small">{m.k} · {m.d.split('\n')[0].slice(0, 110)}</span>
+              <span>{@render badge(m.k)}</span>
+              <span class="muted small">{m.d.split('\n')[0].slice(0, 110)}</span>
             </li>
           {/each}
         </ul>
       {/if}
     {/if}
     {#if ref}
-      <p class="muted small credit">
-        From {ref.source}. The official documentation's text is not copied; "Official docs" opens the matching page.
-        Examples are read from docs.screeps.com by the app while you use it{#if ex?.fetched} (loaded {ago(ex.fetched)}){/if}.
-        <button class="link" onclick={() => loadExamples(true)} disabled={exLoading}>{exLoading ? 'Loading…' : 'Reload'}</button>
-        {#if ex?.problem}<br /><span class="fail">Examples: {ex.problem}</span>{/if}
-      </p>
+      <dl class="credit small">
+        <dt>Reference</dt>
+        <dd>{ref.source}</dd>
+        <dt>Examples</dt>
+        <dd>
+          <span class="dot" class:good={!!ex?.fetched && !ex.problem} class:bad={!!ex?.problem} aria-hidden="true"></span>
+          <button class="link" onclick={() => openExternal(ref!.docs)}>docs.screeps.com</button>
+          {#if ex?.problem}<span class="fail">{ex.problem}</span>{/if}
+        </dd>
+        <dt>Loaded</dt>
+        <dd>
+          {ex?.fetched ? loaded(ex.fetched) : exLoading ? '…' : 'not yet'} ·
+          <button class="link" onclick={() => loadExamples(true)} disabled={exLoading}>{exLoading ? 'Loading…' : 'Reload'}</button>
+        </dd>
+      </dl>
     {/if}
   </div>
 </div>
@@ -181,11 +199,22 @@
   .kinds button { padding: 2px 8px; font-size: 12px; }
   .kinds button.on { border-color: var(--accent); color: var(--accent); }
   ul { list-style: none; margin: 0; padding: 0; }
-  .list li button { display: flex; justify-content: space-between; gap: 8px; width: 100%; background: none; border: 1px solid transparent; padding: 3px 6px; text-align: left; }
+  .list li button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: none; border: 1px solid transparent; padding: 3px 6px; text-align: left; }
   .list li button.sel { border-color: var(--accent); background: var(--panel-2); }
   .name { font-family: var(--mono); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dep { text-decoration: line-through; opacity: 0.7; }
-  .kind { font-size: 11px; color: var(--muted); }
+  /* What an entry is: a quiet colour each, the word says it too. */
+  .kind { --k: var(--muted); flex: none; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 10px; color: var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); }
+  .k-interface, .k-global { --k: #b3a6f5; }
+  .k-method, .k-function { --k: #82b6f0; }
+  .k-property { --k: #6cc9ad; }
+  .k-constant { --k: #e0ac6c; }
+  .k-type { --k: #d99bbd; }
+  :global([data-theme='light']) .k-interface, :global([data-theme='light']) .k-global { --k: #5b4bb5; }
+  :global([data-theme='light']) .k-method, :global([data-theme='light']) .k-function { --k: #1a5c9e; }
+  :global([data-theme='light']) .k-property { --k: #0f6650; }
+  :global([data-theme='light']) .k-constant { --k: #855010; }
+  :global([data-theme='light']) .k-type { --k: #94365f; }
   .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   h2 { font: 600 17px var(--mono); margin: 0; color: var(--accent); }
   h3 { font-size: 13px; margin: 14px 0 6px; }
@@ -211,10 +240,16 @@
   :global([data-theme='light']) .code :global(.hljs-number) { color: #c2410c; }
   :global([data-theme='light']) .code :global(.hljs-title), :global([data-theme='light']) .code :global(.hljs-title.function_) { color: #1d4ed8; }
   :global([data-theme='light']) .code :global(.hljs-attr), :global([data-theme='light']) .code :global(.hljs-property) { color: #0f766e; }
-  .members li { display: grid; grid-template-columns: 180px 1fr; gap: 8px; padding: 2px 0; border-top: 1px solid var(--line); }
+  .members li { display: grid; grid-template-columns: 180px 76px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
   .members .link { font-family: var(--mono); font-size: 12.5px; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; text-align: left; }
   .small { font-size: 12.5px; }
-  .credit { margin-top: 18px; }
+  .docs { padding: 3px 10px; font-size: 13px; }
+  .credit { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 20px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  .credit dt { color: var(--muted); }
+  .credit dd { margin: 0; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--muted); }
+  .dot.good { background: var(--ok); }
+  .dot.bad { background: var(--fail); }
   @media (max-width: 760px) { .api { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } }
 </style>

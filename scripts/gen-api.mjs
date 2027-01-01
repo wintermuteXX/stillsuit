@@ -54,7 +54,30 @@ const add = (e) => {
   }
   entries.set(e.n, e);
 };
-const anchor = (name) => (anchors.has(name) ? name : null);
+// Classes the types name differently from the docs: [the class's section, what its members start with].
+const DOCS_NAMES = {
+  CPU: ['Game.cpu', 'Game.cpu'],
+  CostMatrix: ['PathFinder-CostMatrix', 'PathFinder.CostMatrix'],
+  GameMap: ['Game-map', 'Game.map'],
+  GlobalControlLevel: ['Game.gcl', 'Game.gcl'],
+  GlobalPowerLevel: ['Game.gpl', 'Game.gpl'],
+  MapVisual: ['Game-map-visual', 'Game.map-visual'],
+  Market: ['Game-market', 'Game.market'],
+  RoomTerrain: ['Room-Terrain', 'Room.Terrain'],
+  Shard: ['Game-shard', 'Game.shard'],
+  Spawning: ['StructureSpawn-Spawning', 'StructureSpawn.Spawning'],
+  StoreBase: ['Store', 'Store'],
+};
+for (const [name, [section]] of Object.entries(DOCS_NAMES)) {
+  if (!anchors.has(section)) throw new Error(`api-anchors.json has no "${section}" (for ${name})`);
+}
+const anchor = (name) => {
+  if (anchors.has(name)) return name;
+  const [parent, member] = name.split('.');
+  const docs = Object.hasOwn(DOCS_NAMES, parent) ? DOCS_NAMES[parent] : null;
+  const there = docs && (member ? `${docs[1]}.${member}` : docs[0]);
+  return there && anchors.has(there) ? there : null;
+};
 
 for (const st of file.statements) {
   if (ts.isInterfaceDeclaration(st)) {
