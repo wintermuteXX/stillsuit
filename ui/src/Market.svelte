@@ -165,8 +165,6 @@
     <button onclick={() => { loadOverview(true); if (resource) loadResource(resource, true); }} disabled={!!loading || !profile}>{loading ? 'Loading…' : 'Refresh'}</button>
     {#if overview?.credits != null}<span class="credits">Credits <b>{overview.credits.toLocaleString(undefined, { maximumFractionDigits: 3 })}</b></span>{/if}
   </div>
-  <p class="small muted">Click Buy or Sell on an order to trade, or place your own; every trade shows what it costs first and runs in the
-    game's console. The MMO allows few market requests an hour, so answers are kept for 5 minutes.</p>
   {#if !profile}<p class="muted">The market needs a profile with a login (pick one in the sidebar; Settings → Profiles).</p>{/if}
   {#if error}<p class="fail small">{error}</p>{/if}
 
@@ -229,8 +227,6 @@
               </section>
             {/each}
           </div>
-        {:else}
-          <p class="muted">Pick a resource to see its prices and orders.</p>
         {/if}
 
         <section class="mine-box">

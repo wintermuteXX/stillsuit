@@ -3558,3 +3558,4 @@ server were left out for now.
   ones went in below them (now the first page is read first); with very many new ones the search for the gap gave up at
   the same place every time (now the distance is worked out from a known change).
 - A page that ends right above a known change leaves a gap as well: only the next one shows that nothing is missing.
+- Market: the help text under the title and the one in place of a chosen resource are removed; the guide says the same.
