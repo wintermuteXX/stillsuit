@@ -171,7 +171,7 @@
   }
 </script>
 
-<section class="credits">
+<section class="box" aria-label="Credits">
   <div class="top">
     <h4>Credits</h4>
     <div class="chips" role="radiogroup" aria-label="Period">
@@ -190,34 +190,38 @@
   </div>
   <p class="small muted">
     {inPeriod.length} of {all.length} loaded changes{all.length ? `, back to ${ago(oldest)}` : ''}.
-    {#if short}<span class="warn">The loaded changes do not cover the whole {period.label}; load more for all of it.</span>{/if}
+    {#if short}<span class="warn">The loaded changes do not cover the whole {period.label}; load more in History for all of it.</span>{/if}
   </p>
 
-  {#if balance.length > 1}
-    <div class="chart">
-      <div class="lbl">Balance</div>
-      <LineChart points={balance} from={balance[0][0]} to={Math.max(now, balance[balance.length - 1][0])} format={(v) => n(v)} gap={Infinity} />
-    </div>
-  {/if}
+  <div class="split">
+    {#if balance.length > 1}
+      <div class="chart">
+        <div class="lbl">Balance</div>
+        <LineChart points={balance} from={balance[0][0]} to={Math.max(now, balance[balance.length - 1][0])} format={(v) => n(v)} gap={Infinity} height={130} />
+      </div>
+    {/if}
+    {#if perResource.length}
+      <table class="per-res">
+        <thead><tr><th>Resource</th><th class="num">Sold</th><th class="num">Bought</th><th class="num">Avg price</th><th class="num">Credits</th></tr></thead>
+        <tbody>
+          {#each perResource as r (r.res)}
+            <tr>
+              <td><button class="link" onclick={() => (resFilter = resFilter === r.res ? '' : r.res)} title="Show only {resourceName(r.res)} in History"><img src="{ICONS}{encodeURIComponent(r.res)}.png" alt="" /> {resourceName(r.res)}</button></td>
+              <td class="num">{r.sold ? full(r.sold) : '—'}</td>
+              <td class="num">{r.bought ? full(r.bought) : '—'}</td>
+              <td class="num">{r.amount ? price(r.worth / r.amount) : '—'}</td>
+              <td class="num" class:plus={r.credits > 0} class:minus={r.credits < 0}>{signedFull(r.credits)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  </div>
+</section>
 
-  {#if perResource.length}
-    <table class="per-res">
-      <thead><tr><th>Resource</th><th class="num">Sold</th><th class="num">Bought</th><th class="num">Avg price</th><th class="num">Credits</th></tr></thead>
-      <tbody>
-        {#each perResource as r (r.res)}
-          <tr>
-            <td><button class="link" onclick={() => (resFilter = resFilter === r.res ? '' : r.res)} title="Show only {resourceName(r.res)}"><img src="{ICONS}{encodeURIComponent(r.res)}.png" alt="" /> {resourceName(r.res)}</button></td>
-            <td class="num">{r.sold ? full(r.sold) : '—'}</td>
-            <td class="num">{r.bought ? full(r.bought) : '—'}</td>
-            <td class="num">{r.amount ? price(r.worth / r.amount) : '—'}</td>
-            <td class="num" class:plus={r.credits > 0} class:minus={r.credits < 0}>{signedFull(r.credits)}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {/if}
-
-  <div class="filters">
+<section class="box" aria-label="History">
+  <div class="top">
+    <h4>History</h4>
     <div class="chips" role="radiogroup" aria-label="Kind of change">
       {#each KINDS as k (k.id)}
         <button role="radio" aria-checked={kindFilter === k.id} class:on={kindFilter === k.id} onclick={() => (kindFilter = k.id)}>{k.label}</button>
@@ -266,7 +270,7 @@
 </section>
 
 <style>
-  .credits { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .box { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   h4 { margin: 0; }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -294,6 +298,8 @@
   img { width: 16px; height: 16px; vertical-align: middle; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
   .link.mono { font-family: var(--mono); }
-  .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  /* The balance next to the resources where there is room, else above them. */
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 8px 14px; align-items: start; }
+  .chart { min-width: 0; }
   .sdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
 </style>

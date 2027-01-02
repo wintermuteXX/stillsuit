@@ -292,9 +292,9 @@ you first and checked against what your bot has at that moment, so you do not ov
 
 ![Market](images/market.png)
 
-Prices and order books of every traded resource, your orders (active ones shown, inactive ones folded) and your
-credits: a balance chart, what you earned, spent and paid in fees, a table per resource, and every credit change
-with a filter. The MMO allows few market requests, so answers are kept for 5 minutes; Refresh asks again.
+Prices and order books of every traded resource, your orders (active ones shown, inactive ones folded), your
+**Credits** (what you earned, spent and paid in fees, a balance chart and a table per resource) and below them the
+**History**: every credit change, with filters. The MMO allows few market requests, so answers are kept for 5 minutes; Refresh asks again.
 
 To trade, click **Buy** on a sell order or **Sell** on a buy order, or **New buy order** / **New sell order** above the
 order books; your own orders have **Price**, **Add** and **Cancel**. A panel shows what the trade does before it is

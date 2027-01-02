@@ -3535,3 +3535,9 @@ server were left out for now.
   follow.
 - Groups: "Live" and "Bot data" did not tell where a tab belongs (Empire is bot data too, Rankings are not). Now World
   (looking at the world) and My empire (looking at what is yours); the order of the tabs stays.
+
+## 2027-01-02: Market, Credits and History apart
+
+- One long box held the summary and the list of changes. Now two: Credits (tiles, a lower balance chart next to the table
+  per resource, one above the other where it is narrow) and History (filters, changes, "Load more"). A click on a resource
+  in Credits still filters History.

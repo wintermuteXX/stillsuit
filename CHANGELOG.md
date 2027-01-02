@@ -30,6 +30,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Room View: no more tooltip over the room when the mouse rests; the keys are in the help (`?`).
 - The sidebar has new groups: **World** (Room View, World map) and **My empire** (Empire, Power creeps, Stats, Memory,
   Market, Rankings). World map is second now; Ctrl+2 to Ctrl+4 follow the new order.
+- Market: **Credits** is smaller, with the balance next to the resources, and the list of changes is a part of its own,
+  **History**.
 
 ### Fixed
 
