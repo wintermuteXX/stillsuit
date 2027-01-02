@@ -155,34 +155,6 @@ and from the tile selected in the room view `<x>`, `<y>`, `<pos>` (a `RoomPositi
 structure), `<creep>`, `<spawn>` and `<flag>`. Under the input you see what will run; a command whose placeholder has
 no value (no creep selected, say) does not run. For example `Memory.creeps['<creep>']` with a creep selected.
 
-### Empire
-
-![Empire](images/empire.png)
-
-All your rooms at a glance, per shard: a small sketch, level, energy, storage, creeps, towers and how long until
-the controller downgrades. Rooms with warnings (hostile creeps, a near downgrade, no CPU on a shard) come first. A
-click on a room shows it in the room view.
-
-Below the rooms:
-
-- **Diary:** the last 14 days told in a few sentences each: rooms gained and lost, new levels, nukes, who attacked
-  and how the fights ended, the server going away, and the day's GCL, storage, creeps and CPU from the History tab.
-- **Rival radar:** everyone whose creeps turned up in your rooms: for how long, in how many rooms, the most at once,
-  and the fights with their losses and yours. The one seen most is your *nemesis*.
-
-Both are filled by the monitor that runs while voice watches the profile (Room View → Voice), from its room checks
-every 30 s; they are kept per profile in the data folder (`diary/`, `rivals/`; the diary keeps 60 days).
-
-### Power creeps
-
-![Power creeps](images/power-creeps.png)
-
-Your global power level (GPL) with its progress, how many levels your power creeps use and how many are free, and each
-power creep: class, level, its powers with their levels, where it is (shard and room, a click shows the room) and how
-long it lives, or that it is not spawned and when it can spawn again, and a pending delete. It is for looking:
-creating, upgrading, renaming and deleting stay with the game. **Show powers** on a power creep clicked in the room view
-comes here.
-
 ### World map
 
 ![World map](images/world-map.png)
@@ -250,6 +222,34 @@ controls disappear, and the camera tours on its own: your rooms, then the busies
 seconds each, close enough to see every creep, flying out and back in between far rooms. When voice watches the
 profile and reports a fight, a nuke, a new level or a gained or lost room, the camera goes there next. A clock sits
 in the corner. Esc ends it.
+
+### Empire
+
+![Empire](images/empire.png)
+
+All your rooms at a glance, per shard: a small sketch, level, energy, storage, creeps, towers and how long until
+the controller downgrades. Rooms with warnings (hostile creeps, a near downgrade, no CPU on a shard) come first. A
+click on a room shows it in the room view.
+
+Below the rooms:
+
+- **Diary:** the last 14 days told in a few sentences each: rooms gained and lost, new levels, nukes, who attacked
+  and how the fights ended, the server going away, and the day's GCL, storage, creeps and CPU from the History tab.
+- **Rival radar:** everyone whose creeps turned up in your rooms: for how long, in how many rooms, the most at once,
+  and the fights with their losses and yours. The one seen most is your *nemesis*.
+
+Both are filled by the monitor that runs while voice watches the profile (Room View → Voice), from its room checks
+every 30 s; they are kept per profile in the data folder (`diary/`, `rivals/`; the diary keeps 60 days).
+
+### Power creeps
+
+![Power creeps](images/power-creeps.png)
+
+Your global power level (GPL) with its progress, how many levels your power creeps use and how many are free, and each
+power creep: class, level, its powers with their levels, where it is (shard and room, a click shows the room) and how
+long it lives, or that it is not spawned and when it can spawn again, and a pending delete. It is for looking:
+creating, upgrading, renaming and deleting stay with the game. **Show powers** on a power creep clicked in the room view
+comes here.
 
 ### Stats
 

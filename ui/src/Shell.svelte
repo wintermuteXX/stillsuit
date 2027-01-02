@@ -32,9 +32,9 @@
   type Group = 'live' | 'data' | 'lab' | 'ref';
   const FIXED: { id: string; label: string; group: Group }[] = [
     { id: 'control', label: 'Room View', group: 'live' },
+    { id: 'world', label: 'World map', group: 'live' },
     { id: 'empire', label: 'Empire', group: 'live' },
     { id: 'power', label: 'Power creeps', group: 'live' },
-    { id: 'world', label: 'World map', group: 'live' },
     { id: 'history', label: 'Stats', group: 'data' },
     { id: 'memory', label: 'Memory', group: 'data' },
     { id: 'market', label: 'Market', group: 'data' },

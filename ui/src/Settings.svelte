@@ -36,9 +36,9 @@
   // Every tab can be hidden except Settings, which is the way back.
   const HIDEABLE = [
     { id: 'control', label: 'Room View' },
+    { id: 'world', label: 'World map' },
     { id: 'empire', label: 'Empire' },
     { id: 'power', label: 'Power creeps' },
-    { id: 'world', label: 'World map' },
     { id: 'history', label: 'Stats' },
     { id: 'memory', label: 'Memory' },
     { id: 'market', label: 'Market' },

@@ -3528,3 +3528,8 @@ server were left out for now.
 - Market and rankings had the same cache word for word: `answers.rs`; the Overview uses its rule.
 - Gone: ten UI types, two storage keys and `needs_opponent` that nothing used. Kept: `duel.rs` (reads the files of old
   versions, and duels use parts of it), and the loading of Empire and Power creeps, alike but for what differs.
+
+## 2027-01-02: World map second in the sidebar
+
+- Order of Live: Room View, World map, Empire, Power creeps; the same in Settings → Tabs, the help and the guide. Ctrl+2…4
+  follow.

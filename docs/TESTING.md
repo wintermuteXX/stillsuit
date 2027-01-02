@@ -36,7 +36,7 @@ Anything you would use. If you want a list:
    shows), the console (your bot's output, running a command, the Commands panel with history and placeholders such
    as `<room>`), voice (switch it on, Test).
 3. **Room view window:** ⧉ in the room view's menu; fullscreen; the fishbowl picking rooms by itself.
-4. **Empire, Power creeps, World map, Stats, Memory, Market, Rankings:** do they show your account correctly?
+4. **World map, Empire, Power creeps, Stats, Memory, Market, Rankings:** do they show your account correctly?
 5. **Settings:** profiles, tabs, voice rules, export and import of settings.
 6. **Tray:** closing the window keeps STILLSUIT in the tray; the tray menu; quitting.
 7. **Updates:** when a newer version comes out, STILLSUIT offers it in the Room View tab. Does installing it work?

@@ -28,6 +28,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 - Market: average prices in the list are whole numbers in full, so a longer number is a higher price; the exact price is
   in the tooltip. Sell and buy orders and the price chart's side do the same, except for resources under 10 credits.
 - Room View: no more tooltip over the room when the mouse rests; the keys are in the help (`?`).
+- **World map** is second in the sidebar, after Room View; Ctrl+2 to Ctrl+4 follow the new order.
 
 ### Fixed
 
