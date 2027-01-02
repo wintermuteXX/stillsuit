@@ -12,7 +12,7 @@ const PALETTE = ['#f0b43c', '#5aa9e6', '#b18cf0'];
 // Made-up credit history: sales, purchases and fees on two shards, newest first.
 let demoRead = 40;
 function demoMoney(count: number) {
-  const res = ['U', 'O', 'H', 'energy', 'XGHO2'];
+  const res = ['U', 'O', 'reductant', 'energy', 'XGHO2'];
   let balance = 1234567.891;
   return Array.from({ length: count }, (_, k) => {
     const r = res[k % res.length];

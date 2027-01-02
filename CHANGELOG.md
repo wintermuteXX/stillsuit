@@ -15,6 +15,7 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
   when the limit is over. Where changes are still missing, the history and the chart show a gap. **Load more** and
   **Load missing changes** read a page at once.
 - Market: the two lines of help text are gone, which leaves more room for orders and credits.
+- Market: long resource names in the credits table no longer stand indented.
 - Stats: **Rooms** shows every room on its own: a table with level, harvest, upgrades, storage, progress, creeps and
   busy spawns, and charts of the rooms you pick (up to 8).
 - Stats: tiles with the values now and how they changed, and new charts: harvested energy (official servers),

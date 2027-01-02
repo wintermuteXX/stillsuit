@@ -250,7 +250,7 @@
         <tbody>
           {#each perResource as r (r.res)}
             <tr>
-              <td><button class="link" onclick={() => (resFilter = resFilter === r.res ? '' : r.res)} title="Show only {resourceName(r.res)} in History"><img src="{ICONS}{encodeURIComponent(r.res)}.png" alt="" /> {resourceName(r.res)}</button></td>
+              <td><button class="link name" onclick={() => (resFilter = resFilter === r.res ? '' : r.res)} title="Show only {resourceName(r.res)} in History"><img src="{ICONS}{encodeURIComponent(r.res)}.png" alt="" /><span>{resourceName(r.res)}</span></button></td>
               <td class="num">{r.sold ? full(r.sold) : '—'}</td>
               <td class="num">{r.bought ? full(r.bought) : '—'}</td>
               <td class="num">{r.amount ? price(r.worth / r.amount) : '—'}</td>
@@ -348,6 +348,10 @@
   .minus { color: var(--fail); }
   img { width: 16px; height: 16px; vertical-align: middle; }
   .link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+  /* A long name that needs two lines stays beside its icon. */
+  .name { display: flex; align-items: center; gap: 4px; text-align: left; }
+  .name img { flex: none; }
+  .per-res td:first-child { width: 40%; }
   .link.mono { font-family: var(--mono); }
   /* The balance next to the resources where there is room, else above them. */
   .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 8px 14px; align-items: start; }

@@ -3567,3 +3567,8 @@ server were left out for now.
   then it waits for the limit's end and goes on, as long as the market is open. Interrupted, the next look goes on.
 - It steps back for other requests (`ratelimit::background`), outside the file's lock, so a look never waits for it.
 - The list can get long (thousands of changes): plain state instead of deep proxies.
+
+## 2027-01-02: Market, long names in the credits table
+
+- Bug: "Reductant (hydrogen bar)" stood indented: the name is a button, and buttons centre text that wraps. Fix: left
+  aligned beside the icon, and a wider first column. The demo now has reductant instead of hydrogen.
