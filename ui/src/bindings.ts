@@ -293,8 +293,11 @@ export const commands = {
 	 *  window).
 	 */
 	openPowerCreep: (name: string, creep: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_power_creep", { name, creep }, options),
-	/**  Reads on in the credit history: what is missing in a gap first, else older changes (one market request). */
-	marketMoney: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<CreditHistory>("market_money", { name }, options),
+	/**
+	 *  Reads on in the credit history: what is missing in a gap first, else older changes. One page; `auto`: a few, as
+	 *  far as the server's limit leaves some for clicks.
+	 */
+	marketMoney: (name: string, auto: boolean, options?: InvokeOptions) => __TAURI_INVOKE<CreditHistory_Serialize>("market_money", { name, auto }, options),
 	/**
 	 *  A board as it first opens: the seasons, the player's place and history, and the page around that place.
 	 *  `season` `None`: the newest. Answers are reused for 5 minutes; `fresh` asks again.
@@ -598,12 +601,24 @@ export type Created_Serialize = {
 };
 
 /**  What the market tab shows. */
-export type CreditHistory = {
+export type CreditHistory = CreditHistory_Serialize | CreditHistory_Deserialize;
+
+/**  What the market tab shows. */
+export type CreditHistory_Deserialize = {
 	list: Value,
 	gaps: string[],
 	more: boolean,
-	/**  This look opened a gap: the tab reads a few pages more by itself. */
-	fill: boolean,
+	/**  Reading by itself stopped because the server's limit is nearly used up; unix seconds when it starts afresh. */
+	wait?: number | null,
+};
+
+/**  What the market tab shows. */
+export type CreditHistory_Serialize = {
+	list: Value,
+	gaps: string[],
+	more: boolean,
+	/**  Reading by itself stopped because the server's limit is nearly used up; unix seconds when it starts afresh. */
+	wait: number | null,
 };
 
 export type CustomTab = {
@@ -1337,7 +1352,7 @@ export type MarketView_Deserialize = {
 	my_orders: Value,
 	credits?: number | null,
 	/**  Kept on disk, with the newest page put to it (see `market_money` for more). */
-	money?: CreditHistory | null,
+	money?: CreditHistory_Deserialize | null,
 	/**  Own rooms on this shard: the terminals a trade can use. */
 	rooms: string[],
 };
@@ -1347,7 +1362,7 @@ export type MarketView_Serialize = {
 	my_orders: Value,
 	credits: number | null,
 	/**  Kept on disk, with the newest page put to it (see `market_money` for more). */
-	money: CreditHistory | null,
+	money: CreditHistory_Serialize | null,
 	/**  Own rooms on this shard: the terminals a trade can use. */
 	rooms: string[],
 };

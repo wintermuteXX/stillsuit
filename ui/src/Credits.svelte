@@ -13,7 +13,7 @@
     };
   };
   /** The changes kept for a profile, newest first; after those in `gaps` some are missing. */
-  export type MoneyHistory = { list: Money[]; gaps: string[]; more: boolean; fill: boolean };
+  export type MoneyHistory = { list: Money[]; gaps: string[]; more: boolean; wait: number | null };
 </script>
 
 <script lang="ts">
@@ -28,7 +28,8 @@
 
   // The credit history: balance over time, a summary and the deals per resource for a period, and the changes
   // themselves with filters. The server sends 20 changes a page (one market request each); what was read is kept on
-  // disk (core's credits.rs). Older pages are only read with "Load more"; summaries say what is missing.
+  // disk (core's credits.rs). Older pages are read by themselves as far as the server's limit allows; "Load more" reads
+  // one at once. Summaries say what is missing.
   type OwnOrder = { _id: string; type?: string; resourceType: string; roomName?: string; remainingAmount?: number; totalAmount?: number; price?: number };
   let { profile, first, orders = [] }: { profile: string; first: MoneyHistory; orders?: OwnOrder[] } = $props();
 
@@ -43,12 +44,10 @@
     { id: '', label: 'All' }, { id: 'sale', label: 'Sales' }, { id: 'purchase', label: 'Purchases' }, { id: 'fee', label: 'Fees' }, { id: 'other', label: 'Other' },
   ];
 
-  /** Pages read by themselves when a look finds changes missing since the last one (the MMO allows 60 an hour). */
-  const FILL = 4;
   /** Rows shown at first, and with each click more. */
   const ROWS = 100;
 
-  let read = $state<MoneyHistory | null>(null);
+  let read = $state.raw<MoneyHistory | null>(null);
   const kept = $derived(read ?? first);
   let loading = $state(false);
   let error = $state('');
@@ -56,43 +55,61 @@
   let kindFilter = $state<Kind | ''>('');
   let resFilter = $state('');
   let shown = $state(ROWS);
-  // New overview (refresh, another profile): start from it, and fill the gap it found.
+  /** When reading goes on by itself (unix seconds): the server's limit is nearly used up until then. */
+  let waits = $state<number | null>(null);
+  // New overview (refresh, another profile): start from it, and read on by itself as far as the server allows.
   const asked = latest();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     first;
     untrack(() => {
-      asked.drop();
-      loading = false;
       read = null;
-      if (first.fill) load(FILL);
+      readAll();
     });
     // Gone from the screen: no more requests.
-    return () => asked.drop();
+    return () => {
+      asked.drop();
+      clearTimeout(timer);
+      loading = false;
+    };
   });
 
-  /** Up to `pages` pages: what is missing in the first gap, else older ones. */
-  async function load(pages: number) {
-    const mine = asked.next();
-    const gap = kept.gaps.length > 0;
-    loading = true;
-    error = '';
+  /** One call; false when it is out of date or nothing came of it. */
+  async function step(mine: () => boolean, auto: boolean): Promise<boolean> {
+    const before = kept;
     try {
-      for (let i = 0; i < pages; i++) {
-        const v = (await ipc.marketMoney(profile)) as unknown as MoneyHistory;
-        if (!mine()) return;
-        read = v;
-        if (gap && !v.gaps.length) break;
-      }
+      const v = (await ipc.marketMoney(profile, auto)) as unknown as MoneyHistory;
+      if (!mine()) return false;
+      read = v;
+      if (auto) waits = v.wait;
+      return v.list.length !== before.list.length || v.gaps.join() !== before.gaps.join() || v.more !== before.more;
     } catch (e) {
       if (mine()) error = String(e);
-    } finally {
-      if (mine()) loading = false;
+      return false;
     }
   }
-  function loadMore() {
-    shown += ROWS;
-    load(1);
+  /** Everything the server has (and STILLSUIT keeps): gaps first, then older ones. Goes on when the limit is over. */
+  async function readAll() {
+    clearTimeout(timer);
+    const mine = asked.next();
+    waits = null;
+    error = '';
+    loading = true;
+    while (mine() && (kept.gaps.length || kept.more) && (await step(mine, true)) && !waits);
+    if (!mine()) return;
+    loading = false;
+    if (waits) timer = setTimeout(readAll, Math.max(5, waits + 5 - Date.now() / 1000) * 1000);
   }
+  /** One page by hand, also from what the limit keeps for it. */
+  async function loadMore() {
+    shown += ROWS;
+    const mine = asked.next();
+    error = '';
+    loading = true;
+    await step(mine, false);
+    if (mine()) loading = false;
+  }
+  const clock = (s: number) => new Date(s * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
   const kindOf = (m: Money): Kind =>
     m.type === 'market.sell' ? 'sale' : m.type === 'market.buy' ? 'purchase' : m.type === 'market.fee' ? 'fee' : 'other';
@@ -214,7 +231,8 @@
   </div>
   <p class="small muted">
     {inPeriod.length} of {all.length} loaded changes{all.length ? `, back to ${ago(oldest)}` : ''}.
-    {#if loading && kept.gaps.length}<span>Reading what came since the last look…</span>
+    {#if loading}<span>Reading {kept.gaps.length ? 'what is missing' : 'older ones'}…</span>
+    {:else if waits && (kept.gaps.length || kept.more)}<span>The server's limit for now is reached; reading goes on at {clock(waits)} while this page is open.</span>
     {:else if holes}<span class="warn">Some changes in between are missing; load more in History to fill the gap.</span>
     {:else if short}<span class="warn">The loaded changes do not cover the whole {period.label}; load more in History for all of it.</span>{/if}
   </p>

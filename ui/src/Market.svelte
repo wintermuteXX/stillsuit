@@ -26,7 +26,7 @@
   // your own orders are the account's, with each order's shard.
   const profile = $derived(current()?.login ? scope.profile : '');
   const shard = $derived(target());
-  let overview = $state<Overview | null>(null);
+  let overview = $state.raw<Overview | null>(null);
   let resource = $state<string | null>(null);
   let detail = $state<{ orders: Order[] | null; stats: Stat[] | null } | null>(null);
   let filter = $state('');

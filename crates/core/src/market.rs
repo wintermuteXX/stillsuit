@@ -121,10 +121,12 @@ pub async fn credits(s: &Session, fresh: bool) -> Result<(Option<f64>, String)> 
     Ok((me["money"].as_f64(), me["_id"].as_str().unwrap_or_default().to_string()))
 }
 
+pub const MONEY_HISTORY: &str = "/api/user/money-history";
+
 /// One page (20 changes, newest first) of the credit history, and whether there are older ones. `kept`: an answer of
 /// the last minutes will do.
 pub async fn money_page(s: &Session, page: u32, fresh: bool, kept: bool) -> Result<(Vec<Value>, bool)> {
-    let path = format!("/api/user/money-history?page={page}");
+    let path = format!("{MONEY_HISTORY}?page={page}");
     let v = if kept { get(s, &path, fresh).await? } else { s.get(&crate::api::with_shard(&path, s.shard.as_deref())).await? };
     Ok((v["list"].as_array().cloned().unwrap_or_default(), v["hasMore"].as_bool().unwrap_or(false)))
 }

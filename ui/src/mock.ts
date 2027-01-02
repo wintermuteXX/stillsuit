@@ -639,7 +639,7 @@ export function installMock() {
               { _id: 'm2', shard: 'shard3', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false },
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
             // Kept from before, with a gap the tab closes by itself.
-            money: { list: demoMoney(60).filter((_, k) => k < 20 || k >= 40), gaps: ['money19'], more: true, fill: true }, rooms: ['W1N4', 'W7N7'] };
+            money: { list: demoMoney(60).filter((_, k) => k < 20 || k >= 40), gaps: ['money19'], more: true, wait: null }, rooms: ['W1N4', 'W7N7'] };
         case 'market_terminal': {
           // W1N4 holds a little, W7N7 more and is cooling down; other rooms have no terminal.
           const r = (args as { room: string }).room;
@@ -819,7 +819,7 @@ export function installMock() {
         case 'market_money': {
           await new Promise((r) => setTimeout(r, 1500));
           demoRead += 20;
-          return { list: demoMoney(demoRead), gaps: [], more: demoRead < 200, fill: false };
+          return { list: demoMoney(demoRead), gaps: [], more: demoRead < 200, wait: demoRead === 120 ? Math.floor(Date.now() / 1000) + 5 : null };
         }
         case 'market_resource': {
           const r = (args as { resource: string }).resource;

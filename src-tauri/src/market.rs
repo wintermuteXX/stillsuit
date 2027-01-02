@@ -57,13 +57,14 @@ pub async fn market_terminal(state: State<'_, AppState>, name: String, shard: Op
     stillsuit_core::market::terminal(&s, &room).await.map_err(err)
 }
 
-/// Reads on in the credit history: what is missing in a gap first, else older changes (one market request).
+/// Reads on in the credit history: what is missing in a gap first, else older changes. One page; `auto`: a few, as
+/// far as the server's limit leaves some for clicks.
 #[tauri::command]
 #[specta::specta]
-pub async fn market_money(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::credits::History> {
+pub async fn market_money(state: State<'_, AppState>, name: String, auto: bool) -> CmdResult<stillsuit_core::credits::History> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
-    stillsuit_core::credits::more(&s, &name).await.map_err(err)
+    stillsuit_core::credits::more(&s, &name, auto).await.map_err(err)
 }
 
 #[derive(Serialize, specta::Type)]

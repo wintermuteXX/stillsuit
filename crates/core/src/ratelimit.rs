@@ -149,6 +149,14 @@ pub async fn background(host: &str) -> tokio::sync::MutexGuard<'static, ()> {
     turn
 }
 
+/// What the server still allows of an endpoint and when its limit starts afresh; `None` when it told no limit, or that
+/// time is over.
+pub fn left(host: &str, endpoint: &str) -> Option<(u64, i64)> {
+    let st = state().lock().unwrap();
+    let e = st.endpoints.get(&(host.to_string(), endpoint.to_string()))?;
+    Some((e.remaining?, e.reset.filter(|r| *r > now_secs())?))
+}
+
 fn in_last_minute(host: &str) -> usize {
     let st = state().lock().unwrap();
     st.recent.get(host).map(|q| q.iter().filter(|t| t.elapsed() < Duration::from_secs(60)).count()).unwrap_or(0)
@@ -341,5 +349,16 @@ mod tests {
         before(host, "/api/z").await.unwrap();
         assert!(waits(host).await.is_err(), "half in use: the background waits");
         before(host, "/api/z").await.expect("what the user waits for goes on");
+    }
+
+    #[test]
+    fn what_is_left() {
+        let (h, e) = ("left.test", "/api/x");
+        assert_eq!(left(h, e), None);
+        let soon = now_secs() + 100;
+        after(h, e, Some(60), Some(9), Some(soon), false);
+        assert_eq!(left(h, e), Some((9, soon)));
+        after(h, e, Some(60), Some(0), Some(now_secs() - 1), false);
+        assert_eq!(left(h, e), None, "over");
     }
 }

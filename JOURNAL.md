@@ -3559,3 +3559,11 @@ server were left out for now.
   the same place every time (now the distance is worked out from a known change).
 - A page that ends right above a known change leaves a gap as well: only the next one shows that nothing is missing.
 - Market: the help text under the title and the one in place of a chosen resource are removed; the guide says the same.
+
+## 2027-01-02: Market, the whole credit history by itself
+
+- Until now only the newest page came by itself, plus 4 when a gap opened. Now the tab reads until nothing is missing
+  and nothing older is left, 5 pages a call, and stops when 10 requests of the server's limit are left (for clicks);
+  then it waits for the limit's end and goes on, as long as the market is open. Interrupted, the next look goes on.
+- It steps back for other requests (`ratelimit::background`), outside the file's lock, so a look never waits for it.
+- The list can get long (thousands of changes): plain state instead of deep proxies.

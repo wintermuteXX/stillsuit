@@ -10,9 +10,10 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 ### Added
 
-- Market: the credit history is kept on disk, so what was loaded once is there again the next time. What came since the
-  last look is added by itself (up to 80 changes more); where changes are still missing, the history and the chart
-  show a gap, and **Load missing changes** fills it. Changes older than 30 days go, but never the newest 1,000.
+- Market: the credit history is kept on disk and read back by itself, as far as the server has it (30 days, at least
+  the newest 1,000 changes). On the MMO about 1,000 changes an hour are possible; while the market is open it goes on
+  when the limit is over. Where changes are still missing, the history and the chart show a gap. **Load more** and
+  **Load missing changes** read a page at once.
 - Market: the two lines of help text are gone, which leaves more room for orders and credits.
 - Stats: **Rooms** shows every room on its own: a table with level, harvest, upgrades, storage, progress, creeps and
   busy spawns, and charts of the rooms you pick (up to 8).

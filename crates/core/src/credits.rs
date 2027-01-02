@@ -8,13 +8,16 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{market, paths, session::Session, Result};
+use crate::{market, paths, ratelimit, session::Session, Error, Result};
 
 /// Changes a page.
 const PAGE: usize = 20;
 /// Older changes go, but never the newest `KEEP_LEAST`: who trades seldom keeps a long history.
 const KEEP_DAYS: i64 = 30;
 const KEEP_LEAST: usize = 1000;
+/// Pages read by themselves in one go, and how many requests of the hour's limit are left for clicks.
+const AT_ONCE: usize = 5;
+const RESERVE: u64 = 10;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 struct Kept {
@@ -40,8 +43,8 @@ pub struct History {
     pub list: Value,
     pub gaps: Vec<String>,
     pub more: bool,
-    /// This look opened a gap: the tab reads a few pages more by itself.
-    pub fill: bool,
+    /// Reading by itself stopped because the server's limit is nearly used up; unix seconds when it starts afresh.
+    pub wait: Option<i64>,
 }
 
 /// A change's id; a server without ids has the date and the balance. The UI builds the same key.
@@ -128,8 +131,13 @@ impl Kept {
         }
     }
 
-    fn view(&self, fill: bool) -> History {
-        History { list: Value::Array(self.list.clone()), gaps: self.gaps.clone(), more: self.more, fill }
+    /// Nothing is missing, and there is nothing older to read.
+    fn complete(&self) -> bool {
+        self.gaps.is_empty() && !self.more
+    }
+
+    fn view(&self, wait: Option<i64>) -> History {
+        History { list: Value::Array(self.list.clone()), gaps: self.gaps.clone(), more: self.more, wait }
     }
 }
 
@@ -166,12 +174,10 @@ pub async fn look(s: &Session, profile: &str, fresh: bool) -> Result<(Option<f64
     let (credits, id) = market::credits(s, fresh).await?;
     let _one = LOCK.lock().await;
     let mut kept = load(profile, &owner(s, &id));
-    let mut fill = false;
     match market::money_page(s, 0, fresh, true).await {
         Ok((page, more)) => {
             let before = kept.clone();
             kept.add(&page, more, 0);
-            fill = kept.gaps.iter().any(|g| !before.gaps.contains(g));
             if kept != before {
                 save(profile, &mut kept);
             }
@@ -180,17 +186,37 @@ pub async fn look(s: &Session, profile: &str, fresh: bool) -> Result<(Option<f64
         Err(e) if kept.list.is_empty() => return Err(e),
         Err(_) => {}
     }
-    Ok((credits, kept.view(fill)))
+    Ok((credits, kept.view(None)))
 }
 
-/// Reads on: the changes missing in the first gap, or the ones older than the last. One request, seldom a few.
-pub async fn more(s: &Session, profile: &str) -> Result<History> {
+/// Reads on: the changes missing in the first gap, or the ones older than the last. By hand that is one page; `auto`
+/// reads a few, steps back for other requests, and leaves the last `RESERVE` the server allows (see `History::wait`).
+pub async fn more(s: &Session, profile: &str, auto: bool) -> Result<History> {
     let (_, id) = market::credits(s, false).await?;
+    let host = reqwest::Url::parse(s.api.base()).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default();
+    // Before the lock: this may take a while, and a look must not wait for it.
+    let _turn = if auto { Some(ratelimit::background(&host).await) } else { None };
     let _one = LOCK.lock().await;
     let mut kept = load(profile, &owner(s, &id));
-    let done = read_on(&mut kept, |n| market::money_page(s, n, false, false)).await;
+    let wait = || if auto { ratelimit::left(&host, market::MONEY_HISTORY).filter(|l| l.0 <= RESERVE).map(|l| l.1) } else { None };
+    let mut done = Ok(());
+    for _ in 0..if auto { AT_ONCE } else { 1 } {
+        if wait().is_some() || auto && kept.complete() {
+            break;
+        }
+        done = read_on(&mut kept, |n| market::money_page(s, n, false, false)).await;
+        if done.is_err() {
+            break;
+        }
+    }
     save(profile, &mut kept);
-    done.map(|_| kept.view(false))
+    let wait = wait();
+    match done {
+        // Used up by somebody else in between: wait as well.
+        Err(Error::Limit(_)) if wait.is_some() => {}
+        other => other?,
+    }
+    Ok(kept.view(wait))
 }
 
 async fn read_on<F: std::future::Future<Output = Result<(Vec<Value>, bool)>>>(kept: &mut Kept, mut page: impl FnMut(u32) -> F) -> Result<()> {
