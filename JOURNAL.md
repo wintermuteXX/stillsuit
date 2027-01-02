@@ -3541,3 +3541,6 @@ server were left out for now.
 - One long box held the summary and the list of changes. Now two: Credits (tiles, a lower balance chart next to the table
   per resource, one above the other where it is narrow) and History (filters, changes, "Load more"). A click on a resource
   in Credits still filters History.
+- Bug: false dips in the balance chart and balances jumping between rows. The server sends the changes of one tick in any
+  order. Fix: `creditOrder.ts` puts them in order by their balances (each starts from what the one before left; no chain,
+  no change). The chart drew slopes between changes; now it is level between them, up to now.

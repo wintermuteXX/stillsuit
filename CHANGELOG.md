@@ -37,6 +37,8 @@ players, not for developers. Before tagging, replace "unreleased" with the date.
 
 - API: **Official docs** was missing for the map, the market, the CPU, shards, terrain, cost matrices and spawning. It now
   opens the exact method, and their examples are shown.
+- Market: several credit changes in one tick stood in the wrong order, and the balance chart showed dips that never were.
+  It now moves in steps, as the balance does.
 
 ## 0.4.9 — 2026-12-31
 

@@ -18,6 +18,7 @@
   import { ago } from './api';
   import { resourceName } from './fishbowl/objectInfo';
   import { multi, colorOf, roomView } from './scope.svelte';
+  import { balanceSteps, inOrder } from './creditOrder';
   import LineChart from './LineChart.svelte';
   import { short as n, full, price } from './format';
   import { latest } from './latest';
@@ -83,7 +84,7 @@
   const signedFull = (v: number) => `${v > 0 ? '+' : ''}${full(v, 1)}`;
   const exact = (m: Money) => `${new Date(m.date).toLocaleString()}${m.tick ? ` · tick ${m.tick.toLocaleString()}` : ''}`;
 
-  const all = $derived([...first, ...older]);
+  const all = $derived(inOrder([...first, ...older]));
   // "Now" again whenever more changes come in.
   const now = $derived.by(() => {
     void all.length;
@@ -125,7 +126,7 @@
     return [...by.values()].sort((a, b) => Math.abs(b.credits) - Math.abs(a.credits));
   });
 
-  const balance = $derived(all.map((m) => [t(m), m.balance] as [number, number]).sort((a, b) => a[0] - b[0]));
+  const balance = $derived(balanceSteps(all, now));
   const resources = $derived([...new Set(all.map((m) => view(m).res).filter((r): r is string => !!r))].sort());
   const rows = $derived(all.filter((m) => (!kindFilter || kindOf(m) === kindFilter) && (!resFilter || view(m).res === resFilter)));
 
@@ -194,10 +195,10 @@
   </p>
 
   <div class="split">
-    {#if balance.length > 1}
+    {#if all.length > 1}
       <div class="chart">
         <div class="lbl">Balance</div>
-        <LineChart points={balance} from={balance[0][0]} to={Math.max(now, balance[balance.length - 1][0])} format={(v) => n(v)} gap={Infinity} height={130} />
+        <LineChart points={balance} from={balance[0][0]} to={balance[balance.length - 1][0]} format={(v) => n(v)} gap={Infinity} height={130} />
       </div>
     {/if}
     {#if perResource.length}
