@@ -12,6 +12,7 @@ pub mod api;
 pub mod bots;
 pub mod branches;
 pub mod console_cmds;
+pub mod credits;
 pub mod deploy;
 pub mod diag;
 pub mod diary;

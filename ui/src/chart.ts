@@ -53,11 +53,14 @@ export function timeTicks(from: number, to: number, most = 6): number[] {
   return out;
 }
 
-/** The lines' pieces: split where the time between two points is longer than `gap` (nothing was recorded). */
-export function pieces(points: Point[], gap: number): Point[][] {
+/**
+ * The lines' pieces: split where the time between two points is longer than `gap` (nothing was recorded), and at
+ * `breaks`.
+ */
+export function pieces(points: Point[], gap: number, breaks: number[] = []): Point[][] {
   const out: Point[][] = [];
   points.forEach((p, i) => {
-    if (i === 0 || p[0] - points[i - 1][0] > gap) out.push([]);
+    if (i === 0 || p[0] - points[i - 1][0] > gap || breaks.some((b) => b > points[i - 1][0] && b < p[0])) out.push([]);
     out[out.length - 1].push(p);
   });
   return out;

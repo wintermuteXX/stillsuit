@@ -1,6 +1,6 @@
 // The credit history in the order it happened. The server sends the newest change first, but those of one tick in any
 // order; each change's balance tells where it belongs: it starts from the balance the one before left.
-type Change = { date: string; tick?: number; shard?: string; change: number; balance: number };
+type Change = { _id?: string; date: string; tick?: number; shard?: string; change: number; balance: number };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 const second = (m: Change) => Math.floor(Date.parse(m.date) / 1000);
@@ -35,6 +35,31 @@ export function inOrder<T extends Change>(list: T[]): T[] {
     if (groups[i].length > 1) groups[i] = chain(groups[i], groups[i + 1]?.[0].balance)?.reverse() ?? groups[i];
   }
   return groups.flat();
+}
+
+/** As `key` in core's credits.rs. */
+export const changeKey = (m: Change) => m._id ?? `${m.date}|${m.balance}`;
+
+/** The list cut after each change in `gaps` (some are missing there), each part in order. */
+export function parts<T extends Change>(list: T[], gaps: string[]): T[][] {
+  const out: T[][] = [[]];
+  for (const m of list) {
+    out[out.length - 1].push(m);
+    if (gaps.includes(changeKey(m))) out.push([]);
+  }
+  return out.filter((p) => p.length).map(inOrder);
+}
+
+/** The parts' balances one after another, and the times between them that the line must not cross. */
+export function balanceLine(list: Change[][], now: number): { points: [number, number][]; breaks: number[] } {
+  const points: [number, number][] = [];
+  const breaks: number[] = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const steps = balanceSteps(list[i], i === 0 ? now : 0);
+    if (points.length && steps.length) breaks.push((points[points.length - 1][0] + steps[0][0]) / 2);
+    points.push(...steps);
+  }
+  return { points, breaks };
 }
 
 /** The balance over time for a chart, from changes in order (newest first): level between changes, up to `now`. */

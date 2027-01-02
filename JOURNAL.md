@@ -3544,3 +3544,17 @@ server were left out for now.
 - Bug: false dips in the balance chart and balances jumping between rows. The server sends the changes of one tick in any
   order. Fix: `creditOrder.ts` puts them in order by their balances (each starts from what the one before left; no chain,
   no change). The chart drew slopes between changes; now it is level between them, up to now.
+
+## 2027-01-02: Market, the credit history stays
+
+- `credits.rs` keeps the changes per profile in `<data>/credits/` (bound to server and player id). Each look puts the
+  newest page to them; more than a page of new ones leaves a gap, marked by the key of the change above it. The tab then
+  reads up to 4 pages by itself (the MMO allows 60 an hour). 30 days, but at least the newest 1,000.
+- `market_money` has no page number any more: the core knows what is missing. Pages have no fixed content, so a page is
+  placed by the changes it shares with the kept ones. Only the first page comes from the 5-minute cache.
+- UI: gap row in History, a broken line in the chart (`breaks` in LineChart), the chart follows the chosen period, 100
+  rows at first.
+- Bugs found while testing with a simulated server that grows between requests: a page with changes newer than the kept
+  ones went in below them (now the first page is read first); with very many new ones the search for the gap gave up at
+  the same place every time (now the distance is worked out from a known change).
+- A page that ends right above a known change leaves a gap as well: only the next one shows that nothing is missing.

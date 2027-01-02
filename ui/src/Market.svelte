@@ -17,8 +17,8 @@
   // A resource's order book on the official server leaves out resourceType; deals fill it in from the resource shown.
   type Order = { _id: string; shard?: string; type: 'buy' | 'sell'; price: number; amount?: number; remainingAmount: number; totalAmount?: number; roomName?: string; resourceType: string; active?: boolean; user?: string; created?: number };
   type Stat = { date: string; transactions: number; volume: number; avgPrice: number; stddevPrice?: number };
-  type Money = import('./Credits.svelte').Money;
-  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: Money[] | null; money_more: boolean; rooms: string[] };
+  type MoneyHistory = import('./Credits.svelte').MoneyHistory;
+  type Overview = { index: IndexEntry[] | null; my_orders: Order[] | null; credits: number | null; money: MoneyHistory | null; rooms: string[] };
 
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
 
@@ -248,8 +248,8 @@
           {:else}<p class="muted small">{overview.my_orders ? 'None.' : 'Could not be read.'}</p>{/if}
         </section>
 
-        {#if overview.money?.length}
-          <Credits {profile} first={overview.money} more={overview.money_more} orders={overview.my_orders ?? []} />
+        {#if overview.money?.list.length}
+          <Credits {profile} first={overview.money} orders={overview.my_orders ?? []} />
         {/if}
       </div>
     </div>

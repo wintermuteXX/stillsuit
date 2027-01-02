@@ -115,17 +115,18 @@ pub async fn stats(s: &Session, resource: &str, fresh: bool) -> Result<Value> {
     Ok(get(s, &format!("/api/game/market/stats?resourceType={resource}"), fresh).await?["stats"].take())
 }
 
-/// Credits and the newest page of their history.
-pub async fn money(s: &Session, fresh: bool) -> Result<(Option<f64>, Value, bool)> {
+/// The credits now, and the player's id.
+pub async fn credits(s: &Session, fresh: bool) -> Result<(Option<f64>, String)> {
     let me = get(s, "/api/auth/me", fresh).await?;
-    let (list, more) = money_page(s, 0, fresh).await?;
-    Ok((me["money"].as_f64(), list, more))
+    Ok((me["money"].as_f64(), me["_id"].as_str().unwrap_or_default().to_string()))
 }
 
-/// One page (20 changes, newest first) of the credit history, and whether there are older ones.
-pub async fn money_page(s: &Session, page: u32, fresh: bool) -> Result<(Value, bool)> {
-    let v = get(s, &format!("/api/user/money-history?page={page}"), fresh).await?;
-    Ok((v["list"].clone(), v["hasMore"].as_bool().unwrap_or(false)))
+/// One page (20 changes, newest first) of the credit history, and whether there are older ones. `kept`: an answer of
+/// the last minutes will do.
+pub async fn money_page(s: &Session, page: u32, fresh: bool, kept: bool) -> Result<(Vec<Value>, bool)> {
+    let path = format!("/api/user/money-history?page={page}");
+    let v = if kept { get(s, &path, fresh).await? } else { s.get(&crate::api::with_shard(&path, s.shard.as_deref())).await? };
+    Ok((v["list"].as_array().cloned().unwrap_or_default(), v["hasMore"].as_bool().unwrap_or(false)))
 }
 
 /// A trade by hand. The server has no HTTP call for these: the official client runs `Game.market.*` in the console,

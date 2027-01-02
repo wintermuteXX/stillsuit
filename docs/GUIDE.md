@@ -294,7 +294,10 @@ you first and checked against what your bot has at that moment, so you do not ov
 
 Prices and order books of every traded resource, your orders (active ones shown, inactive ones folded), your
 **Credits** (what you earned, spent and paid in fees, a balance chart and a table per resource) and below them the
-**History**: every credit change, with filters. The MMO allows few market requests, so answers are kept for 5 minutes; Refresh asks again.
+**History**: every credit change, with filters. What was read once is kept on disk (30 days, at least the newest 1,000
+changes). When more came since your last look than one page holds, STILLSUIT reads up to 80 more by itself; where some are
+still missing, History and the chart show a gap and **Load missing changes** fills it. **Load more** reads older ones.
+The MMO allows few market requests, so answers are kept for 5 minutes; Refresh asks again.
 
 To trade, click **Buy** on a sell order or **Sell** on a buy order, or **New buy order** / **New sell order** above the
 order books; your own orders have **Price**, **Add** and **Cancel**. A panel shows what the trade does before it is

@@ -9,12 +9,12 @@ const shardColors: Record<string, string> = {};
 // The local server's package version (the update raises it).
 const mockServer = { version: '4.3.2' };
 const PALETTE = ['#f0b43c', '#5aa9e6', '#b18cf0'];
-// Made-up credit history: sales, purchases and fees on two shards, 20 a page, newest first.
-function demoMoney(page: number) {
+// Made-up credit history: sales, purchases and fees on two shards, newest first.
+let demoRead = 40;
+function demoMoney(count: number) {
   const res = ['U', 'O', 'H', 'energy', 'XGHO2'];
-  let balance = 1234567.891 - page * 60000;
-  return Array.from({ length: 20 }, (_, i) => {
-    const k = page * 20 + i;
+  let balance = 1234567.891;
+  return Array.from({ length: count }, (_, k) => {
     const r = res[k % res.length];
     const type = k % 7 === 3 ? 'market.fee' : k % 5 === 2 ? 'market.buy' : 'market.sell';
     const amount = 500 + ((k * 137) % 4000);
@@ -638,8 +638,8 @@ export function installMock() {
             my_orders: [{ _id: 'm1', shard: 'shard3', type: 'sell', resourceType: 'O', price: 0.42, remainingAmount: 12000, totalAmount: 20000, roomName: 'W1N4', active: true },
               { _id: 'm2', shard: 'shard3', type: 'buy', resourceType: 'energy', price: 1.05, remainingAmount: 0, totalAmount: 50000, roomName: 'W1N4', active: false },
               { _id: 'm3', shard: 'shard1', type: 'sell', resourceType: 'H', price: 41.2, remainingAmount: 3000, totalAmount: 5000, roomName: 'E5S5', active: true }],
-            money_more: true,
-            money: demoMoney(0), rooms: ['W1N4', 'W7N7'] };
+            // Kept from before, with a gap the tab closes by itself.
+            money: { list: demoMoney(60).filter((_, k) => k < 20 || k >= 40), gaps: ['money19'], more: true, fill: true }, rooms: ['W1N4', 'W7N7'] };
         case 'market_terminal': {
           // W1N4 holds a little, W7N7 more and is cooling down; other rooms have no terminal.
           const r = (args as { room: string }).room;
@@ -817,8 +817,9 @@ export function installMock() {
           return demoBoardPage(mode, offset);
         }
         case 'market_money': {
-          const pg = (args as { page: number }).page;
-          return { list: demoMoney(pg), more: pg < 3 };
+          await new Promise((r) => setTimeout(r, 1500));
+          demoRead += 20;
+          return { list: demoMoney(demoRead), gaps: [], more: demoRead < 200, fill: false };
         }
         case 'market_resource': {
           const r = (args as { resource: string }).resource;

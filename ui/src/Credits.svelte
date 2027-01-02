@@ -12,22 +12,25 @@
       changeOrderPrice?: { orderId?: string; oldPrice?: number; newPrice?: number };
     };
   };
+  /** The changes kept for a profile, newest first; after those in `gaps` some are missing. */
+  export type MoneyHistory = { list: Money[]; gaps: string[]; more: boolean; fill: boolean };
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { ago } from './api';
   import { resourceName } from './fishbowl/objectInfo';
   import { multi, colorOf, roomView } from './scope.svelte';
-  import { balanceSteps, inOrder } from './creditOrder';
+  import { balanceLine, changeKey, parts } from './creditOrder';
   import LineChart from './LineChart.svelte';
   import { short as n, full, price } from './format';
   import { latest } from './latest';
 
   // The credit history: balance over time, a summary and the deals per resource for a period, and the changes
-  // themselves with filters. The server sends 20 changes a page (one market request each), so older pages are only
-  // read with "Load more"; summaries say how far back the loaded changes reach.
+  // themselves with filters. The server sends 20 changes a page (one market request each); what was read is kept on
+  // disk (core's credits.rs). Older pages are only read with "Load more"; summaries say what is missing.
   type OwnOrder = { _id: string; type?: string; resourceType: string; roomName?: string; remainingAmount?: number; totalAmount?: number; price?: number };
-  let { profile, first, more: firstMore, orders = [] }: { profile: string; first: Money[]; more: boolean; orders?: OwnOrder[] } = $props();
+  let { profile, first, orders = [] }: { profile: string; first: MoneyHistory; orders?: OwnOrder[] } = $props();
 
   const ICONS = 'https://s3.amazonaws.com/static.screeps.com/upload/mineral-icons/';
   const PERIODS = [
@@ -40,41 +43,55 @@
     { id: '', label: 'All' }, { id: 'sale', label: 'Sales' }, { id: 'purchase', label: 'Purchases' }, { id: 'fee', label: 'Fees' }, { id: 'other', label: 'Other' },
   ];
 
-  let older = $state<Money[]>([]);
-  let page = $state(0);
-  let more = $state(false);
+  /** Pages read by themselves when a look finds changes missing since the last one (the MMO allows 60 an hour). */
+  const FILL = 4;
+  /** Rows shown at first, and with each click more. */
+  const ROWS = 100;
+
+  let read = $state<MoneyHistory | null>(null);
+  const kept = $derived(read ?? first);
   let loading = $state(false);
   let error = $state('');
   let period = $state(PERIODS[1]);
   let kindFilter = $state<Kind | ''>('');
   let resFilter = $state('');
-  // New overview (refresh, another profile): start from its first page again.
+  let shown = $state(ROWS);
+  // New overview (refresh, another profile): start from it, and fill the gap it found.
   const asked = latest();
   $effect(() => {
     first;
-    asked.drop();
-    loading = false;
-    older = [];
-    page = 0;
-    more = firstMore;
+    untrack(() => {
+      asked.drop();
+      loading = false;
+      read = null;
+      if (first.fill) load(FILL);
+    });
+    // Gone from the screen: no more requests.
+    return () => asked.drop();
   });
 
-  async function loadMore() {
+  /** Up to `pages` pages: what is missing in the first gap, else older ones. */
+  async function load(pages: number) {
     const mine = asked.next();
+    const gap = kept.gaps.length > 0;
     loading = true;
     error = '';
     try {
-      const v = await ipc.marketMoney(profile, page + 1);
-      if (!mine()) return;
-      const seen = new Set([...first, ...older].map((m) => m._id ?? m.date));
-      older = [...older, ...((v.list ?? []) as unknown as Money[]).filter((m) => !seen.has(m._id ?? m.date))];
-      page += 1;
-      more = v.more;
+      for (let i = 0; i < pages; i++) {
+        const v = (await ipc.marketMoney(profile)) as unknown as MoneyHistory;
+        if (!mine()) return;
+        read = v;
+        if (gap && !v.gaps.length) break;
+      }
     } catch (e) {
       if (mine()) error = String(e);
     } finally {
       if (mine()) loading = false;
     }
+  }
+  function loadMore() {
+    shown += ROWS;
+    load(1);
   }
 
   const kindOf = (m: Money): Kind =>
@@ -84,7 +101,10 @@
   const signedFull = (v: number) => `${v > 0 ? '+' : ''}${full(v, 1)}`;
   const exact = (m: Money) => `${new Date(m.date).toLocaleString()}${m.tick ? ` · tick ${m.tick.toLocaleString()}` : ''}`;
 
-  const all = $derived(inOrder([...first, ...older]));
+  const split = $derived(parts(kept.list, kept.gaps));
+  const all = $derived(split.flat());
+  /** Changes are missing below these. */
+  const gapAfter = $derived(new Set(split.slice(0, -1).map((p) => changeKey(p[p.length - 1]))));
   // "Now" again whenever more changes come in.
   const now = $derived.by(() => {
     void all.length;
@@ -93,7 +113,9 @@
   const oldest = $derived(all.length ? t(all[all.length - 1]) : now);
   const inPeriod = $derived(period.secs === Infinity ? all : all.filter((m) => t(m) >= now - period.secs));
   /** The loaded changes do not reach back over the whole period. */
-  const short = $derived(period.secs !== Infinity && more && oldest > now - period.secs);
+  const short = $derived(period.secs !== Infinity && kept.more && oldest > now - period.secs);
+  /** Changes are missing within the period. */
+  const holes = $derived(inPeriod.some((m) => gapAfter.has(changeKey(m))));
 
   const summary = $derived.by(() => {
     let earned = 0, spent = 0, fees = 0, other = 0;
@@ -126,7 +148,8 @@
     return [...by.values()].sort((a, b) => Math.abs(b.credits) - Math.abs(a.credits));
   });
 
-  const balance = $derived(balanceSteps(all, now));
+  const balance = $derived(balanceLine(split, now));
+  const chartFrom = $derived(balance.points.length ? Math.max(balance.points[0][0], now - period.secs) : now);
   const resources = $derived([...new Set(all.map((m) => view(m).res).filter((r): r is string => !!r))].sort());
   const rows = $derived(all.filter((m) => (!kindFilter || kindOf(m) === kindFilter) && (!resFilter || view(m).res === resFilter)));
 
@@ -191,14 +214,16 @@
   </div>
   <p class="small muted">
     {inPeriod.length} of {all.length} loaded changes{all.length ? `, back to ${ago(oldest)}` : ''}.
-    {#if short}<span class="warn">The loaded changes do not cover the whole {period.label}; load more in History for all of it.</span>{/if}
+    {#if loading && kept.gaps.length}<span>Reading what came since the last look…</span>
+    {:else if holes}<span class="warn">Some changes in between are missing; load more in History to fill the gap.</span>
+    {:else if short}<span class="warn">The loaded changes do not cover the whole {period.label}; load more in History for all of it.</span>{/if}
   </p>
 
   <div class="split">
     {#if all.length > 1}
       <div class="chart">
         <div class="lbl">Balance</div>
-        <LineChart points={balance} from={balance[0][0]} to={balance[balance.length - 1][0]} format={(v) => n(v)} gap={Infinity} height={130} />
+        <LineChart points={balance.points} breaks={balance.breaks} from={chartFrom} to={Math.max(now, balance.points[balance.points.length - 1][0])} format={(v) => n(v)} gap={Infinity} height={130} />
       </div>
     {/if}
     {#if perResource.length}
@@ -244,7 +269,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each rows as m, i (m._id ?? i)}
+      {#each rows.slice(0, shown) as m, i (m._id ?? i)}
         {@const v = view(m)}
         <tr>
           <td class="muted nowrap" title={exact(m)}>{ago(t(m))}</td>
@@ -260,13 +285,19 @@
           <td class="muted small-cell">{v.note}</td>
           <td class="num muted nowrap">{full(m.balance)}</td>
         </tr>
+        {#if !kindFilter && !resFilter && gapAfter.has(changeKey(m))}
+          <tr class="gap"><td colspan={multi() ? 12 : 11}>Changes are missing here.</td></tr>
+        {/if}
       {/each}
     </tbody>
   </table>
   {#if !rows.length}<p class="small muted">No changes of this kind loaded.</p>{/if}
   {#if error}<p class="small fail">{error}</p>{/if}
-  {#if more}
-    <button onclick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more (20 older changes)'}</button>
+  {#if rows.length > shown}
+    <button onclick={() => (shown += ROWS)}>Show more ({full(rows.length - shown)} kept)</button>
+  {/if}
+  {#if kept.gaps.length || (kept.more && rows.length <= shown)}
+    <button onclick={loadMore} disabled={loading}>{loading ? 'Loading…' : kept.gaps.length ? 'Load missing changes (20)' : 'Load more (20 older changes)'}</button>
   {/if}
 </section>
 
@@ -290,6 +321,7 @@
   .rows td { vertical-align: middle; padding-right: 10px; }
   .rows th { padding-right: 10px; white-space: nowrap; }
   .rows tbody tr:hover { background: var(--panel-2); }
+  .gap td { text-align: center; color: var(--warn); border-block: 1px dashed var(--line); }
   .icon { width: 18px; padding-right: 4px !important; }
   .small-cell { font-size: 11.5px; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }

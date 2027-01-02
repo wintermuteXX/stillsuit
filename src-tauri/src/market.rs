@@ -11,9 +11,8 @@ pub struct MarketView {
     index: Vec<stillsuit_core::market::IndexEntry>,
     my_orders: serde_json::Value,
     credits: Option<f64>,
-    money: serde_json::Value,
-    /// Older credit changes exist (see `market_money`).
-    money_more: bool,
+    /// Kept on disk, with the newest page put to it (see `market_money` for more).
+    money: Option<stillsuit_core::credits::History>,
     /// Own rooms on this shard: the terminals a trade can use.
     rooms: Vec<String>,
 }
@@ -28,12 +27,15 @@ pub async fn market_overview(state: State<'_, AppState>, name: String, fresh: bo
     let s = session_on(&state, &name, &p, shard).await?;
     let index = market::index(&s, fresh).await.map_err(err)?;
     let my_orders = market::my_orders(&s, fresh).await.unwrap_or(serde_json::Value::Null);
-    let (credits, money, money_more) = market::money(&s, fresh).await.unwrap_or((None, serde_json::Value::Null, false));
+    let (credits, money) = match stillsuit_core::credits::look(&s, &name, fresh).await {
+        Ok((credits, money)) => (credits, Some(money)),
+        Err(_) => (None, None),
+    };
     let rooms = match s.me().await {
         Ok(me) => s.get(&format!("/api/user/rooms?id={}", me.id)).await.map(|r| stillsuit_core::empire::own_rooms(&r, s.shard.as_deref())).unwrap_or_default(),
         Err(_) => Vec::new(),
     };
-    Ok(MarketView { index, my_orders, credits, money, money_more, rooms })
+    Ok(MarketView { index, my_orders, credits, money, rooms })
 }
 
 /// A trade by hand (deal, new order, cancel, new price, more amount), run in the console of `shard`; the game's
@@ -55,20 +57,13 @@ pub async fn market_terminal(state: State<'_, AppState>, name: String, shard: Op
     stillsuit_core::market::terminal(&s, &room).await.map_err(err)
 }
 
-#[derive(Serialize, specta::Type)]
-pub struct MoneyPage {
-    list: serde_json::Value,
-    more: bool,
-}
-
-/// An older page of the credit history (page 0 comes with the overview). Each page is one market request.
+/// Reads on in the credit history: what is missing in a gap first, else older changes (one market request).
 #[tauri::command]
 #[specta::specta]
-pub async fn market_money(state: State<'_, AppState>, name: String, page: u32) -> CmdResult<MoneyPage> {
+pub async fn market_money(state: State<'_, AppState>, name: String) -> CmdResult<stillsuit_core::credits::History> {
     let (name, p) = profile(Some(&name))?;
     let s = session(&state, &name, &p, false).await?;
-    let (list, more) = stillsuit_core::market::money_page(&s, page, false).await.map_err(err)?;
-    Ok(MoneyPage { list, more })
+    stillsuit_core::credits::more(&s, &name).await.map_err(err)
 }
 
 #[derive(Serialize, specta::Type)]

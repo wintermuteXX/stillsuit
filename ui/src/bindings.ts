@@ -293,8 +293,8 @@ export const commands = {
 	 *  window).
 	 */
 	openPowerCreep: (name: string, creep: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_power_creep", { name, creep }, options),
-	/**  An older page of the credit history (page 0 comes with the overview). Each page is one market request. */
-	marketMoney: (name: string, page: number, options?: InvokeOptions) => __TAURI_INVOKE<MoneyPage>("market_money", { name, page }, options),
+	/**  Reads on in the credit history: what is missing in a gap first, else older changes (one market request). */
+	marketMoney: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<CreditHistory>("market_money", { name }, options),
 	/**
 	 *  A board as it first opens: the seasons, the player's place and history, and the page around that place.
 	 *  `season` `None`: the newest. Answers are reused for 5 minutes; `fresh` asks again.
@@ -595,6 +595,15 @@ export type Created_Deserialize = {
 export type Created_Serialize = {
 	server: ServerInfo_Serialize,
 	profile: string,
+};
+
+/**  What the market tab shows. */
+export type CreditHistory = {
+	list: Value,
+	gaps: string[],
+	more: boolean,
+	/**  This look opened a gap: the tab reads a few pages more by itself. */
+	fill: boolean,
 };
 
 export type CustomTab = {
@@ -1327,9 +1336,8 @@ export type MarketView_Deserialize = {
 	index: IndexEntry_Deserialize[],
 	my_orders: Value,
 	credits?: number | null,
-	money: Value,
-	/**  Older credit changes exist (see `market_money`). */
-	money_more: boolean,
+	/**  Kept on disk, with the newest page put to it (see `market_money` for more). */
+	money?: CreditHistory | null,
 	/**  Own rooms on this shard: the terminals a trade can use. */
 	rooms: string[],
 };
@@ -1338,9 +1346,8 @@ export type MarketView_Serialize = {
 	index: IndexEntry_Serialize[],
 	my_orders: Value,
 	credits: number | null,
-	money: Value,
-	/**  Older credit changes exist (see `market_money`). */
-	money_more: boolean,
+	/**  Kept on disk, with the newest page put to it (see `market_money` for more). */
+	money: CreditHistory | null,
 	/**  Own rooms on this shard: the terminals a trade can use. */
 	rooms: string[],
 };
@@ -1379,11 +1386,6 @@ export type ModChoice_Serialize = {
 	base: boolean,
 	/**  What to know before choosing it. */
 	needs: string | null,
-};
-
-export type MoneyPage = {
-	list: Value,
-	more: boolean,
 };
 
 export type MyBot = MyBot_Serialize | MyBot_Deserialize;

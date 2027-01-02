@@ -19,6 +19,7 @@
     /** The labels at the side, where they are shorter than the values under the mouse. */
     axis = format,
     gap = 900,
+    breaks = [],
     color = 'var(--accent)',
     name = '',
     extra = [],
@@ -27,7 +28,7 @@
     markers = [],
     onzoom,
   }: {
-    points: Point[]; from: number; to: number; format?: (v: number) => string; axis?: (v: number) => string; gap?: number; color?: string; name?: string; extra?: Series[];
+    points: Point[]; from: number; to: number; format?: (v: number) => string; axis?: (v: number) => string; gap?: number; breaks?: number[]; color?: string; name?: string; extra?: Series[];
     /** The value axis starts at 0. */
     zero?: boolean; height?: number; markers?: Marker[]; onzoom?: (r: Range | null) => void;
   } = $props();
@@ -53,7 +54,7 @@
   const timeAt = (px: number) => from + ((px - PAD.l) / (W - PAD.l - PAD.r)) * (to - from);
   const lines = $derived(
     all.map((s) => {
-      const parts = pieces(s.points, gap).map((p) => p.map(([t, v]): Point => [x(t), y(v)]));
+      const parts = pieces(s.points, gap, breaks).map((p) => p.map(([t, v]): Point => [x(t), y(v)]));
       return { s, d: parts.map(curve).join(''), parts };
     }),
   );
