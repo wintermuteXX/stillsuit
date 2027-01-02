@@ -244,7 +244,7 @@
 
   <main>
     <div class="left">
-      <div class="view" title="The menu is in the sidebar on the right; click into the room view to use its keys (arrows, A, L, M, B, +, -)">
+      <div class="view">
         <div class="view-root" bind:this={viewBox}></div>
         {#if current && !current.login}<p class="view-note muted">The room view needs a login for {selected} (Profiles tab).</p>
         {:else if viewError}<p class="view-note fail">The room view could not start: {viewError}</p>{/if}

@@ -3515,3 +3515,7 @@ server were left out for now.
   keep three decimals, as all orders would look the same. Your orders, the trade form and money history stay exact.
 - Average price per day: whole numbers at the side (`axis` in `LineChart`), decimals only where the axis' own steps
   need them (2.5 would read 3); under the mouse the exact price. Volume keeps its "k".
+
+## 2027-01-02: Room View without its tooltip
+
+- The hint about the menu and the keys covered the room whenever the mouse rested there. Removed; the help (`?`) lists the keys.
