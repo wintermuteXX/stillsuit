@@ -3533,3 +3533,5 @@ server were left out for now.
 
 - Order of Live: Room View, World map, Empire, Power creeps; the same in Settings → Tabs, the help and the guide. Ctrl+2…4
   follow.
+- Groups: "Live" and "Bot data" did not tell where a tab belongs (Empire is bot data too, Rankings are not). Now World
+  (looking at the world) and My empire (looking at what is yours); the order of the tabs stays.

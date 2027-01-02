@@ -29,16 +29,16 @@
 
   // The sidebar's groups; each fixed tab can be hidden in Settings → Tabs, own tabs (web pages) go to Reference.
   // Lab is for local test servers: shown only when there is a local profile.
-  type Group = 'live' | 'data' | 'lab' | 'ref';
+  type Group = 'world' | 'mine' | 'lab' | 'ref';
   const FIXED: { id: string; label: string; group: Group }[] = [
-    { id: 'control', label: 'Room View', group: 'live' },
-    { id: 'world', label: 'World map', group: 'live' },
-    { id: 'empire', label: 'Empire', group: 'live' },
-    { id: 'power', label: 'Power creeps', group: 'live' },
-    { id: 'history', label: 'Stats', group: 'data' },
-    { id: 'memory', label: 'Memory', group: 'data' },
-    { id: 'market', label: 'Market', group: 'data' },
-    { id: 'rankings', label: 'Rankings', group: 'data' },
+    { id: 'control', label: 'Room View', group: 'world' },
+    { id: 'world', label: 'World map', group: 'world' },
+    { id: 'empire', label: 'Empire', group: 'mine' },
+    { id: 'power', label: 'Power creeps', group: 'mine' },
+    { id: 'history', label: 'Stats', group: 'mine' },
+    { id: 'memory', label: 'Memory', group: 'mine' },
+    { id: 'market', label: 'Market', group: 'mine' },
+    { id: 'rankings', label: 'Rankings', group: 'mine' },
     { id: 'speedrun', label: 'Speedrun', group: 'lab' },
     { id: 'scenario', label: 'Scenario', group: 'lab' },
     { id: 'duel', label: 'Duel', group: 'lab' },
@@ -47,8 +47,8 @@
     { id: 'api', label: 'API', group: 'ref' },
   ];
   const GROUPS: { id: Group; label: string }[] = [
-    { id: 'live', label: 'Live' },
-    { id: 'data', label: 'Bot data' },
+    { id: 'world', label: 'World' },
+    { id: 'mine', label: 'My empire' },
     { id: 'lab', label: 'Lab · local servers' },
     { id: 'ref', label: 'Reference' },
   ];
