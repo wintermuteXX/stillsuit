@@ -1,5 +1,5 @@
 //! The room watch on a real server: the rooms of every shard, twice. Not run by default:
-//!   STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live_watch -- --ignored --nocapture
+//!   STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live watch:: -- --ignored --nocapture
 //! Only reads: one request per poll and room.
 
 use stillsuit_core::{profile::Profiles, secrets::Keyring, session::Session, watch::RoomWatcher};

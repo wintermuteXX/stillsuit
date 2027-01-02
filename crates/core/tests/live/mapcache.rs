@@ -1,6 +1,6 @@
 //! Reads one map block from the official server and again from the disk, then resets the cache.
 //! STILLSUIT_DATA_DIR must be an empty folder of its own: `reset` deletes in it.
-//!   STILLSUIT_DATA_DIR=$(mktemp -d) STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live_mapcache -- --ignored --nocapture
+//!   STILLSUIT_DATA_DIR=$(mktemp -d) STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live mapcache:: -- --ignored --nocapture
 //! Uses one map request of the 60 an hour.
 
 use stillsuit_core::{profile::Profiles, secrets::Keyring, session::Session, worldmap};

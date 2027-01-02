@@ -7,16 +7,12 @@
 //! → one `{season, score, rank}`, and without `season` → `{list: [...]}` with every season the player was ranked in.
 //! A player without a rank gets an error answer.
 
-use std::{
-    collections::HashMap,
-    sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
-};
+use std::{sync::LazyLock, time::Duration};
 
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{session::Session, Error, Result};
+use crate::{answers::Answers, session::Session, Error, Result};
 
 /// Entries per page: the most the server gives.
 pub const PAGE: u64 = 20;
@@ -24,23 +20,12 @@ pub const PAGE: u64 = 20;
 /// How long an answer is reused. The boards are recounted now and then, not every tick.
 pub const KEEP: Duration = Duration::from_secs(300);
 
-fn cache() -> &'static Mutex<HashMap<String, (Instant, Value)>> {
-    static C: OnceLock<Mutex<HashMap<String, (Instant, Value)>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
+static ANSWERS: LazyLock<Answers> = LazyLock::new(Answers::default);
 
 /// GET through the cache; `fresh` asks again unless the last answer is under a minute old.
 async fn get(s: &Session, path: &str, fresh: bool) -> Result<Value> {
     let key = format!("{}{path}", s.api.base());
-    if let Some((at, v)) = cache().lock().unwrap().get(&key) {
-        let age = at.elapsed();
-        if age < KEEP && (!fresh || age < Duration::from_secs(60)) {
-            return Ok(v.clone());
-        }
-    }
-    let v = s.get(path).await?;
-    cache().lock().unwrap().insert(key, (Instant::now(), v.clone()));
-    Ok(v)
+    ANSWERS.get(s, key, path, KEEP, fresh).await
 }
 
 /// `world` or `power`.

@@ -1,6 +1,6 @@
 //! Room actions against a real private server, with a throwaway player. Not run by default; never against the MMO:
 //!
-//! `STILLSUIT_LIVE_PROFILE=<private profile of a new player> cargo test -p stillsuit-core --test live_actions -- --ignored --nocapture`
+//! `STILLSUIT_LIVE_WRITE=1 STILLSUIT_LIVE_PROFILE=<private profile of a new player> cargo test -p stillsuit-core --test live actions:: -- --ignored --nocapture`
 //!
 //! Plays a whole life: places the first spawn, a flag (recoloured, removed), a construction site (removed), spawns a
 //! creep and kills it, tries safe mode (already on after the first spawn), destroys the spawn, unclaims, respawns.
@@ -10,18 +10,10 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use stillsuit_core::{
     actions::{self, RoomAction},
-    profile::Profiles,
-    secrets::Keyring,
     session::Session,
 };
 
-async fn session() -> Session {
-    let name = std::env::var("STILLSUIT_LIVE_PROFILE").expect("set STILLSUIT_LIVE_PROFILE to a private-server profile");
-    let profiles = Profiles::load().unwrap();
-    let (name, p) = profiles.resolve(Some(&name)).unwrap();
-    assert!(!p.url.contains("screeps.com"), "never against the MMO");
-    Session::open(&name, p, &Keyring).await.unwrap()
-}
+use crate::private_session;
 
 async fn objects(s: &Session, room: &str) -> Vec<Value> {
     s.get(&format!("/api/game/room-objects?room={room}")).await.unwrap()["objects"].as_array().cloned().unwrap_or_default()
@@ -73,7 +65,7 @@ async fn free_spot(s: &Session) -> (String, u8, u8) {
 #[tokio::test]
 #[ignore]
 async fn a_whole_life() {
-    let s = session().await;
+    let s = private_session().await;
     let me = s.me().await.unwrap();
     let mine = |o: &Value| o["user"] == me.id.as_str();
     let run = |a: RoomAction| {

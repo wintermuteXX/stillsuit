@@ -1,6 +1,6 @@
 //! What the official server tells about rooms on the world map, read for real. Not run by default:
 //!
-//! `STILLSUIT_LIVE_MMO=<MMO profile> cargo test -p stillsuit-core --test live_worldmap -- --ignored --nocapture`
+//! `STILLSUIT_LIVE_MMO=<MMO profile> cargo test -p stillsuit-core --test live worldmap:: -- --ignored --nocapture`
 //!
 //! Uses one map request of the 60 an hour and one room-objects request. Prints keys and counts only, no names.
 

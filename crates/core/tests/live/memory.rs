@@ -1,7 +1,7 @@
 //! Memory and segments against a real private server. Not run by default; needs a profile with a login whose player
 //! may be written to (never the MMO):
 //!
-//! `STILLSUIT_LIVE_PROFILE=memtest cargo test -p stillsuit-core --test live_memory -- --ignored --nocapture`
+//! `STILLSUIT_LIVE_WRITE=1 STILLSUIT_LIVE_PROFILE=memtest cargo test -p stillsuit-core --test live memory:: -- --ignored --nocapture`
 //!
 //! A write takes effect in the player's next tick; on a private server without code or rooms for the player the
 //! backend may apply it at once. Either way the test waits for it.
@@ -9,15 +9,9 @@
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use stillsuit_core::{memory, profile::Profiles, secrets::Keyring, session::Session};
+use stillsuit_core::{memory, session::Session};
 
-async fn session() -> Session {
-    let name = std::env::var("STILLSUIT_LIVE_PROFILE").expect("set STILLSUIT_LIVE_PROFILE to a private-server profile");
-    let profiles = Profiles::load().unwrap();
-    let (name, p) = profiles.resolve(Some(&name)).unwrap();
-    assert!(!p.url.contains("screeps.com"), "never against the MMO");
-    Session::open(&name, p, &Keyring).await.unwrap()
-}
+use crate::private_session;
 
 /// Reads `path` until it is `want` (a write lands in the next tick), at most ~30 s.
 async fn settles(s: &Session, path: &str, want: &Value) -> Value {
@@ -35,7 +29,7 @@ async fn settles(s: &Session, path: &str, want: &Value) -> Value {
 #[tokio::test]
 #[ignore]
 async fn memory_write_read_delete() {
-    let s = session().await;
+    let s = private_session().await;
     let stamp = chrono::Utc::now().timestamp_millis();
     let value = json!({ "n": stamp, "text": "Grüße <b>&</b> \"quotes\"", "list": [1, 2.5, null, true], "deep": { "a": { "b": 1 } } });
 
@@ -74,7 +68,7 @@ async fn memory_write_read_delete() {
 #[tokio::test]
 #[ignore]
 async fn memory_segments() {
-    let s = session().await;
+    let s = private_session().await;
     let text = format!("stillsuit test {} · ünïcödé · {{\"json\":true}}", chrono::Utc::now().timestamp_millis());
     memory::segment_write(&s, 98, &text).await.unwrap();
     let mut got = None;

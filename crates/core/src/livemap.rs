@@ -8,7 +8,7 @@
 //! Invader, `3` the Source Keeper on private servers).
 //!
 //! How many of these channels a server serves on one connection is not documented. Measured 2026-12-19 with the live
-//! test (`tests/live_livemap.rs`): shard3 answered all of 441 rooms, the seasonal server all of 150, a local server
+//! test (`tests/live/livemap.rs`): shard3 answered all of 441 rooms, the seasonal server all of 150, a local server
 //! all of 64; no limit was hit. [`MAX_ROOMS`] still caps what the map asks for, to stay a polite client.
 //!
 //! Closer still, a few rooms also follow their full channel `room:<shard>/<room>` on the same connection (the one the

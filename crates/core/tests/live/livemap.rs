@@ -1,6 +1,6 @@
 //! The live world map's channel (`roomMap2`), read for real. Not run by default:
 //!
-//! `STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live_livemap -- --ignored --nocapture`
+//! `STILLSUIT_LIVE_PROFILE=<profile> cargo test -p stillsuit-core --test live livemap:: -- --ignored --nocapture`
 //!
 //! Follows the rooms around the player's first room (`STILLSUIT_LIVE_ROOMS` of them, 64 by default, at most 441) for
 //! 15 s and prints which keys came and how many rooms answered: on the MMO that tells how many of these channels one

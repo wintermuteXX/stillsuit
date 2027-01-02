@@ -6,8 +6,6 @@ export type Kind = B.Kind;
 
 export type ProfileView = B.ProfileView_Serialize;
 
-export type UserInfo = B.UserInfo_Serialize;
-
 export type Player = B.Player_Serialize;
 export type Status = B.Status_Serialize;
 export type RequestUsage = B.Usage_Serialize;
@@ -29,16 +27,6 @@ export interface ConsoleEvent {
   event: SocketEvent;
 }
 
-export interface BusEvent {
-  source: 'console' | 'bot' | 'game' | 'server';
-  kind: string;
-  room: string | null;
-  text: string;
-  fields: Record<string, string>;
-}
-
-export type Utterance = B.Utterance_Serialize;
-
 export type Notice = B.Notice_Serialize;
 
 export interface VoiceEnvelope {
@@ -47,11 +35,6 @@ export interface VoiceEnvelope {
 }
 
 export type VoiceView = B.VoiceView_Serialize;
-
-export interface BotEventPayload {
-  profile: string;
-  event: BusEvent;
-}
 
 export type CheckResult = B.CheckResult;
 
@@ -70,8 +53,6 @@ export type Profile = B.Profile_Serialize;
 
 /** One of your bots: a code folder and an optional build command. */
 export type MyBot = B.MyBotView_Serialize;
-
-export type DeployRecord = B.DeployRecord_Serialize;
 
 export const mybots = {
   list: () => ipc.mybotsList(),
@@ -131,7 +112,6 @@ export function openExternal(url: string) {
 
 export type Preset = B.Preset;
 export type Weights = B.Weights_Serialize;
-export type BoostRule = B.BoostRule_Serialize;
 export type FishbowlConfig = B.FishbowlConfig_Serialize;
 export type FishbowlStatus = B.FishbowlStatus_Serialize;
 
@@ -151,16 +131,13 @@ export const fishbowl = {
   pick: (room: string) => ipc.fishbowlPick(room),
 };
 
-export type BotSource = B.BotSource_Serialize;
 export type BotEntry = B.BotEntry_Serialize;
 export type Installed = B.Installed;
 export type BotView = B.BotView_Serialize;
-export type BenchServer = B.BenchServerView;
 
 export type CustomTab = B.CustomTab;
 export type UiPrefs = B.UiPrefs_Serialize;
 export type Widget = B.Widget_Serialize;
-export type UiPrefsView = B.UiPrefsView_Serialize;
 
 export const ui = {
   prefs: () => ipc.uiPrefsGet(),
@@ -181,7 +158,6 @@ export const bench = {
 
 /** An MMO shard of the player (see crates/core/src/shards.rs). */
 export type ShardUse = B.ShardUse_Serialize;
-export type ShardsView = B.ShardsView_Serialize;
 
 export const api = {
   shards: (name: string) => ipc.shardsGet(name),

@@ -403,11 +403,6 @@ impl Scenario {
         }
         sc
     }
-
-    /// The bots a run needs: the bot under test (`@profile`, or an upload), and a duel's opponent.
-    pub fn needs_opponent(&self) -> bool {
-        self.duel
-    }
 }
 
 /// Ticks a speedrun to each room level may take (from RCL 2 on): room for a slow bot, but not for one that is stuck.

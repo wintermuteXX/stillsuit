@@ -1,7 +1,7 @@
 //! Piper for real: downloads Piper and one voice into a throwaway data folder, checks them, writes a sentence to a
 //! WAV file (nothing is played). Not run by default (about 90 MB):
 //!
-//! `STILLSUIT_DATA_DIR=<empty folder> cargo test -p stillsuit-core --test live_piper -- --ignored --nocapture`
+//! `STILLSUIT_DATA_DIR=<empty folder> cargo test -p stillsuit-core --test live piper:: -- --ignored --nocapture`
 
 use stillsuit_core::piper;
 

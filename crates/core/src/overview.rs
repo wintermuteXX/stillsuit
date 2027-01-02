@@ -14,7 +14,7 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{session::Session, Error, Result};
+use crate::{answers::still_good, session::Session, Error, Result};
 
 pub const KEEP: Duration = Duration::from_secs(300);
 
@@ -107,8 +107,7 @@ pub async fn load(s: &Session, interval: u32, stat: &str, fresh: bool) -> Result
     // Per player: the login is part of the key (kept in memory only).
     let key = format!("{}|{}|{interval}|{stat}", s.api.base(), s.id());
     if let Some((at, o)) = cache().lock().unwrap().get(&key) {
-        let age = at.elapsed();
-        if age < KEEP && (!fresh || age < Duration::from_secs(60)) {
+        if still_good(at.elapsed(), KEEP, fresh) {
             return Ok(o.clone());
         }
     }

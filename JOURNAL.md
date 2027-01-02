@@ -3519,3 +3519,12 @@ server were left out for now.
 ## 2027-01-02: Room View without its tooltip
 
 - The hint about the menu and the keys covered the room whenever the mouse rested there. Removed; the help (`?`) lists the keys.
+
+## 2027-01-02: Tidying up
+
+- The nine `live_*` test programs are one now (`crates/core/tests/live/`, run as `--test live <file>::`). They were built
+  and linked each on every `cargo test`, though ignored: after a small change 7 s, now 3 s. The two that write to a
+  server also need `STILLSUIT_LIVE_WRITE=1`, as a run without a name would start all of them.
+- Market and rankings had the same cache word for word: `answers.rs`; the Overview uses its rule.
+- Gone: ten UI types, two storage keys and `needs_opponent` that nothing used. Kept: `duel.rs` (reads the files of old
+  versions, and duels use parts of it), and the loading of Empire and Power creeps, alike but for what differs.

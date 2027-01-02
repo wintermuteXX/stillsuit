@@ -92,21 +92,23 @@ npm test
 ## Live tests against real servers
 
 Some tests talk to a real server and are ignored by default. Each names in its first lines what it needs and how to
-run it:
+run it. Those in `crates/core/tests/live/` are one program (`--test live`); name the one to run:
 
 | Test | Against | What it does |
 |---|---|---|
-| `crates/core/tests/live_memory.rs` | a private server (refuses the MMO) | writes, reads and deletes Memory and segments of a test player |
-| `crates/core/tests/live_actions.rs` | a private server (refuses the MMO) | plays a whole life with a throwaway player: first spawn, flags, sites, a creep, safe mode, destroy, unclaim, respawn |
-| `crates/core/tests/live_official.rs` | the MMO, read only | power creeps and the Overview stats; prints counts only |
-| `crates/core/tests/live_worldmap.rs` | the MMO, read only | the map's answer (one of 60 map requests an hour) and one room's objects; prints keys and counts only |
+| `crates/core/tests/live/memory.rs` | a private server (refuses the MMO) | writes, reads and deletes Memory and segments of a test player |
+| `crates/core/tests/live/actions.rs` | a private server (refuses the MMO) | plays a whole life with a throwaway player: first spawn, flags, sites, a creep, safe mode, destroy, unclaim, respawn |
+| `crates/core/tests/live/official.rs` | the MMO, read only | power creeps and the Overview stats; prints counts only |
+| `crates/core/tests/live/worldmap.rs` | the MMO, read only | the map's answer (one of 60 map requests an hour) and one room's objects; prints keys and counts only |
 | `servers_answer_a_ping` in `crates/core/src/socket.rs` | any servers | asks their websockets for a sign of life, without a login |
 
 For example:
 
 ```bash
-STILLSUIT_LIVE_PROFILE=<private profile> cargo test -p stillsuit-core --test live_actions -- --ignored --nocapture
+STILLSUIT_LIVE_WRITE=1 STILLSUIT_LIVE_PROFILE=<private profile> cargo test -p stillsuit-core --test live actions:: -- --ignored --nocapture
 ```
+
+The tests that write need `STILLSUIT_LIVE_WRITE=1`.
 
 Never write to the MMO from a test: market trades, room actions and memory writes act on a real account.
 

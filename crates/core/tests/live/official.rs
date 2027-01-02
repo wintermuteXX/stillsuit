@@ -1,6 +1,6 @@
 //! The official server's read-only answers parsed for real (power creeps, Overview). Not run by default:
 //!
-//! `STILLSUIT_LIVE_MMO=<MMO profile> cargo test -p stillsuit-core --test live_official -- --ignored --nocapture`
+//! `STILLSUIT_LIVE_MMO=<MMO profile> cargo test -p stillsuit-core --test live official:: -- --ignored --nocapture`
 //!
 //! Prints counts only, no names.
 

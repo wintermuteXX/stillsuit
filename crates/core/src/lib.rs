@@ -7,6 +7,7 @@ pub mod badges;
 pub mod battle;
 pub mod bench_run;
 pub mod benchmark;
+mod answers;
 pub mod api;
 pub mod bots;
 pub mod branches;

@@ -1,6 +1,6 @@
 //! A private server ends a login after a minute; the session must go on by itself. Asks `auth/me`: some other
 //! requests need no login there, and so say nothing about it. Not run by default:
-//!   STILLSUIT_LIVE_PROFILE=<profile of a private server with a password> cargo test -p stillsuit-core --test live_login -- --ignored --nocapture
+//!   STILLSUIT_LIVE_PROFILE=<profile of a private server with a password> cargo test -p stillsuit-core --test live login:: -- --ignored --nocapture
 //! Takes one to two and a half minutes and only reads.
 
 use stillsuit_core::{profile::Profiles, secrets::Keyring, session::Session};

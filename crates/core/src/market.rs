@@ -7,24 +7,17 @@
 //! `stats` → `{stats: [{date, transactions, volume, avgPrice, stddevPrice}]}` (newest first),
 //! `money-history` → `{list, hasMore}` (20 per page), credits in `auth/me` as `money`.
 
-use std::{
-    collections::HashMap,
-    sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
-};
+use std::{sync::LazyLock, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{session::Session, Error, Result};
+use crate::{answers::Answers, session::Session, Error, Result};
 
 /// How long an answer is reused.
 pub const KEEP: Duration = Duration::from_secs(300);
 
-fn cache() -> &'static Mutex<HashMap<String, (Instant, Value)>> {
-    static C: OnceLock<Mutex<HashMap<String, (Instant, Value)>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
+static ANSWERS: LazyLock<Answers> = LazyLock::new(Answers::default);
 
 /// A resource name as the API takes it (letters, digits, `_`).
 pub fn valid_resource(r: &str) -> bool {
@@ -40,15 +33,7 @@ async fn get(s: &Session, path: &str, fresh: bool) -> Result<Value> {
     let path = crate::api::with_shard(path, s.shard.as_deref());
     // Orders and credits are the player's own: two logins on one server keep theirs apart.
     let key = kept_key(s.api.base(), s.id(), &path);
-    if let Some((at, v)) = cache().lock().unwrap().get(&key) {
-        let age = at.elapsed();
-        if age < KEEP && (!fresh || age < Duration::from_secs(60)) {
-            return Ok(v.clone());
-        }
-    }
-    let v = s.get(&path).await?;
-    cache().lock().unwrap().insert(key, (Instant::now(), v.clone()));
-    Ok(v)
+    ANSWERS.get(s, key, &path, KEEP, fresh).await
 }
 
 /// One traded resource. Private servers send the number of orders (and how many buy or sell); the MMO sends the
@@ -202,7 +187,7 @@ pub async fn trade(s: &Session, t: &Trade) -> Result<()> {
     let expr = expression(t)?;
     s.console(&expr).await?;
     let server = format!("{}|", s.api.base());
-    cache().lock().unwrap().retain(|k, _| !k.starts_with(&server));
+    ANSWERS.forget(&server);
     Ok(())
 }
 

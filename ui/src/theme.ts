@@ -19,8 +19,6 @@ export type ColorGroup = { modeKey: string; colorKey: string; attr: string; pref
 export const THEME_KEY = 'stillsuit.theme';
 export const ACCENT_KEY = 'stillsuit.accent';
 export const CARDS_KEY = 'stillsuit.cardColors';
-export const TOOLS_KEY = 'stillsuit.cardColor.tools';
-export const MEMORY_KEY = 'stillsuit.cardColor.memory';
 /** "Colourful": Tools brown, Memory green; also where own colours start. */
 export const CARD_DEFAULTS = { tools: '#b07a45', memory: '#4fae6a' };
 export const CARDS: ColorGroup = { modeKey: CARDS_KEY, colorKey: 'stillsuit.cardColor', attr: 'cards', prefix: 'card', defaults: CARD_DEFAULTS };
